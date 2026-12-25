@@ -24,6 +24,7 @@ import com.zqh7y.showonce.look.Paper
 import com.zqh7y.showonce.model.Settings
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.tokens.Tier
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,11 +33,19 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** Another app that lies on top of a page can't lead the finger to "Agree" or "Get Plus". */
+/** Another app that lies on top of a page can't lead the finger to "Agree" or "Get Plus" (spec 21.1, danger 4). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 36], qualifiers = "en-w411dp-h891dp-mdpi")
 class CoveredTest {
-    private val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+    private val phone = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+    private val activity = phone.get()
+
+    /** A page that is still waiting for its next picture would leave the next test without one. */
+    @After
+    fun end() {
+        phone.pause().stop().destroy()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
 
     private fun shows(page: @Composable () -> Unit) {
         activity.setContent { Paper(Ink.LIGHT) { page() } }

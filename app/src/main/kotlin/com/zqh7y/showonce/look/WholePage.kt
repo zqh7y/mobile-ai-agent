@@ -18,9 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -49,8 +53,10 @@ fun Says(text: String, modifier: Modifier = Modifier) {
 /** For news on a page that is longer than the screen: it is scrolled until everybody can see it. */
 fun Modifier.comesIntoSight(): Modifier = composed {
     val here = remember { BringIntoViewRequester() }
-    LaunchedEffect(here) { here.bringIntoView() }
-    bringIntoViewRequester(here)
+    var hasPlace by remember { mutableStateOf(false) }
+    // Asked before it has a place, Compose does nothing and says nothing.
+    if (hasPlace) LaunchedEffect(here) { here.bringIntoView() }
+    bringIntoViewRequester(here).onPlaced { hasPlace = true }
 }
 
 /** Something small on the side. */
