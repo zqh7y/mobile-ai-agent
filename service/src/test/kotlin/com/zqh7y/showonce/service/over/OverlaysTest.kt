@@ -74,6 +74,29 @@ class OverlaysTest {
         assertThat(edge).isEqualTo(Gravity.BOTTOM)
     }
 
+    /** A message field stands above the keyboard, so it is in the upper half, and the bar went down onto the keys. */
+    @Test
+    @Config(sdk = [28, 36], qualifiers = "w320dp-h569dp-360dpi")
+    fun `the bar doesn't lie on the keyboard while he has to type`() {
+        val top = overlays.area().top
+        overlays.ringToType(Box(180, top + 350, 520, top + 460))
+        assertThat(edge).isEqualTo(Gravity.TOP)
+        // Only a field right at the top would be covered there.
+        overlays.ringToType(Box(180, top + 20, 520, top + 130))
+        assertThat(edge).isEqualTo(Gravity.BOTTOM)
+        overlays.ringToType(null)
+        assertThat(edge).isEqualTo(Gravity.TOP)
+    }
+
+    @Test
+    fun `a question about a field at the bottom doesn't cover it`() {
+        fun at() = (overlays.views.filterIsInstance<SheetView>().single().layoutParams as WindowManager.LayoutParams).gravity
+        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = low)
+        assertThat(at()).isEqualTo(Gravity.TOP)
+        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = high)
+        assertThat(at()).isEqualTo(Gravity.BOTTOM)
+    }
+
     /** Everything yellow on the screen, without the frame at its edge. */
     private fun yellow(): List<Pair<Int, Int>> {
         val frame = overlays.views.filterIsInstance<FrameView>().single()

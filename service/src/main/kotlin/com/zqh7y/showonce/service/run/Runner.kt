@@ -440,7 +440,7 @@ internal class Runner(
                 val box = seen?.second?.screen?.nodes?.getOrNull(q.node)?.box
                 val answers = listOf(yesNo(R.string.choice_replace, true), yesNo(R.string.choice_leave, false), stop())
                 main {
-                    body.overlays.ask(words.getString(R.string.field_in_use), answers)
+                    body.overlays.ask(words.getString(R.string.field_in_use), answers, near = box)
                     box?.let { body.overlays.ring(it, 0) }
                 }
             }
@@ -486,7 +486,7 @@ internal class Runner(
             keyboard(false)
             body.overlays.unask()
             body.overlays.working(picture, text, share, listOfNotNull(goOn, stop()))
-            box?.let { body.overlays.ring(it, 0) }
+            if (typing) body.overlays.ringToType(box) else box?.let { body.overlays.ring(it, 0) }
         }
         if (!typing) watchOnePress(Way.EVENTS) {}
     }

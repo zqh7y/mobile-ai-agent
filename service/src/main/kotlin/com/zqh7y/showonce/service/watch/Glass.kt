@@ -61,6 +61,8 @@ internal class Glass(
         whenShown(ready)
     }
 
+    val isTouched get() = fingers.isNotEmpty()
+
     /** Now, or when the finger that is on the glass went up. Otherwise its press would be lost for the app and for us. */
     fun whenFree(then: () -> Unit) {
         if (fingers.isEmpty()) then() else free = then

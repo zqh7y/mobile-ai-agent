@@ -29,6 +29,12 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     /** "Watching", next to the dot. Not everybody can tell red from yellow. */
     private var word: TextView? = null
     private var keyboard: Int? = null
+
+    /** What the user may want to press or write in on the page below. */
+    private var wanted = emptyList<Wanted>()
+
+    /** The dot moves by itself at most once for each page, or it would jump about. */
+    private var mayMove = true
     private var bar: BarView? = null
 
     /** "Paused", while nothing of a show is seen. */
@@ -81,11 +87,11 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         frame(FrameView.Kind.WATCHES)
         val d = dot ?: DotView(paper, pressed, ::drag).also {
             dot = it
-            val p = window(paper.px(DotView.SIZE), paper.px(DotView.SIZE), 0)
-            p.gravity = Gravity.TOP or Gravity.START
+            val p = fromCorner(paper.px(DotView.SIZE), paper.px(DotView.SIZE), 0)
             val area = area()
-            p.x = area.right - paper.px(DotView.SIZE + 12f)
+            p.x = area.right - paper.px(DotView.SIZE + EDGE)
             p.y = minOf(area.top + area.height * 2 / 5, lowest(area))
+            place(p, mayMove = true)
             put(it, p)
         }
         d.paused = false
@@ -105,15 +111,19 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
             it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         w.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val p = shown[w] ?: window(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, LayoutParams.FLAG_NOT_TOUCHABLE)
-        p.gravity = Gravity.TOP or Gravity.START
+        val p = shown[w] ?: fromCorner(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, LayoutParams.FLAG_NOT_TOUCHABLE)
         val area = area()
         val size = paper.px(DotView.SIZE)
         val air = paper.px(2f)
+        val old = p.x to p.y
         p.x = (at.x + (size - w.measuredWidth) / 2).coerceIn(area.left, maxOf(area.left, area.right - w.measuredWidth))
         val below = at.y + size + air
         p.y = if (below + w.measuredHeight <= minOf(area.bottom, keyboard ?: area.bottom)) below else at.y - air - w.measuredHeight
-        if (w in shown) move(w) else put(w, p)
+        if (w !in shown) {
+            put(w, p)
+        } else if (p.x to p.y != old) {
+            move(w)
+        }
     }
 
     /** The frame is gone, and a word says why. Otherwise somebody goes on showing, and nothing is remembered. */
@@ -123,13 +133,27 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         word = null
         // Nobody looks any more, so nobody would say when it goes away.
         keyboard = null
+        wanted = emptyList()
         dot?.paused = true
         dot?.count = steps
         val s = strip ?: BarView(paper, null, works = false).also {
             strip = it
-            put(it, window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 0).apply { gravity = Gravity.TOP })
+            put(it, across(top = true))
         }
         s.say(text, listOf(goOn))
+        uncover(s)
+    }
+
+    /** "Done" is only behind the dot, so the strip must not hide it. */
+    private fun uncover(strip: View) {
+        val d = dot ?: return
+        val p = shown[d] ?: return
+        val area = area()
+        strip.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        val free = minOf(area.top + strip.measuredHeight, lowest(area))
+        if (p.y >= free) return
+        p.y = free
+        move(d)
     }
 
     fun unpause() {
@@ -144,6 +168,8 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         p.x = (p.x + dx.toInt()).coerceIn(area.left, area.right - d.width)
         p.y = (p.y + dy.toInt()).coerceIn(area.top, lowest(area))
         move(d)
+        // Where he puts it, it stays until the page is another one.
+        mayMove = false
         if (word != null) word()
     }
 
@@ -153,16 +179,49 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         return maxOf(area.top, minOf(end, keyboard?.let { it - paper.px(DotView.SIZE + 8f) } ?: end))
     }
 
-    /** The dot never covers the keyboard. */
-    fun keepAbove(keyboardTop: Int?) {
+    /** What lies on the page below. Moves nothing. */
+    internal fun below(wanted: List<Wanted>, keyboardTop: Int?) {
+        if (dot?.paused == true) return
+        this.wanted = wanted
+        if (keyboardTop != keyboard) mayMove = true
         keyboard = keyboardTop
+    }
+
+    /** Whatever changes on the page now, the user did it. So the dot may go out of the way once more. */
+    fun newPage() {
+        mayMove = true
+    }
+
+    /**
+     * The dot never covers the keyboard, and nothing that can be pressed as long as there is another place. Nothing moves
+     * while a finger is on it, or while its choices are open.
+     */
+    fun keepAbove(keyboardTop: Int?) {
+        below(wanted, keyboardTop)
         val d = dot ?: return
         val p = shown[d] ?: return
-        if (keyboardTop != null && p.y + paper.px(DotView.SIZE) > keyboardTop) {
-            p.y = (keyboardTop - paper.px(DotView.SIZE + 8f)).coerceAtLeast(0)
+        if (d.paused || d.isHeld || sheet != null) return
+        if (place(p, mayMove)) {
+            mayMove = false
             move(d)
         }
         if (word != null) word()
+    }
+
+    /** @return true when it has another place now. */
+    private fun place(p: LayoutParams, mayMove: Boolean): Boolean {
+        val area = area()
+        val size = paper.px(DotView.SIZE)
+        val x = p.x.coerceIn(area.left, area.right - size)
+        val y = p.y.coerceIn(area.top, lowest(area))
+        val at = Box(x, y, x + size, y + size)
+        val hasTo = x != p.x || y != p.y
+        val room = Box(area.left, area.top, area.right, lowest(area) + size)
+        val to = if (mayMove || hasTo) DotPlace.of(at, room, wanted, edge = paper.px(EDGE), air = paper.px(8f)) else at
+        if (to == at && !hasTo) return false
+        p.x = to.left
+        p.y = to.top
+        return true
     }
 
     // ---- Working ----------------------------------------------------------------------------------------------------
@@ -176,10 +235,16 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         val b = bar ?: BarView(paper, picture, hand).also {
             bar = it
             barOnTop = true
-            put(it, window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 0).apply { gravity = Gravity.TOP })
+            put(it, across(top = true))
         }
         b.say(text, answers, aloud)
         b.share = share
+        // The phone may have been turned, and then the bars of the system are as high as they are there.
+        shown[b]?.let { p ->
+            val old = p.y
+            edge(p, barOnTop)
+            if (p.y != old) move(b)
+        }
     }
 
     fun noFrame() = frame(FrameView.Kind.NONE)
@@ -190,14 +255,26 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         frame?.ring(box, millis)
     }
 
+    /** He has to type now. At the bottom the bar would lie on his keys, so it is there only when it would cover the field at the top. */
+    fun ringToType(box: Box?) {
+        val b = bar ?: return
+        val area = area()
+        b.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        bar(top = box == null || box.top >= area.top + b.measuredHeight)
+        box?.let { frame?.ring(it, 0) }
+    }
+
     /** Moves the bar to the other edge when it lies near this place. Returns true when it had to move. */
     fun keepFree(box: Box): Boolean {
-        val b = bar ?: return false
         val area = area()
-        val top = box.centerY > area.top + area.height / 2
+        return bar(top = box.centerY > area.top + area.height / 2)
+    }
+
+    private fun bar(top: Boolean): Boolean {
+        val b = bar ?: return false
         if (top == barOnTop || b.isHeld) return false
         barOnTop = top
-        shown[b]?.gravity = if (top) Gravity.TOP else Gravity.BOTTOM
+        shown[b]?.let { edge(it, top) }
         move(b)
         return true
     }
@@ -208,8 +285,11 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     // ---- Questions --------------------------------------------------------------------------------------------------
 
-    /** A question at the bottom, or at the top when the buttons it is about are at the bottom. */
-    fun ask(text: String, answers: List<Answer>, about: List<Box> = emptyList(), watches: Boolean = false, quiet: Boolean = false) {
+    /**
+     * A question at the bottom, or at the top when the buttons it is about are at the bottom.
+     * @param about these get numbers. [near] has to be seen as well, but gets none.
+     */
+    fun ask(text: String, answers: List<Answer>, about: List<Box> = emptyList(), watches: Boolean = false, quiet: Boolean = false, near: Box? = null) {
         unask()
         frame(
             if (quiet) {
@@ -225,9 +305,11 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         bar = null
         unpause()
         val area = area()
-        val low = about.any { it.centerY > area.top + area.height * 3 / 5 }
+        // Pressing the dot again closes its choices.
+        val his = dot?.let { shown[it] }?.let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
+        val low = (about + listOfNotNull(near, his)).any { it.centerY > area.top + area.height * 3 / 5 }
         sheet = SheetView(paper, text, answers).also {
-            put(it, window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 0).apply { gravity = if (low) Gravity.TOP else Gravity.BOTTOM })
+            put(it, across(top = low))
         }
     }
 
@@ -241,7 +323,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     fun note(text: String) {
         unnote()
         note = SheetView(paper, text, emptyList()).also {
-            put(it, window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.TOP })
+            put(it, across(top = true, LayoutParams.FLAG_NOT_TOUCHABLE))
         }
     }
 
@@ -280,6 +362,8 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         dot = null
         word = null
         keyboard = null
+        wanted = emptyList()
+        mayMove = true
         bar = null
         strip = null
         sheet = null
@@ -340,6 +424,28 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         return if (id > 0) service.resources.getDimensionPixelSize(id) else 0
     }
 
+    /**
+     * A small window whose place is counted from the corner of the screen, like everything that is read from it. Otherwise
+     * Android counts from below the status bar up to version 11, and from the corner later.
+     */
+    private fun fromCorner(width: Int, height: Int, flags: Int) =
+        window(width, height, flags or LayoutParams.FLAG_LAYOUT_IN_SCREEN, whole = true).apply { gravity = Gravity.TOP or Gravity.LEFT }
+
+    /** A window from side to side, at the top or at the bottom, but not on the bars of the system. */
+    private fun across(top: Boolean, flags: Int = 0) =
+        window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, flags, whole = byHand).also { edge(it, top) }
+
+    private fun edge(p: LayoutParams, top: Boolean) {
+        p.gravity = if (top) Gravity.TOP else Gravity.BOTTOM
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val whole = windows.maximumWindowMetrics.bounds
+        val area = area()
+        p.y = if (top) area.top - whole.top else whole.bottom - area.bottom
+    }
+
+    /** Up to version 11 Android keeps such windows off the bars. On 13 "Stop" lay on the bar for swipes, and no finger reached it. */
+    private val byHand get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
     /** Every window of this app is made here. None of them ever takes the keyboard away from the app below. */
     fun window(width: Int, height: Int, flags: Int, whole: Boolean = false): LayoutParams {
         val all = flags or LayoutParams.FLAG_NOT_FOCUSABLE
@@ -352,5 +458,10 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
                 layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+    }
+
+    private companion object {
+        /** Between the dot and the side of the screen, in dp. */
+        const val EDGE = 12f
     }
 }

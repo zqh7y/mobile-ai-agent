@@ -19,6 +19,7 @@ import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.Took
+import com.zqh7y.showonce.service.over.DotPlace
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
 import com.zqh7y.showonce.service.read.Snapshot
@@ -87,6 +88,9 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     private var glass: Glass? = null
     private var keyboardTop: Int? = null
 
+    /** Since then the dot waits for a moment to go out of the way. */
+    private var waitsSince = NEVER
+
     /** What was pressed by name the last time, and when. */
     private var lastNamed: Box? = null
     private var namedAt = Long.MIN_VALUE / 2
@@ -137,6 +141,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         ended = true
         body.worker.forget(LOOK)
         body.worker.forget(TELL)
+        body.worker.forget(DOT)
         body.main.post {
             body.overlays.remove(sensor)
             glass?.let(body.overlays::remove)
@@ -244,7 +249,10 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             }
 
             else -> {
-                if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) tellInOrder(at) { give(Sign.Opened(at, pkg)) }
+                if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                    body.main.post { body.overlays.newPage() }
+                    tellInOrder(at) { give(Sign.Opened(at, pkg)) }
+                }
                 changed(at)
             }
         }
@@ -313,10 +321,15 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         reading = s.until - s.at
         val pkg = s.screen.packageName
         val top = s.screen.keyboard?.box?.takeIf { it.height > MIN_KEYBOARD }?.top
+        val wanted = DotPlace.wanted(s.screen)
+        body.main.post {
+            body.overlays.below(wanted, top)
+            glass?.let(::fit)
+        }
+        makeWay()
         if (top != keyboardTop) {
             keyboardTop = top
             body.main.post {
-                body.overlays.keepAbove(top)
                 glass?.let(::fit)
                 // From now on a finger beside the glass was on the keyboard.
                 body.worker.later(UNTIL_CLEAR, FITTED) {
@@ -327,6 +340,22 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         }
         val hides = s.hides || pkg !in body.phone.launchers && pkg != body.words.context.packageName && body.kinds.hides(pkg)
         tellPage { tellInOrder(s.until) { seen(s, hides) } }
+    }
+
+    /** The dot goes out of the way when the page is quiet and no finger is on the screen, or on its way to it. */
+    private fun makeWay() {
+        if (waitsSince == NEVER) waitsSince = clock.running()
+        body.worker.later(QUIET, DOT) {
+            val now = clock.running()
+            // A page that is never quiet doesn't have to be waited for.
+            if (now < lastTouch + HOLD || dirty && now < waitsSince + BUSY) {
+                makeWay()
+            } else {
+                waitsSince = NEVER
+                val top = keyboardTop
+                body.main.post { if (glass?.isTouched != true) body.overlays.keepAbove(top) }
+            }
+        }
     }
 
     private fun seen(s: Snapshot, hides: Boolean) {
@@ -340,6 +369,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         }
         orders.forEach(::order)
         if (counts) body.listener?.invoke(Took(s.at))
+        // An app that is just opening may not be in Android's list yet, and nothing tells when it is.
+        if (!sees && !dirty) plan(BUSY)
         sees = true
     }
 
@@ -349,6 +380,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     private fun downOutside(at: Long, finger: Boolean) {
         if (body.press.isOwnTouch(at, finger)) return
         lastTouch = at
+        body.overlays.newPage()
         body.worker.now {
             if (ended) return@now
             late(at)
@@ -371,6 +403,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             return
         }
         lastTouch = clock.running()
+        body.overlays.newPage()
         body.worker.now {
             if (ended) return@now
             returned = 0
@@ -495,17 +528,25 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         }
     }
 
-    private fun onScreen() = body.worker.now {
-        if (!ordered) return@now
-        val at = clock.running()
-        tellInOrder(at) { give(Sign.Covered(at)) }
-        covered = true
+    private fun onScreen() {
+        // Only now it is known where it begins.
+        glass?.let(::fit)
+        body.worker.now {
+            if (!ordered) return@now
+            val at = clock.running()
+            tellInOrder(at) { give(Sign.Covered(at)) }
+            covered = true
+        }
     }
 
-    /** Ends above the keyboard. */
+    /**
+     * Ends where the keyboard begins. Up to Android 11 it starts below the status bar, on 13 at the top of the screen, and a
+     * gap above the keyboard would be just where "Send" is.
+     */
     private fun fit(g: Glass) {
-        val area = body.overlays.area()
-        body.overlays.change(g) { it.height = keyboardTop?.let { top -> (top - area.top).coerceAtLeast(1) } ?: LayoutParams.MATCH_PARENT }
+        val from = if (g.isLaidOut) IntArray(2).also(g::getLocationOnScreen)[1] else body.overlays.area().top
+        val height = keyboardTop?.let { top -> (top - from).coerceAtLeast(1) } ?: LayoutParams.MATCH_PARENT
+        if (g.layoutParams?.height != height) body.overlays.change(g) { it.height = height }
     }
 
     private fun touchable(on: Boolean) {
@@ -521,6 +562,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         const val LOOK = "look"
         const val FITTED = "fitted"
         const val TELL = "tell"
+        const val DOT = "dot"
         const val QUIET = 120L
         const val MOST = 600L
         const val HOLD = 400L

@@ -43,6 +43,10 @@ internal class DotView(private val paper: Paper, private val pressed: () -> Unit
     private var lastX = 0f
     private var lastY = 0f
     private var moving = false
+
+    /** Nobody wants to aim at something that jumps away. */
+    var isHeld = false
+        private set
     private val slop = ViewConfiguration.get(paper.context).scaledTouchSlop
 
     init {
@@ -66,6 +70,7 @@ internal class DotView(private val paper: Paper, private val pressed: () -> Unit
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        isHeld = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 fromX = e.rawX
