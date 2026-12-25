@@ -31,8 +31,7 @@ internal class DotView(private val paper: Paper, private val pressed: () -> Unit
     private val rim = paper.pen(paper.ink.onWatches, 1.5f)
     private val stillRim = paper.pen(paper.ink.ink, 2f)
     private val number = paper.fill(paper.ink.onWatches).apply {
-        typeface = paper.letters
-        fontVariationSettings = "'wght' 700"
+        typeface = paper.letters(700)
         textAlign = Paint.Align.CENTER
     }
     private var fromX = 0f

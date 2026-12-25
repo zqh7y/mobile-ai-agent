@@ -29,7 +29,6 @@ internal class ChoiceView(private val paper: Paper, word: String, private val ac
     init {
         val like = paper.text(20f, 26f, bold = true, color = if (acts) paper.ink.onWorks else color)
         typeface = like.typeface
-        fontVariationSettings = like.fontVariationSettings
         setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, like.textSize)
         setTextColor(like.textColors)
         includeFontPadding = false

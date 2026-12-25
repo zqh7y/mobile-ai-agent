@@ -38,8 +38,7 @@ internal class FrameView(private val paper: Paper) : View(paper.context) {
     private val ringLine = paper.pen(paper.ink.works, RING)
     private val spot = paper.fill(paper.ink.works)
     private val number = paper.fill(paper.ink.onWorks).apply {
-        typeface = paper.letters
-        fontVariationSettings = "'wght' 700"
+        typeface = paper.letters(700)
         textSize = paper.dp(20f)
         textAlign = Paint.Align.CENTER
     }

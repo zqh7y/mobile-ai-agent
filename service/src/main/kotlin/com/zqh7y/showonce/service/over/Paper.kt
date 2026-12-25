@@ -11,6 +11,7 @@ import android.widget.TextView
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.pen.Stroke
 import com.zqh7y.showonce.service.R
+import java.util.concurrent.ConcurrentHashMap
 
 /** Colours, typeface and sizes of everything that is drawn on top of other apps. */
 class Paper(
@@ -19,20 +20,25 @@ class Paper(
     val ink: Ink,
 ) {
     private val metrics = context.resources.displayMetrics
-    val letters: Typeface = context.resources.getFont(R.font.rubik)
 
     fun dp(v: Float): Float = v * metrics.density
     fun px(v: Float): Int = Math.round(dp(v))
 
     /** Simple black text. Sizes and weights are the ones from the look of the app. */
     fun text(size: Float, line: Float, bold: Boolean, color: Int): TextView = TextView(context).apply {
-        typeface = letters
-        fontVariationSettings = if (bold) "'wght' 500" else "'wght' 400"
+        typeface = letters(if (bold) 500 else 400)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(color)
         includeFontPadding = false
         val wanted = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, line, metrics)
         setLineSpacing(wanted - paint.fontMetrics.let { it.descent - it.ascent }, 1f)
+    }
+
+    fun letters(weight: Int): Typeface = loaded.getOrPut(weight) {
+        Paint().apply {
+            typeface = context.resources.getFont(R.font.rubik)
+            fontVariationSettings = "'wght' $weight"
+        }.typeface
     }
 
     fun pen(color: Int, width: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -49,6 +55,12 @@ class Paper(
     }
 
     companion object {
+        /**
+         * Loaded once for as long as the app lives. Android keeps a copy of every typeface that has ever drawn a letter, and
+         * asking a view for another weight makes a new one each time. That cost 100 KB a run.
+         */
+        private val loaded = ConcurrentHashMap<Int, Typeface>()
+
         /** The user may have switched off all movement in the phone. Then everything simply appears. */
         val moves: Boolean get() = ValueAnimator.areAnimatorsEnabled()
     }
