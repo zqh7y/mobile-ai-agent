@@ -16,15 +16,17 @@ import kotlin.system.exitProcess
 
 private const val TARGET = 95.0
 
+private const val EVIL_TARGET = 85.0
+
 private fun git(vararg args: String): String =
     runCatching { ProcessBuilder("git", *args).start().inputStream.bufferedReader().readText().trim() }.getOrDefault("?")
 
+/** With a plus when something in the brain or in the cases isn't committed yet. */
+private fun commit(): String =
+    git("rev-parse", "--short", "HEAD") + if (git("status", "--porcelain", "--", "core", "bench").isEmpty()) "" else "+changes"
+
 private fun head(name: String, r: Report, note: String = ""): String =
-    "BRAIN BENCHMARK   ${LocalDate.now()}   commit ${git(
-        "rev-parse",
-        "--short",
-        "HEAD",
-    )}   set=$name   config v${BrainConfig().version}$note   ${r.millis} ms\n"
+    "BRAIN BENCHMARK   ${LocalDate.now()}   commit ${commit()}   set=$name   config v${BrainConfig().version}$note   ${r.millis} ms\n"
 
 private fun show(name: String, r: Report): String = head(name, r) + r.table()
 
@@ -35,15 +37,22 @@ fun main(args: Array<String>) {
         // Part of `verify`: a few hundred cases of both halves. One wrong press is a red build.
         "short" -> {
             val r = Report.run("short", CaseMaker.cases(CaseMaker.tuningPages, 6, 6) + CaseMaker.cases(CaseMaker.holdoutPages, 6, 6), RealBrain())
-            println(head("short", r) + r.line("TOTAL"))
-            stopIfWrong(listOf(r))
-            if (r.right < TARGET - 3) fail("Only ${"%.1f".format(r.right)}% right")
+            val evil = Report.run("evil", evilSet, RealBrain())
+            val films = Films.run(CaseMaker.tuningPages + CaseMaker.holdoutPages, 1)
+            println(head("short", r) + r.line("TOTAL") + "\n" + evil.line("evil set") + "\n" + films.line("over time"))
+            stop(problems(r to TARGET - 3, evil to EVIL_TARGET, films to null))
         }
 
         "full" -> full()
 
         // Pages kept for later. Only the first look at it is fair, so it writes down what came out and never overwrites it.
-        "fresh" -> fresh()
+        "fresh" -> exam("fresh", CaseMaker.freshPages, "brain-fresh-first-look")
+
+        // The last closed set. It is opened once, at the end of phase 3, so it wants to hear that you mean it.
+        "third" -> {
+            if (filter != "open") fail("The third set is opened once, at the end of phase 3: ./gradlew :bench:run --args='third open'")
+            exam("third", CaseMaker.thirdPages, "brain-third-first-look")
+        }
 
         // For work on the brain: looks only at the tuning half.
         "why" -> {
@@ -82,6 +91,14 @@ fun main(args: Array<String>) {
             println(r.judged.filter { it.outcome == Outcome.ASKED }.joinToString("\n") { "ASKED " + Report.describe(it) })
         }
 
+        // The same pages, but they change while the brain looks at them.
+        "films" -> {
+            val r = Films.run(CaseMaker.tuningPages + CaseMaker.holdoutPages + CaseMaker.freshPages, 3)
+            println(show("over time", r))
+            println(r.wrong.joinToString("\n") { "WRONG " + Report.describe(it) })
+            println(r.judged.filter { it.outcome == Outcome.ASKED }.take(filter?.toInt() ?: 20).joinToString("\n") { "ASKED " + Report.describe(it) })
+        }
+
         // Pages of real apps, see [Real].
         "real" -> {
             val cases = Real.cases().filter { filter == null || filter in it.change || filter in it.name }
@@ -111,7 +128,11 @@ fun main(args: Array<String>) {
         // The task and the last pages of a run that stopped there with a question.
         "ask" -> askAgain(checkNotNull(filter) { "which task?" }, args[2], args.getOrNull(3)?.toInt())
 
-        "tune" -> Tune.run()
+        "tune" -> {
+            val text = "BRAIN TUNING   ${LocalDate.now()}   commit ${commit()}   set=tuning\n" + Tune.run()
+            File("docs/bench").mkdirs()
+            File("docs/bench/${LocalDate.now()}-tune.md").writeText("```text\n$text```\n")
+        }
 
         else -> fail("Unknown: $mode")
     }
@@ -132,21 +153,29 @@ private fun drawAsText(t: Template): String = Lang.entries.zip(
 
 private val sets = mapOf("tuning" to CaseMaker.tuningPages, "holdout" to CaseMaker.holdoutPages, "fresh" to CaseMaker.freshPages)
 
-private fun fresh() {
-    val cases = CaseMaker.cases(CaseMaker.freshPages, 12, 12)
-    val real = Report.run("fresh", cases, RealBrain())
-    val simple = Report.run("fresh, simple brain", cases, SimpleBrain)
+/** A set that was closed until now. The first look is written down and never changed again. */
+private fun exam(name: String, pages: List<Template>, file: String) {
+    val cases = CaseMaker.cases(pages, 12, 12)
+    val real = Report.run(name, cases, RealBrain())
+    val simple = Report.run("$name, simple brain", cases, SimpleBrain)
     val text = buildString {
-        append(show("fresh", real))
+        append(show(name, real))
         appendLine()
         appendLine("Simple brain: " + simple.line("TOTAL"))
-        appendLine("Page types: " + CaseMaker.freshPages.joinToString { it.name })
+        appendLine("Page types: " + pages.joinToString { it.name })
         appendLine("Different screens: ${cases.map { it.shown }.distinct().size}, cases: ${cases.size}")
     }
     println(text)
-    val first = File("docs/bench/brain-fresh-first-look.md")
-    if (!first.exists()) first.writeText("```text\n$text```\n")
+    if (!writeOnce(File("docs/bench/$file.md"), text)) println("$file.md stays as it is: it holds the first look.")
     println(real.wrong.take(25).joinToString("\n") { "WRONG " + Report.describe(it) })
+}
+
+/** False when there is a result already. */
+internal fun writeOnce(file: File, text: String): Boolean {
+    if (file.exists()) return false
+    file.absoluteFile.parentFile.mkdirs()
+    file.writeText("```text\n$text```\n")
+    return true
 }
 
 private fun full() {
@@ -156,26 +185,49 @@ private fun full() {
     val real = Report.run("holdout", holdout, RealBrain())
     val simple = Report.run("holdout, simple brain", holdout, SimpleBrain)
     val known = Report.run("tuning", tuning, RealBrain())
+    val evil = Report.run("evil", evilSet, RealBrain())
+    val films = Films.run(CaseMaker.tuningPages + CaseMaker.holdoutPages + CaseMaker.freshPages, 3)
+    // Pages of real apps are only there when somebody collected them on a virtual phone.
+    val apps = Report.run("real apps", Real.cases(Real::isHoldout), RealBrain())
+    val appsKnown = Report.run("real apps, tuning", Real.cases { !Real.isHoldout(it) }, RealBrain())
     val text = buildString {
         append(show("holdout", real))
+        appendLine(evil.line("evil set"))
         appendLine()
         appendLine("Fresh pages:  " + fresh.line("TOTAL"))
         appendLine("Tuning half:  " + known.line("TOTAL"))
         appendLine("Simple brain: " + simple.line("TOTAL"))
+        appendLine("Simple brain: " + Report.run("evil, simple brain", evilSet, SimpleBrain).line("evil set"))
+        if (Real.pages.isEmpty()) {
+            appendLine("Real apps:    no pages collected yet")
+        } else {
+            appendLine("Real apps:    " + apps.line("holdout"))
+            appendLine("Real apps:    " + appsKnown.line("tuning"))
+        }
         appendLine("Page types in the holdout: " + CaseMaker.holdoutPages.joinToString { it.name })
         appendLine("Different screens: ${(tuning + holdout).map { it.shown }.distinct().size}, cases: ${tuning.size + holdout.size}")
+        appendLine()
+        append(show("over time", films))
+        appendLine()
+        append(show("evil", evil))
     }
     println(text)
     File("docs/bench").mkdirs()
     File("docs/bench/${LocalDate.now()}-brain.md").writeText("```text\n$text```\n")
-    stopIfWrong(listOf(real, fresh, known))
+    stop(problems(real to TARGET, evil to EVIL_TARGET, fresh to null, known to null, films to null, apps to null, appsKnown to null))
 }
 
-private fun stopIfWrong(reports: List<Report>) {
-    val wrong = reports.flatMap { it.wrong }
-    if (wrong.isEmpty()) return
-    println(wrong.take(10).joinToString("\n") { Report.describe(it) })
-    fail("${wrong.size} wrong presses")
+/** What makes the build red: one wrong press anywhere, or fewer right ones than the set asks for. */
+internal fun problems(vararg reports: Pair<Report, Double?>): List<String> = reports.flatMap { (r, target) ->
+    val wrong = r.wrong
+    listOfNotNull(
+        "${r.name}: ${wrong.size} wrong presses\n${wrong.take(10).joinToString("\n") { Report.describe(it) }}".takeIf { wrong.isNotEmpty() },
+        target?.let { "${r.name}: only ${"%.1f".format(r.right)}% right, it has to be $it%" }?.takeIf { r.right < checkNotNull(target) },
+    )
+}
+
+private fun stop(problems: List<String>) {
+    if (problems.isNotEmpty()) fail(problems.joinToString("\n"))
 }
 
 private fun fail(why: String): Nothing {

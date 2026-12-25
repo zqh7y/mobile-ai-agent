@@ -34,7 +34,7 @@ import kotlin.random.Random
  * The holdout was opened to find mistakes, so [freshPages] were written afterwards, by somebody who didn't know the brain.
  */
 object CaseMaker {
-    private val hash = WordHash("bench")
+    internal val hash = WordHash("bench")
     private val context = ShowContext(ownPackage = "com.zqh7y.showonce", launchers = setOf("com.home"), today = LocalDate.of(2026, 12, 25))
 
     private fun isHoldout(t: Template): Boolean =
@@ -53,17 +53,9 @@ object CaseMaker {
 
     private fun page(t: Template, number: Int, cases: Int): List<Case> {
         val r = Random(t.name.hashCode() * 31L + number)
-        val page = t.make(r).apply {
-            lang = Lang.entries[number % Lang.entries.size]
-            if (toolkit ==
-                Toolkit.CLASSIC
-            ) {
-                toolkit =
-                    listOf(Toolkit.CLASSIC, Toolkit.CLASSIC, Toolkit.CLASSIC, Toolkit.COMPOSE, Toolkit.COMPOSE, Toolkit.FLUTTER)[(number / 3) % 6]
-            }
-        }
+        val page = make(t, number, r)
         val shown = Draw(page).draw()
-        val targets = page.root.all().mapNotNull { it.secret }.filter { shown.nodes(it).isNotEmpty() && !shown.isCut(it) }.toList()
+        val targets = targets(page, shown)
         if (targets.isEmpty()) return emptyList()
         // First every change once, alone. Then two and three at a time.
         val out = ArrayList<Case>()
@@ -77,6 +69,18 @@ object CaseMaker {
         }
         return out
     }
+
+    /** Page number [number] of this type: another language, another toolkit. */
+    internal fun make(t: Template, number: Int, r: Random): Page = t.make(r).apply {
+        lang = Lang.entries[number % Lang.entries.size]
+        if (toolkit == Toolkit.CLASSIC) {
+            toolkit = listOf(Toolkit.CLASSIC, Toolkit.CLASSIC, Toolkit.CLASSIC, Toolkit.COMPOSE, Toolkit.COMPOSE, Toolkit.FLUTTER)[(number / 3) % 6]
+        }
+    }
+
+    /** What can be pressed there and is seen as a whole. */
+    internal fun targets(page: Page, drawn: Drawn): List<String> =
+        page.root.all().mapNotNull { it.secret }.filter { drawn.nodes(it).isNotEmpty() && !drawn.isCut(it) }.toList()
 
     private fun make(name: String, page: Page, shown: Drawn, target: String, changes: List<Change>, r: Random): Case? {
         val pressed = shown.nodes(target).minBy { it }
@@ -117,7 +121,7 @@ object CaseMaker {
     }
 
     /** What the page looks like right after the press, for buttons that say something else then. */
-    private fun after(page: Page, target: String): Page? {
+    internal fun after(page: Page, target: String): Page? {
         val p = page.copy()
         val e = p.root.find(target) ?: return null
         val word = e.word?.after ?: e.desc?.after
@@ -141,7 +145,7 @@ object CaseMaker {
     }
 
     /** Goes the same way as on the phone: a touch on the button, in the middle if nothing lies there, and the step maker decides what it was. */
-    private fun step(shown: Screen, pressed: Int, after: Screen?, r: Random): Step? {
+    internal fun step(shown: Screen, pressed: Int, after: Screen?, r: Random): Step? {
         val (x, y) = free(shown, pressed)
         val trace = listOf(
             RawScreen(0, shown),

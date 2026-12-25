@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDate
 import java.util.zip.GZIPInputStream
+import kotlin.random.Random
 
 /**
  * Pages of real apps, written down on a virtual phone by `CollectTest`: `bench/pages/<package>.jsonl.gz`, one page per line. Every
@@ -38,8 +39,15 @@ object Real {
 
     private class Change(val name: String, val apply: (Screen, Int) -> Changed?)
 
-    fun cases(): List<Case> = pages.flatMap { (app, all) ->
+    /**
+     * The pages nobody tunes on: 30 of 100, split once by page and never by case. A page keeps its half when others are added,
+     * because only its own name decides.
+     */
+    fun isHoldout(page: String): Boolean = Random(page.hashCode() * 31 + SPLIT).nextInt(100) < 30
+
+    fun cases(only: (String) -> Boolean = { true }): List<Case> = pages.flatMap { (app, all) ->
         all.flatMapIndexed { n, page ->
+            if (!only("$app $n")) return@flatMapIndexed emptyList()
             buttons(page).flatMap { b ->
                 val step = step(page, b)
                 if (step == null) emptyList() else changed(app, n, page, b, step) + elsewhere(app, all, n, b, step)
@@ -173,4 +181,5 @@ object Real {
 
     /** Every so many of the other pages is tried. */
     private const val OTHERS = 5
+    private const val SPLIT = 7
 }

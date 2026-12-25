@@ -23,6 +23,8 @@ fun bench(name: String, what: String, vararg options: String) = tasks.register<J
     outputs.upToDateWhen { false }
 }
 
-bench("benchShort", "A part of the brain benchmark. Fails on one wrong press.", "short")
+// `verify` runs the short benchmark, and with it the tests of the benchmark itself.
+
+bench("benchShort", "A part of the brain benchmark and the evil set. Fails on one wrong press.", "short").configure { dependsOn("test") }
 bench("benchFull", "The whole brain benchmark, writes docs/bench/.", "full")
 bench("benchTune", "Tries many settings and prints the best three.", "tune")

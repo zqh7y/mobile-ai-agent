@@ -81,7 +81,7 @@ object Changes {
 
     private fun El.name(l: Lang): String? = says(l) ?: all().firstOrNull { it.role == Role.TEXT }?.says(l) ?: desc?.say(l)
 
-    private fun dialog(r: Random, word: W?, foreign: Boolean): Dialog {
+    internal fun dialog(r: Random, word: W?, foreign: Boolean): Dialog {
         val title = Words.news.random(r)
         val root = El(pad = 16).apply {
             text(title, "dialog_title")
