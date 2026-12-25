@@ -1,0 +1,585 @@
+package com.zqh7y.showonce.brain
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Key
+import com.zqh7y.showonce.model.Raw
+import com.zqh7y.showonce.model.RawClick
+import com.zqh7y.showonce.model.RawKey
+import com.zqh7y.showonce.model.RawScreen
+import com.zqh7y.showonce.model.RawText
+import com.zqh7y.showonce.model.RawTouch
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Swipe
+import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.TouchKind
+import com.zqh7y.showonce.model.WindowKind
+import com.zqh7y.showonce.model.YourTurnReason
+import com.zqh7y.showonce.model.screen
+import org.junit.Test
+import java.time.LocalDate
+
+private const val HOME = "com.home"
+private const val CHAT = "com.chat"
+private const val OWN = "com.zqh7y.showonce"
+
+/** Writes a show down the way it happens: look, press, look. */
+private class Show {
+    val events = ArrayList<Raw>()
+    var now = 1_000L
+
+    fun see(s: Screen, after: Long = 400) {
+        now += after
+        events += RawScreen(now, s)
+    }
+
+    /** A finger on the glass, exactly in the middle of a node. */
+    fun tap(s: Screen, node: Int, kind: TouchKind = TouchKind.TAP, after: Long = 700) {
+        now += after
+        val b = s.nodes[node].box
+        events += RawTouch(now, kind, b.centerX, b.centerY)
+    }
+
+    /** Without the glass: a touch somewhere, then the click event of the app. */
+    fun click(node: Int, pkg: String = CHAT, after: Long = 700, finger: Boolean = true, hold: Boolean = false) {
+        now += after
+        if (finger) events += RawTouch(now, TouchKind.OUTSIDE)
+        now += 60
+        events += RawClick(now, pkg, node, hold)
+    }
+
+    fun type(node: Int, text: String, pkg: String = CHAT) {
+        for (n in 1..text.length) {
+            now += 60
+            // A finger on the keyboard. The place is not told.
+            events += RawTouch(now, TouchKind.OUTSIDE)
+            now += 30
+            events += RawText(now, pkg, node, text.take(n))
+        }
+    }
+
+    fun touchOutside(after: Long = 300) {
+        now += after
+        events += RawTouch(now, TouchKind.OUTSIDE)
+    }
+
+    fun key(k: Key, after: Long = 500) {
+        now += after
+        events += RawKey(now, k)
+    }
+
+    fun move(x: Int, y: Int, toX: Int, toY: Int, after: Long = 500) {
+        now += after
+        events += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, 200)
+    }
+
+    fun maker(): StepMaker = StepMaker(ShowContext(OWN, setOf(HOME), LocalDate.of(2026, 12, 25)), WordHash("t")).also { m -> events.forEach(m::add) }
+    fun steps(): List<Step> = maker().finish()
+}
+
+private fun List<Step>.line(): String = joinToString(" ") { s ->
+    when (s.kind) {
+        StepKind.OPEN_APP -> "open(${s.values.appPackage})"
+        StepKind.TYPE -> "type(${s.values.text})"
+        StepKind.SET_SWITCH -> "switch(${s.mark?.name}=${s.values.switchOn})"
+        StepKind.PICK_IN_LIST -> "pick(${s.mark?.row?.name}#${s.mark?.row?.position})"
+        StepKind.YOUR_TURN -> "you(${s.values.yourTurn})"
+        StepKind.PICK_DATE -> "date(${s.values.date})"
+        StepKind.SWIPE -> "swipe(${s.values.swipe})"
+        else -> "${s.kind.name.lowercase()}(${s.mark?.name ?: ""})"
+    }
+}
+
+class StepMakerTest {
+    private val home = screen(HOME) {
+        icon("Chat")
+        icon("Bank")
+    }
+
+    private class Chats(vararg names: String) {
+        val rows = ArrayList<Int>()
+        val screen = screen(CHAT, title = "Chats") {
+            text("Chats", id = "toolbar_title")
+            list(id = "list") {
+                for (n in names) {
+                    rows += row(id = "row") {
+                        text(n, id = "name")
+                        text("Hi there", id = "last")
+                    }
+                }
+            }
+        }
+    }
+
+    private class Chat(name: String, typed: String? = null, keyboard: Boolean = false, sent: String? = null) {
+        var field = -1
+        var send = -1
+        val screen = screen(CHAT, title = "Chat") {
+            text(name, id = "title")
+            list(id = "messages") { row(id = "bubble", clickable = false) { text(sent ?: "Hi there", id = "body") } }
+            field = field(hint = "Message", id = "entry", text = typed, box = Box(40, 1300, 900, 1420))
+            send = icon("Send", id = "send", box = Box(920, 1300, 1040, 1420))
+            if (keyboard) keyboard(top = 1440)
+        }
+    }
+
+    @Test
+    fun `app from the home screen, a chat, a message, send`() {
+        val list = Chats("Anna", "Ben")
+        val anna = Chat("Anna")
+        val typing = Chat("Anna", typed = "Keep our streak", keyboard = true)
+        val sent = Chat("Anna", sent = "Keep our streak", keyboard = true)
+        val s = Show().apply {
+            see(home)
+            tap(home, 1)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(anna.screen)
+            tap(anna.screen, anna.field)
+            see(typing.screen)
+            type(typing.field, "Keep our streak")
+            tap(typing.screen, typing.send)
+            events += RawText(now + 20, CHAT, typing.field, "")
+            see(sent.screen)
+            key(Key.HOME)
+            see(home)
+        }
+        val steps = s.steps()
+        assertThat(steps.line()).isEqualTo("open($CHAT) pick(Anna#0) type(Keep our streak) press(Send)")
+        assertThat(steps.last().once).isTrue()
+        assertThat(steps[2].person).isEqualTo("Anna")
+        assertThat(steps[3].person).isEqualTo("Anna")
+        assertThat(steps[1].expected.newScreen).isTrue()
+    }
+
+    private fun writes(then: Show.(Chat, Chat) -> Unit): String {
+        val anna = Chat("Anna", keyboard = true)
+        val typing = Chat("Anna", typed = "Keep our streak", keyboard = true)
+        return Show().apply {
+            see(home)
+            click(1, HOME)
+            see(anna.screen)
+            type(anna.field, "Keep our streak")
+            see(typing.screen)
+            then(typing, Chat("Anna", sent = "Keep our streak", keyboard = true))
+        }.steps().line()
+    }
+
+    @Test
+    fun `an app tells first that the field is empty and then what was pressed`() {
+        val line = writes { typing, sent ->
+            touchOutside()
+            events += RawText(now + 60, CHAT, typing.field, "")
+            click(typing.send, after = 90, finger = false)
+            see(sent.screen)
+        }
+        assertThat(line).isEqualTo("open($CHAT) type(Keep our streak) press(Send)")
+    }
+
+    @Test
+    fun `enter on the keyboard sends`() {
+        val line = writes { typing, sent ->
+            touchOutside()
+            events += RawText(now + 60, CHAT, typing.field, "")
+            see(sent.screen)
+        }
+        assertThat(line).isEqualTo("open($CHAT) type(Keep our streak) enter(Message)")
+    }
+
+    @Test
+    fun `a text that was taken out again is no step`() {
+        val line = writes { typing, _ ->
+            touchOutside()
+            events += RawText(now + 60, CHAT, typing.field, "")
+            see(Chat("Anna", keyboard = true).screen)
+            type(typing.field, "Hi")
+            see(Chat("Anna", typed = "Hi", keyboard = true).screen)
+            touchOutside()
+            events += RawText(now + 60, CHAT, typing.field, "")
+            see(Chat("Anna", keyboard = true).screen)
+        }
+        assertThat(line).isEqualTo("open($CHAT)")
+    }
+
+    @Test
+    fun `without the glass the events are enough, and the same event twice counts once`() {
+        val list = Chats("Anna", "Ben")
+        val ben = Chat("Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            click(list.rows[1])
+            events += RawClick(now + 30, CHAT, list.rows[1])
+            see(ben.screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Ben#1)")
+    }
+
+    @Test
+    fun `clicks an app makes by itself are not steps`() {
+        val list = Chats("Anna", "Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            click(list.rows[1], finger = false, after = 5_000)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+    }
+
+    @Test
+    fun `with the glass on, the click event only repeats the finger`() {
+        val list = Chats("Anna", "Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            events += RawClick(now + 70, CHAT, list.rows[0])
+            see(Chat("Anna").screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Anna#0)")
+    }
+
+    @Test
+    fun `a switch remembers the position after the press`() {
+        var row = -1
+        fun page(on: Boolean) = screen("com.set", title = "Sound") {
+            switchRow("Vibrate", checked = true)
+            row = switchRow("Do not disturb", checked = on)
+        }
+        val s = Show().apply {
+            see(home)
+            see(page(false))
+            tap(page(false), row)
+            see(page(true))
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.set) switch(Do not disturb=true)")
+    }
+
+    @Test
+    fun `a switch that flips slowly is not remembered the wrong way round`() {
+        var row = -1
+        fun page(on: Boolean) = screen("com.set", title = "Sound") { row = switchRow("Do not disturb", checked = on) }
+        val s = Show().apply {
+            see(home)
+            see(page(false))
+            tap(page(false), row)
+            // First the old state again, half a second later the new one.
+            see(page(false), after = 100)
+            see(page(true), after = 500)
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.set) switch(Do not disturb=true)")
+    }
+
+    @Test
+    fun `search on the keyboard becomes enter`() {
+        var field = -1
+        val before = screen("com.shop", title = "Search") {
+            field = field(hint = "Search", id = "q", text = "milk", focused = true, box = Box(40, 100, 1040, 240))
+            keyboard()
+        }
+        val after = screen("com.shop", title = "Results") {
+            field(hint = "Search", id = "q", text = "milk", box = Box(40, 100, 1040, 240))
+            text("124 results")
+            text("Sort by price")
+            text("Filters")
+            list(id = "results") {
+                row { text("Milk 3%") }
+                row { text("Milk 1%") }
+            }
+        }
+        val s = Show().apply {
+            see(home)
+            see(before)
+            type(field, "milk")
+            touchOutside()
+            see(after)
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.shop) type(milk) enter(Search)")
+    }
+
+    @Test
+    fun `scrolling and then a press is only the press`() {
+        val list = Chats("Anna", "Ben", "Dana")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            move(500, 1500, 500, 600)
+            see(list.screen)
+            tap(list.screen, list.rows[2])
+            see(Chat("Dana").screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Dana#2)")
+    }
+
+    @Test
+    fun `swipes through a feed are the task when nothing is pressed after them`() {
+        fun feed(n: Int) = screen("com.video", title = "Feed") {
+            list(id = "pager", role = Role.PAGER, box = Box(0, 0, 1080, 2300)) { row(box = Box(0, 0, 1080, 2300)) { text("Video $n") } }
+        }
+        val s = Show().apply {
+            see(home)
+            see(feed(1))
+            move(500, 1800, 500, 400)
+            see(feed(2))
+            move(500, 1800, 500, 400)
+            see(feed(3))
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.video) swipe(UP) swipe(UP)")
+        assertThat(s.steps()[1].values.swipe).isEqualTo(Swipe.UP)
+    }
+
+    @Test
+    fun `passwords and codes are your turn and are never written down`() {
+        var pass = -1
+        var code = -1
+        var ok = -1
+        val login = screen("com.app", title = "Login") {
+            pass = field(hint = "Password", id = "pw", password = true)
+            code = field(hint = "Code from SMS", id = "sms_code")
+            ok = button("Log in", id = "ok")
+        }
+        val s = Show().apply {
+            see(home)
+            see(login)
+            events += RawText(now + 100, "com.app", pass, "secret1", password = true)
+            now += 500
+            type(code, "1234", "com.app")
+            tap(login, ok, after = 1_500)
+        }
+        val steps = s.steps()
+        assertThat(steps.line()).isEqualTo("open(com.app) you(PASSWORD) you(CODE) press(Log in)")
+        assertThat(steps.toString()).doesNotContain("secret1")
+        assertThat(steps.toString()).doesNotContain("1234")
+        assertThat(steps[1].doer).isEqualTo(Doer.USER)
+    }
+
+    @Test
+    fun `paying is your turn from the start`() {
+        var pay = -1
+        val cart = screen("com.food", title = "Cart") {
+            text("Pizza")
+            pay = button("Оплатить 45 ₪", id = "pay")
+        }
+        val s = Show().apply {
+            see(home)
+            see(cart)
+            tap(cart, pay)
+        }
+        assertThat(s.steps().last().values.yourTurn).isEqualTo(YourTurnReason.MONEY)
+    }
+
+    @Test
+    fun `a bank ends the show and leaves nothing of the bank`() {
+        val list = Chats("Anna", "Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(Chat("Anna").screen)
+            key(Key.HOME)
+            see(home)
+            see(screen("com.chase.sig.android") { button("Accounts") })
+            see(list.screen)
+            tap(list.screen, list.rows[1])
+        }
+        val maker = s.maker()
+        assertThat(maker.stop).isEqualTo(WatchStop.OFF_LIMITS)
+        assertThat(maker.finish().line()).isEqualTo("open($CHAT) pick(Anna#0)")
+    }
+
+    @Test
+    fun `back is a step, back that only closes the keyboard is not`() {
+        val list = Chats("Anna", "Ben")
+        val typing = Chat("Anna", keyboard = true)
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(typing.screen)
+            type(typing.field, "Hi")
+            key(Key.BACK)
+            see(Chat("Anna", typed = "Hi").screen)
+            key(Key.BACK)
+            see(list.screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Anna#0) type(Hi) back()")
+    }
+
+    @Test
+    fun `two apps, home in between says nothing`() {
+        val list = Chats("Anna", "Ben")
+        var on = -1
+        val taxi = screen("com.taxi", title = "Shift") { on = button("Go online", id = "go") }
+        val s = Show().apply {
+            see(home)
+            see(taxi)
+            tap(taxi, on)
+            see(screen("com.taxi", title = "Shift") { button("Go offline", id = "go") })
+            key(Key.HOME)
+            see(home)
+            see(list.screen)
+        }
+        val steps = s.steps()
+        assertThat(steps.line()).isEqualTo("open(com.taxi) press(Go online) open($CHAT)")
+        assertThat(steps[1].mark?.after?.text).isEqualTo("Go offline")
+    }
+
+    @Test
+    fun `an app that opens another app doesn't add an open step`() {
+        var link = -1
+        val s = Show().apply {
+            see(home)
+            val first = screen("com.first", title = "First") { link = button("Open map", id = "map") }
+            see(first)
+            tap(first, link)
+            see(screen("com.map", title = "Map") { button("Route", id = "route") }, after = 900)
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.first) press(Open map)")
+    }
+
+    @Test
+    fun `something without a name in an empty frame becomes a place`() {
+        val game = screen("com.game") { node(com.zqh7y.showonce.model.Node(role = Role.GROUP, box = Box(0, 0, 1080, 2400))) }
+        val s = Show().apply {
+            see(home)
+            see(game)
+            now += 500
+            events += RawTouch(now, TouchKind.TAP, 540, 1200)
+        }
+        val last = s.steps().last()
+        assertThat(last.kind).isEqualTo(StepKind.PRESS_PLACE)
+        assertThat(last.values.x).isWithin(0.01f).of(0.5f)
+        assertThat(last.values.y).isWithin(0.01f).of(0.5f)
+    }
+
+    @Test
+    fun `today in a calendar is a date`() {
+        var today = -1
+        val page = screen("com.cal", title = "December 2026") {
+            text("December 2026")
+            list(id = "grid", role = Role.GRID) {
+                for (w in 0 until 5) {
+                    horizontal {
+                        for (d in 1..7) {
+                            val day = w * 7 + d
+                            if (day <= 31) button("$day").let { if (day == 25) today = it }
+                        }
+                    }
+                }
+            }
+        }
+        val s = Show().apply {
+            see(home)
+            see(page)
+            tap(page, today)
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.cal) date(2026-12-25)")
+    }
+
+    @Test
+    fun `our own bar and the home screen are never steps`() {
+        val own = screen(OWN) { button("Done") }
+        val s = Show().apply {
+            see(home)
+            tap(home, 1)
+            see(own)
+            tap(own, 1)
+        }
+        assertThat(s.steps()).isEmpty()
+    }
+
+    @Test
+    fun `pressing a message field without typing is nothing`() {
+        val a = Chat("Anna")
+        val s = Show().apply {
+            see(home)
+            see(a.screen)
+            tap(a.screen, a.field)
+            see(Chat("Anna", keyboard = true).screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+    }
+
+    @Test
+    fun `at most 80 steps`() {
+        var plus = -1
+        val page = screen("com.count") { plus = button("Plus", id = "plus") }
+        val s = Show().apply {
+            see(home)
+            see(page)
+            repeat(120) { tap(page, plus) }
+        }
+        val maker = s.maker()
+        assertThat(maker.stop).isEqualTo(WatchStop.TOO_LONG)
+        assertWithMessage("steps").that(maker.finish()).hasSize(Task.MAX_STEPS)
+    }
+
+    @Test
+    fun `undo removes the last step`() {
+        val list = Chats("Anna", "Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(Chat("Anna").screen)
+        }
+        val maker = s.maker()
+        maker.undo()
+        assertThat(maker.finish().line()).isEqualTo("open($CHAT)")
+    }
+
+    @Test
+    fun `a field the app fills by itself after a press is not typing`() {
+        var chip = -1
+        var field = -1
+        fun page(text: String?) = screen("com.map", title = "Search") {
+            field = field(hint = "Where to", id = "q", text = text)
+            chip = button("Home", id = "chip")
+        }
+        val s = Show().apply {
+            see(home)
+            see(page(null))
+            tap(page(null), chip)
+            events += RawText(now + 80, "com.map", field, "Herzl 5")
+            see(page("Herzl 5"))
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.map) press(Home)")
+    }
+
+    @Test
+    fun `a system window is not an app`() {
+        val shade = screen("com.android.systemui") {
+            button("Wi-Fi")
+            window(WindowKind.SYSTEM, "com.android.systemui", null, Box(0, 0, 1080, 80))
+        }
+        val s = Show().apply {
+            see(home)
+            see(shade)
+            tap(shade, 1)
+        }
+        assertThat(s.steps()).isEmpty()
+    }
+
+    @Test
+    fun `answering a permission question is not a step`() {
+        var allow = 0
+        val ask = screen("com.google.android.permissioncontroller") {
+            text("Allow Chat to use the camera?")
+            allow = button("While using the app", id = "permission_allow_foreground_only_button")
+        }
+        var record = 0
+        val chat = screen(CHAT, title = "Chat") { record = button("Record", id = "record") }
+        val s = Show()
+        s.see(chat)
+        s.tap(chat, record)
+        s.see(ask)
+        s.tap(ask, allow)
+        s.see(chat)
+        assertThat(s.steps().map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
+    }
+}

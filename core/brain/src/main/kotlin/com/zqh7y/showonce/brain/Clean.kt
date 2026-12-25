@@ -1,0 +1,190 @@
+package com.zqh7y.showonce.brain
+
+import java.text.Normalizer
+import java.util.Locale
+
+/** Makes texts comparable: same letters, same case, no invisible marks. */
+object Clean {
+    private val spaces = Regex("[\\s\\u00A0]+")
+    private val combiningDot = '\u0307'
+
+    /** Cleaned text, or an empty string. */
+    fun text(raw: CharSequence?): String {
+        if (raw.isNullOrBlank()) return ""
+        val ascii = raw.all { it.code in 32..126 }
+        val normal = if (ascii) raw.toString() else Normalizer.normalize(raw, Normalizer.Form.NFKC)
+        val lower = normal.lowercase(Locale.ROOT)
+        val out = StringBuilder(lower.length)
+        for (c in lower) {
+            when {
+                ascii -> out.append(c)
+                c.isWhitespace() -> out.append(' ')
+                c == 'ё' -> out.append('е')
+                c == 'ı' -> out.append('i')
+                c == combiningDot || isInvisible(c) || isVowelPoint(c) -> Unit
+                c == '’' || c == '‘' || c == 'ʼ' || c == '`' -> out.append('\'')
+                c == '–' || c == '—' || c == '−' || c == '‑' || c == '‐' -> out.append('-')
+                else -> out.append(c)
+            }
+        }
+        return spaces.replace(out, " ").trim()
+    }
+
+    /** Words of a cleaned text. A text made only of signs, like "+", counts as one word. */
+    fun words(clean: String): List<String> {
+        if (clean.isEmpty()) return emptyList()
+        val out = ArrayList<String>(4)
+        val word = StringBuilder()
+        for (c in clean) {
+            if (c.isLetterOrDigit()) {
+                word.append(c)
+            } else if (c == '\'' || c == '"' || c == '״' || c == '׳') {
+                continue
+            } else if (word.isNotEmpty()) {
+                out += word.toString()
+                word.clear()
+            }
+        }
+        if (word.isNotEmpty()) out += word.toString()
+        return out.ifEmpty { listOf(clean) }
+    }
+
+    private fun isInvisible(c: Char): Boolean =
+        c in '\u200B'..'\u200F' || c in '\u202A'..'\u202E' || c in '\u2060'..'\u2069' ||
+            c == '\uFEFF' || c == '\u00AD' || c == '\u061C' || c.isISOControl()
+
+    /** Hebrew and Arabic vowel signs. The same word is written with and without them. */
+    private fun isVowelPoint(c: Char): Boolean = c in '\u0591'..'\u05C7' || c in '\u064B'..'\u0652'
+}
+
+/** Numbers, prices, times and dates inside a text. They change all the time and don't change the meaning. */
+object Numbers {
+    private const val CURRENCY_SIGNS = "₪$€£₽₴₺₸¥₹₩₫฿"
+    private const val CURRENCY_WORDS =
+        "ils|nis|usd|eur|gbp|rub|rur|uah|try|pln|chf|kzt|руб(?:л[ьяей]+)?|р|грн|zl|zł|tl|шек(?:ел[ьяей]+)?|шах|" +
+            "ש\"ח|ש״ח|שח|dollars?|euros?|shekels?|pounds?|долл(?:ар[аов]*)?|евро"
+    private const val AMOUNT = "\\d(?:[\\d.,' ]*\\d)?"
+
+    /** Words that also stand in front of an amount. "Try 3 filters" is no price in Turkish lira. */
+    private const val CURRENCY_BEFORE = "ils|nis|usd|eur|gbp|rub|rur|uah|pln|chf|kzt|ש\"ח|ש״ח|שח"
+
+    val price = Regex(
+        "(?:[$CURRENCY_SIGNS]|(?<![\\p{L}\\d])(?:$CURRENCY_BEFORE)(?![\\p{L}\\d])\\.?)\\s*$AMOUNT|" +
+            "$AMOUNT\\s*(?:[$CURRENCY_SIGNS]|(?:$CURRENCY_WORDS)(?![\\p{L}\\d])\\.?)|" +
+            // "TRY 49" is a price, "Try 3 filters" isn't.
+            "(?<![\\p{L}\\d])(?:try|zl|zł|tl)\\s*$AMOUNT(?![\\d.,' ]*\\p{L})",
+    )
+
+    private const val MONTHS =
+        "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|" +
+            "nov(?:ember)?|dec(?:ember)?|янв(?:ар[ья])?|фев(?:рал[ья])?|мар(?:та?)?|апр(?:ел[ья])?|ма[йя]|июн[ья]?|" +
+            "июл[ья]?|авг(?:уста?)?|сен(?:т(?:ябр[ья])?)?|окт(?:ябр[ья])?|ноя(?:б(?:р[ья])?)?|дек(?:абр[ья])?|" +
+            "ב?ינואר|ב?פברואר|ב?מרץ|ב?אפריל|ב?מאי|ב?יוני|ב?יולי|ב?אוגוסט|ב?ספטמבר|ב?אוקטובר|ב?נובמבר|ב?דצמבר"
+
+    /** Without the shortest ones: "do" is a Thursday in German, and in English it is a verb. */
+    private const val WEEKDAYS =
+        "sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|" +
+            "воскресенье|понедельник|вторник|сред[ау]|четверг|пятниц[ау]|суббот[ау]|вс|пн|вт|ср|чт|пт|сб|" +
+            "יום\\s+(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת|[א-ו]['׳]?)|שבת|[א-ו]['׳]|" +
+            "неділя|понеділок|вівторок|серед[ау]|четвер|п'ятниц[яю]|субот[ау]|" +
+            "domingo|lunes|martes|miércoles|jueves|viernes|sábado|sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag|" +
+            "dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|pazar|pazartesi|salı|çarşamba|perşembe|cuma|cumartesi"
+    private val weekday = Regex("^(?:$WEEKDAYS)\\.?$")
+
+    /** "Tue": the name of a weekday and nothing else. */
+    fun isWeekday(clean: String): Boolean = weekday.matches(clean)
+
+    private const val DAY_BEFORE = "(?:(?<!\\p{L})(?:$WEEKDAYS)\\.?,?\\s+)?"
+    private const val DAY_BEHIND = "(?:,?\\s*\\(?(?<!\\p{L})(?:$WEEKDAYS)(?!\\p{L})\\)?)?"
+
+    /** 25 december, dec 25, 2026, friday 25 december, fri 25 */
+    private val days = listOf(
+        Regex("$DAY_BEFORE(?<!\\d)\\d{1,2}\\.?\\s*(?:$MONTHS)(?!\\p{L})\\.?(?:,?\\s*\\d{4})?$DAY_BEHIND"),
+        Regex("$DAY_BEFORE(?<!\\p{L})(?:$MONTHS)\\.?\\s*\\d{1,2}(?!\\d)(?:,?\\s*\\d{4})?$DAY_BEHIND"),
+        Regex("(?<!\\p{L})(?:$WEEKDAYS)\\.?,?\\s*\\d{1,2}(?![\\d\\p{L}]|[.,:]\\d)"),
+    )
+
+    /** Does it name a day, like "17 December, free" or "Mon 14"? */
+    fun hasDay(clean: String): Boolean = clean.any { it.isDigit() } && (days + numericDays).any { it.containsMatchIn(clean) }
+
+    // 25.12.2026, 2026-12-25
+    private val numericDays = listOf(
+        Regex("(?<!\\d)\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}(?!\\d)"),
+        Regex("(?<!\\d)\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}(?!\\d)"),
+    )
+
+    private val changing = listOf(
+        price,
+        // 25.12.2026 before the times, or 25.12 would be one
+        Regex("(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}(?!\\d)"),
+        // 8:30, 08:30 pm, 8 am
+        Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?)?(?![\\d\\p{L}])"),
+        Regex("(?<!\\d)\\d{1,2}\\s*[ap]\\.?m\\.?(?!\\p{L})"),
+        // 2026-12-25, 12/25
+        Regex("(?<!\\d)\\d{1,4}[./-]\\d{1,2}(?:[./-]\\d{2,4})?(?!\\d)"),
+        days[0],
+        days[1],
+        days[2],
+        // (3), 99+, 45%
+        Regex("[(\\[]\\s*\\d[\\d.,]*\\+?\\s*[)\\]]"),
+        Regex("(?<!\\d)\\d+\\+(?!\\d)"),
+        Regex("(?<!\\d)\\d+(?:[.,]\\d+)?\\s*%"),
+        // 3 messages, 12 new, 1,204 followers
+        Regex("^\\d[\\d.,']*(?=\\s+\\p{L})"),
+        // messages: 3
+        Regex("(?<=[:•·|])\\s*\\d+$"),
+    )
+    private val any = Regex("\\d+(?:[.,]\\d+)*")
+
+    /** The text without parts that change by themselves: counters, prices, times, dates. */
+    fun withoutChanging(clean: String): String {
+        if (clean.none { it.isDigit() }) return clean
+        var t = clean
+        for (r in changing) t = r.replace(t, " ")
+        return tidy(t)
+    }
+
+    private const val UNITS =
+        "x|sec(?:onds?)?|s|min(?:s|utes?)?|m|h|hrs?|hours?|d|days?|weeks?|months?|years?|km|mi|kg|g|lbs?|kb|mb|gb|tb|px|p|%|fps|hz|" +
+            "с|сек(?:унд[аы]?)?|мин(?:ут[аы]?)?|ч|час(?:а|ов)?|дн|день|дня|дней|нед(?:ел[яьи])?|мес(?:яц(?:а|ев)?)?|год|года|лет|км|кг|г|м|гб|мб|" +
+            "שניות|שנייה|שנ|מ|מטר|מטרים|דק|דקות|דקה|שע|שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|שנה|שנים|ק\"מ|ק\"ג|хв|год|sek|std|stunden?|heures?|jours?|horas?|días?|dk|saat"
+    private val amount = Regex("^[+-]?\\d[\\d.,:/]*\\s*(?:$UNITS)[.'׳]?$")
+
+    /** "10 min", "1.5x", "720p": the number is the name of the button, not a counter on it. */
+    fun isAmount(clean: String): Boolean = clean.length <= 16 && amount.matches(clean)
+
+    private const val HOUR = "\\d{1,2}[:.]\\d{2}(?:\\s*(?:am|pm))?"
+    private val hour = Regex("^$HOUR(?:\\s*[-–—]\\s*$HOUR)?$")
+
+    /** "11:30" or "11:30 – 13:00" and nothing else. */
+    fun isHour(clean: String): Boolean = hour.matches(clean)
+
+    private val ago = Regex("^(?:לפני\\s+|vor\\s+|hace\\s+|il y a\\s+|há\\s+)?(?:\\d+|a|an)\\s*(?:$UNITS)[.'׳]?(?:\\s+(?:ago|назад|тому))?$")
+    private val newsWords = setOf(
+        "now", "just now", "today", "yesterday", "online", "сейчас", "только что", "сегодня", "вчера", "в сети", "онлайн",
+        "עכשיו", "הרגע", "היום", "אתמול", "מחובר",
+        "heute", "gestern", "gerade eben", "hoy", "ayer", "aujourd'hui", "hier", "щойно", "сьогодні", "вчора",
+    )
+
+    /** "2 hours ago", "yesterday", "12:30": true today and wrong tomorrow. Nothing is known by such a text. */
+    fun isNews(clean: String): Boolean = clean.isEmpty() || clean in newsWords || withoutChanging(clean).isEmpty() || ago.matches(clean)
+
+    private val counters = listOf(
+        Regex("[(\\[]\\s*\\d[\\d.,]*\\+?\\s*[)\\]]\\s*$"),
+        Regex("(?<!\\d)\\d+\\+$"),
+        Regex("(?<=[•·|])\\s*\\d+$"),
+    )
+
+    /** For names: only a counter at the very end may go. "12 Baker Street" and "14 Baker Street" are two houses. */
+    fun withoutCounter(clean: String): String = if (clean.none { it.isDigit() }) clean else counters.fold(clean) { t, r -> r.replace(t, " ") }.let(::tidy)
+
+    /** The text without any digits at all. */
+    fun without(clean: String): String {
+        if (clean.none { it.isDigit() }) return clean
+        return tidy(any.replace(withoutChanging(clean), " "))
+    }
+
+    fun hasPrice(clean: String): Boolean = clean.any { it.isDigit() } && price.containsMatchIn(clean)
+
+    private fun tidy(t: String): String = t.replace(Regex("\\s+"), " ").trim(' ', ',', ':', '·', '•', '-', '|', '/')
+}

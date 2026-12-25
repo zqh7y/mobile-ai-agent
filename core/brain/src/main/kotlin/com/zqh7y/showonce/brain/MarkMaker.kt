@@ -1,0 +1,111 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.AfterPress
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.RowMark
+import com.zqh7y.showonce.model.Screen
+
+/** Writes down everything needed to find a pressed button again. */
+object MarkMaker {
+    fun mark(screen: Screen, node: Int, hash: WordHash, signer: String? = null, after: Screen? = null): Mark =
+        mark(Look(screen), node, hash, signer, after)
+
+    fun mark(look: Look, node: Int, hash: WordHash, signer: String? = null, after: Screen? = null): Mark {
+        val screen = look.screen
+        val n = screen.nodes[node]
+        val face = look.face(node)
+        val window = screen.windows.getOrNull(n.window)
+        val row = row(look, node, hash)
+        val card = look.card(node)
+        val labelWords = hash.words(face.label)
+        val mark = Mark(
+            packageName = window?.packageName ?: screen.packageName,
+            signer = signer,
+            windowTitle = hash.line(window?.title ?: screen.title),
+            screen = look.print(hash, n.window.takeIf { screen.windows.isNotEmpty() }),
+            role = n.role,
+            pressable = n.clickable || n.longClickable || n.checkable || n.editable,
+            viewId = n.viewId,
+            idIsUnique = look.idCount[n.viewId] == 1 || (card != null || row?.name != null && !row.whole) && look.hasOwnId(node),
+            // Of a thing with several lines only the first one is kept. The others may be a message from somebody.
+            text = face.title.takeIf { face.text != null } ?: face.text,
+            description = if (face.title == null) face.description else face.title.takeIf { face.text == null },
+            hint = face.hint,
+            title = face.title,
+            scopes = if (face.title != null && Compare.isVerb(face.title)) Compare.scopesIn(face.text ?: face.description) else emptyList(),
+            line = card?.let { nameHash(it.name, hash) },
+            lineAway = card?.away ?: 0,
+            numberIsName = look.isNumbered(face.textLabel.takeUnless { it.isEmpty } ?: face.descriptionLabel),
+            // In the card of Anna "12 comments" may be "15 comments" tomorrow.
+            exact = card == null && (row?.name == null || row.whole) && look.isOneOfMany(node),
+            tab = look.openTab(hash).takeIf { n.role != Role.TAB },
+            question = look.question(n.window).mapNotNull(hash::line),
+            away = row?.name?.let { name -> look.near(node).indexOfFirst { Compare.names(it, name) } }?.coerceAtLeast(0) ?: 0,
+            label = face.label.takeUnless { face.hasName || labelWords.isEmpty() },
+            labelWords = labelWords,
+            neighbours = look.neighbours(node, hash),
+            path = look.path(node),
+            row = row,
+            place = look.place(node),
+            after = after?.let { afterPress(Look(it), look, node) },
+            rtl = screen.rtl,
+            windowsAbove = look.windowsAbove(node).size,
+        )
+        return finder.withDoubles(look, node, mark, hash).let { if (it.doubles > 0 && it.line == null) it.copy(beside = beside(look, node, hash)) else it }
+    }
+
+    /** Everything written next to a thing, letter by letter. */
+    internal fun beside(look: Look, node: Int, hash: WordHash): Long = hash.of(look.near(node).take(BESIDE).joinToString("\n") { Clean.text(it) })
+
+    private const val BESIDE = 4
+
+    private val finder = Finder()
+
+    /** Names are compared without their counter: "Family (3)". */
+    fun nameHash(name: String, hash: WordHash): Long = hash.of("=" + Numbers.withoutCounter(Clean.text(name)))
+
+    private fun row(look: Look, node: Int, hash: WordHash): RowMark? {
+        val (list, row) = look.rowOf(node) ?: return null
+        val rows = look.rows(list)
+        val me = rows.firstOrNull { it.node == row } ?: return null
+        return RowMark(
+            name = me.name,
+            position = me.position,
+            count = look.screen.nodes[list].rows ?: rows.count { it.real },
+            listId = look.screen.nodes[list].viewId,
+            whole = row == node || look.screen.nodes[node].box == look.screen.nodes[row].box,
+            lead = me.lead?.let { nameHash(it, hash) },
+            exact = rows.any { it !== me && Compare.names(it.name, me.name) },
+            isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) },
+        )
+    }
+
+    /** What the same button says after the press. Null when it is gone or nothing about it changed. */
+    private fun afterPress(after: Look, before: Look, node: Int): AfterPress? {
+        val old = before.screen.nodes[node]
+        val same = after.screen.nodes.indices.filter { after.visible(it) && after.screen.nodes[it].role == old.role }
+        val byId = same.filter { old.viewId != null && after.screen.nodes[it].viewId == old.viewId && after.idCount[old.viewId] == 1 }
+        val byBox = same.filter { after.screen.nodes[it].viewId == old.viewId && after.screen.nodes[it].box == old.box }
+        // Without an id: the button got wider or smaller with its new words, but stands at the same spot of the tree.
+        val byPath by lazy {
+            before.path(node).let { p ->
+                same.filter {
+                    after.screen.nodes[it].viewId == null && after.screen.nodes[it].box.top == old.box.top &&
+                        after.path(it) == p
+                }
+            }
+        }
+        val twin = byId.singleOrNull() ?: byBox.singleOrNull() ?: byPath.singleOrNull().takeIf { old.viewId == null } ?: return null
+        val was = before.face(node)
+        val now = after.face(twin)
+        val stateBefore = before.stateHolder(node)?.let { before.screen.nodes[it].checked }
+        val stateAfter = after.stateHolder(twin)?.let { after.screen.nodes[it].checked }
+        val state = after.screen.nodes[twin].state
+        val textBefore = was.title ?: was.text
+        val textAfter = now.title ?: now.text
+        val descriptionAfter = now.description.takeIf { now.title == null }
+        if (textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == state) return null
+        return AfterPress(textAfter, descriptionAfter, state, stateAfter)
+    }
+}

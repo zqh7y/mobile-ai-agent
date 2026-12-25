@@ -1,0 +1,803 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Direction
+import com.zqh7y.showonce.model.Neighbour
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.PathStep
+import com.zqh7y.showonce.model.Place
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenPrint
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
+import kotlin.math.abs
+import kotlin.math.max
+
+/** What a button is called, wherever the app has written it. */
+class Face(val text: String?, val description: String?, val hint: String?, val label: String?, val title: String? = null) {
+    val textLabel = Label(text)
+    val descriptionLabel = Label(description)
+    val hintLabel = Label(hint)
+    val labelLabel = Label(label)
+    val hasName: Boolean get() = !textLabel.isEmpty || !descriptionLabel.isEmpty
+
+    /** The best name for a person. */
+    val name: String? get() = title ?: text ?: description ?: label ?: hint
+}
+
+/** One row of a list, as a person sees it. */
+class Row(val node: Int, val name: String?, val lead: String?, val position: Int, val real: Boolean, val ad: Boolean)
+
+/**
+ * One look at a screen. Works out once what several parts of the brain need: which things can be pressed, what they are
+ * called, which rows a list has, and what covers what.
+ */
+class Look(raw: Screen) {
+    /** An app that hides its ids gives the same one to everything. That is as good as none. */
+    val screen: Screen =
+        if (raw.nodes.none { it.viewId.isHidden() }) raw else raw.copy(nodes = raw.nodes.map { if (it.viewId.isHidden()) it.copy(viewId = null) else it })
+    private val nodes: List<Node> = screen.nodes
+    private val faces = HashMap<Int, Face>()
+
+    /** Only windows of apps. Ours, the keyboard and the system bars are never searched. */
+    private val appWindow: BooleanArray = BooleanArray(screen.windows.size) {
+        screen.windows[it].kind.let { k -> k == WindowKind.APP || k == WindowKind.OTHER }
+    }
+
+    val area: Box = Box(0, 0, screen.width, screen.height)
+
+    fun inApp(i: Int): Boolean = nodes[i].window.let { it !in appWindow.indices || appWindow[it] }
+
+    /** Can be seen by a person right now, at least a good part of it. */
+    fun visible(i: Int): Boolean {
+        val n = nodes[i]
+        if (!n.visible || n.box.isEmpty || !inApp(i)) return false
+        val seen = n.box.intersect(area) ?: return false
+        return seen.area * 5 >= n.box.area * 2 || seen.height >= 40 && seen.width >= 40
+    }
+
+    val idCount: Map<String, Int> by lazy(LazyThreadSafetyMode.NONE) {
+        val m = HashMap<String, Int>()
+        for (i in nodes.indices) if (visible(i)) nodes[i].viewId?.let { m.merge(it, 1, Int::plus) }
+        m
+    }
+
+    /** The thing that takes the press when a finger lands on this node. */
+    fun pressable(i: Int): Int? = screen.upwards(i).firstOrNull { nodes[it].clickable }
+
+    fun holdable(i: Int): Int? = screen.upwards(i).firstOrNull { nodes[it].longClickable }
+
+    /** The deepest thing under a point that a finger would hit, and that belongs to the top window there. */
+    fun at(x: Int, y: Int): Int? {
+        val top = screen.windows.withIndex()
+            .filter { (i, w) -> appWindow[i] && w.box.contains(x, y) }
+            .maxByOrNull { it.value.layer }?.index
+        var best: Int? = null
+        var bestArea = Long.MAX_VALUE
+        for (i in nodes.indices) {
+            val n = nodes[i]
+            if (!n.visible || n.box.isEmpty || !n.box.contains(x, y) || !inApp(i)) continue
+            if (top != null && n.window != top) continue
+            // Later nodes are drawn on top of earlier ones, deeper ones are smaller.
+            if (n.box.area <= bestArea) {
+                best = i
+                bestArea = n.box.area
+            }
+        }
+        return best
+    }
+
+    /** What the finger pressed at this point: the pressable thing, or the bare node when nothing says it is pressable. */
+    fun pressedAt(x: Int, y: Int): Int? {
+        val leaf = at(x, y) ?: return null
+        pressable(leaf)?.let { return it }
+        // A smaller pressable sibling may lie on top of the leaf with the same box.
+        val direct = nodes.indices.filter { nodes[it].clickable && visible(it) && nodes[it].box.contains(x, y) }
+        return direct.minByOrNull { nodes[it].box.area } ?: leaf
+    }
+
+    fun face(i: Int): Face = faces.getOrPut(i) { makeFace(i) }
+
+    private fun makeFace(i: Int): Face {
+        val n = nodes[i]
+        if (n.password) return Face(null, n.description, n.hint, label(i))
+        // The content of a text field changes, its name doesn't.
+        if (n.editable) return Face(null, n.description, n.hint ?: n.text?.takeIf { it == n.hint }, label(i))
+        val inside = screen.below(i).filter { c -> nodes[c].visible && !separate(c, i) && !nodes[c].editable }.toList()
+        val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
+        val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
+        val named = text != null || description != null
+        return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
+    }
+
+    /** The name line of a thing with several lines. Null when it has only one. */
+    private fun title(i: Int, inside: List<Int>): String? {
+        val own = nodes[i].text.usable() ?: nodes[i].description.usable()
+        if (own != null) return firstLine(own).takeIf { it != own }
+        val lines = inside.filter { nodes[it].text.usable() != null }
+        if (lines.size < 2) return null
+        return rowName(i)?.let { firstLine(nodes[it].text ?: nodes[it].description) }
+    }
+
+    /** Some toolkits glue a whole row together into one text with several lines. */
+    private fun firstLine(s: String?): String? = s?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
+
+    // ---- Which card or line does a button belong to? ------------------------------------------------------------
+
+    /** Words that tell a button apart from its twins, and how many other texts lie between. */
+    class Card(val name: String, val away: Int)
+
+    /** Other buttons on this page that look and say the same. */
+    private fun twins(i: Int): List<Int> = nodes.indices.filter { t ->
+        t != i && visible(t) && nodes[t].role == nodes[i].role && nodes[t].clickable == nodes[i].clickable && nodes[t].viewId == nodes[i].viewId &&
+            nodes[t].window == nodes[i].window && !screen.isAbove(t, i) && !screen.isAbove(i, t) && saysTheSame(t, i)
+    }
+
+    private fun saysTheSame(a: Int, b: Int): Boolean {
+        val x = face(a)
+        val y = face(b)
+        // Two rows called "Melody". What stands below that is only what is set right now.
+        if (x.title != null || y.title != null) return x.title != null && y.title != null && Compare.names(x.title, y.title)
+        if (x.hasName || y.hasName) return sameWords(x.textLabel, y.textLabel) && sameWords(x.descriptionLabel, y.descriptionLabel)
+        if (x.hint != y.hint) return false
+        // Pictures and switches without any name. What stands next to them is found later, see [card].
+        val p = nodes[a].box
+        val q = nodes[b].box
+        return nodes[a].viewId != null || abs(p.width - q.width) * 10 <= p.width && abs(p.height - q.height) * 10 <= p.height
+    }
+
+    /** "Like 12" and "Like 340" are the same button. "Room 12" and "Room 14" or "1x" and "2x" aren't. */
+    private fun sameWords(a: Label, b: Label): Boolean {
+        if (a.isEmpty || b.isEmpty) return a.isEmpty && b.isEmpty
+        if (Numbers.isAmount(a.clean) || Numbers.isAmount(b.clean)) return a.clean == b.clean
+        return when (Compare.texts(a, b)) {
+            TextMatch.SAME, TextMatch.COUNTER -> true
+            TextMatch.NUMBER -> !isNumbered(b) && Compare.mayCount(a, b)
+            else -> false
+        }
+    }
+
+    /** Is this the only thing with its id, at least in its row or card? */
+    fun hasOwnId(i: Int): Boolean {
+        val id = nodes[i].viewId ?: return false
+        if ((idCount[id] ?: 0) <= 1) return true
+        val home = rowOf(i)?.second?.takeIf { it != i } ?: frame(i, twins(i)) ?: return false
+        return screen.below(home).count { nodes[it].viewId == id && visible(it) } == 1
+    }
+
+    /** Three buttons say "One more", one of them stands next to "Milk". Null when there are no twins or nothing tells them apart. */
+    fun card(i: Int): Card? {
+        val row = rowOf(i)
+        val whole = row?.second == i
+        if (row != null && whole && (isOnlyRow(row) || !nodes[i].clickable)) return null
+        // The name of a row is enough, unless another row is called the same or this one has several such buttons.
+        val twins = twins(i).let { all -> if (row != null && isOnlyRow(row)) all.filter { screen.isAbove(row.second, it) } else all }
+        if (twins.isEmpty()) return null
+        val near = nearNodes(i, twins)
+        val mine = whoseNodes(i, twins, whole)
+        val theirs = twins.map { t -> nearNodes(t, twins - t + i) }
+        // "Tue" above "1 December" is a part of the date. Next month another day stands there.
+        val isDay = Numbers.hasDay(own(i).clean)
+        val telling = mine.filter { m -> !(isDay && Numbers.isWeekday(Clean.text(line(m)))) && theirs.none { o -> o.any { !tellsApart(m, it) } } }
+        val steady = telling.filter(::isSteady)
+        // What a person would call it: the thing called "name", the headline of the card, the start of the line.
+        val words = steady.filterNot { isOtherButton(i, it) }
+        val inFrame = frame(i, twins)?.let { f -> steady.filter { screen.isAbove(f, it) } }.orEmpty()
+
+        // The only "title" is the one of the whole page, even if one of the buttons stands right below it.
+        fun isOneOfSeveral(m: Int) = m in inFrame || onLine(i, m) || theirs.any { o -> o.any { nodes[it].viewId == nodes[m].viewId } }
+        val name = steady.firstOrNull { isCalledName(it) && isOneOfSeveral(it) }
+            ?: inFrame.filterNot { isOtherButton(i, it) && onLine(i, it) }.minWithOrNull(reading)
+            ?: words.filter { onLine(i, it) }.minWithOrNull(reading)
+            // "Anna", which leads to her page, in front of "Call".
+            ?: steady.filter { onLine(i, it) && !isBehind(it, i) }.minWithOrNull(reading)
+            // The same kind of line as the others have, and as near to its button. The headline of the page is further away.
+            ?: words.filter { m ->
+                val away = near.indexOf(m)
+                twins.indices.any { t -> theirs[t].getOrNull(away)?.let { alike(nodes[m].box, nodes[i].box, nodes[it].box, nodes[twins[t]].box) } == true }
+            }.minWithOrNull(reading)
+            // "10 min", "20 min", each with a "Start". "11:30", "13:00", each with a "Book".
+            ?: number(i, mine, theirs, Numbers::isAmount)
+            ?: number(i, mine, theirs, Numbers::isHour)
+            ?: return null
+        return Card(line(name) ?: return null, mine.indexOf(name))
+    }
+
+    /** Whose button is this? The name of its card or row, and how many texts lie between. Null when nothing tells. */
+    fun owner(i: Int): Card? {
+        card(i)?.let { return it }
+        val name = nameOfRow(i) ?: return null
+        return Card(name, near(i).indexOfFirst { Compare.names(it, name) }.coerceAtLeast(0))
+    }
+
+    /** Is this a button of the same card or row? One more line may stand between by now. */
+    fun isOwnedBy(i: Int, owner: Card): Boolean {
+        fun isName(text: String) = Compare.names(text, owner.name)
+        return nameOfRow(i)?.let(::isName) == true || belongsTo(i, owner.away + 1, ::isName)
+    }
+
+    private fun nameOfRow(i: Int): String? = rowOf(i)?.let { (list, row) -> rows(list).firstOrNull { it.node == row }?.name }
+
+    /**
+     * Things that differ in nothing but a number, a date or an hour: the days of a calendar, the hours of a doctor, the amounts
+     * of a machine. With another number it is another button then, wherever it stands.
+     */
+    fun isOneOfMany(i: Int): Boolean {
+        val mine = own(i)
+        if (mine.clean.none(Char::isDigit)) return false
+        val id = nodes[i].viewId?.filterNot(Char::isDigit)
+        return nodes.indices.any { t ->
+            t != i && visible(t) && nodes[t].role == nodes[i].role && nodes[t].clickable == nodes[i].clickable && nodes[t].window == nodes[i].window &&
+                nodes[t].viewId?.filterNot(Char::isDigit) == id && !screen.isAbove(t, i) && !screen.isAbove(i, t) &&
+                own(t).let { it.clean != mine.clean && it.bare == mine.bare && it.clean.any(Char::isDigit) }
+        }
+    }
+
+    /** What the thing itself is called, without what stands next to it. */
+    private fun own(i: Int): Label = face(i).let { f -> f.title?.let(::Label) ?: f.textLabel.takeUnless { it.isEmpty } ?: f.descriptionLabel }
+
+    /** A number alone isn't a name: it may be the third one today and the first one tomorrow. */
+    private fun isSteady(t: Int): Boolean {
+        val words = Clean.text(line(t))
+        return words.any(Char::isLetter) && !Numbers.isNews(words) && !Numbers.isAmount(words)
+    }
+
+    /** On the same line, but further on for somebody who reads it. A name comes first. */
+    private fun isBehind(t: Int, i: Int): Boolean =
+        onLine(i, t) && if (screen.rtl) nodes[t].box.right <= nodes[i].box.left + 1 else nodes[t].box.left >= nodes[i].box.right - 1
+
+    /** "Show replies" next to "Reply" is a button of its own and no name. */
+    private fun isOtherButton(i: Int, t: Int): Boolean = pressable(t)?.let { !screen.isAbove(it, i) } == true
+
+    /** Nothing but a number next to each of them. Then the number is the name, but only if every one of them has its own. */
+    private fun number(i: Int, mine: List<Int>, theirs: List<List<Int>>, isNumber: (String) -> Boolean): Int? {
+        val my = mine.firstOrNull { onLine(i, it) && isNumber(Clean.text(line(it))) } ?: return null
+        val others = theirs.map { o -> o.firstOrNull { isNumber(Clean.text(line(it))) } ?: return null }
+        return my.takeIf { others.none { o -> Clean.text(line(o)) == Clean.text(line(my)) } }
+    }
+
+    /** From top to bottom, then in the direction people read. */
+    private val reading: Comparator<Int> = compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left })
+
+    private fun line(i: Int): String? = firstLine(words(i))
+
+    private fun isOnlyRow(at: Pair<Int, Int>): Boolean {
+        val all = rows(at.first)
+        val name = all.firstOrNull { it.node == at.second }?.name ?: return false
+        return all.none { it.node != at.second && Compare.names(it.name, name) }
+    }
+
+    private fun tellsApart(a: Int, b: Int): Boolean = differ(line(a), line(b))
+
+    private fun differ(a: String?, b: String?): Boolean {
+        val x = Clean.text(a)
+        val y = Clean.text(b)
+        if (x == y || Compare.names(x, y)) return false
+        // "3 comments" and "5 comments" say nothing, "10 min" and "20 min" do.
+        return Numbers.isAmount(x) || Numbers.withoutChanging(x) != Numbers.withoutChanging(y)
+    }
+
+    private fun isCalledName(t: Int): Boolean =
+        nodes[t].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> nameIds.any { it in id } } == true
+
+    private fun onLine(i: Int, t: Int): Boolean {
+        val b = nodes[i].box
+        val o = nodes[t].box
+        return b.centerY in o.top..o.bottom || o.centerY in b.top..b.bottom
+    }
+
+    /** The same kind of line in two cards: as high, and as far from the edge of its button. */
+    private fun alike(a: Box, buttonA: Box, b: Box, buttonB: Box): Boolean =
+        abs(a.height - b.height) * 6 < a.height &&
+            (abs(a.left - buttonA.left - b.left + buttonB.left) < 8 || abs(a.right - buttonA.right - b.right + buttonB.right) < 8)
+
+    /** The texts that belong to a button, the nearest first: on its line, then above it up to the next button of the same kind. */
+    fun near(i: Int, twins: List<Int> = twins(i)): List<String> = nearNodes(i, twins).mapNotNull(::line)
+
+    private fun words(i: Int): String? = nodes[i].text.usable() ?: nodes[i].description.usable()
+
+    private fun nearNodes(i: Int, twins: List<Int> = twins(i)): List<Int> {
+        val b = nodes[i].box
+        val texts = nodes.indices.filter { t ->
+            t != i && visible(t) && nodes[t].window == nodes[i].window && !screen.isAbove(i, t) && !screen.isAbove(t, i) && !nodes[t].editable &&
+                words(t)?.any { it.isLetterOrDigit() } == true && (onLine(i, t) || nodes[t].box.centerY < b.top) && !isNamedButton(t)
+        }
+        val card = frame(i, twins)
+        val inside = card?.let { c -> texts.filter { screen.isAbove(c, it) } }.orEmpty().takeIf { twins.isNotEmpty() }.orEmpty()
+        val mine = inside.ifEmpty {
+            texts.filter { t ->
+                val x = nodes[t].box
+                twins.none { w ->
+                    val o = nodes[w].box
+                    val between = !onLine(i, w) && o.centerY < b.top && o.centerY >= x.top
+                    val closer = onLine(i, w) && abs(o.centerX - x.centerX) < abs(b.centerX - x.centerX)
+                    between || closer
+                }
+            }
+        }
+        return mine.sortedWith(compareBy({ if (onLine(i, it)) 0 else b.top - nodes[it].box.bottom }, { abs(nodes[it].box.centerX - b.centerX) }))
+    }
+
+    /** A frame that holds this button and none of its twins is its card. */
+    private fun frame(i: Int, twins: List<Int>): Int? = screen.upwards(i).drop(1).takeWhile { up -> twins.none { screen.isAbove(up, it) } }
+        .lastOrNull { nodes[it].parent >= 0 && !nodes[it].role.holdsRows }
+
+    /** "Call", "Save". The "Home" in "Home bakery" doesn't make a button of it. */
+    private fun isNamedButton(t: Int): Boolean = pressable(t)?.let { p ->
+        nodes[p].box.area * 6 < area.area && Label(words(t)).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
+    } == true
+
+    /** The texts that may say whose button this is. */
+    private fun whoseNodes(i: Int, twins: List<Int>, whole: Boolean): List<Int> {
+        val near = nearNodes(i, twins)
+        // Seat 5 in every row of a cinema: only the letter in front of the row counts, never the name of another seat.
+        return if (whole) near.filter { onLine(i, it) && !isOtherButton(i, it) } else near
+    }
+
+    /** Does this button stand in the card or line with this name? [away] is how many texts lay between them during the show. */
+    fun belongsTo(i: Int, away: Int, isName: (String) -> Boolean): Boolean {
+        val near = whoseNodes(i, twins(i), rowOf(i)?.second == i)
+        val k = near.indexOfFirst { t -> line(t)?.let(isName) == true }
+        if (k < 0 || k > away + 1) return false
+        if (k <= away) return true
+        // One text further than during the show. Fine for a new line, but not when another name of the same kind is nearer.
+        val found = nodes[near[k]].box
+        return near.take(k).none { isSteady(it) && alike(nodes[it].box, nodes[i].box, found, nodes[i].box) }
+    }
+
+    /** Is [c] a button of its own inside [i]? Then its text doesn't belong to [i]. */
+    private fun separate(c: Int, i: Int): Boolean =
+        screen.upwards(c).takeWhile { it != i }.any { nodes[it].clickable && !nodes[it].box.contains(nodes[i].box) }
+
+    /** The text next to an icon, a field or a switch. */
+    private fun label(i: Int): String? {
+        val n = nodes[i]
+        for (up in screen.upwards(i).drop(1).take(3)) {
+            if (nodes[up].role.holdsRows) return null
+            val texts = screen.below(up).filter { c ->
+                c != i && !screen.isAbove(i, c) && nodes[c].visible && nodes[c].text.usable() != null &&
+                    !nodes[c].editable && !nodes[c].clickable && !isInAList(c, i)
+            }.toList()
+            val near = texts.minByOrNull { gap(n.box, nodes[it].box) } ?: continue
+            if (gap(n.box, nodes[near].box) > max(n.box.height, 48) * 3) return null
+            return nodes[near].text
+        }
+        return null
+    }
+
+    /** In something that moves by itself. The last message of a chat isn't the name of the field below it. */
+    private fun isInAList(text: Int, i: Int): Boolean = screen.upwards(text).drop(1).takeWhile { !screen.isAbove(it, i) }
+        .any { nodes[it].role.holdsRows || nodes[it].scrollable }
+
+    /** The on/off thing inside a row, or the node itself. */
+    fun stateHolder(i: Int): Int? {
+        if (nodes[i].checkable) return i
+        val inside = screen.below(i).filter { nodes[it].checkable && nodes[it].visible }.take(2).toList()
+        return inside.singleOrNull()
+    }
+
+    /** Words that stand on this page with several numbers: "Room 12" and "Room 14". Then the number is the name. */
+    private val numbered: Map<String, Set<String>> by lazy(LazyThreadSafetyMode.NONE) {
+        val m = HashMap<String, MutableSet<String>>()
+        for (i in nodes.indices) {
+            val t = words(i)
+            if (t == null || !visible(i) || t.none(Char::isDigit)) continue
+            Label(t).let { l ->
+                if (l.bare.isNotEmpty() && !isPicture(l.bare) && l.bare != l.steady) m.getOrPut(l.bare) { HashSet() } += l.steady
+            }
+        }
+        m
+    }
+
+    /** Nothing but a little picture: "👍 12" and "👍 340" only count something. */
+    private fun isPicture(bare: String): Boolean =
+        bare.codePoints().allMatch { Character.getType(it) == Character.OTHER_SYMBOL.toInt() && it != '№'.code || Character.isWhitespace(it) }
+
+    fun isNumbered(l: Label): Boolean = (numbered[l.bare]?.size ?: 0) > 1
+
+    // ---- Lists -------------------------------------------------------------------------------------------------
+
+    /** The list a node is in and the row it belongs to. */
+    fun rowOf(i: Int): Pair<Int, Int>? {
+        var below = i
+        for (up in screen.upwards(i).drop(1)) {
+            // Tabs also stand in something that calls itself a list. Nobody would say "Clock, in the list".
+            if (nodes[below].role == Role.TAB) return null
+            if (nodes[up].role.holdsRows) return if (isRow(below, up)) up to below else null
+            below = up
+        }
+        return null
+    }
+
+    /**
+     * Some toolkits throw everything in a list into one heap: names, pictures and buttons side by side. A row for a person
+     * is as wide as the list, or one of many tiles of the same size.
+     */
+    private fun isRow(child: Int, list: Int): Boolean {
+        val box = nodes[child].box
+        if (box.width * 10 >= nodes[list].box.width * 6) return true
+        val all = screen.children(list).filter { nodes[it].visible && !nodes[it].box.isEmpty }
+        fun sameLine(a: Box, b: Box) = abs(a.centerY - b.centerY) * 2 < max(a.height, b.height)
+        // Chips, stories and pages that go sideways: everything stands on one line.
+        if (all.all { sameLine(nodes[it].box, box) }) return true
+        // Tiles: some of the same width stand side by side and fill the whole line.
+        val alike = all.filter { nodes[it].role == nodes[child].role && abs(nodes[it].box.width - box.width) * 10 <= box.width }
+        val most = alike.maxOf { a -> alike.count { b -> sameLine(nodes[a].box, nodes[b].box) } }
+        return most.toLong() * box.width * 10 >= nodes[list].box.width * 8L
+    }
+
+    fun rows(list: Int): List<Row> {
+        val children = screen.children(list).filter { nodes[it].visible && !nodes[it].box.isEmpty && nodes[it].box.height > 8 && isRow(it, list) }
+        if (children.isEmpty()) return emptyList()
+        val shapes = children.associateWith { shape(it) }
+        val usual = shapes.values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
+        var position = 0
+        val known = children.firstNotNullOfOrNull { c -> nodes[c].row?.let { c to it } }
+        return children.map { c ->
+            val name = rowName(c)
+            val ad = isAd(c)
+            val header = usual != null && shapes[c] != usual && looksLikeHeader(c) || children.size > 1 && isNewBanner(c)
+            val real = !ad && !header
+            val here = position
+            if (real) position++
+            val absolute = known?.let { (_, _) -> nodes[c].row }
+            Row(
+                c,
+                name?.let { firstLine(nodes[it].text.usable() ?: nodes[it].description) },
+                name?.let { lead(c, it) },
+                if (real) absoluteOr(absolute, here, list) else -1,
+                real,
+                ad,
+            )
+        }
+    }
+
+    /** Rows count from the start of the list. When the app doesn't tell the number, count what can be seen. */
+    private fun absoluteOr(absolute: Int?, seen: Int, list: Int): Int {
+        if (absolute == null) return seen
+        // Headers and ads above are not rows for a person.
+        val before = screen.children(list).filter { nodes[it].row != null && (nodes[it].row ?: 0) < absolute }
+        val notReal = before.count { isAd(it) || (looksLikeHeader(it) && shape(it) != shape(screen.children(list).last())) }
+        return (absolute - notReal).coerceAtLeast(0)
+    }
+
+    /** Does the first row look like the others? If not, a person would wonder, so we ask. */
+    fun firstRowIsStrange(list: Int): Boolean {
+        val real = rows(list).filter { it.real }
+        if (real.size < 3) return false
+        val first = shape(real[0].node)
+        val others = real.drop(1).map { shape(it.node) }
+        val usual = others.groupingBy { it }.eachCount().maxBy { it.value }
+        return usual.value * 2 > others.size && first != usual.key && !near(first, usual.key)
+    }
+
+    /** Nothing to press and nothing to read in it: the app is still loading this row. */
+    fun isEmptyRow(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).none {
+        nodes[it].visible &&
+            (nodes[it].clickable || nodes[it].text.usable() != null || nodes[it].description.usable() != null)
+    }
+
+    private fun near(a: String, b: String): Boolean {
+        val x = a.split(',').toSet()
+        val y = b.split(',').toSet()
+        return x.intersect(y).size * 4 >= x.union(y).size * 3
+    }
+
+    /** The kinds and ids of things in a row, without the words. */
+    private fun shape(row: Int): String =
+        (sequenceOf(row) + screen.below(row)).filter { nodes[it].visible }
+            .map { nodes[it].role.name.take(3) + (nodes[it].viewId?.substringAfterLast('/') ?: "") }
+            .toSortedSet().joinToString(",")
+
+    private fun looksLikeHeader(row: Int): Boolean {
+        val anyPress = (sequenceOf(row) + screen.below(row)).any { nodes[it].clickable }
+        return !anyPress || isNewBanner(row)
+    }
+
+    /** "New: reactions", with "Got it" to make it go away. */
+    private fun isNewBanner(row: Int): Boolean {
+        if (nodes[row].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> bannerIds.any { it in id } } == true) return true
+        val words = rowName(row)?.let { Clean.words(Clean.text(words(it))) } ?: return false
+        if (words.firstOrNull() !in newWords) return false
+        return words.size <= 2 || screen.below(row).any { nodes[it].clickable && Label(face(it).name).reading.meanings.any { m -> m in goAway } }
+    }
+
+    /** In a frame that says "Sponsored" or "Ad". Nobody asked for those, so they are never pressed. */
+    fun inAd(i: Int): Boolean = screen.upwards(i).drop(1).takeWhile {
+        nodes[it].parent >= 0 && nodes[it].box.area * 5 < area.area * 3 &&
+            !nodes[it].role.holdsRows
+    }.any(::isAd)
+
+    private fun isAd(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).any { c ->
+        val t = Clean.text(nodes[c].text ?: nodes[c].description)
+        t in adWords || t.length < 40 && adStarts.any { t.startsWith(it) }
+    }
+
+    /** The node that names a row: the one the app calls name or title, or simply the first text. */
+    fun rowName(row: Int): Int? {
+        val every = (sequenceOf(row) + screen.below(row)).filter { nodes[it].visible && nodes[it].text.usable() != null }.toList()
+        // "Follow" on a button inside the row isn't the name of the row, and neither is "2 hours ago".
+        val texts = every.filterNot { isButtonInside(it, row) }.ifEmpty { every }
+        val titled = texts.firstOrNull { t ->
+            val id = nodes[t].viewId?.substringAfterLast('/')?.lowercase() ?: return@firstOrNull false
+            nameIds.any { it in id }
+        }
+        if (titled != null) return titled
+        val first = texts.minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
+        if (first != null) return first
+        // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
+        return (sequenceOf(row) + screen.below(row)).firstOrNull {
+            nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } ==
+                true
+        }
+    }
+
+    /** A short text in front of the name, like the number of a bus line. Times don't count, they change. */
+    private fun lead(row: Int, name: Int): String? {
+        val n = nodes[name].box
+        return screen.below(row).filter { t ->
+            val b = nodes[t].box
+            t != name && nodes[t].visible && nodes[t].text.usable() != null && !isButtonInside(t, row) &&
+                (if (screen.rtl) b.left >= n.right else b.right <= n.left)
+        }.mapNotNull { nodes[it].text }.firstOrNull { it.length <= 12 && Numbers.withoutChanging(Clean.text(it)).isNotEmpty() }
+    }
+
+    private fun isButtonInside(t: Int, row: Int): Boolean {
+        val button = screen.upwards(t).takeWhile { it != row }.firstOrNull { nodes[it].clickable } ?: return false
+        return nodes[button].role == Role.BUTTON || Label(nodes[t].text).reading.meanings.isNotEmpty()
+    }
+
+    // ---- What is around a button --------------------------------------------------------------------------------
+
+    private val textNodes: List<Int> by lazy(LazyThreadSafetyMode.NONE) {
+        nodes.indices.filter { visible(it) && nodes[it].text.usable() != null && !nodes[it].editable && !nodes[it].password }
+    }
+
+    fun neighbours(i: Int, hash: WordHash): List<Neighbour> {
+        val me = nodes[i].box
+        val row = rowOf(i)?.second
+        val around = textNodes.filter { t ->
+            t != i && nodes[t].window == nodes[i].window && !screen.isAbove(i, t) && !screen.isAbove(t, i) &&
+                (row == null || row == i || t == row || screen.isAbove(row, t))
+        }
+        if (row == i) return emptyList()
+        return around.sortedBy { gap(me, nodes[it].box) }.take(MAX_NEIGHBOURS)
+            .mapNotNull { t -> hash.words(nodes[t].text).takeIf { it.isNotEmpty() }?.let { Neighbour(direction(me, nodes[t].box), it.take(8)) } }
+    }
+
+    fun path(i: Int): List<PathStep> = screen.upwards(i).take(MAX_PATH).map { up ->
+        val n = nodes[up]
+        val same = if (n.parent < 0) 0 else screen.children(n.parent).takeWhile { it != up }.count { nodes[it].role == n.role }
+        PathStep(n.role, same)
+    }.toList()
+
+    fun windowBox(i: Int): Box = screen.windows.getOrNull(nodes[i].window)?.box?.takeUnless { it.isEmpty } ?: area
+
+    fun place(i: Int): Place {
+        val w = windowBox(i)
+        val b = nodes[i].box
+        val sticks = buildSet {
+            if (b.left - w.left < w.width * EDGE) add(Direction.LEFT)
+            if (w.right - b.right < w.width * EDGE) add(Direction.RIGHT)
+            if (b.top - w.top < w.height * EDGE) add(Direction.ABOVE)
+            if (w.bottom - b.bottom < w.height * EDGE) add(Direction.BELOW)
+        }
+        return Place(
+            (b.left - w.left).toFloat() / w.width,
+            (b.top - w.top).toFloat() / w.height,
+            (b.right - w.left).toFloat() / w.width,
+            (b.bottom - w.top).toFloat() / w.height,
+            sticks,
+        )
+    }
+
+    /** The fixed parts of this screen as hashes. Rows of lists and typed texts are not fixed. */
+    fun print(hash: WordHash, window: Int? = null): ScreenPrint {
+        val ids = HashSet<Long>()
+        val texts = HashSet<Long>()
+        for (i in nodes.indices) {
+            if (!visible(i) || window != null && nodes[i].window != window) continue
+            nodes[i].viewId?.let { ids += hash.of(it) }
+            if (nodes[i].editable || nodes[i].password || rowOf(i) != null) continue
+            hash.line(nodes[i].text ?: nodes[i].description)?.let { texts += it }
+        }
+        return ScreenPrint(ids, texts)
+    }
+
+    /** Changes whenever a person would see a change: texts, states, places. Loading circles don't count. */
+    val signature: Long by lazy(LazyThreadSafetyMode.NONE) { sign(nodes.indices.asSequence()) }
+
+    /** The same for one part of the screen, for example a list. */
+    fun signatureOf(i: Int): Long = sign(screen.below(i))
+
+    private fun sign(which: Sequence<Int>): Long {
+        var h = 1469598103934665603L
+        fun mix(x: Int) {
+            h = (h xor x.toLong()) * 1099511628211L
+        }
+        for (i in which) {
+            val n = nodes[i]
+            if (!n.visible || !inApp(i) || n.role == Role.PROGRESS || n.role == Role.METER || n.box.isEmpty) continue
+            mix(n.role.ordinal)
+            mix(n.viewId.hashCode())
+            mix(n.text.hashCode())
+            mix(n.description.hashCode())
+            mix(n.state.hashCode())
+            mix((if (n.checked) 1 else 0) + (if (n.selected) 2 else 0) + (if (n.enabled) 4 else 0))
+            mix(n.box.left / 4 * 31 + n.box.top / 4)
+            mix(n.box.right / 4 * 31 + n.box.bottom / 4)
+        }
+        return h
+    }
+
+    /** Still loading: a circle turns, the page says so, or there is hardly anything to see. */
+    val isLoading: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        var things = 0
+        for (i in nodes.indices) {
+            if (!visible(i)) continue
+            if (nodes[i].role == Role.PROGRESS || saysLoading(nodes[i].text)) return@lazy true
+            if (nodes[i].text.usable() != null || nodes[i].description.usable() != null || nodes[i].clickable) things++
+        }
+        things < 2
+    }
+
+    /** A field with something in it that a person may have written. */
+    fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
+        val n = nodes[i]
+        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except
+    }
+
+    /** Is this text on the page, outside of text fields? */
+    fun shows(text: String): Boolean {
+        val first = Clean.text(text.lineSequence().firstOrNull { it.isNotBlank() })
+        return first.isNotEmpty() && nodes.indices.any { i ->
+            val n = nodes[i]
+            !n.editable && visible(i) && (Clean.text(n.text).contains(first) || Clean.text(n.description).contains(first))
+        }
+    }
+
+    /** Windows of apps above the window of this node, the top one last. A dialog blocks everything below it. */
+    fun windowsAbove(i: Int): List<Int> {
+        val mine = screen.windows.getOrNull(nodes[i].window) ?: return emptyList()
+        return screen.windows.indices.filter {
+            it != nodes[i].window &&
+                screen.windows[it].let { w -> (w.kind == WindowKind.APP || isSystemDialog(w)) && w.layer > mine.layer }
+        }
+            .sortedBy { screen.windows[it].layer }
+    }
+
+    /** "This app isn't responding" and the like. The bars at the edges of the screen are system windows too, but thin. */
+    private fun isSystemDialog(w: WindowInfo): Boolean =
+        w.kind == WindowKind.SYSTEM && w.box.height * 100 > screen.height * 14 && w.box.width * 100 > screen.width * 30
+
+    val hasSystemDialog: Boolean get() = screen.windows.any(::isSystemDialog)
+
+    /** A dialog, a menu or a sheet of an app lies on top of a page. */
+    val hasDialog: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        val apps = screen.windows.filter { it.kind == WindowKind.APP }
+        val top = apps.maxByOrNull { it.layer }
+        top != null && apps.any { it !== top && it.packageName == top.packageName && it.box.contains(top.box) } ||
+            // Below a dialog of Android itself only the dialog is told about.
+            top != null && apps.size == 1 && top.box.width * 100 <= screen.width * 96 && top.box.height * 100 <= screen.height * 90
+    }
+
+    /** There is nothing on the page that could be pressed: it is still loading, or it is one big drawing like a game. */
+    val isBlank: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        nodes.none { it.visible && (it.clickable || it.longClickable || it.checkable || it.editable || it.scrollable) }
+    }
+
+    /** What a dialog says besides its buttons, line by line. Empty for whole pages. */
+    fun question(window: Int): List<String> {
+        val w = screen.windows.getOrNull(window) ?: return emptyList()
+        if (w.kind != WindowKind.APP || w.box.area * 10 > area.area * 8) return emptyList()
+        val texts = nodes.indices.filter {
+            nodes[it].window == window && visible(it) && nodes[it].text.usable() != null && !nodes[it].editable &&
+                pressable(it) == null &&
+                rowOf(it) == null
+        }
+            .sortedWith(compareBy({ nodes[it].box.top }, { nodes[it].box.left })).mapNotNull { nodes[it].text }
+        return texts.ifEmpty { listOfNotNull(w.title.usable()) }.take(3)
+    }
+
+    /** The name of the open tab. Null when no tab says that it is open. */
+    fun openTab(hash: WordHash): Long? {
+        val tabs = nodes.indices.filter { nodes[it].role == Role.TAB && visible(it) }
+        return tabs.singleOrNull { nodes[it].selected }?.takeIf { tabs.size > 1 }?.let { hash.line(face(it).name) }
+    }
+
+    /** Something else lies on top of the middle of this node. Returns that thing, or its window. */
+    fun coveredBy(i: Int): Cover? {
+        val b = nodes[i].box.intersect(area) ?: return null
+        val x = b.centerX
+        val y = b.centerY
+        val mine = screen.windows.getOrNull(nodes[i].window)
+        for ((index, w) in screen.windows.withIndex()) {
+            if (index == nodes[i].window || w.kind == WindowKind.OURS || w.kind == WindowKind.SYSTEM && !isSystemDialog(w)) continue
+            if (mine != null && w.layer > mine.layer && w.box.contains(x, y)) {
+                return if (w.kind == WindowKind.KEYBOARD) Cover.Keyboard else Cover.Window(index)
+            }
+        }
+        // Inside one window: things that come later are drawn on top.
+        for (o in i + 1 until nodes.size) {
+            val n = nodes[o]
+            if (n.window != nodes[i].window || !n.visible || !n.box.contains(x, y)) continue
+            if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
+            if (solid(o)) return Cover.Thing(o)
+        }
+        return null
+    }
+
+    /** Things that hide what is behind them: buttons, texts and what holds them, not empty frames. */
+    private fun solid(i: Int): Boolean {
+        val n = nodes[i]
+        if (n.clickable || n.text.usable() != null || n.role == Role.IMAGE && n.box.area * 3 < area.area) return true
+        return n.box.area * 2 < area.area && screen.children(i).any { nodes[it].visible && (nodes[it].clickable || nodes[it].text.usable() != null) }
+    }
+
+    sealed interface Cover {
+        data object Keyboard : Cover
+        data class Window(val index: Int) : Cover
+        data class Thing(val node: Int) : Cover
+    }
+
+    companion object {
+        const val MAX_TEXTS = 3
+        const val MAX_NEIGHBOURS = 4
+        const val MAX_PATH = 6
+        private const val EDGE = 0.04f
+        private val nameIds = listOf("name", "title", "contact", "from", "sender")
+
+        /** What Android's own build tools write when an app hides its ids. */
+        private const val HIDDEN_ID = "0_resource_name_obfuscated"
+
+        private fun String?.isHidden(): Boolean = this != null && endsWith(HIDDEN_ID)
+
+        /** What stands on a page that isn't ready. Only when a text says nothing else. */
+        private val loadingWords = setOf(
+            "loading", "please wait", "just a moment", "one moment", "загрузка", "загружаем", "идет загрузка", "подождите", "пожалуйста подождите",
+            "минутку", "טוען", "בטעינה", "נא להמתין", "אנא המתן", "завантаження", "зачекайте", "cargando", "chargement", "wird geladen", "laden", "yükleniyor",
+            "caricamento", "ładowanie",
+        )
+
+        /** Without the dots: "Loading…" */
+        private fun saysLoading(text: String?): Boolean =
+            text != null && text.length <= LOADING_LENGTH && Clean.words(Clean.text(text)).joinToString(" ") in loadingWords
+
+        private const val LOADING_LENGTH = 30
+        private val adWords =
+            setOf(
+                "ad", "ads", "sponsored", "promoted", "advertisement", "реклама", "на правах рекламы", "спонсировано", "מודעה", "ממומן",
+                "פרסומת", "publicidad", "anzeige", "sponsorisé", "reklam", "sponsorowane", "gesponsert", "werbung", "annonce", "publicité",
+                "anuncio", "patrocinado", "anúncio", "publicidade", "annuncio", "sponsorizzato", "pubblicità", "reklama", "sponsorlu",
+                "advertentie", "gesponsord", "annons", "annonse", "mainos", "hirdetés", "publicitate", "anunț", "спонсор", "спонсоване",
+                "إعلان", "ممول", "إعلان ممول", "διαφημιση", "διαφήμιση", "χορηγούμενη", "広告", "スポンサー", "广告", "廣告", "赞助", "광고", "विज्ञापन",
+                "प्रायोजित", "โฆษณา", "quảng cáo", "được tài trợ", "iklan", "bersponsor",
+            )
+        private val adStarts = listOf("ad ·", "ad •", "ad:", "sponsored", "реклама ", "реклама·", "реклама •", "מודעה ·", "ממומן")
+        private val newWords =
+            setOf("new", "whats", "новое", "новинка", "новые", "חדש", "חדשה", "neu", "nuevo", "nouveau", "nowe", "yeni", "nuovo", "novo", "нове")
+        private val bannerIds = listOf("banner", "promo", "onboarding", "tooltip", "announcement")
+        private val goAway = setOf(Meaning.CLOSE, Meaning.ACCEPT, Meaning.OK, Meaning.SKIP, Meaning.DECLINE, Meaning.HIDE)
+
+        fun String?.usable(): String? = this?.takeUnless { it.isBlank() }
+
+        /** Empty space between two boxes. */
+        fun gap(a: Box, b: Box): Int {
+            val dx = max(0, max(a.left - b.right, b.left - a.right))
+            val dy = max(0, max(a.top - b.bottom, b.top - a.bottom))
+            return dx + dy + (abs(a.centerX - b.centerX) + abs(a.centerY - b.centerY)) / 16
+        }
+
+        fun direction(from: Box, to: Box): Direction {
+            val dx = to.centerX - from.centerX
+            val dy = to.centerY - from.centerY
+            val sideways = to.top < from.bottom && to.bottom > from.top
+            return when {
+                sideways || abs(dx) > abs(dy) * 2 -> if (dx < 0) Direction.LEFT else Direction.RIGHT
+                dy < 0 -> Direction.ABOVE
+                else -> Direction.BELOW
+            }
+        }
+    }
+}

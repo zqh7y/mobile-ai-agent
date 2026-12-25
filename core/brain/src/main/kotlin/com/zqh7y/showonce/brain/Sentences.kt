@@ -1,0 +1,203 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Place
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Swipe
+import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.YourTurnReason
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Which sentence a step is told with. The words themselves are in the text files of the app. */
+enum class Say {
+    OPEN,
+    PRESS,
+    PRESS_AT,
+    PRESS_NEXT_TO,
+    PRESS_IN_ROW,
+    HOLD,
+    HOLD_AT,
+    TURN_ON,
+    TURN_OFF,
+    FLIP,
+    TYPE,
+    TYPE_ASKED,
+
+    /** Every person of a group gets another text. */
+    TYPE_EACH,
+    PICK,
+    PICK_FIRST,
+    PICK_NUMBER,
+    DATE_TODAY,
+    DATE,
+    ENTER,
+    SWIPE_UP,
+    SWIPE_DOWN,
+    SWIPE_LEFT,
+    SWIPE_RIGHT,
+    BACK,
+    HOME,
+    YOU_PRESS,
+    YOU_PRESS_AT,
+    YOU_TYPE_PASSWORD,
+    YOU_TYPE_CODE,
+    YOU_TYPE,
+    IF_POPS_UP,
+}
+
+/** Nine places on a page, for buttons without a name. */
+enum class Corner { TOP_LEFT, TOP, TOP_RIGHT, LEFT, MIDDLE, RIGHT, BOTTOM_LEFT, BOTTOM, BOTTOM_RIGHT }
+
+/** One step in plain words. [x] is a name, a text or a date, [row] the row a button belongs to. */
+@Serializable
+data class StepLine(val say: Say, val x: String? = null, val row: String? = null, val corner: Corner? = null, val number: Int = 0)
+
+/** One line of the list the user reads: a step, or a group of steps for several people. */
+@Serializable
+sealed interface TaskLine {
+    /** [index] is the place in [Task.steps]. */
+    @Serializable
+    @SerialName("one")
+    data class One(val index: Int, val step: StepLine) : TaskLine
+
+    /** "For Anna, Ben and Mia: write 'hi', send". */
+    @Serializable
+    @SerialName("group")
+    data class Group(val index: Int, val id: String, val names: List<String>, val steps: List<StepLine>) : TaskLine
+}
+
+object Sentences {
+    fun of(t: Task): List<TaskLine> {
+        val out = ArrayList<TaskLine>()
+        var i = 0
+        while (i < t.steps.size) {
+            val s = t.steps[i]
+            val group = s.group?.let { id -> t.groups.firstOrNull { it.id == id } }
+            if (group == null) {
+                out += TaskLine.One(i, of(s))
+                i++
+                continue
+            }
+            val shared = t.steps.drop(i).takeWhile { it.group == group.id }
+            // Opening the row of a person and going back to the list are clear from the names.
+            val told = shared.filterNot {
+                it.onlyLeaves || it.between ||
+                    it.kind == StepKind.PICK_IN_LIST && group.members.any { m -> it.id in m.marks }
+            }
+            val lines = told.map { step ->
+                val texts = group.members.map { it.texts[step.id] ?: step.values.text }.distinct()
+                when {
+                    step.kind != StepKind.TYPE || step.values.askText -> of(step)
+                    texts.size > 1 -> StepLine(Say.TYPE_EACH)
+                    else -> of(step.copy(values = step.values.copy(text = texts.single())))
+                }
+            }
+            out += TaskLine.Group(i, group.id, group.members.map { it.name }, lines)
+            i += shared.size
+        }
+        return out
+    }
+
+    fun of(s: Step): StepLine {
+        val m = s.mark
+        val name = m?.let(::nameOf)
+        val corner = m?.place?.let(::corner)
+        if (s.sometimes) return StepLine(Say.IF_POPS_UP, name, corner = corner)
+        if (s.doer == Doer.USER || s.kind == StepKind.YOUR_TURN) {
+            return when (s.values.yourTurn) {
+                YourTurnReason.PASSWORD -> StepLine(Say.YOU_TYPE_PASSWORD)
+                YourTurnReason.CODE -> StepLine(Say.YOU_TYPE_CODE)
+                else -> if (s.kind == StepKind.TYPE) StepLine(Say.YOU_TYPE, name) else press(m, Say.YOU_PRESS, Say.YOU_PRESS_AT)
+            }
+        }
+        return when (s.kind) {
+            StepKind.OPEN_APP -> StepLine(Say.OPEN, s.values.appName ?: s.values.appPackage)
+
+            StepKind.PRESS -> {
+                // A picture without a name is known by what stands next to it.
+                val beside = if (m == null || m.title != null || m.text != null || m.description != null) null else m.label ?: m.row?.name
+                when {
+                    beside != null -> StepLine(Say.PRESS_NEXT_TO, beside)
+                    m?.row?.name != null && !m.row!!.whole && m.name != null -> StepLine(Say.PRESS_IN_ROW, m.name, row = m.row!!.name)
+                    else -> press(m, Say.PRESS, Say.PRESS_AT)
+                }
+            }
+
+            StepKind.HOLD -> press(m, Say.HOLD, Say.HOLD_AT)
+
+            StepKind.SET_SWITCH -> StepLine(
+                when (s.values.switchOn) {
+                    true -> Say.TURN_ON
+                    false -> Say.TURN_OFF
+                    null -> Say.FLIP
+                },
+                switchName(m) ?: name,
+                row = m?.row?.name,
+                corner = corner,
+            )
+
+            StepKind.TYPE -> if (s.values.askText || s.values.text == null) StepLine(Say.TYPE_ASKED) else StepLine(Say.TYPE, s.values.text)
+
+            StepKind.ENTER -> StepLine(Say.ENTER)
+
+            StepKind.PICK_IN_LIST -> if (s.values.byPosition) {
+                val n = m?.row?.position ?: 0
+                if (n <= 0) StepLine(Say.PICK_FIRST) else StepLine(Say.PICK_NUMBER, number = n + 1)
+            } else {
+                StepLine(Say.PICK, m?.row?.name ?: name)
+            }
+
+            StepKind.PICK_DATE -> if (s.values.date == null) StepLine(Say.DATE_TODAY) else StepLine(Say.DATE, s.values.date)
+
+            StepKind.SWIPE -> StepLine(
+                when (s.values.swipe) {
+                    Swipe.DOWN -> Say.SWIPE_DOWN
+                    Swipe.LEFT -> Say.SWIPE_LEFT
+                    Swipe.RIGHT -> Say.SWIPE_RIGHT
+                    else -> Say.SWIPE_UP
+                },
+            )
+
+            StepKind.PRESS_PLACE -> {
+                val x = s.values.x ?: 0.5f
+                val y = s.values.y ?: 0.5f
+                StepLine(Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
+            }
+
+            StepKind.BACK -> StepLine(Say.BACK)
+
+            StepKind.HOME -> StepLine(Say.HOME)
+
+            StepKind.YOUR_TURN -> StepLine(Say.YOU_PRESS_AT, corner = corner)
+        }
+    }
+
+    private fun press(m: Mark?, named: Say, nameless: Say): StepLine {
+        val name = m?.let(::nameOf)
+        return if (name != null) StepLine(named, name) else StepLine(nameless, corner = m?.place?.let(::corner) ?: Corner.MIDDLE)
+    }
+
+    /** A switch is called like the row it stands in. */
+    private fun switchName(m: Mark?): String? = m?.title ?: m?.text ?: m?.label ?: m?.row?.name
+
+    /** Long texts are cut at a word. A button that is called like a whole paragraph would fill the list. */
+    private fun nameOf(m: Mark): String? = m.name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }?.let { short(it, MAX_NAME) }
+
+    fun short(s: String, max: Int): String {
+        if (s.length <= max) return s
+        val cut = s.take(max - 1)
+        val word = cut.lastIndexOf(' ')
+        return (if (word > max / 2) cut.take(word) else cut).trimEnd(' ', ',', '.', '-', ':') + "…"
+    }
+
+    fun corner(p: Place): Corner {
+        val column = (p.centerX * 3).toInt().coerceIn(0, 2)
+        val row = (p.centerY * 3).toInt().coerceIn(0, 2)
+        return Corner.entries[row * 3 + column]
+    }
+
+    private const val MAX_NAME = 40
+}

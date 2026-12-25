@@ -1,0 +1,896 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Neighbour
+import com.zqh7y.showonce.model.PathStep
+import com.zqh7y.showonce.model.Place
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.RowMark
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenPrint
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.WindowKind
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/** One sign and how many of its points the candidate got. */
+data class Reason(val sign: String, val points: Double, val of: Double)
+
+data class Candidate(val node: Int, val score: Double, val why: List<Reason>)
+
+/** Something is on top that wasn't there during the show. */
+data class PopupInfo(val packageName: String, val title: String?, val print: ScreenPrint, val window: Int?, val node: Int?, val ofSystem: Boolean = false)
+
+/** What the brain says to one step on one screen. */
+sealed interface Answer {
+    data class Found(val node: Int, val score: Double, val why: List<Reason>, val learned: Int? = null) : Answer
+
+    /** Ask the user. */
+    data class Unsure(val candidates: List<Candidate>) : Answer
+
+    /** Wait, scroll or go back. */
+    data class NotHereYet(val reason: NotHere = NotHere.NOTHING_FITS) : Answer
+
+    /** Skip the step. */
+    data object AlreadyDone : Answer
+
+    data class InTheWay(val popup: PopupInfo) : Answer
+
+    data class Forbidden(val rule: Rule, val node: Int? = null) : Answer
+}
+
+enum class NotHere { OTHER_APP, OTHER_SCREEN, NOTHING_FITS, DISABLED, UNDER_KEYBOARD, COVERED, ROW_NOT_SEEN, OUT_OF_VIEW }
+
+/** Finds the button of a step again on a screen that may have changed. */
+class Finder(private val config: BrainConfig = BrainConfig()) {
+
+    fun find(screen: Screen, step: Step, hash: WordHash): Answer = find(Look(screen), step, hash)
+
+    fun find(look: Look, step: Step, hash: WordHash): Answer {
+        Guard.screen(look.screen)?.let { return Answer.Forbidden(it) }
+        val main = step.mark ?: return Answer.NotHereYet()
+        val answers = (listOf(main) + step.learned.map { it.mark }).mapIndexed { i, m -> i to findMark(look, step, m, hash) }
+        answers.firstOrNull { it.second is Answer.Forbidden }?.let { return it.second }
+
+        val found = answers.mapNotNull { (i, a) -> (a as? Answer.Found)?.let { i to it } }
+        if (found.isNotEmpty()) {
+            val places = found.map { it.second.node }.distinct()
+            // Two marks that point at two different things: nobody knows, so ask.
+            if (places.size > 1) return Answer.Unsure(found.distinctBy { it.second.node }.map { (_, f) -> Candidate(f.node, f.score, f.why) })
+            val (i, best) = found.maxBy { it.second.score }
+            return best.copy(learned = (i - 1).takeIf { it >= 0 })
+        }
+        answers.firstOrNull { it.second == Answer.AlreadyDone }?.let { return it.second }
+        answers.firstOrNull { it.second is Answer.InTheWay }?.let { return it.second }
+        val unsure = answers.mapNotNull { it.second as? Answer.Unsure }
+        if (unsure.isNotEmpty()) {
+            return Answer.Unsure(unsure.flatMap { it.candidates }.sortedByDescending { it.score }.distinctBy { it.node }.take(3))
+        }
+        return answers.first().second
+    }
+
+    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash): Answer {
+        val s = look.screen
+        val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
+        if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
+
+        val scene = Scene(look, mark, hash)
+        if (alreadyDone(scene, step)) return Answer.AlreadyDone
+
+        val inside = mark.row?.whole == false
+        if (step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null && !step.values.byPosition)) return pickInList(scene, step)
+        val dateLabel = step.values.dateLabel.takeIf { step.kind == StepKind.PICK_DATE }
+
+        val all = candidates(scene, step.kind)
+        // 25 is a day only on a page full of days. On another one it is an amount.
+        if (dateLabel != null && !CalendarPage.isCalendar(look)) return nothing(scene)
+        val fits = all.filter { killedBy(scene, it, dateLabel) == null }
+        val alive = if (dateLabel == null) fits else inThisMonth(look, fits)
+        val scored = alive.map { score(scene, it, dateLabel) }.sortedByDescending { it.score }
+        return decide(scene, step, scored)
+    }
+
+    /** What it thinks about every candidate, one line each. Only the benchmark asks for this. */
+    fun explain(look: Look, step: Step, mark: Mark, hash: WordHash): List<String> {
+        val scene = Scene(look, mark, hash)
+        val head = "same screen %.2f, ids %.2f, other page %s, known page %s".format(scene.sameScreen, scene.idTrust, scene.isOtherPage, scene.isKnownPage)
+        return listOf(head) + candidates(scene, step.kind).map { i ->
+            val name = look.face(i).name
+            val killed = killedBy(scene, i, step.values.dateLabel.takeIf { step.kind == StepKind.PICK_DATE })
+            val c = score(scene, i)
+            "%s %s %s: %s".format(
+                i,
+                look.screen.nodes[i].viewId,
+                name,
+                killed ?: "%.2f %s".format(c.score, c.why.joinToString(" ") { "${it.sign}=%.0f/%.0f".format(it.points, it.of) }),
+            )
+        }
+    }
+
+    // ---- The scene: one screen seen with one mark -----------------------------------------------------------------
+
+    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash) {
+        val s = look.screen
+        val text = Label(mark.text)
+        val description = Label(mark.description)
+        val label = Label(mark.label)
+        val hint = Label(mark.hint)
+        val print: ScreenPrint by lazy(LazyThreadSafetyMode.NONE) { look.print(hash) }
+
+        /** How many of the recorded ids still exist. Near zero after an update that renamed them all. */
+        val idTrust: Double by lazy(LazyThreadSafetyMode.NONE) {
+            if (mark.screen.ids.size < 4) 1.0 else mark.screen.ids.count { it in print.ids }.toDouble() / mark.screen.ids.size
+        }
+        val sameTexts: Double by lazy(LazyThreadSafetyMode.NONE) {
+            if (mark.screen.texts.isEmpty()) 1.0 else mark.screen.texts.count { it in print.texts }.toDouble() / mark.screen.texts.size
+        }
+
+        /** How much this screen looks like the one from the show, 0 to 1. */
+        val sameScreen: Double by lazy(LazyThreadSafetyMode.NONE) {
+            val ids = mark.screen.ids.size
+            val texts = mark.screen.texts.size
+            if (ids + texts == 0) 1.0 else (idTrust * ids + sameTexts * texts) / (ids + texts)
+        }
+
+        /**
+         * Clearly another page: nothing on it was there during the show, apart from the button itself. "Continue" on the page for
+         * signing in isn't the "Continue" of the lesson, even with the same id.
+         */
+        val isOtherPage: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+            val own =
+                setOfNotNull(
+                    mark.viewId?.let(hash::of),
+                    hash.line(mark.text),
+                    hash.line(mark.description),
+                    hash.line(mark.title),
+                    hash.line(mark.after?.text),
+                    hash.line(mark.after?.description),
+                )
+            val was = (mark.screen.ids + mark.screen.texts) - own
+            // The same bar of tabs at the bottom, but another tab is open.
+            val tab = look.openTab(hash)
+            if (mark.tab != null && tab != null && tab != mark.tab) return@lazy true
+            was.size >= 2 && was.count { it in print.ids || it in print.texts } < was.size * config.otherScreen
+        }
+        val place: Place = if (mark.rtl != s.rtl) mirrored(mark.place) else mark.place
+
+        /** Surely the page from the show. After an update that renamed all ids, only the texts can tell. */
+        val isKnownPage: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+            sameScreen >= config.knownScreen || idTrust < 0.3 && mark.screen.texts.isNotEmpty() && sameTexts >= config.knownScreen
+        }
+    }
+
+    private fun mirrored(p: Place): Place = p.copy(left = 1 - p.right, right = 1 - p.left)
+
+    // ---- Candidates -----------------------------------------------------------------------------------------------
+
+    private fun candidates(scene: Scene, kind: StepKind): List<Int> {
+        val look = scene.look
+        val nodes = look.screen.nodes
+        val out = LinkedHashSet<Int>()
+        for (i in nodes.indices) {
+            val n = nodes[i]
+            if (!look.visible(i)) continue
+            val pkg = look.screen.windows.getOrNull(n.window)?.packageName
+            if (pkg != null && pkg != scene.mark.packageName) continue
+            when (kind) {
+                StepKind.TYPE, StepKind.ENTER -> if (n.editable) out += i
+
+                StepKind.HOLD -> if (n.longClickable || n.clickable) out += i
+
+                // A row that lost its switch leads to another page now.
+                StepKind.SET_SWITCH -> if ((n.clickable || n.checkable) && look.stateHolder(i) != null) out += i
+
+                else -> when {
+                    n.clickable -> out += i
+
+                    // Things the app never marked as pressable: single things with a name or an id, not whole frames.
+                    !scene.mark.pressable && !n.editable && look.pressable(i) == null && isThing(look, i) -> out += i
+
+                    else -> Unit
+                }
+            }
+        }
+        // The same button built with another toolkit may no longer say that it can be pressed.
+        if (scene.mark.pressable && out.none { textMatch(scene, it).ordinal <= TextMatch.COUNTER.ordinal }) {
+            nodes.indices.filterTo(out) { i ->
+                look.visible(i) && !nodes[i].editable && look.pressable(i) == null && isThing(look, i) && nodes[i].role == scene.mark.role &&
+                    textMatch(scene, i) == TextMatch.SAME && kind != StepKind.TYPE && kind != StepKind.ENTER
+            }
+        }
+        return out.toList()
+    }
+
+    /** Two days with the number 30: grey ones and those before the 1st belong to another month. */
+    private fun inThisMonth(look: Look, days: List<Int>): List<Int> {
+        val open = days.filter { look.screen.nodes[it].enabled }.ifEmpty { days }
+        if (open.size < 2) return open
+        val month = CalendarPage.mainMonth(look).map { it.first }.toSet()
+        return open.filter { it in month || look.pressable(it) in month }.ifEmpty { open }
+    }
+
+    private fun isThing(look: Look, i: Int): Boolean {
+        val n = look.screen.nodes[i]
+        val named = !n.text.isNullOrBlank() || !n.description.isNullOrBlank() || n.viewId != null
+        return named && look.screen.children(i).isEmpty() && n.box.area * 3 < look.area.area
+    }
+
+    // ---- Kill rules ------------------------------------------------------------------------------------
+
+    enum class Kill { OPPOSITE_WORDS, OTHER_WORDS, OTHER_NUMBER, OTHER_ID, OTHER_KIND, OTHER_ROW, OTHER_QUESTION, IN_AN_AD, NOT_THE_DATE }
+
+    private fun killedBy(scene: Scene, i: Int, dateLabel: String?): Kill? {
+        val mark = scene.mark
+        val n = scene.s.nodes[i]
+        val face = scene.look.face(i)
+
+        if (scene.look.inAd(i)) return Kill.IN_AN_AD
+
+        // 3. Other kind: a switch stays a switch, a field stays a field.
+        if (otherKind(mark.role, n.role, scene.look.stateHolder(i) != null)) return Kill.OTHER_KIND
+
+        if (dateLabel != null) {
+            return if (Clean.text(face.text) == Clean.text(dateLabel)) null else Kill.NOT_THE_DATE
+        }
+
+        // The same button under another question: "OK" for "Save changes?" and for "Delete everything?".
+        if (!sameQuestion(scene, i)) return Kill.OTHER_QUESTION
+
+        // 1. Opposite words, wherever they are written. In the right row or card, what happens to stand next to an icon says nothing.
+        val mine = listOfNotNull(scene.text, scene.description, scene.label.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
+        val theirs = listOfNotNull(face.textLabel, face.descriptionLabel, face.labelLabel.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
+        if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face)) return Kill.OTHER_WORDS
+        val sameTitle = sameTitle(scene, face)
+        val sameName = sameTitle || mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.SAME } }
+        if (!mark.textVaries && sameTitle) {
+            if (Compare.isVerb(mark.title) && Compare.scopesIn(face.text ?: face.description) != mark.scopes) return Kill.OPPOSITE_WORDS
+        } else if (!mark.textVaries) {
+            if (Compare.texts(scene.text, face.textLabel) == TextMatch.OPPOSITE) return Kill.OPPOSITE_WORDS
+            if (Compare.texts(scene.description, face.descriptionLabel) == TextMatch.OPPOSITE &&
+                !(sameName && scene.description.isEmpty)
+            ) {
+                return Kill.OPPOSITE_WORDS
+            }
+            if (!sameName && mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.OPPOSITE } }) return Kill.OPPOSITE_WORDS
+        }
+
+        // One day of a calendar, one hour of many: with another number it is another one.
+        if (mark.exact && !isExactly(mark, face)) return Kill.OTHER_NUMBER
+
+        // 2. Same place, other words: not our button.
+        if (!mark.textVaries && !sameName && mine.isNotEmpty() && theirs.isNotEmpty()) {
+            val best = mine.flatMap { a -> theirs.map { b -> relation(scene, a, b) } }.minBy { it.ordinal }
+            if (best == TextMatch.OTHER) return Kill.OTHER_WORDS
+        }
+
+        // A nameless icon with another id, while the app still uses the ids from the show: another icon.
+        if (mine.isEmpty() && mark.viewId != null && n.viewId != null && n.viewId != mark.viewId && scene.idTrust >= 0.6) return Kill.OTHER_ID
+
+        // The button of another row, for example the "Add" of another product or the switch of another alarm.
+        val row = mark.row
+        if (row?.name != null && !inRowNamed(scene, i, row.name.orEmpty())) return Kill.OTHER_ROW
+        if (!inCard(scene, i)) return Kill.OTHER_ROW
+        return null
+    }
+
+    private fun isExactly(mark: Mark, face: Face): Boolean {
+        val was = Label(mark.title ?: mark.text ?: mark.description).clean
+        return listOf(face.title, face.text, face.description).any { Label(it).clean == was }
+    }
+
+    /** Text fields are known by what they ask for. */
+    private fun sameField(scene: Scene, face: Face): Boolean {
+        // The hint is written in the field itself. A text next to it may be the title of the page.
+        if (!scene.hint.isEmpty && !face.hintLabel.isEmpty) return Compare.hints(scene.hint, face.hintLabel)
+        val mine = listOf(scene.hint, scene.label, scene.description).filterNot { it.isEmpty }
+        val theirs = listOf(face.hintLabel, face.labelLabel, face.descriptionLabel).filterNot { it.isEmpty }
+        return mine.isEmpty() || theirs.isEmpty() || mine.any { a -> theirs.any { b -> Compare.hints(a, b) } }
+    }
+
+    private fun sameQuestion(scene: Scene, i: Int): Boolean {
+        val was = scene.mark.question
+        if (was.isEmpty()) return true
+        val now = scene.look.question(scene.s.nodes[i].window)
+        val lines = now.mapNotNull { t -> scene.hash.line(t)?.let { it to t } }
+        // A whole page now, or the same first line. One word like "Attention" is no question, then the next line counts too.
+        val first = lines.firstOrNull() ?: return true
+        if (first.first != was[0]) return false
+        return Clean.words(Clean.text(first.second)).size > 1 || was.size == 1 || lines.drop(1).any { it.first in was }
+    }
+
+    /** The button of the same card or line: "Accept" on the card of Anna. */
+    private fun inCard(scene: Scene, i: Int): Boolean {
+        val line = scene.mark.line ?: return true
+        val look = scene.look
+        fun isName(t: String): Boolean = MarkMaker.nameHash(t, scene.hash) == line
+        look.rowOf(i)?.let { (list, row) -> look.rows(list).firstOrNull { it.node == row }?.name?.let { if (isName(it)) return true } }
+        return look.belongsTo(i, scene.mark.lineAway, ::isName)
+    }
+
+    private fun sameTitle(scene: Scene, face: Face): Boolean {
+        // One of the two may have only the title: a row lost or got its second line.
+        val was = scene.mark.title ?: scene.mark.text ?: scene.mark.description
+        val now = face.title ?: face.text ?: face.description
+        return (scene.mark.title != null || face.title != null) && Compare.names(was, now)
+    }
+
+    /** Does this thing belong to the row, card or line with this name? Also when the app doesn't say that it shows a list. */
+    private fun inRowNamed(scene: Scene, i: Int, name: String): Boolean {
+        val look = scene.look
+        look.rowOf(i)?.let { (list, row) ->
+            // A row without any words can't be told apart from the others.
+            val now = look.rows(list).firstOrNull { it.node == row } ?: return false
+            return Compare.rows(now.name, name) && sameLead(scene, now)
+        }
+        return Compare.rows(look.face(i).name, name) || look.belongsTo(i, scene.mark.away) { Compare.rows(it, name) }
+    }
+
+    private fun sameLead(scene: Scene, now: Row): Boolean {
+        val was = scene.mark.row?.lead
+        return was == null || now.lead == null || MarkMaker.nameHash(now.lead, scene.hash) == was
+    }
+
+    private fun relation(scene: Scene, a: Label, b: Label): TextMatch {
+        val m = Compare.texts(a, b)
+        return when {
+            m == TextMatch.OTHER && Compare.longerForm(a, b) -> TextMatch.ALMOST
+            m == TextMatch.NUMBER && !scene.mark.numberIsName && !scene.look.isNumbered(b) && Compare.mayCount(a, b) -> TextMatch.COUNTER
+            else -> m
+        }
+    }
+
+    private fun otherKind(was: Role, now: Role, hasState: Boolean): Boolean {
+        if (was == now) return false
+        if (was == Role.FIELD || now == Role.FIELD) return true
+        if (was.hasState) return !now.hasState && !hasState
+        if (now.hasState) return true
+        if (was == Role.SLIDER || now == Role.SLIDER) return true
+        return false
+    }
+
+    // ---- Score -----------------------------------------------------------------------------------------
+
+    private fun textMatch(scene: Scene, i: Int): TextMatch {
+        val face = scene.look.face(i)
+        if (!scene.text.isEmpty) return Compare.texts(scene.text, face.textLabel)
+        return Compare.texts(scene.description, face.descriptionLabel)
+    }
+
+    internal fun score(scene: Scene, i: Int, dateLabel: String? = null): Candidate {
+        val c = config
+        val mark = scene.mark
+        val n = scene.s.nodes[i]
+        val face = scene.look.face(i)
+        val why = ArrayList<Reason>(9)
+
+        mark.viewId?.let { id ->
+            val weight = if (mark.idIsUnique) c.idOnce else c.idMany
+            val count = scene.look.idCount[id] ?: 0
+            when {
+                n.viewId == id && (count <= 1 || isInOne(mark) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
+
+                n.viewId == id -> why += Reason("id", min(weight, c.idMany), weight)
+
+                n.viewId == null || count == 0 -> {
+                    // Gone everywhere: an update renamed it, or it was built anew. That says little about this button.
+                    val cost = if (scene.idTrust < 0.3) c.idsChanged else c.missing
+                    why += Reason("id", 0.0, weight * cost)
+                }
+
+                else -> why += Reason("id", 0.0, weight)
+            }
+        }
+        val titles = sameTitle(scene, face)
+        if (!scene.text.isEmpty && !mark.textVaries && dateLabel == null) {
+            why += if (titles) Reason("title", c.text, c.text) else name(scene, "text", c.text, scene.text, face.textLabel, face.descriptionLabel)
+        }
+        if (dateLabel != null) why += Reason("date", c.text, c.text)
+        if (!scene.description.isEmpty && !mark.textVaries) {
+            why += if (titles && scene.text.isEmpty) {
+                Reason("title", c.description, c.description)
+            } else {
+                name(scene, "description", c.description, scene.description, face.descriptionLabel, face.textLabel)
+            }
+        }
+        // Things of other rows are out already, so being here means being in the right row.
+        if (mark.row?.name != null || mark.line != null) why += Reason("row", c.row, c.row)
+        if (mark.labelWords.isNotEmpty() && scene.text.isEmpty && scene.description.isEmpty && !isInOne(mark)) {
+            why += name(scene, "label", c.label, scene.label, face.labelLabel, face.textLabel)
+        }
+        if (scene.text.isEmpty && scene.description.isEmpty && !scene.hint.isEmpty) {
+            why += name(scene, "hint", c.description, scene.hint, face.hintLabel, face.labelLabel)
+        }
+        if (mark.neighbours.isNotEmpty()) {
+            val now = scene.look.neighbours(i, scene.hash)
+            why +=
+                Reason(
+                    "neighbours",
+                    c.neighbours * neighbours(mark.neighbours, now, mark.rtl != scene.s.rtl),
+                    c.neighbours * mark.neighbours.size / Look.MAX_NEIGHBOURS,
+                )
+        }
+        if (mark.path.isNotEmpty()) why += Reason("path", c.path * path(mark.path, scene.look.path(i)), c.path)
+        why += Reason("place", c.place * place(scene.place, scene.look.place(i)), c.place)
+        why += Reason("role", if (sameRole(mark.role, n.role)) c.role else 0.0, c.role)
+
+        val of = why.sumOf { it.of }
+        val got = why.sumOf { min(it.points, it.of) }
+        return Candidate(i, if (of <= 0) 0.0 else got / of, why)
+    }
+
+    /** Things of other rows and cards are out already. */
+    private fun isInOne(mark: Mark): Boolean = mark.line != null || mark.row?.name != null
+
+    /** Compares a name with the same field, and with the other field in case an icon replaced a word. */
+    private fun name(scene: Scene, sign: String, weight: Double, was: Label, now: Label, other: Label): Reason {
+        val same = share(relation(scene, was, now))
+        val moved = share(relation(scene, was, other)) * config.movedName
+        val best = max(same, moved)
+        val of = if (now.isEmpty && other.isEmpty) weight * config.missing else weight
+        return Reason(sign, weight * best, of)
+    }
+
+    private fun share(m: TextMatch): Double = when (m) {
+        TextMatch.SAME -> 1.0
+        TextMatch.COUNTER -> config.counterText
+        TextMatch.MEANING -> config.meaningText
+        TextMatch.ALMOST -> config.almostText
+        TextMatch.NUMBER -> config.numberText
+        TextMatch.UNKNOWN, TextMatch.FOREIGN, TextMatch.OTHER, TextMatch.OPPOSITE -> 0.0
+    }
+
+    private fun sameRole(a: Role, b: Role): Boolean = a == b || a.isPlain && b.isPlain
+
+    /** Toolkits disagree about these, a person doesn't see the difference. */
+    private val Role.isPlain: Boolean
+        get() = this == Role.BUTTON || this == Role.IMAGE || this == Role.TEXT || this == Role.GROUP || this == Role.TAB
+
+    private fun neighbours(was: List<Neighbour>, now: List<Neighbour>, mirrored: Boolean): Double {
+        if (now.isEmpty()) return 0.0
+        return was.sumOf { a ->
+            now.maxOf { b ->
+                val common = a.words.count { it in b.words }.toDouble() / max(a.words.size, b.words.size)
+                common * if (a.direction == b.direction || mirrored) 1.0 else 0.6
+            }
+        } / was.size * (was.size.toDouble() / Look.MAX_NEIGHBOURS)
+    }
+
+    private fun path(was: List<PathStep>, now: List<PathStep>): Double {
+        val n = max(was.size, now.size).coerceAtLeast(1)
+        var points = 0.0
+        for (k in 0 until min(was.size, now.size)) {
+            if (was[k].role == now[k].role) points += if (was[k].number == now[k].number) 1.0 else 0.6
+        }
+        return points / n
+    }
+
+    private fun place(was: Place, now: Place): Double {
+        val dx = abs(was.centerX - now.centerX).toDouble()
+        val dy = abs(was.centerY - now.centerY).toDouble()
+        val far = hypot(dx, dy)
+        val near = (1 - far / 0.35).coerceIn(0.0, 1.0)
+        val edges = if (was.sticksTo.isEmpty()) 0.0 else was.sticksTo.count { it in now.sticksTo }.toDouble() / was.sticksTo.size * 0.6
+        return max(near, edges)
+    }
+
+    // ---- Decide ---------------------------------------------------------------------------------------------------
+
+    private fun decide(scene: Scene, step: Step, scored: List<Candidate>): Answer {
+        val best = scored.firstOrNull()
+        if (best == null || best.score < config.unsure) return nothing(scene)
+        val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) }
+        val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
+        if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
+        val enough = when {
+            isOnlyOneInCard(scene, scored) -> config.unsure
+
+            !isOnlyOneWithName(scene, step, scored) -> config.found
+
+            // The ids changed places, for example because a line was added above. Then the name is right and the id is wrong.
+            idWandered(scene, best.node) -> config.unsure
+
+            else -> config.foundByName
+        }
+        if (best.score < enough || !clear) {
+            // Half-right things on a clearly different screen are not worth a question.
+            if (scene.sameScreen < config.otherScreen && best.score < enough) return Answer.NotHereYet(NotHere.OTHER_SCREEN)
+            return Answer.Unsure(scored.filter { best.score - it.score < config.lead * 1.5 && it.score >= config.unsure }.take(3))
+        }
+        if (isWeak(scene, best) && !weakButSure(scene, best)) return Answer.Unsure(scored.take(3))
+        if (mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) || isOnlyTheWord(scene, best)) return Answer.Unsure(scored.take(3))
+        // The right place and the right id, but words we can't read. It could say the opposite by now.
+        if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
+        return press(scene, step, best)
+    }
+
+    /** The page from the show, and only one thing on it is called like this. Then it may have moved further. */
+    private fun isOnlyOneWithName(scene: Scene, step: Step, scored: List<Candidate>): Boolean {
+        if (!scene.isKnownPage || scene.mark.line != null || scene.mark.textVaries || step.values.dateLabel != null) return false
+        fun named(i: Int): Boolean {
+            val face = scene.look.face(i)
+            val isField = scene.mark.role == Role.FIELD
+            val mine = listOf(scene.text, scene.description).filterNot {
+                it.isEmpty
+            }.ifEmpty { if (isField) listOf(scene.hint, scene.label).filterNot { it.isEmpty } else emptyList() }
+            val theirs = listOf(face.textLabel, face.descriptionLabel) + if (isField) listOf(face.hintLabel, face.labelLabel) else emptyList()
+            return mine.any { a -> theirs.any { b -> !b.isEmpty && relation(scene, a, b).let { it == TextMatch.SAME || it == TextMatch.COUNTER } } }
+        }
+        return named(scored.first().node) && scored.drop(1).none { !sameSpot(scene, it.node, scored.first().node) && named(it.node) }
+    }
+
+    /** This thing has an id that something else had during the show, and the old id is still on the page. */
+    private fun idWandered(scene: Scene, i: Int): Boolean {
+        val id = scene.s.nodes[i].viewId ?: return false
+        val old = scene.mark.viewId ?: return false
+        return id != old && old in scene.look.idCount && scene.hash.of(id) in scene.mark.screen.ids
+    }
+
+    /** Written in letters we can't read, or with another number in the name: "3D" and "2D". */
+    private fun isForeign(scene: Scene, i: Int): Boolean {
+        val face = scene.look.face(i)
+        val mine = listOf(scene.text, scene.description).filterNot { it.isEmpty }
+        val theirs = listOf(face.textLabel, face.descriptionLabel).filterNot { it.isEmpty }
+        val all = mine.flatMap { a -> theirs.map { b -> relation(scene, a, b) } }
+        val sure = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
+        return !sameTitle(scene, face) && all.none { it in sure } && (TextMatch.FOREIGN in all || TextMatch.NUMBER in all)
+    }
+
+    /** A mark without any name or id. A high score means little then. */
+    private fun isWeak(scene: Scene, best: Candidate): Boolean {
+        val m = scene.mark
+        val named = !scene.text.isEmpty || !scene.description.isEmpty || m.labelWords.isNotEmpty() || !scene.hint.isEmpty
+        if (m.viewId != null && m.idIsUnique && scene.s.nodes[best.node].viewId == m.viewId) return false
+        if (m.line != null || m.row?.whole == false && m.row?.name != null) return false
+        return !named || best.why.sumOf { it.of } < config.weak
+    }
+
+    /**
+     * Would something else on the page of the show have been taken for this button? Nothing is as good for finding out as that
+     * page itself: every other thing on it is a trap that really exists.
+     */
+    internal fun withDoubles(look: Look, node: Int, mark: Mark, hash: WordHash): Mark {
+        if (look.screen.nodes[node].password) return mark
+        val scene = Scene(look, mark, hash)
+        val kind = when {
+            mark.role == Role.FIELD -> StepKind.TYPE
+            look.stateHolder(node) != null -> StepKind.SET_SWITCH
+            else -> StepKind.PRESS
+        }
+        val doubles = doubles(scene, candidates(scene, kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }, node)
+        return mark.copy(doubles = apart(scene, doubles), doublesFit = doubles.maxOfOrNull(::likeness)?.toFloat() ?: 0f)
+    }
+
+    /** The others that could be taken for [mine] if they stood where it stands. */
+    private fun doubles(scene: Scene, all: List<Candidate>, mine: Int): List<Candidate> = all.filter { c ->
+        val there = c.why.sumOf { if (it.sign in WHERE) it.of else min(it.points, it.of) } / c.why.sumOf { it.of }.coerceAtLeast(1.0)
+        there >= config.foundByName && !sameSpot(scene, c.node, mine) && !changedItsKindOfName(scene, c.node)
+    }
+
+    /** How well its name, id and kind fit, wherever it stands. */
+    private fun likeness(c: Candidate): Double {
+        val who = c.why.filter { it.sign !in WHERE }
+        return who.sumOf { min(it.points, it.of) } / who.sumOf { it.of }.coerceAtLeast(1.0)
+    }
+
+    /** The best one could be one of the look-alikes from the show, and the right one isn't here at all. */
+    private fun mayBeDouble(scene: Scene, scored: List<Candidate>): Boolean {
+        val mark = scene.mark
+        if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER || weakButSure(scene, scored[0])) return false
+        // All of them are here again, and this one is clearly the best.
+        return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
+    }
+
+    /**
+     * Neither the page nor anything around the button changed, and there are as many look-alikes on it as during the show. Then the
+     * place says which one.
+     */
+    private fun isExactlyThere(scene: Scene, scored: List<Candidate>): Boolean =
+        scene.sameScreen >= SAME && scored[0].score >= SAME && apart(scene, doubles(scene, scored, scored[0].node)) == scene.mark.doubles &&
+            // "Details" next to "10 December" is another one than "Details" next to "17 December".
+            scene.mark.beside.let { it == null || it == MarkMaker.beside(scene.look, scored[0].node, scene.hash) }
+
+    /** The right row or card, and in it nothing else that could be meant, neither during the show nor now. */
+    private fun isOnlyOneInCard(scene: Scene, scored: List<Candidate>): Boolean =
+        isInOne(scene.mark) && scene.mark.doubles == 0 && sameRole(scene.mark.role, scene.s.nodes[scored[0].node].role) &&
+            scored.all { it === scored[0] || sameSpot(scene, it.node, scored[0].node) }
+
+    /** How many different places these are. */
+    private fun apart(scene: Scene, all: List<Candidate>): Int {
+        val out = ArrayList<Int>()
+        for (c in all) if (out.none { sameSpot(scene, it, c.node) }) out += c.node
+        return out.size
+    }
+
+    /**
+     * It had a name and has none now, or the other way round. Perhaps the app draws a picture there today, perhaps it is the
+     * thing next to it. Only the same id could tell.
+     */
+    private fun changedItsKindOfName(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || mark.role == Role.FIELD || mark.viewId != null && scene.s.nodes[i].viewId == mark.viewId) return false
+        val had = !scene.text.isEmpty || !scene.description.isEmpty
+        return had != scene.look.face(i).hasName
+    }
+
+    /**
+     * It is called the same, but it stands somewhere else, next to other things, and there is no id. Then it may be the "Video"
+     * of an ad and not the "Video" of the camera.
+     */
+    private fun isOnlyTheWord(scene: Scene, best: Candidate): Boolean {
+        val mark = scene.mark
+        if (mark.row != null || mark.line != null || mark.textVaries) return false
+        if (mark.viewId != null && scene.s.nodes[best.node].viewId == mark.viewId) return false
+        val around = best.why.firstOrNull { it.sign == "neighbours" } ?: return false
+        return around.points <= around.of * HALF && farFrom(scene, best.node) > NEAR
+    }
+
+    private fun farFrom(scene: Scene, i: Int): Double {
+        val now = scene.look.place(i)
+        return hypot(abs(scene.place.centerX - now.centerX).toDouble(), abs(scene.place.centerY - now.centerY).toDouble())
+    }
+
+    private fun weakButSure(scene: Scene, best: Candidate): Boolean = scene.sameScreen >= config.weakScreen && farFrom(scene, best.node) <= config.weakPlace
+
+    /** The last checks before a press: usable, in reach, allowed. */
+    private fun press(scene: Scene, step: Step, best: Candidate): Answer {
+        val look = scene.look
+        val n = scene.s.nodes[best.node]
+        when (val cover = look.coveredBy(best.node)) {
+            Look.Cover.Keyboard -> return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
+            is Look.Cover.Window -> return Answer.InTheWay(popup(look, cover.index, null, scene.hash))
+            is Look.Cover.Thing -> return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
+            null -> Unit
+        }
+        // A dialog that wasn't there during the show blocks the page, also where it doesn't cover the button.
+        val above = look.windowsAbove(best.node)
+        if (above.size > scene.mark.windowsAbove) return Answer.InTheWay(popup(look, above.last(), null, scene.hash))
+        if (!n.enabled) return Answer.NotHereYet(NotHere.DISABLED)
+        if (step.kind != StepKind.TYPE || n.password) Guard.press(look, best.node)?.let { return Answer.Forbidden(it, best.node) }
+        return Answer.Found(best.node, best.score, best.why)
+    }
+
+    private fun nothing(scene: Scene): Answer {
+        val look = scene.look
+        val popup = popupOnTop(scene)
+        if (popup != null) return Answer.InTheWay(popup)
+        if (scene.sameScreen < config.otherScreen) return Answer.NotHereYet(NotHere.OTHER_SCREEN)
+        if (look.screen.keyboard != null) return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
+        return Answer.NotHereYet(NotHere.NOTHING_FITS)
+    }
+
+    /** A window that is smaller than the screen, lies on top, and wasn't there during the show. */
+    private fun popupOnTop(scene: Scene): PopupInfo? {
+        val s = scene.s
+        val apps = s.windows.withIndex().filter { (_, w) ->
+            w.kind == WindowKind.APP ||
+                w.kind == WindowKind.OTHER
+        }
+        if (apps.size < 2) return null
+        val top = apps.maxBy { it.value.layer }
+        val covers = top.value.box.area < s.width.toLong() * s.height * 95 / 100
+        if (!covers) return null
+        val print = scene.look.print(scene.hash, top.index)
+        val known = print.texts.count { it in scene.mark.screen.texts } * 2 >= print.texts.size && print.texts.isNotEmpty()
+        return if (known) null else popup(scene.look, top.index, null, scene.hash)
+    }
+
+    private fun popup(look: Look, window: Int?, node: Int?, hash: WordHash): PopupInfo {
+        val s = look.screen
+        val info = window?.let { s.windows[it] }
+        val sheet = node?.let { n -> s.upwards(n).takeWhile { s.nodes[it].box.area * 10 < look.area.area * 9 }.last() }
+        val print = if (window != null) {
+            look.print(hash, window)
+        } else {
+            val parts = sheet?.let { sequenceOf(it) + s.below(it) }.orEmpty().filter { look.visible(it) }.toList()
+            ScreenPrint(
+                parts.mapNotNull { s.nodes[it].viewId?.let(hash::of) }.toSet(),
+                parts.mapNotNull { hash.line(s.nodes[it].text ?: s.nodes[it].description) }.toSet(),
+            )
+        }
+        val title = info?.title ?: sheet?.let { sh -> (sequenceOf(sh) + s.below(sh)).firstNotNullOfOrNull { s.nodes[it].text?.takeIf(String::isNotBlank) } }
+        return PopupInfo(info?.packageName ?: s.packageName, title, print, window, sheet, ofSystem = info?.kind == WindowKind.SYSTEM)
+    }
+
+    private fun sameSpot(scene: Scene, a: Int, b: Int): Boolean {
+        val s = scene.s
+        if (s.isAbove(a, b) ||
+            s.isAbove(b, a)
+        ) {
+            return s.nodes[a].box.intersect(s.nodes[b].box)?.let { it.area * 10 >= max(s.nodes[a].box.area, s.nodes[b].box.area) * 6 } == true
+        }
+        return s.nodes[a].box == s.nodes[b].box
+    }
+
+    // ---- Already done ----------------------------------------------------------------------------------
+
+    private fun alreadyDone(scene: Scene, step: Step): Boolean {
+        val look = scene.look
+        val mark = scene.mark
+        if (step.kind == StepKind.SET_SWITCH) {
+            val want = step.values.switchOn ?: return false
+            val best = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }.sortedByDescending { it.score }
+            val first = best.firstOrNull()?.takeIf { it.score >= config.found } ?: return false
+            val second = best.drop(1).firstOrNull { !sameSpot(scene, it.node, first.node) }
+            if (second != null && first.score - second.score < config.lead) return false
+            // Something lies on top. First that, then this.
+            if (look.windowsAbove(first.node).size > mark.windowsAbove || look.coveredBy(first.node) != null) return false
+            val holder = look.stateHolder(first.node) ?: return false
+            return look.screen.nodes[holder].checked == want
+        }
+        val after = mark.after ?: return false
+        if (step.kind != StepKind.PRESS && !(step.kind == StepKind.PICK_IN_LIST && mark.row?.whole == false && !step.values.byPosition)) return false
+        // Only when the button said something else before. A button that always says the same tells nothing.
+        val said = Label(after.text ?: after.description)
+        val before = if (after.text != null) scene.text else scene.description
+        if (said.isEmpty || before.isEmpty ||
+            Compare.texts(said, before).let { it == TextMatch.SAME || it == TextMatch.COUNTER }
+        ) {
+            return isInState(scene, step, after.state)
+        }
+        var done = false
+        for (i in look.screen.nodes.indices) {
+            val n = look.screen.nodes[i]
+            if (!look.visible(i) || !n.clickable) continue
+            // The same button of other rows says nothing about ours.
+            val row = mark.row?.name
+            if (row != null && !inRowNamed(scene, i, row) || !inCard(scene, i)) continue
+            val inOne = row != null || mark.line != null
+            val face = look.face(i)
+            val now = if (after.text != null) face.textLabel else face.descriptionLabel
+            // The button itself is still there: not done.
+            if (if (mark.exact) before.clean == now.clean else Compare.texts(before, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER }) return false
+            val sameButton = if (mark.viewId != null && (mark.idIsUnique || inOne)) {
+                n.viewId == mark.viewId
+            } else if (inOne) {
+                abs(scene.place.centerX - look.place(i).centerX) < 0.1 && sameRole(mark.role, n.role)
+            } else {
+                // Words that weren't anywhere on the page during the show, at about the same place.
+                val new = hashOf(scene, after.text ?: after.description).let { it != null && it !in mark.screen.texts }
+                place(scene.place, look.place(i)) > (if (new) 0.4 else 0.85) && sameRole(mark.role, n.role)
+            }
+            if (sameButton && Compare.texts(said, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER || it == TextMatch.NUMBER }) done = true
+        }
+        return done
+    }
+
+    /** "Like" is still called "Like", but its state says "Liked", as it did after the press. */
+    private fun isInState(scene: Scene, step: Step, state: String?): Boolean {
+        if (state.isNullOrBlank()) return false
+        val best = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }.sortedByDescending { it.score }
+        val first = best.firstOrNull()?.takeIf { it.score >= config.found } ?: return false
+        if (best.drop(1).any { !sameSpot(scene, it.node, first.node) && first.score - it.score < config.lead }) return false
+        return Clean.text(scene.s.nodes[first.node].state) == Clean.text(state) && scene.look.coveredBy(first.node) == null
+    }
+
+    private fun hashOf(scene: Scene, text: String?): Long? = scene.hash.line(text)
+
+    // ---- Lists -----------------------------------------------------------------------------------------
+
+    private fun pickInList(scene: Scene, step: Step): Answer {
+        val look = scene.look
+        val s = scene.s
+        val row =
+            scene.mark.row
+                ?: return decide(
+                    scene,
+                    step,
+                    candidates(scene, StepKind.PRESS).filter {
+                        killedBy(scene, it, null) == null
+                    }.map { score(scene, it) }.sortedByDescending { it.score },
+                )
+        val lists = s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) && samePackage(scene, it) }
+        // Some other list on some other page, like the messages inside a chat, says nothing about our list.
+        val ours = row.listId == null || lists.any { s.nodes[it].viewId == row.listId }
+        if (lists.isNotEmpty() && !scene.isKnownPage &&
+            (!ours || row.listId == null)
+        ) {
+            return nothing(scene).let { if (it is Answer.NotHereYet) Answer.NotHereYet(NotHere.OTHER_SCREEN) else it }
+        }
+        val list = theList(lists.filter { l -> look.rows(l).isNotEmpty() }, scene, row.listId)
+        if (step.values.byPosition) {
+            if (list == null) return if (lists.isEmpty()) nothing(scene) else Answer.Unsure(emptyList())
+            if (look.firstRowIsStrange(list) && row.position == 0) {
+                return Answer.Unsure(look.rows(list).filter { it.real }.take(3).map { Candidate(pressableIn(look, it.node), 0.5, emptyList()) })
+            }
+            val wanted = look.rows(list).firstOrNull { it.real && it.position == row.position } ?: return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            // A grey box where the row will be in a moment, or "No episodes yet".
+            if (scene.mark.pressable && look.isEmptyRow(wanted.node) || row.name != null && wanted.name == null) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            if (!row.whole) return buttonInRow(scene, step, wanted.node)
+            val target = pressableIn(look, wanted.node)
+            if (scene.mark.pressable && !s.nodes[target].clickable) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            return press(scene, step, Candidate(target, 1.0, listOf(Reason("position", 1.0, 1.0))))
+        }
+        if (row.name == null) return Answer.Unsure(emptyList())
+        val searched = if (list != null) listOf(list) else lists
+        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad } }
+        val hits = all.filter { Compare.names(it.name, row.name) }.ifEmpty { all.filter { Compare.rows(it.name, row.name) } }
+        // The exact name wins over the name with a changed counter.
+        val named = hits.filter { Clean.text(it.name) == Clean.text(row.name) }.ifEmpty { if (row.exact) emptyList() else hits }
+        val exact = if (scene.mark.line == null) named else named.filter { inCard(scene, pressableIn(look, it.node)) }
+        // There were two of them, and nothing told them apart. The one that is left may be the other one.
+        if (row.isTwin && scene.mark.line == null &&
+            exact.size == 1
+        ) {
+            return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        }
+        // The right name with another number in front: bus 18 instead of bus 5 to the same place.
+        if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        return when {
+            exact.size == 1 -> press(scene, step, Candidate(pressableIn(look, exact[0].node), 1.0, listOf(Reason("name", 1.0, 1.0))))
+            exact.size > 1 -> Answer.Unsure(exact.take(3).map { Candidate(pressableIn(look, it.node), 0.6, emptyList()) })
+            lists.isEmpty() -> looseRow(scene, step, row.name.orEmpty())
+            else -> popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+        }
+    }
+
+    /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */
+    private fun buttonInRow(scene: Scene, step: Step, row: Int): Answer {
+        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash)
+        val fits = candidates(anyRow, StepKind.PRESS).filter { (it == row || scene.s.isAbove(row, it)) && killedBy(anyRow, it, null) == null }
+        return decide(anyRow, step, fits.map { score(anyRow, it) }.sortedByDescending { it.score })
+    }
+
+    /** Built with another toolkit, a list may not say that it is one. Then only one exact name counts. */
+    private fun looseRow(scene: Scene, step: Step, name: String): Answer {
+        val look = scene.look
+        val hits = scene.s.nodes.indices.filter {
+            look.visible(it) && samePackage(scene, it) && !scene.s.nodes[it].editable &&
+                Clean.text(scene.s.nodes[it].text) == Clean.text(name)
+        }
+            .map { look.pressable(it) ?: it }.distinct()
+        // The same name as a heading means that we are already inside, not in the list.
+        return if (hits.size == 1 &&
+            scene.s.nodes[hits[0]].clickable
+        ) {
+            press(scene, step, Candidate(hits[0], 0.9, listOf(Reason("name", 1.0, 1.0))))
+        } else if (hits.size >
+            1
+        ) {
+            Answer.Unsure(hits.take(3).map { Candidate(it, 0.6, emptyList()) })
+        } else {
+            nothing(scene)
+        }
+    }
+
+    private companion object {
+        /** More than this share of what stood around the button has to be there again. */
+        const val HALF = 0.5
+
+        /** A quarter of the screen: further than a banner or a new line pushes a button. */
+        const val NEAR = 0.25
+
+        /** As good as no change at all. */
+        const val SAME = 0.95
+
+        /** So much better than any look-alike has to be what the app presses without a second proof. */
+        const val CLEARLY_BETTER = 0.05
+
+        /** The signs that say where something stands. All others say who it is. */
+        val WHERE = setOf("neighbours", "path", "place")
+    }
+
+    private fun samePackage(scene: Scene, i: Int): Boolean =
+        scene.s.windows.getOrNull(scene.s.nodes[i].window)?.packageName.let { it == null || it == scene.mark.packageName }
+
+    private fun theList(lists: List<Int>, scene: Scene, id: String?): Int? {
+        if (lists.size <= 1) return lists.firstOrNull()
+        if (id != null) lists.singleOrNull { scene.s.nodes[it].viewId == id }?.let { return it }
+        // Lists inside lists: the inner ones are shorter. Take the one that covers the old place.
+        val x = scene.s.width * scene.place.centerX
+        val covering = lists.filter { l -> scene.s.nodes[l].box.let { x.toInt() in it.left..it.right } }
+        return covering.maxByOrNull { scene.s.nodes[it].box.area }.takeIf { covering.size == 1 }
+    }
+
+    /** What to press for a row: the row itself, or the one big pressable thing inside. */
+    private fun pressableIn(look: Look, row: Int): Int {
+        val nodes = look.screen.nodes
+        if (nodes[row].clickable) return row
+        val inside = look.screen.below(row).filter { nodes[it].clickable && nodes[it].visible }.maxByOrNull { nodes[it].box.area }
+        if (inside != null && nodes[inside].box.area * 2 > nodes[row].box.area) return inside
+        val name = look.rowName(row)
+        return name?.let { look.pressable(it) }?.takeIf { it == row || look.screen.isAbove(row, it) } ?: row
+    }
+}

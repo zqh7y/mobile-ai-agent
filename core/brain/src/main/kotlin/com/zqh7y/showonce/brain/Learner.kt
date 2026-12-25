@@ -1,0 +1,116 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.FlatStep
+import com.zqh7y.showonce.model.LearnedMark
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.Task
+
+/** Makes a task better with every answer, and takes the last answer back if it was wrong. */
+object Learner {
+    /** The user showed the right button for this step. */
+    fun learn(task: Task, at: FlatStep, shown: Mark, now: Long): Task {
+        val mark = if (saysNothing(at.step.mark, shown)) shown.copy(textVaries = true) else shown
+        return change(task, at) { list ->
+            val known = list.filterNot { it.mark == mark }
+            // At most three. The one that was useful the longest time ago goes first.
+            val kept = known.sortedByDescending { maxOf(it.lastUsed, it.learnedAt) }.take(Step.MAX_LEARNED - 1)
+            known.filter { it in kept } + LearnedMark(mark, learnedAt = now)
+        }
+    }
+
+    /**
+     * The same button, but another text each time, like a greeting with a name. Then its text says nothing. Real words
+     * for buttons ("Start", "Stop") always say something.
+     */
+    private fun saysNothing(main: Mark?, shown: Mark): Boolean {
+        if (main?.viewId == null || main.viewId != shown.viewId || !main.idIsUnique || !shown.idIsUnique || main.role != shown.role) return false
+        // The 18th instead of the 17th: that is another day, and no other name for the same one.
+        if (main.exact || shown.exact) return false
+        val was = Label(main.text ?: main.description)
+        val now = Label(shown.text ?: shown.description)
+        if (was.isEmpty || now.isEmpty || Compare.texts(was, now) == TextMatch.OPPOSITE) return false
+        return was.reading.meanings.isEmpty() && now.reading.meanings.isEmpty()
+    }
+
+    /**
+     * A step was found by a learned mark ([learned] is its number) or by the main one (null). A learned mark that works
+     * three times in a row becomes the main one.
+     */
+    fun worked(task: Task, at: FlatStep, learned: Int?, now: Long): Task {
+        val list = at.step.learned
+        if (list.isEmpty() || learned != null && learned !in list.indices) return task
+        if (learned == null) {
+            if (list.all { it.worked == 0 }) return task
+            return change(task, at) { l -> l.map { it.copy(worked = 0) } }
+        }
+        val used = list[learned].copy(worked = list[learned].worked + 1, lastUsed = now)
+        val old = at.step.mark
+        if (used.worked < IN_A_ROW || old == null) {
+            return change(task, at) { l -> l.mapIndexed { i, m -> if (i == learned) used else m.copy(worked = 0) } }
+        }
+        val rest = list.filterIndexed { i, _ -> i != learned }.map { it.copy(worked = 0) }
+        return changeMark(task, at, used.mark, rest + LearnedMark(old, learnedAt = 0, lastUsed = now))
+    }
+
+    /** Something popped up and the user pressed it away. From now on the app does it when it pops up again. */
+    fun popup(task: Task, before: FlatStep, step: Step, now: Long): Task {
+        val at = task.steps.indexOfFirst { it.id == before.step.id }.coerceAtLeast(0)
+        // Never into the middle of a group: the group would fall apart.
+        val group = task.steps.getOrNull(at)?.group
+        val place = if (group == null) at else task.steps.indexOfFirst { it.group == group }
+        val new = step.copy(sometimes = true, learnedAt = now, group = null)
+        return task.copy(steps = task.steps.take(place) + new + task.steps.drop(place), changed = now)
+    }
+
+    /** This button only listens to a finger. */
+    fun needsFinger(task: Task, at: FlatStep): Task = step(task, at) { it.copy(byFinger = true) }
+
+    /** The user said that it worked, although nothing was to be seen. So nothing has to be seen from now on. */
+    fun showsNothing(task: Task, at: FlatStep): Task = step(task, at) { it.copy(expected = it.expected.copy(anyChange = false)) }
+
+    private fun step(task: Task, at: FlatStep, how: (Step) -> Step): Task = task.copy(steps = task.steps.map { if (it.id == at.step.id) how(it) else it })
+
+    /** Takes back the last learned thing. Null when nothing was learned. */
+    fun undoLast(task: Task, now: Long): Task? {
+        val marks = task.steps.flatMap { it.learned } + task.groups.flatMap { g -> g.members.flatMap { it.learned.values.flatten() } }
+        val lastMark = marks.maxOfOrNull { it.learnedAt } ?: 0
+        val lastStep = task.steps.filter { it.sometimes }.maxOfOrNull { it.learnedAt } ?: 0
+        val last = maxOf(lastMark, lastStep)
+        if (last == 0L) return null
+        if (lastStep == last) return task.copy(steps = task.steps.filterNot { it.sometimes && it.learnedAt == last }, changed = now)
+        fun List<LearnedMark>.without() = filterNot { it.learnedAt == last }
+        return task.copy(
+            steps = task.steps.map { it.copy(learned = it.learned.without()) },
+            groups = task.groups.map { g -> g.copy(members = g.members.map { m -> m.copy(learned = m.learned.mapValues { (_, l) -> l.without() }) }) },
+            changed = now,
+        )
+    }
+
+    // ---- Where it is kept: with the step, or with the person for rows of a group --------------------------------------
+
+    private fun change(task: Task, at: FlatStep, how: (List<LearnedMark>) -> List<LearnedMark>): Task = changeMark(task, at, null, how(at.step.learned))
+
+    private fun changeMark(task: Task, at: FlatStep, main: Mark?, learned: List<LearnedMark>): Task {
+        val id = at.step.id
+        val member = at.member
+        val group = at.step.group
+        val ofPerson = member != null && task.groups.any { g -> g.id == group && g.members.getOrNull(member)?.marks?.containsKey(id) == true }
+        if (!ofPerson) {
+            return task.copy(steps = task.steps.map { if (it.id == id) it.copy(mark = main ?: it.mark, learned = learned) else it })
+        }
+        return task.copy(
+            groups = task.groups.map { g ->
+                if (g.id != group) return@map g
+                g.copy(
+                    members = g.members.mapIndexed { i, m ->
+                        if (i != member) return@mapIndexed m
+                        m.copy(marks = if (main == null) m.marks else m.marks + (id to main), learned = m.learned + (id to learned))
+                    },
+                )
+            },
+        )
+    }
+
+    private const val IN_A_ROW = 3
+}

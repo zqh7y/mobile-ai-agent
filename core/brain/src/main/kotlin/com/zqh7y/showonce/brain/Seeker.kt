@@ -1,0 +1,397 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.ScreenPrint
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.WindowKind
+
+/** What to do next while looking for the button of one step. */
+sealed interface Move {
+    /** Look again after this time. [slow] is true once it takes so long that the user should know. */
+    data class Wait(val millis: Long, val slow: Boolean) : Move
+
+    /** The button is there, usable, and stands still. [learned] says which learned mark found it. */
+    data class Press(val node: Int, val learned: Int? = null) : Move
+
+    /** The job is already done. */
+    data object Skip : Move
+
+    data class Scroll(val node: Int, val forward: Boolean) : Move
+
+    data object HideKeyboard : Move
+
+    data object Back : Move
+
+    /** Open the app again at its start. */
+    data class Reopen(val packageName: String) : Move
+
+    /** Something known popped up: press the learned button. */
+    data class ClosePopup(val step: Step, val node: Int) : Move
+
+    /** Something unknown popped up. */
+    data class AskPopup(val popup: PopupInfo) : Move
+
+    /** One of these, but which? */
+    data class AskWhich(val nodes: List<Int>) : Move
+
+    /** Not found at all: the user has to show it. */
+    data object AskShow : Move
+
+    /** This person or row isn't in the list today. */
+    data object NobodyThere : Move
+
+    /** The open chat belongs to somebody else. Nothing may be typed or sent. */
+    data class WrongPerson(val name: String) : Move
+
+    /** The field was empty during the show, but now there is something in it. */
+    data class FieldInUse(val node: Int) : Move
+
+    /** Section 9 says no. */
+    data class Forbidden(val rule: Rule, val node: Int?) : Move
+}
+
+/** How long the seeker is patient, in milliseconds. */
+data class Patience(
+    val still: Long = 90,
+    val fast: Long = 100,
+    val slow: Long = 250,
+    val fastFor: Long = 2_000,
+    val sayLoading: Long = 4_000,
+    val shortest: Long = 8_000,
+    val longest: Long = 45_000,
+    /** Before "already done" is believed, "which one" is asked, a pop-up is touched. */
+    val doneFor: Long = 300,
+    val unsureFor: Long = 1_200,
+    val popupFor: Long = 900,
+    val wrongPersonFor: Long = 3_000,
+    /** Before scrolling and before going back, the screen has to be quiet for this long. */
+    val quietToScroll: Long = 350,
+    val quietToGoBack: Long = 1_500,
+    val beforeGoingBack: Long = 4_000,
+    val afterScroll: Long = 900,
+    val maxPages: Int = 15,
+    val maxBacks: Int = 3,
+)
+
+/**
+ * Looks for the button of one step until it is there, scrolls and goes back if needed, and gives up in time. Give it a new look whenever it asked for one. It never presses anything itself.
+ */
+class Seeker(
+    private val step: Step,
+    private val hash: WordHash,
+    /** Steps that are only done when their thing pops up. */
+    private val sometimes: List<Step> = emptyList(),
+    private val finder: Finder = Finder(),
+    private val patience: Patience = Patience(),
+    /** Texts the app wrote itself in this run. Nobody loses anything when they go. */
+    private val ownTexts: Set<String> = emptySet(),
+    /** One of several people: a missing one is skipped, not asked about. */
+    private val oneOfMany: Boolean = false,
+    /** The step right before only opened the app. Then nobody loses anything when we go back early. */
+    private val justOpened: Boolean = false,
+) {
+    private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
+
+    /** Nobody leaves a page that says that it is still loading. */
+    private fun limit(look: Look): Long = if (look.isLoading) patience.longest else limit
+
+    private var began = 0L
+    private var started = -1L
+    private var wasLoading = false
+    private var lastSignature = 0L
+    private var quietSince = 0L
+
+    private var foundBox: Box? = null
+    private var foundAt = 0L
+
+    /** The same for the button that closes a known pop-up. */
+    private var closeBox: Box? = null
+    private var closeAt = 0L
+    private var doneSince = -1L
+    private var unsureSince = -1L
+    private var popupSince = -1L
+    private var wrongSince = -1L
+
+    private var scrolling: Scrolling? = null
+    private var scrolledThrough = false
+    private var keyboardHidden = 0
+    private var backs = 0
+    private var reopened = false
+
+    private class Scrolling(var forward: Boolean) {
+        val pages = HashSet<Long>()
+        var count = 0
+        var before = 0L
+        var at = 0L
+        var turned = false
+    }
+
+    fun next(look: Look, now: Long): Move {
+        if (started < 0) {
+            began = now
+            started = now
+            quietSince = now
+        }
+        val changed = look.signature != lastSignature
+        if (changed) {
+            lastSignature = look.signature
+            quietSince = now
+        }
+
+        // What comes after the loading gets its own time.
+        if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
+        wasLoading = look.isLoading
+
+        val answer = finder.find(look, step, hash)
+        if (answer !is Answer.Found) foundBox = null
+        if (answer != Answer.AlreadyDone) doneSince = -1
+        if (answer !is Answer.Unsure) unsureSince = -1
+        if (answer !is Answer.InTheWay) popupSince = -1
+
+        return when (answer) {
+            is Answer.Forbidden -> Move.Forbidden(answer.rule, answer.node)
+
+            is Answer.Found -> found(look, answer, now)
+
+            is Answer.AlreadyDone -> {
+                if (doneSince < 0) doneSince = now
+                if (now - doneSince >= patience.doneFor) Move.Skip else wait(now)
+            }
+
+            is Answer.InTheWay -> popup(look, answer.popup, now)
+
+            is Answer.Unsure -> unsure(look, answer, now)
+
+            is Answer.NotHereYet -> knownPopup(look, now) ?: recover(look, answer.reason, now)
+        }
+    }
+
+    private fun found(look: Look, a: Answer.Found, now: Long): Move {
+        val person = step.person
+        if (person != null && !Persons.isOpen(look, person)) {
+            if (wrongSince < 0) wrongSince = now
+            return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
+        }
+        wrongSince = -1
+        val n = look.screen.nodes[a.node]
+        if (n.box != foundBox) {
+            foundBox = n.box
+            foundAt = now
+            return if (now - started > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
+        }
+        if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
+        if (step.kind == StepKind.TYPE && step.values.intoEmpty && !n.password) {
+            val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
+            if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
+        }
+        return Move.Press(a.node, a.learned)
+    }
+
+    private fun unsure(look: Look, a: Answer.Unsure, now: Long): Move {
+        if (unsureSince < 0) unsureSince = now
+        val waited = now - unsureSince
+        val settled = waited >= patience.unsureFor && (now - quietSince >= patience.quietToScroll || waited >= patience.unsureFor * 3)
+        if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
+        return if (a.candidates.isEmpty()) Move.AskShow else Move.AskWhich(a.candidates.map { it.node })
+    }
+
+    private fun popup(look: Look, p: PopupInfo, now: Long): Move {
+        knownPopup(look, now)?.let { return it }
+        if (p.ofSystem || p.packageName in Guard.systemDialogs) return Move.Forbidden(Rule.SYSTEM_DIALOG, null)
+        if (popupSince < 0) popupSince = now
+        // "Loading…" windows go away by themselves.
+        val loading = p.window != null && look.screen.nodes.any { it.window == p.window && it.role == Role.PROGRESS && it.visible }
+        if (now - popupSince < patience.popupFor || loading && now - started < patience.longest) return wait(now)
+        return Move.AskPopup(p)
+    }
+
+    /** A button that was learned for a thing that pops up sometimes. It has to stand still like every other button. */
+    private fun knownPopup(look: Look, now: Long): Move? {
+        for (s in sometimes) {
+            val a = finder.find(look, s, hash) as? Answer.Found ?: continue
+            val box = look.screen.nodes[a.node].box
+            if (closeBox != box) {
+                closeBox = box
+                closeAt = now
+            }
+            if (now - closeAt >= patience.still) return Move.ClosePopup(s, a.node)
+            return if (now - started >
+                limit
+            ) {
+                Move.AskPopup(PopupInfo(look.screen.packageName, null, ScreenPrint(), null, a.node))
+            } else {
+                Move.Wait(patience.fast, isSlow(now))
+            }
+        }
+        closeBox = null
+        return null
+    }
+
+    // ---- Not here (yet) ---------------------------------------------------------------------------------------------
+
+    private fun recover(look: Look, reason: NotHere, now: Long): Move {
+        val passed = now - started
+        val quiet = now - quietSince
+        if (look.screen.packageName in Guard.systemDialogs || look.hasSystemDialog) return Move.Forbidden(Rule.SYSTEM_DIALOG, null)
+
+        if (look.screen.keyboard != null && (reason == NotHere.UNDER_KEYBOARD || reason == NotHere.ROW_NOT_SEEN) && keyboardHidden < 2 &&
+            quiet >= patience.quietToScroll
+        ) {
+            keyboardHidden++
+            return Move.HideKeyboard
+        }
+        val limit = limit(look)
+        if (reason == NotHere.DISABLED) return if (passed >= limit) Move.AskShow else wait(now)
+
+        if (reason != NotHere.OTHER_APP) {
+            val known = sameAs(step.mark?.screen, look)
+            val rows = reason == NotHere.ROW_NOT_SEEN
+            if (!rows && passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && alreadyThere(look)) return Move.Skip
+            // The right page, but not in view: scroll through it once.
+            // Some circles never stop, for example at the end of a long list.
+            val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN)
+            val ripe = scrolling != null || quiet >= patience.quietToScroll && (rows || passed >= patience.quietToGoBack)
+            if (mayScroll && ripe) scroll(look, now)?.let { return it }
+            if (rows && scrolledThrough) return if (oneOfMany) Move.NobodyThere else Move.AskShow
+            // This is the right page, so going back would only lead away from it.
+            if (known >= KNOWN_SCREEN) return if (passed >= limit) Move.AskShow else wait(now)
+        }
+
+        // Another page: wait first, then try to get back to a page we know.
+        val app = step.mark?.packageName ?: step.values.appPackage
+        // Going back led out of the app, so there is nothing to wait for out here.
+        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll) return reopen(app, now)
+        val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
+        val wait = if (look.isLoading) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
+        if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
+        // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
+        if (app != null && !reopened && !look.writtenText(ownTexts)) {
+            if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return reopen(app, now)
+            backs++
+            again(now)
+            return Move.Back
+        }
+        return if (oneOfMany && step.kind == StepKind.PICK_IN_LIST && reason == NotHere.ROW_NOT_SEEN) Move.NobodyThere else Move.AskShow
+    }
+
+    private fun reopen(app: String, now: Long): Move {
+        reopened = true
+        again(now)
+        return Move.Reopen(app)
+    }
+
+    /** After going back or opening the app again, the page gets its time and may be scrolled once more. */
+    private fun again(now: Long) {
+        started = now
+        quietSince = now
+        scrolledThrough = false
+        scrolling = null
+    }
+
+    /** This press only leads to another page, and that page is already open. */
+    private fun alreadyThere(look: Look): Boolean {
+        val e = step.expected
+        if (!e.newScreen || step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        val there = sameAs(e.screen, look)
+        return when (step.kind) {
+            StepKind.PRESS -> there >= SURELY_THERE && sameAs(step.mark?.screen, look) < there - 0.3
+
+            // Somebody's chat is open. Only the right one counts.
+            StepKind.PICK_IN_LIST -> {
+                val name = step.mark?.row?.name
+                !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name)
+            }
+
+            else -> false
+        }
+    }
+
+    /** How much of a page is still there, 0 to 1. */
+    private fun sameAs(print: ScreenPrint?, look: Look): Double {
+        if (print == null || print.isEmpty) return 0.0
+        val now = look.print(hash)
+        val words = print.texts.count { it in now.texts }
+        val all = (print.ids.count { it in now.ids } + words).toDouble() / (print.ids.size + print.texts.size)
+        // An update can give everything a new id. The words are what a person would know the page by.
+        return if (print.texts.size < FEW_WORDS) all else maxOf(all, words.toDouble() / print.texts.size)
+    }
+
+    // ---- Scrolling ---------------------------------------------------------------------------------------
+
+    /** The next page, or null when there is nothing (more) to scroll. */
+    private fun scroll(look: Look, now: Long): Move? {
+        val list = scrollable(look)
+        val s = scrolling ?: Scrolling(forward = true).also {
+            if (list == null) {
+                scrolledThrough = true
+                return null
+            }
+            scrolling = it
+            it.pages += look.signatureOf(list)
+            return turnPage(it, list, look, now)
+        }
+        if (list == null) return if (now - s.at < patience.afterScroll * 2) wait(now) else end()
+        val page = look.signatureOf(list)
+        if (page == s.before) {
+            // Nothing moved. Give it a moment, then this is the end of the list.
+            if (now - s.at < patience.afterScroll) return wait(now)
+            return turnAround(s, list, look, now)
+        }
+        // The page is still moving or loading.
+        if (now - quietSince < patience.quietToScroll && now - s.at < patience.afterScroll * 4) return wait(now)
+        if (!s.pages.add(page) || s.count >= patience.maxPages) return turnAround(s, list, look, now)
+        return turnPage(s, list, look, now)
+    }
+
+    private fun turnPage(s: Scrolling, list: Int, look: Look, now: Long): Move {
+        s.count++
+        s.at = now
+        s.before = look.signatureOf(list)
+        return Move.Scroll(list, s.forward)
+    }
+
+    /** The bottom is reached. What we look for may also be above the place where we started. */
+    private fun turnAround(s: Scrolling, list: Int, look: Look, now: Long): Move? {
+        if (s.turned) return end()
+        s.turned = true
+        s.forward = false
+        s.pages.clear()
+        // Back through everything we saw, and then as far again.
+        s.count = -s.count
+        return turnPage(s, list, look, now)
+    }
+
+    private fun end(): Move? {
+        scrolling = null
+        scrolledThrough = true
+        return null
+    }
+
+    private fun scrollable(look: Look): Int? {
+        val s = look.screen
+        val top = s.windows.withIndex().filter { it.value.kind == WindowKind.APP }.maxByOrNull { it.value.layer }?.index
+        val all = s.nodes.indices.filter { i ->
+            val n = s.nodes[i]
+            n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6
+        }
+        val id = step.mark?.row?.listId
+        return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: all.maxByOrNull { s.nodes[it].box.area }
+    }
+
+    // ---- Time -------------------------------------------------------------------------------------------------------
+
+    private fun isSlow(now: Long): Boolean = now - started >= patience.sayLoading
+
+    private fun wait(now: Long): Move =
+        Move.Wait(if (now - started < patience.fastFor) patience.fast else patience.slow, isSlow(now))
+
+    private companion object {
+        const val KNOWN_SCREEN = 0.5
+        const val SURELY_THERE = 0.8
+
+        /** Fewer words than this could stand on many pages. */
+        const val FEW_WORDS = 4
+    }
+}

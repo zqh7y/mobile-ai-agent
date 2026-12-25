@@ -1,0 +1,146 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Member
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepGroup
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Task
+import kotlin.math.hypot
+
+/**
+ * Notices that the same few steps repeat for different rows of a list: open Anna, write, send, back, open Ben, write,
+ * send, back. Only the row and the text may differ. When in doubt the steps stay as they are.
+ */
+object Groups {
+    private class Found(val start: Int, val size: Int, val times: Int, val tail: Int) {
+        val covered: Int get() = size * times + tail
+        val end: Int get() = start + covered
+    }
+
+    /** Replaces every repeated part by a group. */
+    fun group(steps: List<Step>): Pair<List<Step>, List<StepGroup>> {
+        val out = ArrayList<Step>()
+        val groups = ArrayList<StepGroup>()
+        var rest = steps
+        while (true) {
+            val f = best(rest) ?: break
+            out += rest.take(f.start)
+            val id = "g${groups.size + 1}"
+            val (shared, group) = make(id, rest, f)
+            out += shared
+            groups += group
+            rest = rest.drop(f.end)
+        }
+        out += rest
+        return out to groups
+    }
+
+    private fun best(steps: List<Step>): Found? {
+        var best: Found? = null
+        for (size in 1..(steps.size + 1) / 2) {
+            for (start in 0 until steps.size - size) {
+                if (steps[start].onlyLeaves || steps[start].kind == StepKind.HOME) continue
+                val f = repeatsAt(steps, start, size) ?: continue
+                if (best == null || f.covered > best.covered) best = f
+            }
+        }
+        return best
+    }
+
+    private fun repeatsAt(steps: List<Step>, start: Int, size: Int): Found? {
+        val rows = (0 until size).filter { steps[start + it].kind == StepKind.PICK_IN_LIST }
+        if (rows.isEmpty()) return null
+        var times = 1
+        while (start + size * (times + 1) <= steps.size && (0 until size).all { alike(steps[start + it], steps[start + size * times + it]) }) times++
+        // The last person often misses the way back to the list, because the show ended there.
+        var tail = 0
+        val at = start + size * times
+        while (tail < size - 1 && at + tail < steps.size && alike(steps[start + tail], steps[at + tail])) tail++
+        if (tail > 0 && (at + tail < steps.size || (tail until size).any { !steps[start + it].onlyLeaves })) tail = 0
+        val all = times + if (tail > 0) 1 else 0
+        if (all < 2) return null
+        // One and the same row twice is not "for different people".
+        val names = (0 until all).map { t ->
+            rows.filter { start + size * t + it < steps.size }.map { Clean.text(steps[start + size * t + it].mark?.row?.name) }
+        }
+        if (names.distinct().size != all || names.any { n -> n.any { it.isEmpty() } }) return null
+        return Found(start, size, times, tail)
+    }
+
+    /** The same step, apart from the row and the text. */
+    fun alike(a: Step, b: Step): Boolean {
+        if (a.kind != b.kind || a.doer != b.doer || a.once != b.once || a.sometimes != b.sometimes) return false
+        val x = a.mark
+        val y = b.mark
+        val v = a.values
+        val w = b.values
+        when (a.kind) {
+            StepKind.OPEN_APP -> return v.appPackage == w.appPackage
+            StepKind.BACK, StepKind.HOME -> return true
+            StepKind.SWIPE -> return v.swipe == w.swipe
+            StepKind.PRESS_PLACE -> return hypot((v.x ?: 0f) - (w.x ?: 0f), (v.y ?: 0f) - (w.y ?: 0f)) < SAME_PLACE
+            else -> Unit
+        }
+        if (x == null || y == null || x.packageName != y.packageName || x.role != y.role) return false
+        if (a.kind == StepKind.PICK_IN_LIST) return x.row?.listId == y.row?.listId
+        if (v.yourTurn != w.yourTurn || v.switchOn != w.switchOn || v.date != w.date || v.askText != w.askText) return false
+        if (x.viewId != null && y.viewId != null && x.viewId != y.viewId) return false
+        val names = listOf(x.text to y.text, x.description to y.description, x.hint to y.hint)
+        val said = names.map { (p, q) -> Compare.texts(p, q) }.filter { it != TextMatch.UNKNOWN }
+        if (said.any { it > TextMatch.COUNTER }) return false
+        val sameId = x.viewId != null && x.viewId == y.viewId
+        val near = hypot(x.place.centerX - y.place.centerX, x.place.centerY - y.place.centerY) < SAME_PLACE
+        return said.isNotEmpty() || sameId || near
+    }
+
+    private fun make(id: String, steps: List<Step>, f: Found): Pair<List<Step>, StepGroup> {
+        val first = steps.subList(f.start, f.start + f.size)
+        val shared = first.mapIndexed { k, s ->
+            val same = (k until f.covered step f.size).map { steps[f.start + it] }
+            s.copy(mark = s.mark?.let { withoutChangingLabel(it, same) }, group = id, between = f.tail > 0 && k >= f.tail)
+        }
+        val people = f.times + if (f.tail > 0) 1 else 0
+        val members = (0 until people).map { t ->
+            val from = f.start + f.size * t
+            member(shared, steps.subList(from, minOf(from + f.size, f.end)))
+        }
+        return shared to StepGroup(id, members)
+    }
+
+    /** "Seen at 9:41" stood above the field of Anna and "Hi" above the one of Ben. So neither is what the field is called. */
+    private fun withoutChangingLabel(mark: Mark, same: List<Step>): Mark =
+        if (same.map { Label(it.mark?.label).clean }.distinct().size < 2) mark else mark.copy(label = null, labelWords = emptyList())
+
+    private fun member(shared: List<Step>, own: List<Step>): Member {
+        val pairs = shared.zip(own)
+        val rows = pairs.filter { (s, _) -> s.kind == StepKind.PICK_IN_LIST }
+        return Member(
+            name = rows.mapNotNull { (_, o) -> o.mark?.row?.name }.lastOrNull().orEmpty(),
+            marks = rows.mapNotNull { (s, o) -> o.mark?.let { s.id to it } }.toMap(),
+            texts = pairs.mapNotNull { (s, o) -> o.values.text?.takeIf { it != s.values.text }?.let { s.id to it } }.toMap(),
+            people = pairs.mapNotNull { (s, o) -> o.person?.let { s.id to it } }.toMap(),
+        )
+    }
+
+    /**
+     * The user showed one more person for a group. Returns the group with that person, or null when the new steps are
+     * something else. Opening the app again and going back at the end don't matter.
+     */
+    fun join(task: Task, new: List<Step>): Task? {
+        val own = new.dropWhile { it.kind == StepKind.OPEN_APP || it.kind == StepKind.HOME }.dropLastWhile { it.onlyLeaves || it.kind == StepKind.HOME }
+        if (own.isEmpty()) return null
+        for (g in task.groups) {
+            val shared = task.steps.filter { it.group == g.id }
+            val open = shared.dropWhile { it.kind == StepKind.OPEN_APP }
+            val core = open.dropLastWhile { it.onlyLeaves }
+            if (core.size != own.size || !core.zip(own).all { (s, o) -> alike(s, o) }) continue
+            val m = member(core, own)
+            if (m.name.isEmpty() || g.members.any { Compare.names(it.name, m.name) }) continue
+            return task.copy(groups = task.groups.map { if (it.id == g.id) it.copy(members = it.members + m) else it })
+        }
+        return null
+    }
+
+    private const val SAME_PLACE = 0.05f
+}

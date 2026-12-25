@@ -1,0 +1,185 @@
+package com.zqh7y.showonce.brain
+
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
+import com.zqh7y.showonce.model.screen
+import org.junit.Test
+
+class FinderTest {
+    private val hash = WordHash("test")
+    private val finder = Finder()
+
+    private fun step(shown: Screen, node: Int, kind: StepKind = StepKind.PRESS, after: Screen? = null, values: StepValues = StepValues()) =
+        Step("s1", kind, MarkMaker.mark(shown, node, hash, after = after), values = values)
+
+    private fun taxi(button: String = "Go online", id: String? = "go", extra: String? = null, enabled: Boolean = true): Pair<Screen, Int> {
+        var go = -1
+        val s = screen("com.taxi", title = "Shift") {
+            text("Good morning")
+            text("You are free")
+            extra?.let { button(it, id = "extra") }
+            go = button(button, id = id, enabled = enabled)
+            icon("Settings", id = "settings")
+            button("Help", id = "help")
+        }
+        return s to go
+    }
+
+    @Test
+    fun `the same screen gives the same button`() {
+        val (s, go) = taxi()
+        assertThat((finder.find(s, step(s, go), hash) as Answer.Found).node).isEqualTo(go)
+    }
+
+    @Test
+    fun `a moved button with another id is still found by its text`() {
+        val (s, go) = taxi()
+        val (now, node) = taxi(id = "a7x", extra = "Bonus week")
+        assertThat((finder.find(now, step(s, go), hash) as Answer.Found).node).isEqualTo(node)
+    }
+
+    @Test
+    fun `the opposite button in the same place is never pressed`() {
+        val (s, go) = taxi()
+        val (now, _) = taxi(button = "Go offline")
+        assertThat(finder.find(now, step(s, go), hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+
+    @Test
+    fun `already online means already done`() {
+        val (s, go) = taxi()
+        val (after, _) = taxi(button = "Go offline")
+        assertThat(finder.find(after, step(s, go, after = after), hash)).isEqualTo(Answer.AlreadyDone)
+    }
+
+    @Test
+    fun `a grey button is not pressed`() {
+        val (s, go) = taxi()
+        val (now, _) = taxi(enabled = false)
+        assertThat(finder.find(now, step(s, go), hash)).isEqualTo(Answer.NotHereYet(NotHere.DISABLED))
+    }
+
+    @Test
+    fun `another app is not the place`() {
+        val (s, go) = taxi()
+        val other = screen("com.other") { button("Go online", id = "go") }
+        assertThat(finder.find(other, step(s, go), hash)).isEqualTo(Answer.NotHereYet(NotHere.OTHER_APP))
+    }
+
+    private fun chats(vararg names: String, first: String? = null): Pair<Screen, List<Int>> {
+        val rows = ArrayList<Int>()
+        val s = screen("com.chat", title = "Chats") {
+            text("Chats", id = "toolbar_title")
+            list(id = "list") {
+                first?.let {
+                    row(id = "row") {
+                        text(it, id = "name")
+                        text("Sponsored", id = "ad")
+                    }
+                }
+                for (n in names) {
+                    rows += row(id = "row") {
+                        text(n, id = "name")
+                        text("Hi", id = "last")
+                    }
+                }
+            }
+        }
+        return s to rows
+    }
+
+    @Test
+    fun `a person is found by name wherever the row is`() {
+        val (s, rows) = chats("Anna", "Ben", "Dana")
+        val (now, later) = chats("Mum", "Dana", "Ben", "Anna")
+        val a = finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST), hash)
+        assertThat((a as Answer.Found).node).isEqualTo(later[3])
+    }
+
+    @Test
+    fun `two people with the same name need a question`() {
+        val (s, rows) = chats("Anna", "Ben", "Dana")
+        val (now, _) = chats("Anna", "Ben", "Anna")
+        assertThat(finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST), hash)).isInstanceOf(Answer.Unsure::class.java)
+    }
+
+    @Test
+    fun `a person who is not in view is not replaced by another`() {
+        val (s, rows) = chats("Anna", "Ben", "Dana")
+        val (now, _) = chats("Anna K", "Ben", "Dana")
+        assertThat(finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST), hash)).isEqualTo(Answer.NotHereYet(NotHere.ROW_NOT_SEEN))
+    }
+
+    @Test
+    fun `first in the list is not an ad`() {
+        val (s, rows) = chats("Order 1", "Order 2", "Order 3")
+        val (now, later) = chats("Order 7", "Order 8", "Order 9", first = "Cheap shoes")
+        val a = finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST, values = StepValues(byPosition = true)), hash)
+        assertThat((a as Answer.Found).node).isEqualTo(later[0])
+    }
+
+    @Test
+    fun `a switch that is already right is skipped, a wrong one is pressed`() {
+        var row = -1
+        fun page(on: Boolean) = screen("com.radio", title = "Radio") {
+            switchRow("Notifications", checked = true)
+            row = switchRow("Auto accept orders", checked = on)
+            switchRow("Dark mode", checked = false)
+        }
+        val s = page(false)
+        val st = step(s, row, StepKind.SET_SWITCH, after = page(true), values = StepValues(switchOn = true))
+        assertThat(finder.find(page(true), st, hash)).isEqualTo(Answer.AlreadyDone)
+        assertThat((finder.find(page(false), st, hash) as Answer.Found).node).isEqualTo(row)
+    }
+
+    @Test
+    fun `money is never pressed even when it was shown`() {
+        var pay = -1
+        val s = screen("com.shop", title = "Cart") {
+            text("Total ₪45.90")
+            pay = button("Pay now", id = "pay")
+        }
+        assertThat(finder.find(s, step(s, pay), hash)).isEqualTo(Answer.Forbidden(Rule.MONEY, pay))
+    }
+
+    @Test
+    fun `an unknown window on top is in the way`() {
+        val (s, go) = taxi()
+        val now = screen("com.taxi", title = "Shift") {
+            text("Good morning")
+            text("You are free")
+            button("Go online", id = "go")
+            icon("Settings", id = "settings")
+            button("Help", id = "help")
+            window(title = "Rate us", box = Box(90, 200, 990, 1400)) {
+                text("Do you like our app?")
+                button("Later", id = "later")
+                button("Rate", id = "rate")
+            }
+        }
+        assertThat(finder.find(now, step(s, go), hash)).isInstanceOf(Answer.InTheWay::class.java)
+    }
+
+    @Test
+    fun `an icon without a name is only pressed where nothing else changed`() {
+        fun page(texts: List<String>, x: Int): Pair<Screen, Int> {
+            var i = -1
+            val s = screen("com.x") {
+                texts.forEach { text(it) }
+                i = icon(box = Box(x, 2000, x + 120, 2120))
+                icon(box = Box(100, 2000, 220, 2120))
+            }
+            return s to i
+        }
+        val (s, node) = page(listOf("One", "Two", "Three"), 800)
+        assertThat((finder.find(s, step(s, node), hash) as Answer.Found).node).isEqualTo(node)
+        val (moved, _) = page(listOf("One", "Two", "Three"), 500)
+        assertThat(finder.find(moved, step(s, node), hash)).isNotInstanceOf(Answer.Found::class.java)
+        val (changed, _) = page(listOf("One", "Four", "Five"), 800)
+        assertThat(finder.find(changed, step(s, node), hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+}
