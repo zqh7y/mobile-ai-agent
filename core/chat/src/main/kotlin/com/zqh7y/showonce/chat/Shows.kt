@@ -119,6 +119,12 @@ internal fun Talk.askAbout(t: Task, new: Set<String>, isNew: Boolean) {
     askNext()
 }
 
+/** The one that stands there stays without an answer. */
+internal fun Talk.skipQuestion() {
+    memory = memory.copy(setup = memory.setup?.let { it.copy(ask = it.ask.drop(1)) })
+    askNext()
+}
+
 /** One question at a time, then the name, then the first try. */
 private fun Talk.askNext() {
     val s = memory.setup ?: return
@@ -153,10 +159,10 @@ internal fun Talk.settle(a: Act.Settle, inChat: Boolean) {
         return
     }
     changeSteps(t, changed)
-    val open = memory.setup ?: return
-    if (open.taskId != t.id || open.ask.firstOrNull()?.stepId != a.stepId) return
-    memory = memory.copy(setup = open.copy(ask = open.ask.drop(1)))
-    askNext()
+    val open = memory.setup?.takeIf { it.taskId == t.id }
+    if (open?.ask?.firstOrNull()?.stepId == a.stepId) return skipQuestion()
+    // Something else was shown in between. His answer counts, and he has to see that.
+    if (open == null && inChat) isKnown(changed)
 }
 
 // ---- The name -------------------------------------------------------------------------------------------------------
@@ -164,7 +170,14 @@ internal fun Talk.settle(a: Act.Settle, inChat: Boolean) {
 /** "OK" under the suggested name. */
 internal fun Talk.keepName(taskId: String) {
     val t = task(taskId) ?: return gone()
-    if (memory.setup?.taskId == t.id) isNamed(t)
+    if (memory.setup?.taskId == t.id) isNamed(t) else isKnown(t)
+}
+
+/** The questions about it are over, because something else was shown since then. */
+private fun Talk.isKnown(t: Task) {
+    talkAbout(t)
+    stripes(listOf(t))
+    offerTry(t)
 }
 
 /** Now it is a task like every other. */

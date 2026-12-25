@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.model.RunEnd
 import com.zqh7y.showonce.model.StepKind
@@ -61,7 +62,7 @@ class BrokeOffTest {
         assertThat(p.lab.got).isEqualTo(got("Anna"))
         assertThat(p.heard).containsExactly("CUT_SHORT(Streaks)", "SENT_ALREADY(Anna)", "MAYBE_SENT(Ben) [*GO_ON]").inOrder()
         // The next one ends early, too. Of Ben it still isn't said that he has got it.
-        p.quiet().presses(Text.GO_ON).runs { it.kind == StepKind.BACK }
+        p.quiet().presses(Text.GO_ON).runs { it.onlyLeaves }
         assertThat(p.heard.filter { "SENT" in it }).containsExactly("SENT_ALREADY(Anna+Cleo)", "MAYBE_SENT(Ben) [STEP_WAS_WRONG]").inOrder()
         assertThat(p.lab.got).isEqualTo(got("Anna", "Cleo"))
     }
@@ -81,7 +82,7 @@ class BrokeOffTest {
         assertThat(p.heard).containsExactly("MAYBE_SENT(Ben)", "NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]").inOrder()
         assertThat(p.todo).isEmpty()
         // Once more for everybody, and that is sure.
-        p.presses(Text.FROM_START).quiet().runs { it.kind == StepKind.BACK && p.lab.got.last().first == "Cleo" }
+        p.presses(Text.FROM_START).quiet().runs { it.onlyLeaves && p.lab.got.last().first == "Cleo" }
         assertThat(p.heard.none { "MAYBE" in it }).isTrue()
         assertThat(p.lab.got).isEqualTo(got("Anna", "Cleo", "Anna", "Ben", "Cleo"))
     }

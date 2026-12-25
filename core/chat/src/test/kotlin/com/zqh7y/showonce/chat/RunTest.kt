@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.run.FailReason
 import com.zqh7y.showonce.brain.run.RunNote
 import com.zqh7y.showonce.brain.run.RunResult
@@ -14,6 +15,7 @@ import com.zqh7y.showonce.model.TaskState
 import com.zqh7y.showonce.tokens.Tier
 import com.zqh7y.showonce.tokens.TokenState
 import com.zqh7y.showonce.tokens.Tokens
+import kotlinx.serialization.json.Json
 import org.junit.Test
 
 /** Before and after a run: how it ended, and what it costs. */
@@ -379,7 +381,7 @@ class RunTest {
 
     /** Both got it, and in front of the last way back nobody answers. */
     private fun almost() = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben").also { p ->
-        p.pressesTask("Both").quiet().runs(reason = StopReason.NO_ANSWER) { it.kind == StepKind.BACK && p.lab.got.size == 2 }
+        p.pressesTask("Both").quiet().runs(reason = StopReason.NO_ANSWER) { it.onlyLeaves && p.lab.got.size == 2 }
     }
 
     @Test
@@ -525,5 +527,61 @@ class RunTest {
         for (why in FileProblem.entries) p.tell(Event.FileFailed(why))
         assertThat(p.heard).containsExactly("FILE_PASSWORD [LOAD_WORD]", "FILE_BROKEN [LOAD_WORD]", "FILE_NEWER").inOrder()
         assertThat(p.did.toSet()).containsExactly(Effect.Open(Page.CHAT))
+    }
+
+    @Test
+    fun `before anything goes out twice it is said who got it already`() {
+        val p = Phone(Lab(listOf("Anna", "Ben", "Cleo"))).ready().withMessages("Streaks", "Anna", "Ben", "Cleo").pressesTask("Streaks")
+        p.runs { it.once && it.person == "Cleo" }.quiet()
+        // It stands right above.
+        assertThat(p.pressesTask("Streaks").heard).containsExactly("UNFINISHED(Streaks) [*GO_ON] [*FROM_START]")
+        p.later(minutes = 90).opens().quiet()
+        assertThat(p.pressesTask("Streaks").heard).containsExactly("GOT_TODAY(Anna+Ben)", "UNFINISHED(Streaks) [*GO_ON] [*FROM_START]").inOrder()
+        assertThat(p.todo).isEmpty()
+        assertThat(p.presses(Text.FROM_START).runs().lab.got).hasSize(5)
+
+        // Nobody knows whether Anna got it.
+        val q = (0..60).asSequence().map { n ->
+            Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").pressesTask("Streaks").dies(n)
+        }.first { it.lab.got.isNotEmpty() }
+        q.later(minutes = 90).opens().quiet().pressesTask("Streaks")
+        assertThat(q.heard).containsExactly("MAYBE_SENT(Anna)", "UNFINISHED(Streaks) [*GO_ON] [*FROM_START]").inOrder()
+    }
+
+    @Test
+    fun `the wrong chat is said once`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").pressesTask("Streaks")
+        val at = p.task("Streaks").flat.indexOfLast { it.step.once }
+        val anna = p.task("Streaks").counted.first { it.step.once }.key
+        fun ends(vararg notes: RunNote) = RunResult.Failed(FailReason.WRONG_CHAT, null, at, p.task("Streaks").flat[at].step, at, notes.toList(), 9000, setOf(anna))
+        p.quiet().runs(turn = { ends(RunNote.WrongChat("Ben"), RunNote.WrongChat("Cleo")) })
+        assertThat(p.heard.filter { "WRONG_CHAT" in it }).containsExactly("WRONG_CHAT(Cleo)", "STOPPED_WRONG_CHAT(Ben)").inOrder()
+        assertThat(p.heard.last()).startsWith("SENT_ALREADY(Anna)")
+    }
+
+    @Test
+    fun `a text that was typed for one run is kept no longer than it can be needed`() {
+        val secret = "good night, Klara"
+        fun asked() = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").run {
+            val t = task("Streaks")
+            tell(Event.Did(Act.Settle(t.id, t.steps.first { it.kind == StepKind.TYPE }.id, Answer.ASK_TEXT)))
+        }
+        fun stopped() = asked().pressesTask("Streaks").types(secret).runs { it.kind == StepKind.TYPE && it.person == "Ben" }.also { assertThat(it.lab.got).hasSize(1) }
+        fun Phone.kept() = secret in Json.encodeToString(chat)
+        assertThat(stopped().kept()).isTrue()
+        // Clearing the chat clears it, too. Who got it still counts, so Ben is asked about and Anna gets nothing twice.
+        val p = stopped().types("clear chat").types("yes")
+        assertThat(p.kept()).isFalse()
+        p.quiet().pressesTask("Streaks").presses(Text.GO_ON)
+        assertThat(p.heard.last()).isEqualTo("ASK_TEXT(Message) [CANCEL]")
+        assertThat(p.types("sleep well").runs().lab.got).containsExactly("Anna" to secret, "Ben" to "sleep well").inOrder()
+        // Tomorrow nobody goes on with it. The line in the chat goes away after 30 days.
+        assertThat(stopped().later(days = 1).opens().chat.memory.toString()).doesNotContain(secret)
+        assertThat(stopped().later(days = 31).opens().kept()).isFalse()
+        // The question for a second text stood there, and nobody ever answered.
+        assertThat(asked().pressesTask("Streaks").later(days = 31).looksAtTheClock().tell(Event.StoreOff).chat.memory.waiting).isNull()
+        // Cleared while it runs, and stopped after that.
+        val q = asked().pressesTask("Streaks").types(secret).types("clear chat").types("yes")
+        assertThat(q.runs { it.once && it.person == "Ben" }.later(days = 1).opens().chat.memory.toString()).doesNotContain(secret)
     }
 }

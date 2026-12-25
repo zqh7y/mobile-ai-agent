@@ -283,6 +283,8 @@ private fun Talk.missed(d: Due) {
     }
     // After a week in a drawer there is one line for each task, and not one for each day.
     unsay { m -> m.text in missing && m.choices.any { it.act == Act.Run(t.id) } }
+    // "Run it" means this one now.
+    talkAbout(t)
     say(words, listOf(choice(Text.RUN, Act.Run(t.id))))
 }
 
@@ -295,7 +297,9 @@ internal fun Talk.timeAnswered(e: Event.TimeAnswered) {
     for (d in answered) handled(d.taskId, LocalDate.parse(d.day))
     // The question may have stood there for a whole night. A yes is still a yes, unless it has run in the meantime.
     val open = answered.map { it.taskId }.toSet()
-    if (e.run) memory = memory.copy(queue = memory.queue + e.taskIds.distinct().filter { it in open || !isTakenCareOf(it) })
+    // A countdown says nothing about what the user wants. If its time was taken away or changed since, nothing is left to run.
+    val wanted = e.taskIds.distinct().filter { it in open || !e.counted && !isTakenCareOf(it) }
+    if (e.run) memory = memory.copy(queue = memory.queue + wanted)
     next()
 }
 

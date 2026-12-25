@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.tokens.Moment
+import com.zqh7y.showonce.tokens.Tier
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,6 +26,8 @@ data class Memory(
     val lastUsed: Long = 0,
     /** The version of the terms the user went on with. */
     val terms: Int = 0,
+    /** When that was, by the clock of the phone. */
+    val termsAt: Long = 0,
     val power: Power = Power.NEVER,
     /** Since when it is on, or since Android had ended it and started it again. That the phone itself was off doesn't matter. */
     val onSince: Long = 0,
@@ -63,8 +66,8 @@ data class Memory(
     val askedToNotify: Boolean = false,
     /** When it was said the last time that the phone couldn't write. */
     val notSavedAt: Long = 0,
-    /** Plus was bought here. It has to be cancelled when somebody buys Forever as well. */
-    val hasPlus: Boolean = false,
+    /** What Google Play has confirmed the last time. When something ends, only this says what it was. */
+    val has: Tier = Tier.FREE,
 )
 
 /** What the chat knows about the switch of the service. */

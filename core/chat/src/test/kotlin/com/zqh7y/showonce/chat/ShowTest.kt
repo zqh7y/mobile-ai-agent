@@ -219,4 +219,43 @@ class ShowTest {
         p.later(minutes = 61).quiet().tell(Event.PressedTask(p.task("Morning").id))
         assertThat(p.todo.single()).isInstanceOf(Effect.Run::class.java)
     }
+
+    @Test
+    fun `whoever runs what was cut off gets the safest answers to the questions he never saw`() {
+        val p = Phone().ready().types("new").shows(ShowEnd.CALL) {
+            open("Mail")
+            tap("Old bill")
+            tap("Delete")
+        }
+        p.quiet().pressesTask(p.tasks.single().name).presses(Text.RUN)
+        assertThat(p.tasks.single().steps.single { it.once }.doer).isEqualTo(Doer.USER)
+        // "That's all of it" still asks.
+        val q = Phone().ready().types("new").shows(ShowEnd.CALL) {
+            open("Mail")
+            tap("Old bill")
+            tap("Delete")
+        }
+        assertThat(q.presses(Text.KEEP_SO_FAR).heard.last()).startsWith("Q_DELETE")
+    }
+
+    @Test
+    fun `an answer about an earlier show still counts`() {
+        val p = Phone().ready().types("new").shows {
+            open("Clock")
+            tap("Early alarm")
+        }
+        val old = p.chat.messages.last()
+        assertThat(old.text).isEqualTo(Text.Q_SWITCH_ON)
+        p.types("new").shows {
+            open("Taxi")
+            tap("Go online")
+        }
+        val name = p.chat.messages.last()
+        p.quiet().tell(Event.Chose(old.id, 1))
+        assertThat(p.tasks.first().steps.last().values.switchOn).isNull()
+        assertThat(p.heard).containsExactly("= ${p.tasks.first().name}", "TRY_FREE [*RUN] [LATER]").inOrder()
+        // The newer one isn't forgotten.
+        p.quiet().tell(Event.Chose(name.id, 0))
+        assertThat(p.heard).containsExactly("= ${p.tasks.last().name}", "TRY_FREE [*RUN] [LATER]").inOrder()
+    }
 }

@@ -62,7 +62,16 @@ class ChangeTest {
         assertThat(q.offers("Streaks", step(type))).containsExactly("SHOW_THIS_AGAIN", "CHANGE_TEXT", "ASK_EACH_TIME", "ADD_AFTER", "I_DO_THIS", "REMOVE").inOrder()
         // For several friends the group is one line.
         assertThat(streaks().offers("Streaks", group))
-            .containsExactly("CHANGE_TEXT", "ASK_EACH_TIME", "ADD_SOMEONE", "REMOVE_NAME(Anna)", "REMOVE_NAME(Ben)", "REMOVE_NAME(Cleo)").inOrder()
+            .containsExactly(
+                "SHOW_STEP_AGAIN(3)",
+                "SHOW_STEP_AGAIN(4)",
+                "CHANGE_TEXT",
+                "ASK_EACH_TIME",
+                "ADD_SOMEONE",
+                "REMOVE_NAME(Anna)",
+                "REMOVE_NAME(Ben)",
+                "REMOVE_NAME(Cleo)",
+            ).inOrder()
     }
 
     @Test
@@ -550,5 +559,24 @@ class ChangeTest {
         assertThat((p.todo.single() as Effect.Run).request.until).isEqualTo(4)
         p.runs(reason = StopReason.CALL) { true }
         assertThat(p.heard.last()).isEqualTo("CUT_OFF_CHANGE [TRY_AGAIN]")
+    }
+
+    @Test
+    fun `the button that was wrong for a friend is shown again from the page of the task`() {
+        val p = streaks()
+        val t = p.task("Streaks")
+        val send = t.counted.indexOfFirst { it.step.once } + 1
+        val again = Notes.choices(t, Sentences.of(t).first { it is TaskLine.Group }).single { it.word.line == "SHOW_STEP_AGAIN($send)" }
+        p.tell(Event.Did(again.act))
+        while (p.find(Text.OK) != null) p.presses(Text.OK)
+        // The app only opens the other app: on the way there nobody gets anything. So he shows how he comes to the button.
+        p.runs().shows {
+            tap("Anna")
+            send("hi")
+        }
+        assertThat(p.task("Streaks").people.distinct()).containsExactly("Anna", "Ben", "Cleo").inOrder()
+        assertThat(p.task("Streaks").steps.count { it.once }).isEqualTo(1)
+        p.lab.got.clear()
+        assertThat(p.at("2026-12-27T10:00:00").pressesTask("Streaks").runs().lab.got.map { it.first }).containsExactly("Anna", "Ben", "Cleo").inOrder()
     }
 }

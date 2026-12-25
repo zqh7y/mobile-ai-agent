@@ -69,7 +69,7 @@ class ConversationChaosTest {
         private val people = listOf("Anna", "Ben", "Dana", "Mia", "Noa", "Oleg", "Pavel", "Rita", "Sasha", "Tom")
         private val texts = listOf("hi", "good morning", "streak")
         private val names = listOf("Morning", "Streaks", "Work", "Стрики", "Утро", "new", "Delete", "8")
-        private val p = Phone(Lab(people), ZonedDateTime.parse("2026-12-24T07:00:00+02:00[Europe/Kyiv]").plusMinutes(r.nextLong(0, 1440)))
+        private val p = Phone(Lab(people).also { it.arrow = seed % 2 == 0 }, ZonedDateTime.parse("2026-12-24T07:00:00+02:00[Europe/Kyiv]").plusMinutes(r.nextLong(0, 1440)))
         val log: List<String> get() = p.log
 
         fun tell() {

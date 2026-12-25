@@ -1,7 +1,9 @@
 package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
+import java.time.LocalDate
 
 /** The switch of the service: finding it, losing it, turning everything off. */
 class SwitchTest {
@@ -171,5 +173,52 @@ class SwitchTest {
         val said = p.heard
         p.opens()
         assertThat(p.heard).isEqualTo(said)
+    }
+
+    @Test
+    fun `it is known when the terms were accepted, and reading them by typing isn't accepting`() {
+        val p = Phone().opens()
+        for (line in listOf("terms", "privacy policy", "условия")) {
+            p.types(line)
+            assertWithMessage(line).that(p.chat.memory.terms).isEqualTo(0)
+            assertThat(p.chat.memory.termsAt).isEqualTo(0)
+        }
+        p.later(minutes = 1).types("hello")
+        assertThat(p.chat.memory.terms).isEqualTo(1)
+        val at = p.moment.clock
+        assertThat(p.chat.memory.termsAt).isEqualTo(at)
+        p.later(days = 1).opens().types("help")
+        assertThat(p.chat.memory.termsAt).isEqualTo(at)
+        // The new ones, and an answer in between.
+        p.terms = 2
+        p.later(days = 1).opens().types("terms")
+        assertThat(p.chat.memory.terms).isEqualTo(1)
+        p.types("help")
+        assertThat(p.chat.memory.terms).isEqualTo(2)
+        assertThat(p.chat.memory.termsAt).isEqualTo(p.moment.clock)
+    }
+
+    @Test
+    fun `new terms count from their day, and nobody accepts them before`() {
+        val p = Phone().ready().withTask("Morning").types("tasks")
+        p.terms = 2
+        p.termsFrom = LocalDate.parse("2027-01-25")
+        p.later(days = 1).opens().quiet()
+        p.later(minutes = 40).opens()
+        assertThat(p.chat.messages.map { it.line }).contains("TERMS_CHANGE_ON(TERMS, 2027-01-25)")
+        assertThat(p.chat.messages.count { "TERMS_CHANGE" in it.line }).isEqualTo(1)
+        for (day in listOf("2026-12-28", "2027-01-24")) assertThat(p.at("${day}T10:00:00").opens().types("tasks").chat.memory.terms).isEqualTo(1)
+        assertThat(p.at("2027-01-25T10:00:00").opens().chat.memory.terms).isEqualTo(1)
+        assertThat(p.types("tasks").chat.memory.terms).isEqualTo(2)
+        // Whoever comes later reads that they have changed.
+        val q = Phone().ready().withTask("Morning").types("tasks")
+        q.terms = 2
+        q.termsFrom = LocalDate.parse("2027-01-25")
+        assertThat(q.at("2027-02-01T10:00:00").opens().heard.last()).isEqualTo("TERMS_CHANGED(TERMS)")
+        // Somebody new accepts what he sees.
+        val r = Phone()
+        r.terms = 2
+        r.termsFrom = LocalDate.parse("2027-01-25")
+        assertThat(r.opens().types("hello").chat.memory.terms).isEqualTo(2)
     }
 }

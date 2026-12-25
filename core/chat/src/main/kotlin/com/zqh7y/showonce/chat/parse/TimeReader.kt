@@ -420,11 +420,10 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
 
         private fun month(): Int? = TimeWords.months.indices.firstOrNull { attempt { eat(TimeWords.months[it]) } }?.plus(1)
 
-        /** This year, or next year when that day is over. */
+        /** This year, or next year when that day is over. 29 February can be up to eight years away. */
         private fun comes(month: Int, day: Int): Boolean {
             val today = now.toLocalDate()
-            val d = dateOf(today.year, month, day) ?: return false
-            return setDate(if (d.isBefore(today)) dateOf(today.year + 1, month, day) ?: return false else d)
+            return (0..8).mapNotNull { dateOf(today.year + it, month, day) }.firstOrNull { !it.isBefore(today) }?.let(::setDate) ?: false
         }
 
         private fun dateOf(y: Int, m: Int, d: Int): LocalDate? = try {

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Sentences
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
@@ -43,11 +44,11 @@ object Naming {
         steps.forEachIndexed { i, s ->
             val isPerson =
                 s.kind == StepKind.PICK_IN_LIST &&
-                    steps.drop(i + 1).takeWhile { it.kind != StepKind.OPEN_APP && it.kind != StepKind.BACK }.any { it.person != null }
+                    steps.drop(i + 1).takeWhile { !it.isMoving }.any { it.person != null }
             if (isPerson) s.called?.let { return s to it }
         }
         // The last thing that was pressed is what it was all about. What only leads there comes second.
-        val named = steps.filter { it.kind in pressing && it.called?.let { name -> Clean.text(name) !in usual } == true }
+        val named = steps.filter { it.kind in pressing && !it.onlyLeaves && it.called?.let { name -> Clean.text(name) !in usual } == true }
         val best = named.lastOrNull { !it.expected.newScreen } ?: named.lastOrNull()
             // The app may only bring the user to a button that he presses himself.
             ?: steps.lastOrNull { it.kind == StepKind.YOUR_TURN && it.values.yourTurn !in typedByUser && it.called != null }

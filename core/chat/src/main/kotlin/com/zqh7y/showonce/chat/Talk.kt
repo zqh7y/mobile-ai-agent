@@ -29,6 +29,9 @@ internal class Talk(chat: Chat, val world: World) {
     private val newRuns = ArrayList<RunRecord>()
     private val effects = ArrayList<Effect>()
 
+    /** What was typed just now, if it was typed. */
+    var line = ""
+
     /** The app said something, new or not. */
     var spoke = false
         private set
@@ -227,6 +230,8 @@ internal class Talk(chat: Chat, val world: World) {
         effects.removeAll { it is Effect.Open }
         effects += Effect.Open(page, taskId)
     }
+
+    fun opens(page: Page): Boolean = effects.any { it is Effect.Open && it.page == page }
 
     /** If nothing else was opened: the answer stands there. */
     fun openChat() {

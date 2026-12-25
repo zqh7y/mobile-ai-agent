@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.TaskLine
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -65,7 +66,11 @@ object Notes {
         val group = t.groups.firstOrNull { it.id == line.id }
         if (steps.isEmpty() || group == null) return emptyList()
         val type = steps.singleOrNull(::types)
-        return listOfNotNull(
+        // One line stands for several steps, so each of them says which one it is.
+        val again = steps.filter(::canShowAgain).map { s ->
+            choice(Text.SHOW_STEP_AGAIN, Act.ShowAgain(t.id, s.id), Arg.Number(t.counted.indexOfFirst { it.step.id == s.id } + 1))
+        }
+        return again + listOfNotNull(
             type?.let { choice(Text.CHANGE_TEXT, Act.AskText(t.id, it.id)) },
             type?.takeIf { !it.values.askText }?.let { choice(Text.ASK_EACH_TIME, Act.Settle(t.id, it.id, Answer.ASK_TEXT)) },
             choice(Text.ADD_SOMEONE, Act.AddAfter(t.id, steps.last().id)),
@@ -75,7 +80,7 @@ object Notes {
     private fun types(s: Step): Boolean = s.kind == StepKind.TYPE && s.doer == Doer.APP
 
     /** Every person of a group has a row of his own, so one press can't be shown for all of them. */
-    fun canShowAgain(s: Step): Boolean = !s.sometimes && (s.group == null || s.kind != StepKind.PICK_IN_LIST && s.kind != StepKind.BACK)
+    fun canShowAgain(s: Step): Boolean = !s.sometimes && (s.group == null || s.kind != StepKind.PICK_IN_LIST && !s.onlyLeaves)
 }
 
 /** Yellow is only for what makes the phone act. */

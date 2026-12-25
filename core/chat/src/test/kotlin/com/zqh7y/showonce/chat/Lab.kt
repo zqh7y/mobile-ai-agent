@@ -43,6 +43,9 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
     var alarm = false
     var mails = listOf("Sale today", "Meeting notes", "Old bill")
 
+    /** The user leaves a chat with the arrow that the app draws, and not with the gesture of the phone. */
+    var arrow = false
+
     /** Isn't installed any more. */
     var gone: String? = null
 
@@ -119,6 +122,7 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
     }
 
     private fun chatPage(name: String) = screen("com.chat", title = "Chat") {
+        icon("Back", id = "up", box = Box(20, 80, 140, 200))
         text(name, id = "contact_name", box = Box(180, 90, 700, 160))
         text("online", id = "status", box = Box(180, 165, 700, 215))
         list(id = "messages", box = Box(0, 320, 1080, 2100)) {
@@ -179,6 +183,8 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
             }
 
             app == "com.chat" && chat == null -> chat = row
+
+            app == "com.chat" && on.nodes[node].viewId == "com.chat:id/up" -> chat = null
 
             app == "com.chat" && on.nodes[node].viewId == "com.chat:id/send" -> send()
         }
@@ -266,6 +272,7 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         }
 
         fun back() {
+            if (arrow && isInChat) return tap("Back")
             now += 600
             raw += RawKey(now, Key.BACK)
             act(Action.Back, null)

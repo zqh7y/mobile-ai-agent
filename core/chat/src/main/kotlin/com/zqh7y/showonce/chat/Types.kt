@@ -14,6 +14,7 @@ import com.zqh7y.showonce.tokens.TimePlan
 import com.zqh7y.showonce.tokens.TokenState
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 // ---- What is said ---------------------------------------------------------------------------------------------------
@@ -471,6 +472,8 @@ data class World(
     val mayNotify: Boolean = false,
     /** Version of the terms that belongs to this version of the app. */
     val terms: Int = 1,
+    /** From this day on they count for whoever has accepted older ones. Null when they count already. */
+    val termsFrom: LocalDate? = null,
 )
 
 /** What the conversation answers to an [Event]: the new state, and what the rest of the app has to do. */

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.model.Doer
@@ -114,7 +115,7 @@ class GoingOnTest {
     fun `somebody wasn't in the list, so it isn't over when the others got it`() {
         val t = streaks("Anna", "Ben", "Dana")
         val lab = Lab(listOf("Ben", "Dana", "Mia"))
-        val r = lab.run(RunRequest(t)) { it.kind == StepKind.BACK && lab.got.size == 2 } as RunResult.Stopped
+        val r = lab.run(RunRequest(t)) { it.onlyLeaves && lab.got.size == 2 } as RunResult.Stopped
         assertThat(lab.got.map { it.first }).containsExactly("Ben", "Dana").inOrder()
         val u = stopped(t, r)
         assertThat(GoingOn.isOver(t, u)).isFalse()
@@ -126,7 +127,7 @@ class GoingOnTest {
     fun `only the way back is missing, so it is over`() {
         val t = streaks("Anna")
         val all = t.counted.filter { it.step.once }.mapTo(HashSet()) { it.key }
-        assertThat(t.steps.last().kind).isEqualTo(StepKind.BACK)
+        assertThat(t.steps.last().onlyLeaves).isTrue()
         assertThat(GoingOn.isOver(t, Unfinished(RunWish(t.id, sent = all), t.counted.lastIndex, 1, "2026-12-25"))).isTrue()
         val more = t.copy(steps = t.steps + Step("s99", StepKind.PRESS))
         assertThat(GoingOn.isOver(more, Unfinished(RunWish(t.id, sent = all), t.counted.lastIndex, 1, "2026-12-25"))).isFalse()

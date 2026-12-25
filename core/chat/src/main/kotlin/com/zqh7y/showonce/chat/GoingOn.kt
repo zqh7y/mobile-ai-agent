@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Compare
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
 import com.zqh7y.showonce.model.Step
@@ -30,7 +31,7 @@ internal object GoingOn {
         val far = way(steps, end) { isWay(it.step) || whom != null && it.step.person == whom && it.key in sent }
         val from = door(steps, near, end) ?: door(steps, far, end) ?: near
         // Going back from the page that is in front now leads nowhere.
-        return (from until steps.size).firstOrNull { steps[it].step.kind != StepKind.BACK } ?: steps.size
+        return (from until steps.size).firstOrNull { !steps[it].step.onlyLeaves } ?: steps.size
     }
 
     /** The first of the steps in front of [end] that can all be done once more. */
@@ -42,7 +43,7 @@ internal object GoingOn {
     /** Doing it once more changes nothing: it only opens something, or writes the same text again. */
     private fun isWay(s: Step): Boolean = !s.once && s.group == null && s.doer == Doer.APP && when (s.kind) {
         StepKind.OPEN_APP, StepKind.TYPE -> true
-        StepKind.PRESS, StepKind.PICK_IN_LIST -> s.expected.newScreen
+        StepKind.PRESS, StepKind.PICK_IN_LIST -> s.opensPage
         else -> false
     }
 
@@ -50,7 +51,7 @@ internal object GoingOn {
     fun cost(t: Task, wish: RunWish): Int = left(t, wish.from, wish.sent).count { it.step.doer == Doer.APP }
 
     /** Everybody got everything. What is missing only leads back to where it began. */
-    fun isOver(t: Task, u: Unfinished): Boolean = left(t, from(t, u), u.wish.sent).none { it.step.kind !in moving }
+    fun isOver(t: Task, u: Unfinished): Boolean = left(t, from(t, u), u.wish.sent).none { !it.step.isMoving }
 
     /** What a run that begins at [from] still does. */
     private fun left(t: Task, from: Int, sent: Set<String>): List<FlatStep> {

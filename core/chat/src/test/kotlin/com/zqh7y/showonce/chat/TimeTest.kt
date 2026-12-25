@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.model.StepKind
@@ -68,7 +69,7 @@ class TimeTest {
     @Test
     fun `everybody got it this morning, though the run didn't come to its end`() {
         var sent = 0
-        val p = messages().at("2026-12-26T07:50:00").pressesTask("Streaks").runs { s -> s.kind == StepKind.BACK && sent++ == 2 || s.once && s.person == "nobody" }
+        val p = messages().at("2026-12-26T07:50:00").pressesTask("Streaks").runs { s -> s.onlyLeaves && sent++ == 2 || s.once && s.person == "nobody" }
         assertThat(p.lab.got).hasSize(3)
         assertThat(p.heard.filter { "GO_ON" in it || "TRY_AGAIN" in it }).isEmpty()
         p.inUseAt("2026-12-26T08:00:03")
@@ -245,7 +246,7 @@ class TimeTest {
 
     /** Anna got it. Then it was stopped, or the phone died, before the run came to its end. */
     private fun almost(isTold: Boolean = true) =
-        messages("Anna").pressesTask("Streaks").run { if (isTold) runs { it.kind == StepKind.BACK } else dies() }.later(minutes = 1).also { assertThat(it.lab.got).hasSize(1) }
+        messages("Anna").pressesTask("Streaks").run { if (isTold) runs { it.onlyLeaves } else dies() }.later(minutes = 1).also { assertThat(it.lab.got).hasSize(1) }
 
     @Test
     fun `a time that is set after everybody got it, though that run didn't come to its end`() {
@@ -284,7 +285,7 @@ class TimeTest {
     @Test
     fun `a time from before never sends to them again, whatever became of the mark in the timetable`() {
         for (isTold in listOf(true, false)) {
-            val p = messages("Anna").at("2026-12-26T07:50:00").pressesTask("Streaks").run { if (isTold) runs { it.kind == StepKind.BACK } else dies() }
+            val p = messages("Anna").at("2026-12-26T07:50:00").pressesTask("Streaks").run { if (isTold) runs { it.onlyLeaves } else dies() }
             assertThat(p.plan.handled).isEqualTo("2026-12-26")
             p.plans = p.plans.map { it.copy(handled = null, marks = emptyList()) }
             p.inUseAt("2026-12-26T08:00:03").answers(run = true)
@@ -295,12 +296,16 @@ class TimeTest {
 
     @Test
     fun `a run after midnight was for the evening before`() {
-        val p = messages("Anna").types("streaks every day at 23:30").locked("2026-12-26T23:30:03").inUseAt("2026-12-27T00:10:00")
+        for (tells in listOf(true, false)) wasForTheEveningBefore(tells)
+    }
+
+    private fun wasForTheEveningBefore(tells: Boolean) {
+        val p = messages("Anna").also { it.tellsRuns = tells }.types("streaks every day at 23:30").locked("2026-12-26T23:30:03").inUseAt("2026-12-27T00:10:00")
         p.answers(run = true).runs()
         assertThat(p.plan.handled).isEqualTo("2026-12-26")
         assertThat(p.inUseAt("2026-12-27T23:30:03").todo).hasSize(1)
         // The same when nobody was asked yet, and the user starts it himself.
-        val q = messages("Anna").types("streaks every day at 23:30").at("2026-12-27T00:10:00").pressesTask("Streaks").runs()
+        val q = messages("Anna").also { it.tellsRuns = tells }.types("streaks every day at 23:30").at("2026-12-27T00:10:00").pressesTask("Streaks").runs()
         assertThat(q.plan.handled).isEqualTo("2026-12-26")
         assertThat(q.inUseAt("2026-12-27T23:30:03").todo).hasSize(1)
     }
@@ -695,5 +700,75 @@ class TimeTest {
         // A day in the past isn't worth offering.
         p.todo.clear()
         assertThat(p.quiet().types("when work").heard.last()).isEqualTo("WHEN [ONCE] [EVERY_DAY] [PICK_DAYS]")
+    }
+
+    @Test
+    fun `whoever takes the time away or changes it during the countdown has stopped it`() {
+        fun counting() = messages("Anna").inUseAt("2026-12-26T08:00:03").also { assertThat(it.todo.single()).isInstanceOf(Effect.CountDown::class.java) }
+        for (line in listOf("streaks no time", "streaks every day at 21:00", "streaks tomorrow at 9", "delete streaks", "turn everything off")) {
+            val p = counting().types(line)
+            if (p.chat.messages.last().asks) p.types("yes")
+            p.countsDown()
+            assertWithMessage("$line: ${p.heard}").that(p.did.filter { it is Effect.Run }).isEmpty()
+            assertThat(p.lab.got).isEmpty()
+        }
+        // On the page of the task, too.
+        val q = counting()
+        assertThat(q.tell(Event.Did(Act.RemoveTime(q.tasks.single().id))).countsDown().todo).isEmpty()
+        // Nobody did anything, so it runs. And it has counted only once.
+        val r = counting().countsDown().runs()
+        assertThat(r.lab.got).containsExactly("Anna" to "hi")
+        assertThat(r.plan.handled).isEqualTo("2026-12-26")
+        assertThat(r.countsDown().todo).isEmpty()
+        // Whoever presses "Now" means it, whatever he said before.
+        assertThat(counting().types("streaks every day at 21:00").answers(run = true).runs().lab.got).hasSize(1)
+    }
+
+    @Test
+    fun `a time that is set a few minutes after a run comes`() {
+        for (tells in listOf(true, false)) {
+            val p = messages("Anna").types("streaks no time").at("2026-12-25T18:00:00").pressesTask("Streaks").runs()
+            p.tellsRuns = tells
+            p.at("2026-12-25T18:10:00").types("streaks in 30 minutes")
+            assertThat(p.plan.date).isEqualTo("2026-12-25")
+            assertThat(p.inUseAt("2026-12-25T18:40:03").countsDown().runs().lab.got).hasSize(2)
+
+            val q = Phone().ready().withTask("Morning").at("2026-12-25T18:00:00").also { it.lab.online = false }.pressesTask("Morning").runs()
+            q.tellsRuns = tells
+            q.at("2026-12-25T18:10:00").types("morning in 30 minutes")
+            assertThat(q.inUseAt("2026-12-25T18:40:03").todo).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `a single time that went by while the phone was off for days is said and gone`() {
+        val p = messages("Anna").types("streaks tomorrow at 9").at("2026-12-29T07:00:00").restarts().quiet().looksAtTheClock()
+        assertThat(p.heard).containsExactly("MISSED_DAY(Streaks, 2026-12-26, 9:00) [*RUN]")
+        assertThat(p.plan.on).isFalse()
+        assertThat(p.quiet().looksAtTheClock().heard).isEmpty()
+    }
+
+    @Test
+    fun `the 29th of February comes in the next year that has one`() {
+        for (day in listOf("29 february", "february 29", "29 февраля", "29.02")) {
+            val p = messages("Anna").types("streaks $day at 8:00")
+            assertWithMessage(day).that(p.plan.date).isEqualTo("2028-02-29")
+            assertThat(p.quiet().types("what is planned?").heard.drop(1)).containsExactly("PLANNED", "= Streaks").inOrder()
+        }
+        assertThat(messages("Anna").types("streaks 30 february at 8:00").plan.repeat).isEqualTo(Repeat.DAILY)
+    }
+
+    @Test
+    fun `no time for a task whose name looks like a command`() {
+        for (line in listOf("no time for Taxi: go online", "без времени для taxi: go online", "taxi: go online без времени")) {
+            val p = Phone().ready().types("new").shows {
+                open("Taxi")
+                tap("Go online")
+            }
+            p.presses(Text.OK).presses(Text.LATER).types("every day at 8")
+            assertThat(p.plan.on).isTrue()
+            assertThat(p.types(line).heard.last()).isEqualTo("TIME_REMOVED(Taxi: go online)")
+            assertThat(p.plans).isEmpty()
+        }
     }
 }

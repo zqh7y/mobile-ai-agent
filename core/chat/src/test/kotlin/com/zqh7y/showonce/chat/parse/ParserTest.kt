@@ -291,4 +291,36 @@ class ParserTest {
         assertThat(p.time("1 января")?.date).isEqualTo("2027-01-01")
         assertThat(p.time("27.12.2026")?.date).isEqualTo("2026-12-27")
     }
+
+    @Test
+    fun `a name is a name, also with a colon and with words of commands in it`() {
+        val names = listOf("Gym: go online", "Wolt: turn off", "Stop music", "Every day report", "Chat: Anna, Ben", "Утро: включить свет", "Удалить почту", "Без времени")
+        val p = parser(names(*names.toTypedArray()))
+        val lines = mapOf(
+            "no time" to listOf(
+                "no time for %s", "no time %s", "%s no time", "%s without time", "without time %s", "no schedule for %s", "remove the time from %s", "remove time for %s",
+                "%s: no time", "please no time for %s", "без времени для %s", "%s без времени", "без времени %s", "%s: без времени", "без расписания %s",
+                "убери время у %s", "убери время для %s", "не надо времени для %s", "больше не запускай %s",
+            ),
+            "time" to listOf("%s every day at 8", "%s: every day at 8", "every day at 8 %s", "%s каждый день в 8", "каждый день в 8 %s"),
+            "run" to listOf("%s", "run %s", "start %s", "запусти %s"),
+            "delete" to listOf("delete %s", "удали %s"),
+            "steps" to listOf("steps of %s", "шаги %s"),
+            "when" to listOf("when does %s run", "когда запустится %s"),
+        )
+        val wrong = ArrayList<String>()
+        for ((what, all) in lines) {
+            for (line in all) {
+                for (n in names) {
+                    for (typed in listOf(line.format(n), line.format(n).lowercase(), line.format("“$n”"))) {
+                        val said = p.said(typed)
+                        if (!said.startsWith("$what $n")) wrong += "$typed: $said"
+                    }
+                }
+            }
+        }
+        assertWithMessage(wrong.joinToString("\n")).that(wrong).isEmpty()
+        // Without a task it is what people say.
+        for (line in listOf("no time for this", "no time for love", "without time", "no time")) assertThat(p.said(line)).isAnyOf("?", "no time -")
+    }
 }

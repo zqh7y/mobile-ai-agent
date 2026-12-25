@@ -37,6 +37,7 @@ internal fun Talk.want(wish: RunWish) {
         }
         // At a planned time nobody is asked. Whoever got something today doesn't get it again.
         if (wish.counted) return want(goingOn(t, left).copy(counted = true))
+        whoHasIt(t, left)
         return say(Text.UNFINISHED, Arg.Name(t.name), choices = listOf(choice(Text.GO_ON, Act.GoOn(t.id)), choice(Text.FROM_START, Act.StartOver(t.id))))
     }
     if (isRefused(t, wish)) return
@@ -96,8 +97,8 @@ private fun Talk.outOfTokens(t: Task, no: Fit.No) {
 
 private fun Talk.start(t: Task, wish: RunWish) {
     stopWaiting()
-    // Whoever runs what was cut off wants to have it like that.
-    if (t.state == TaskState.DRAFT) keep(t.copy(state = TaskState.UNTESTED))
+    // Whoever runs what was cut off wants to have it like that. Nobody has asked him about its steps, so the user deletes himself.
+    if (t.state == TaskState.DRAFT) keep(Questions.about(t, t.steps.mapTo(HashSet()) { it.id }, today, now).task.copy(state = TaskState.UNTESTED))
     closeOffers(t.id)
     takesCare(t)
     // The next note is about this run, even if it says the same as the last one.
@@ -121,7 +122,7 @@ internal fun Talk.unfinished(id: String): Unfinished? = cutOff(id)?.takeIf { it.
 /** A run of today that ended too early. Tomorrow everybody may get it again. */
 internal fun Talk.cutOff(id: String): Unfinished? = memory.unfinished.firstOrNull { it.wish.taskId == id && it.ends.any(::isToday) }
 
-private fun Talk.isToday(e: End): Boolean = e.day == "$today" || now - e.at < SAME_NIGHT && !wasWrong(e.at, e.boot)
+internal fun Talk.isToday(e: End): Boolean = e.day == "$today" || now - e.at < SAME_NIGHT && !wasWrong(e.at, e.boot)
 
 /** It takes the place of the one before it. */
 internal fun Talk.isOpen(u: Unfinished) {
@@ -137,6 +138,14 @@ private fun Talk.askAgain(t: Task, u: Unfinished) {
     val isSaid = messages.lastOrNull()?.takeIf { it.at == now }?.body.let { it is Body.Said && it.words == unsure }
     if (u.unsure.isNotEmpty() && !isSaid) say(unsure)
     say(Text.NOTHING_LEFT, Arg.Name(t.name), choices = listOf(choice(Text.FROM_START, Act.StartOver(t.id)), choice(Text.CANCEL, Act.Nothing)))
+}
+
+/** "From the start" sends it to them again, so they are named, unless that has just been said. */
+private fun Talk.whoHasIt(t: Task, u: Unfinished) {
+    val names = names(t, u.wish.sent - u.unsure).orEmpty()
+    val said = messages.filter { now - it.at in 0 until Talk.PAUSE_MILLIS }.mapNotNull { (it.body as? Body.Said)?.words }
+    if (names.isNotEmpty() && Words(Text.SENT_ALREADY, Arg.Names(names)) !in said) say(Text.GOT_TODAY, Arg.Names(names))
+    if (u.unsure.isNotEmpty() && maybeSent(t, u.unsure) !in said) say(maybeSent(t, u.unsure))
 }
 
 /** Some of them got it today, and the others didn't yet. */
@@ -196,7 +205,7 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     memory = memory.copy(ended = last?.let { Ended(id, it.step.id, now, t.whom(it)) })
     val unsure = if (wish.again) emptySet() else unfinished(id)?.unsure.orEmpty().filterTo(LinkedHashSet()) { it in r.sent }
     keepBooks(t, wish, r, past, unsure)
-    if (!isNamedAbove(t)) stripes(listOf(t))
+    if (!isNamedAbove(t, wish.counted)) stripes(listOf(t))
     when (r) {
         is RunResult.Done -> {
             val state = if (t.state == TaskState.UNTESTED && again) TaskState.WORKS else t.state
@@ -274,14 +283,17 @@ private val RunResult.at: Int get() = when (this) {
     is RunResult.Failed -> at
 }
 
-/** Does the last thing in the chat say already which task this is about? What was said yesterday doesn't. */
-private fun Talk.isNamedAbove(t: Task): Boolean {
+/**
+ * Does the last thing in the chat say already which task this is about? What was said yesterday doesn't.
+ * @param byClock then it isn't what the user has typed for.
+ */
+private fun Talk.isNamedAbove(t: Task, byClock: Boolean): Boolean {
     for (m in messages.asReversed()) {
         if (abs(now - m.at) >= Talk.PAUSE_MILLIS) return false
         when (val b = m.body) {
             is Body.Stripes -> return b.tasks.singleOrNull()?.id == t.id
             is Body.Steps -> return b.taskId == t.id
-            is Body.Wrote -> return true
+            is Body.Wrote -> if (!byClock) return true
             is Body.Said -> if (b.words.args.any { it == Arg.Name(t.name) } || m.choices.any { it.act.task == t.id }) return true
             is Body.Strokes, is Body.WeekDays -> Unit
         }
@@ -356,7 +368,9 @@ private fun Talk.failed(t: Task, wish: RunWish, r: RunResult.Failed, unsure: Set
         FailReason.HIDDEN -> Words(Text.STOPPED_HIDDEN, n)
         FailReason.NOT_FOUND, FailReason.CANT_START -> name?.let { Words(Text.STOPPED_AT, n, Arg.Name(it)) }
     } ?: Words(Text.STOPPED_AT_NAMELESS, n)
-    notes(t, r.notes)
+    // It ended there because of that, and once is enough.
+    val said = words.args.takeIf { words.text == Text.STOPPED_WRONG_CHAT }.orEmpty()
+    notes(t, r.notes.filterNot { it is RunNote.WrongChat && Arg.Name(it.name) in said })
     // Showing a step again doesn't help against a rule.
     val canHelp = r.reason == FailReason.NOT_FOUND || r.reason == FailReason.WRONG_CHAT
     howToGoOn(t, words, r.sent, unsure, wish.act, if (canHelp) showAgain(t, r.at) else null)

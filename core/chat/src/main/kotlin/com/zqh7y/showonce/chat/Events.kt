@@ -55,8 +55,12 @@ sealed interface Event {
     /** What the timetable says right now. */
     data class TimeCame(val start: List<Due>, val ask: List<Due>, val missed: List<Due>) : Event
 
-    /** To [Effect.CountDown] or [Effect.AskTime]. @property run false for "Not today". */
-    data class TimeAnswered(val taskIds: List<String>, val run: Boolean) : Event
+    /**
+     * To [Effect.CountDown] or [Effect.AskTime].
+     * @property run false for "Not today".
+     * @property counted nobody pressed anything, the countdown is over. That is a yes only as long as its time still stands.
+     */
+    data class TimeAnswered(val taskIds: List<String>, val run: Boolean, val counted: Boolean = false) : Event
 
     /**
      * Google Play confirmed it.

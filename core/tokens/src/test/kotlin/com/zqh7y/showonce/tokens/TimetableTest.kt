@@ -170,4 +170,48 @@ class TimetableTest {
         assertThat(ids(since("2026-12-25T08:00:00").start)).containsExactly("a")
         assertThat(ids(since("2026-12-25T07:59:50").start)).containsExactly("a")
     }
+
+    @Test
+    fun `an answer after midnight was for the evening before`() {
+        val late = daily(23 * 60 + 30, from = "2026-12-20T00:00")
+        fun starts(p: TimePlan, vararg ran: String) =
+            ids(Timetable.look(listOf(p), time("2026-12-25T23:30:05"), FREE, { ran.map { ms(it) } }, { true }).start).isNotEmpty()
+        val answered = Timetable.handled(late, LocalDate.parse("2026-12-24"))
+        assertThat(starts(answered, "2026-12-25T00:10")).isTrue()
+        assertThat(starts(answered, "2026-12-25T02:30")).isTrue()
+        // A second one that day is one for this evening, and so is one long after that night.
+        assertThat(starts(answered, "2026-12-25T00:10", "2026-12-25T09:00")).isFalse()
+        assertThat(starts(answered, "2026-12-25T02:31")).isFalse()
+        // There was no evening before.
+        assertThat(starts(late.copy(from = ms("2026-12-25T00:05")), "2026-12-25T00:10")).isFalse()
+        val weekly = Timetable.handled(late.copy(repeat = Repeat.DAYS, days = setOf(5)), LocalDate.parse("2026-12-18"))
+        assertThat(starts(weekly, "2026-12-25T00:10")).isFalse()
+    }
+
+    @Test
+    fun `off for days, and then the last time that was missed is said once`() {
+        // Friday to Tuesday. A Saturday, a single time, and every day.
+        val saturday = TimePlan("a", Repeat.DAYS, 8 * 60, setOf(6), from = ms("2026-12-25T10:00"))
+        val once = TimePlan("b", Repeat.ONCE, 9 * 60, date = "2026-12-26", from = ms("2026-12-25T10:00"))
+        val each = daily(id = "c", from = "2026-12-25T10:00")
+        val t = look("2026-12-29T07:00", FREE, saturday, once, each)
+        assertThat(t.missed.map { "${it.plan.taskId} ${it.day}" }).containsExactly("a 2026-12-26", "b 2026-12-26", "c 2026-12-28").inOrder()
+        assertThat(t.start + t.ask).isEmpty()
+        val after = t.missed.map { Timetable.missed(it.plan, it.day) }
+        assertThat(look("2026-12-29T07:01", FREE, *after.toTypedArray()).missed).isEmpty()
+        assertThat(after.first { it.taskId == "b" }.on).isFalse()
+        // Three weeks in a drawer: only the last Saturday. A single time is said however long ago it was.
+        val weeks = look("2027-01-20T07:00", LOCKED, saturday, once)
+        assertThat(weeks.missed.map { "${it.day}" }).containsExactly("2026-12-26", "2027-01-16")
+        // Before it was set nothing was promised.
+        assertThat(look("2026-12-29T07:00", FREE, saturday.copy(from = ms("2026-12-27T10:00")), once.copy(from = ms("2026-12-27T10:00"))).missed).isEmpty()
+    }
+
+    @Test
+    fun `a day that is years away is still planned`() {
+        val far = TimePlan("a", Repeat.ONCE, 8 * 60, date = "2028-02-29", from = ms("2026-12-25T10:00"))
+        assertThat(Timetable.next(far, time("2026-12-25T10:00"))).isEqualTo(time("2028-02-29T08:00"))
+        assertThat(Timetable.next(far, time("2028-02-29T08:00"))).isNull()
+        assertThat(Timetable.next(Timetable.handled(far, LocalDate.parse("2028-02-29")), time("2028-02-29T07:00"))).isNull()
+    }
 }

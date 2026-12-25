@@ -116,6 +116,8 @@ object Timetable {
     /** The next time after [now], or null. */
     fun next(p: TimePlan, now: ZonedDateTime, moment: Moment? = null): ZonedDateTime? {
         if (!isOn(p, now, moment)) return null
+        // "Once" can be years away.
+        if (p.repeat == Repeat.ONCE) return p.date?.let { at(p, LocalDate.parse(it), now, moment) }?.takeIf { it.isAfter(now) }
         val today = now.toLocalDate()
         return (0L..LOOK_AHEAD).asSequence().mapNotNull { at(p, today.plusDays(it), now, moment) }.firstOrNull { it.isAfter(now) }
     }
@@ -187,17 +189,25 @@ object Timetable {
 
     // ---- What is due ------------------------------------------------------------------------------------------------
 
-    /** Times of the last two days that nobody took care of. Two, because 23:30 is still open at half past midnight. */
+    /**
+     * Times of the last two days that nobody took care of. Two, because 23:30 is still open at half past midnight. If there
+     * are none, the phone may have been off for longer: then it is the last one before that.
+     */
     private fun open(p: TimePlan, now: ZonedDateTime, moment: Moment?): List<Due> {
         if (!isOn(p, now, moment)) return emptyList()
         val today = now.toLocalDate()
-        return listOf(today.minusDays(1), today).mapNotNull { day -> at(p, day, now, moment)?.let { Due(p, day, it) } }.filter { !it.at.isAfter(now) }
+        fun due(day: LocalDate) = at(p, day, now, moment)?.takeIf { !it.isAfter(now) }?.let { Due(p, day, it) }
+        val lately = listOf(today.minusDays(1), today).mapNotNull(::due)
+        if (lately.isNotEmpty()) return lately
+        val before = if (p.repeat == Repeat.ONCE) listOfNotNull(p.date?.let(LocalDate::parse)) else (2L..7L).map(today::minusDays)
+        return listOfNotNull(before.firstNotNullOfOrNull(::due))
     }
 
     /**
      * Somebody who already ran the task himself doesn't want it a second time. Whatever sends something counts for the
      * whole day, everything else for as long before the time as a question would still come after it. What ran before the
-     * time was set has nothing to do with it, and neither has a run in the future: that was the wrong clock.
+     * time was set has nothing to do with it, and neither has a run in the future: that was the wrong clock. And whoever
+     * said yes to 23:30 at ten past midnight had the evening before.
      */
     private fun wasDone(d: Due, done: List<Long>, sends: Boolean, now: ZonedDateTime, moment: Moment?): Boolean {
         val from = setAt(d.plan, now, moment) ?: 0
@@ -205,17 +215,24 @@ object Timetable {
         return done.filter { it >= from && !isAhead(it, now.toInstant().toEpochMilli()) }.map { Instant.ofEpochMilli(it).atZone(d.at.zone) }
             // On its days a clock that was ahead has filled the list of runs as well.
             .filter { ran -> wrong.none { "${ran.toLocalDate()}" in it.first.orEmpty()..it.day.orEmpty() } }
-            .any { ran -> !ran.isBefore(d.at.minusHours(LATE_HOURS)) || sends && ran.toLocalDate() == d.day }
+            .any { ran -> !ran.isBefore(d.at.minusHours(LATE_HOURS)) || sends && ran.toLocalDate() == d.day && !wasForTheDayBefore(d, ran, now, moment) }
+    }
+
+    private fun wasForTheDayBefore(d: Due, ran: ZonedDateTime, now: ZonedDateTime, moment: Moment?): Boolean {
+        val day = d.day.minusDays(1)
+        val at = planned(d.plan, day, now.zone)
+        return d.plan.isFor(day) && isHandled(d.plan, day, now, moment) && !ran.isBefore(at) && !ran.isAfter(at.plusHours(LATE_HOURS))
+    }
+
+    private fun TimePlan.isFor(day: LocalDate): Boolean = when (repeat) {
+        Repeat.ONCE -> date == day.toString()
+        Repeat.DAILY -> true
+        Repeat.DAYS -> day.dayOfWeek.value in days
     }
 
     /** The planned moment on this day, if there is one that wasn't handled yet. */
     private fun at(p: TimePlan, day: LocalDate, now: ZonedDateTime, moment: Moment?): ZonedDateTime? {
-        val fits = when (p.repeat) {
-            Repeat.ONCE -> p.date == day.toString()
-            Repeat.DAILY -> true
-            Repeat.DAYS -> day.dayOfWeek.value in p.days
-        }
-        if (!fits || isHandled(p, day, now, moment)) return null
+        if (!p.isFor(day) || isHandled(p, day, now, moment)) return null
         // Without knowing when it was set, only what somebody could still be asked about counts as promised.
         val since = setAt(p, now, moment)?.let { Instant.ofEpochMilli(it).atZone(now.zone) } ?: now.minusHours(LATE_HOURS)
         return planned(p, day, now.zone).takeIf { !it.isBefore(since) }
@@ -229,8 +246,8 @@ object Timetable {
     private fun planned(p: TimePlan, day: LocalDate, zone: ZoneId): ZonedDateTime =
         ZonedDateTime.of(day, LocalTime.MIDNIGHT.plusMinutes(p.minute.toLong()), zone)
 
-    /** "Once" can be set for a day months from now. */
-    private const val LOOK_AHEAD = 400L
+    /** Every weekday comes in a week, and one more for a day that is over already. */
+    private const val LOOK_AHEAD = 14L
 
     /** Nobody sets the clock more often than that while a task has one and the same time. */
     private const val MOST_CLOCKS = 30

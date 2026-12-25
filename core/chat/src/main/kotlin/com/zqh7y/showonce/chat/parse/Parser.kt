@@ -31,6 +31,14 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
         return best(guesses)
     }
 
+    /** Only "yes", "no" or "later", spelled right and with nothing else, whatever a task is called. */
+    fun answer(text: String): Command? {
+        val typed = Token.read(text.trim()).filterNot(::isPolite)
+        if (typed.isEmpty() || typed.size > MOST_WORDS) return null
+        return Phrases.all.mapNotNull { it.match(text.trim(), typed, near, tasks) }
+            .firstOrNull { it.typos == 0 && (it.command == Command.Yes || it.command == Command.No || it.command == Command.Cancel) }?.command
+    }
+
     /**
      * An answer to "What time?" or "Which day?".
      * @param before "in the evening", when that was said before the question.

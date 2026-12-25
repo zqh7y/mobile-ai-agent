@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.model.StepKind
 import org.junit.Test
 
 /** Typed answers mean the question that stands at the bottom, and nothing else. */
@@ -172,5 +174,105 @@ class TypingTest {
         assertThat(p.tasks).hasSize(3)
         p.quiet().types("да")
         assertThat(p.tasks).hasSize(2)
+    }
+
+    @Test
+    fun `an answer wins over a name, but only while something is asked`() {
+        // By typing nobody can call a task "No". It can come from a file.
+        val p = Phone().ready().withTask("Later 1").withTask("OK 1").withTask("Нет 1")
+        p.tasks = p.tasks.map { it.copy(name = it.name.removeSuffix(" 1")) }
+        assertThat(p.types("delete ok").types("нет").todo).isEmpty()
+        assertThat(p.tasks).hasSize(3)
+        p.types("delete later").types("ok")
+        assertThat(p.tasks.map { it.name }).containsExactly("OK", "Нет")
+        // Nothing is asked, so it is the task again.
+        assertThat(p.later(minutes = 60).opens().types("ok").todo).hasSize(1)
+        val q = phone("Yes", "Work").types("run")
+        assertThat(q.heard.last()).startsWith("WHICH_TASK")
+        assertThat((q.types("yes").todo.single() as Effect.Run).request.task.name).isEqualTo("Yes")
+    }
+
+    @Test
+    fun `whoever wants no name gets the one that was suggested`() {
+        for (no in listOf("no", "нет", "later", "cancel")) {
+            val p = Phone().ready().types("new").shows {
+                open("Taxi")
+                tap("Go online")
+            }
+            p.presses(Text.RENAME).quiet().types(no)
+            assertWithMessage(no).that(p.heard).containsExactly("> $no", "= Taxi: go online", "TRY_FREE [*RUN] [LATER]").inOrder()
+            assertThat(p.tasks.single().name).isEqualTo("Taxi: go online")
+        }
+        // A message can be anything.
+        val q = Phone(Lab(listOf("Anna"))).ready().withMessages("Streaks", "Anna")
+        q.tell(Event.Did(Act.AskText(q.tasks.single().id, q.tasks.single().steps.first { it.kind == StepKind.TYPE }.id))).types("no")
+        assertThat(q.tasks.single().steps.first { it.kind == StepKind.TYPE }.values.text).isEqualTo("no")
+    }
+
+    @Test
+    fun `whoever means the task although he writes the opposite can say yes`() {
+        val p = Phone().ready().withTask("Закончить смену").types("начать смену")
+        assertThat(p.heard.last()).isEqualTo("DID_YOU_MEAN(Закончить смену) [*YES] [CANCEL]")
+        assertThat(p.types("да").todo).hasSize(1)
+        // At a time it would run by itself.
+        val q = Phone().ready().withTask("Go online").types("go ofline every day at 8")
+        assertThat(q.plans).isEmpty()
+        assertThat(q.heard.last()).startsWith("DID_YOU_MEAN(Go online)")
+        // The same side, only in other words.
+        for ((name, typed) in listOf("Включить свет" to "включи свет", "Start my shift" to "start shift", "Go offline" to "go offlin")) {
+            assertWithMessage(typed).that(Phone().ready().withTask(name).types(typed).todo).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `OK behind something that was only said starts nothing, and an open question still can be said yes to`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        assertThat(p.types("yes").todo).isEmpty()
+        assertThat(p.types("streaks").types("yes").runs().lab.got.map { it.first }).containsExactly("Anna", "Ben").inOrder()
+    }
+
+    @Test
+    fun `the word on a choice can be typed as well`() {
+        val words = mapOf(
+            Text.REMOVE to "Remove", Text.CANCEL to "Cancel", Text.TURN_OFF to "Turn off", Text.CLEAR to "Clear", Text.GO_ON to "Go on",
+            Text.RUN to "Run it", Text.YES to "Yes", Text.FLIP to "Перекл.", Text.ALWAYS to "Always “%s”", Text.THE_FIRST to "The first one", Text.OK to "OK",
+        )
+        fun say(w: Words) = words[w.text].orEmpty().replace("%s", (w.args.firstOrNull() as? Arg.Name)?.text.orEmpty())
+        fun Phone.writes(line: String) = tell(Conversation.typed(line, chat, ::say))
+
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben")
+        p.tell(Event.Did(Act.AskRemovePerson(p.tasks.single().id, p.tasks.single().groups.single().id, "Ben"))).writes("remove")
+        assertThat(p.task("Streaks").people.toSet()).containsExactly("Anna")
+        assertThat(p.types("clear the chat").writes("clear").chat.messages.map { it.line }).contains("CLEARED")
+        assertThat(p.types("turn off").writes("Turn off!").did).contains(Effect.SwitchOff)
+
+        val q = Phone(Lab(listOf("Anna", "Ben"))).ready().types("new").shows {
+            open("Chat")
+            tap("Anna")
+        }
+        assertThat(q.writes("always anna").circled.last()).isEqualTo("Q_LIST: ALWAYS")
+        // Under a stop the word goes on, and "OK" doesn't.
+        val s = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        assertThat(s.writes("ok").todo).isEmpty()
+        val u = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Streaks", "Anna", "Ben").pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        assertThat(u.writes("go on").todo).hasSize(1)
+    }
+
+    @Test
+    fun `the word on a choice further up is no answer to what stands below it`() {
+        val p = Phone().ready().withTask("Morning").pressesTask("Morning").runs().tell(Event.FileFailed(FileProblem.NEWER))
+        assertThat(p.chat.messages.count { it.asks }).isGreaterThan(0)
+        val e = Conversation.typed("no", p.chat) { if (it.text == Text.NO) "No" else "-" }
+        assertThat(e).isEqualTo(Event.Typed("no"))
+    }
+
+    @Test
+    fun `the number of a task that isn't there any more is no other task`() {
+        val p = Phone().ready().withTask("Aaa").withTask("Bbb").withTask("Ccc").types("tasks").types("delete aaa").types("yes")
+        assertThat(p.quiet().types("run 1").todo).isEmpty()
+        assertThat(p.heard.last()).isEqualTo("GONE")
+        p.types("rename 2 to Work")
+        p.types("yes")
+        assertThat(p.tasks.map { it.name }).containsExactly("Work", "Ccc")
     }
 }

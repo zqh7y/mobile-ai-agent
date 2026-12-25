@@ -450,9 +450,14 @@ internal object Phrases {
             * убери/удали/отмени/сними время/расписание
             """
         }
-        // "Turn off the lights" and "stop the music" may be about anything else.
+        // "Turn off the lights", "stop the music" and "no time for love" may be about anything else.
         task(Command::RemoveTime, known = true) {
             """
+            no/without time/schedule *
+            no/without time/schedule for/of *
+            без времени/расписания *
+            без времени/расписания для/у/с *
+            не надо/нужно время/времени для/у *
             stop/cancel/disable/pause *
             turn/switch off *
             turn/switch * off

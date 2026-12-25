@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.chat
 
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
 import com.zqh7y.showonce.model.Step
@@ -10,7 +11,7 @@ import com.zqh7y.showonce.model.YourTurnReason
 // Small questions about steps that more than one part of the chat asks.
 
 /** Afterwards another page is open, or another app. */
-internal val Step.leadsAway: Boolean get() = kind in moving || kind == StepKind.PICK_IN_LIST && expected.newScreen
+internal val Step.leadsAway: Boolean get() = isMoving || kind == StepKind.PICK_IN_LIST && expected.newScreen
 
 /** Does this step open somebody, so that the next ones are for that person? */
 internal fun List<Step>.opensSomebody(i: Int): Boolean =
@@ -36,5 +37,8 @@ internal val Step.needsText: Boolean get() = kind == StepKind.TYPE && values.ask
 /** What the user has to type himself. Afterwards everything goes on. */
 internal val typedByUser = setOf(YourTurnReason.PASSWORD, YourTurnReason.CODE, YourTurnReason.KEYBOARD)
 
-/** They only lead from one page to another. */
-internal val moving = setOf(StepKind.OPEN_APP, StepKind.BACK, StepKind.HOME)
+/** It only leads from one page to another. The arrow that an app draws is the same as the gesture of the phone. */
+internal val Step.isMoving: Boolean get() = kind == StepKind.OPEN_APP || kind == StepKind.HOME || onlyLeaves
+
+/** It opens something that wasn't open before. Behind an arrow there is another page, too, but only the one from before. */
+internal val Step.opensPage: Boolean get() = expected.newScreen && !onlyLeaves

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.tokens.Timetable
@@ -165,7 +166,7 @@ class WrongClockTest {
     fun `a run that was stopped while the clock was ahead is over when it is right again`() {
         for ((name, by) in big) {
             for (whom in listOf("Ben", null)) {
-                val p = messages().turns(by).pressesTask("Streaks").runs { if (whom == null) it.kind == StepKind.BACK && it.person == null else it.once && it.person == whom }
+                val p = messages().turns(by).pressesTask("Streaks").runs { if (whom == null) it.onlyLeaves && it.person == null else it.once && it.person == whom }
                 val before = p.lab.got.size
                 p.turns(-by).quiet()
                 p.at("2026-12-26T08:00:03").also { it.page = null }.looksAtTheClock().answers(run = true)

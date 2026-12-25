@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.chat
 
+import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.chat.parse.Command
+import com.zqh7y.showonce.chat.parse.Opposites
 import com.zqh7y.showonce.chat.parse.Parser
 import com.zqh7y.showonce.chat.parse.Which
 import com.zqh7y.showonce.model.Task
@@ -12,19 +14,23 @@ import com.zqh7y.showonce.tokens.Tokens
 internal fun Talk.typed(text: String) {
     val typed = text.trim()
     if (typed.isEmpty()) return
-    val question = bottom()
+    line = typed
+    val question = messages.bottom()
     val asked = message(memory.question)
     // Something else was asked since then, and an answer is for the question that stands at the bottom.
     val waiting = memory.waiting.takeIf { asked != null && question()?.id == asked.id }
     add(Who.USER, Body.Wrote(typed))
-    if (waiting != null && isCancel(typed)) {
+    val parser = Parser(tasks.map { TaskName(it.id, it.name) }, world.now, world.hours24, world.workDays)
+    val answer = parser.answer(typed).takeIf { question?.text in questions && !isName(typed, question) }
+    // Nobody calls a task "No". He doesn't want another name.
+    val keepsName = waiting is Waiting.NewName && parser.answer(typed).let { it == Command.No || it == Command.Cancel }
+    if (waiting != null && (isCancel(typed) || keepsName)) {
         if (asked != null && presses(asked, setOf(Text.CANCEL))) return
         stopWaiting()
         return say(Text.OK)
     }
-    val parser = Parser(tasks.map { TaskName(it.id, it.name) }, world.now, world.hours24, world.workDays)
     when (waiting) {
-        null -> obey(parser.parse(typed), question)
+        null -> obey(answer ?: parser.parse(typed), question)
 
         is Waiting.NewName -> answered { newName(waiting.taskId, typed) }
 
@@ -33,7 +39,7 @@ internal fun Talk.typed(text: String) {
         is Waiting.RunTexts -> answered { runText(waiting.wish, typed) }
 
         is Waiting.Time -> if (!isTime(waiting, typed, parser)) {
-            val c = parser.parse(typed)
+            val c = answer ?: parser.parse(typed)
             if (c != null) obey(c, question) else setTime(waiting.taskId, waiting.wish)
         }
     }
@@ -47,8 +53,12 @@ private fun Talk.answered(use: () -> Unit) {
 /** Only the word itself. A name or a message can be almost anything. */
 private fun isCancel(typed: String): Boolean = typed.lowercase().trim('.', '!', ' ') in setOf("cancel", "отмена")
 
+/** One of the tasks to choose from is called like this. */
+private fun isName(typed: String, question: Message?): Boolean =
+    question?.choices.orEmpty().any { c -> c.word.text == Text.JUST_NAME && c.word.args.any { it is Arg.Name && Clean.text(it.text) == Clean.text(typed) } }
+
 /** What the app said last, if it can be answered. */
-private fun Talk.bottom(): Message? = messages.lastOrNull { it.who == Who.APP && (it.body as? Body.Said)?.small != true }?.takeIf { it.asks }
+internal fun List<Message>.bottom(): Message? = lastOrNull { it.who == Who.APP && (it.body as? Body.Said)?.small != true }?.takeIf { it.asks }
 
 private fun Talk.obey(c: Command?, question: Message?) {
     if (picks(question, c)) return
@@ -60,7 +70,8 @@ private fun Talk.obey(c: Command?, question: Message?) {
 
         is Command.Run -> forTask(c.task) { Act.Run(it) }
 
-        Command.Again -> if (!presses(question, setOf(Text.TRY_AGAIN))) {
+        // Under "I didn't see any steps. Again?" it is a yes.
+        Command.Again -> if (!presses(question, setOf(if (question?.text == Text.NOTHING_SEEN) Text.YES else Text.TRY_AGAIN))) {
             forTask(runs.firstOrNull { task(it.taskId) != null }?.let { Which.One(it.taskId) } ?: Which.Unsaid) { Act.Run(it) }
         }
 
@@ -124,15 +135,36 @@ private fun Talk.obey(c: Command?, question: Message?) {
 
         Command.Greeting -> home()
 
-        // "OK" behind something that was only said means that he read it.
-        Command.Yes -> if (!presses(question, yes)) if (question?.text in questions) unknown(question) else home()
+        // "OK" behind something that was only said means that he read it. Nothing starts because of that.
+        Command.Yes -> {
+            val isAsked = question?.text in questions
+            if (!presses(question, yes, mayAct = isAsked)) if (isAsked) unknown(question) else home()
+        }
 
-        Command.No, Command.Cancel -> if (!presses(question, if (question?.text == Text.NAME_IT && c == Command.No) setOf(Text.RENAME) else no)) {
+        Command.No, Command.Cancel -> declines(question, isLater = c == Command.Cancel)
+
+        is Command.Number -> number(c.n, question)
+    }
+}
+
+/** "No" or "later" */
+private fun Talk.declines(question: Message?, isLater: Boolean) {
+    val step = memory.setup?.ask?.firstOrNull()?.stepId
+    when {
+        question?.text == Text.NAME_IT -> presses(question, setOf(if (isLater) Text.OK else Text.RENAME))
+
+        presses(question, no) -> Unit
+
+        // The safest answer is in the task already. There is still its name, and the first try.
+        question != null && step != null && question.choices.any { (it.act as? Act.Settle)?.stepId == step } -> {
+            close { it.id == question.id }
+            skipQuestion()
+        }
+
+        else -> {
             stopWaiting()
             say(Text.OK)
         }
-
-        is Command.Number -> number(c.n, question)
     }
 }
 
@@ -144,8 +176,8 @@ private fun Talk.forTask(w: Which, act: (String) -> Act) {
         is Which.One -> {
             val t = task(w.id) ?: return gone()
             val a = act(t.id)
-            // Letters were guessed. Nothing goes out to anybody because of that.
-            val isRisky = !w.sure && t.warnBeforeRun && (a is Act.Run || a is Act.SetTime)
+            // Letters were guessed. Nothing goes out to anybody because of that, and nothing does the opposite of what was typed.
+            val isRisky = !w.sure && (a is Act.Run || a is Act.SetTime) && (t.warnBeforeRun || Opposites.differ(line, t.name))
             if (!isRisky) return act(a)
             talkAbout(t)
             say(Text.DID_YOU_MEAN, Arg.Name(t.name), choices = listOf(Choice(Words(Text.YES), a, acts = a is Act.Run), choice(Text.CANCEL, Act.Nothing)))
@@ -154,8 +186,12 @@ private fun Talk.forTask(w: Which, act: (String) -> Act) {
         is Which.Several -> pick(w.ids.mapNotNull(::task), act)
 
         is Which.Number -> {
-            val t = visible().getOrNull(w.n - 1)
-            if (t == null) pick(Likely.now(tasks, runs, world.now), act) else act(act(t.id))
+            val id = visible().getOrNull(w.n - 1)
+            when {
+                id == null -> pick(Likely.now(tasks, runs, world.now), act)
+                task(id) == null -> gone()
+                else -> act(act(id))
+            }
         }
 
         is Which.Unknown -> {
@@ -212,9 +248,12 @@ private fun Talk.pick(some: List<Task>, act: (String) -> Act) {
     say(Text.WHICH_TASK, choices = names + listOfNotNull(all, choice(Text.CANCEL, Act.Nothing)))
 }
 
-/** The tasks in the order the user sees them. */
-private fun Talk.visible(): List<Task> =
-    (messages.lastOrNull { it.body is Body.Stripes }?.body as? Body.Stripes)?.tasks?.mapNotNull { task(it.id) }?.takeIf { it.size > 1 } ?: tasks
+/**
+ * Ids of the tasks in the order the user sees them. A single name in the chat is no list, and a task that was deleted keeps its
+ * line there. So it keeps its number, too.
+ */
+private fun Talk.visible(): List<String> =
+    messages.mapNotNull { (it.body as? Body.Stripes)?.tasks }.lastOrNull { it.size > 1 }?.map { it.id } ?: tasks.map { it.id }
 
 private fun Talk.renameCommand(c: Command.Rename) {
     val typed = c.name
@@ -223,7 +262,7 @@ private fun Talk.renameCommand(c: Command.Rename) {
     if (typed == null) return forTask(which) { Act.AskName(it) }
     val t = when (which) {
         is Which.One -> task(which.id)
-        is Which.Number -> visible().getOrNull(which.n - 1)
+        is Which.Number -> task(visible().getOrNull(which.n - 1))
         Which.Unsaid -> task(memory.topic) ?: tasks.singleOrNull()
         is Which.Several, is Which.Unknown -> null
     }
@@ -232,7 +271,7 @@ private fun Talk.renameCommand(c: Command.Rename) {
 
 // ---- Yes, no and numbers --------------------------------------------------------------------------------------------
 
-private fun Talk.presses(question: Message?, words: Set<Text>): Boolean {
+private fun Talk.presses(question: Message?, words: Set<Text>, mayAct: Boolean = true): Boolean {
     val more = when (question?.text) {
         // "Show me the first real one?"
         Text.ON_FIRST, Text.HOME_EMPTY -> Text.SHOW_NEW
@@ -243,7 +282,7 @@ private fun Talk.presses(question: Message?, words: Set<Text>): Boolean {
         else -> null
     }
     val all = if (words === yes) words + listOfNotNull(more) else words
-    val i = question?.choices?.indexOfFirst { it.word.text in all } ?: -1
+    val i = question?.choices?.indexOfFirst { it.word.text in all && (mayAct || !it.acts) } ?: -1
     if (question == null || i < 0) return false
     press(question, i, typed = true)
     return true
@@ -253,7 +292,8 @@ private fun Talk.number(n: Int, question: Message?) {
     val names = question?.choices.orEmpty().filter { it.word.text == Text.JUST_NAME }
     val steps = (question?.body as? Body.Steps)?.takeIf { it.pick }
     val line = steps?.let { task(it.taskId) }?.takeIf { n in 1..Notes.count(it) }?.let { t ->
-        steps.lines.indexOfLast { Notes.number(t, it)?.let { first -> first <= n } == true }.takeIf { it >= 0 }
+        // On the screen the lines are numbered. Only a number that no line has can be one of the steps, as "Stopped at step 8" counts them.
+        (n - 1).takeIf { it in steps.lines.indices } ?: steps.lines.indexOfLast { Notes.number(t, it)?.let { first -> first <= n } == true }.takeIf { it >= 0 }
     }
     when {
         question != null && n in 1..names.size -> press(question, question.choices.indexOf(names[n - 1]), typed = true)

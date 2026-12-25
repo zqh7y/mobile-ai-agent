@@ -70,9 +70,9 @@ class TokensTest {
         // The phone was off for six hours.
         assertThat(left(s, Moment(noon + 6 * hour, 1000, 8))).isEqualTo(100)
         assertThat(left(s, Moment(noon + 2 * hour, 1000, 8))).isEqualTo(0)
-        // Somebody put the clock back a year. The rest of the window is never longer than five hours.
+        // Somebody put the clock back a year. The rest of the window is never longer than five hours, and the second since the start counts.
         val back = Moment(noon - 9000 * hour, 1000, 8)
-        assertThat(Tokens.now(s, Tier.FREE, back).fullAt).isEqualTo(back.clock + 5 * hour)
+        assertThat(Tokens.now(s, Tier.FREE, back).fullAt).isEqualTo(back.clock + 5 * hour - 1000)
         val anchored = Tokens.anchored(s, back)
         assertThat(left(anchored, Moment(back.clock + 5 * hour, 1000 + 5 * hour, 8))).isEqualTo(100)
     }
@@ -112,5 +112,28 @@ class TokensTest {
         assertThat(plus.tier(14 * day)).isEqualTo(Tier.PLUS)
         assertThat(plus.tier(14 * day + 1)).isEqualTo(Tier.FREE)
         assertThat(KnownPlan(Tier.FOREVER, at = 0).tier(400 * day)).isEqualTo(Tier.FOREVER)
+    }
+
+    @Test
+    fun `after a clock that was ahead and a restart the tokens come back in time`() {
+        for (ahead in listOf(3 * hour, 24 * 365 * hour)) {
+            var s = Tokens.spend(TokenState(), Moment(noon + ahead, 24 * hour, 7), 100)
+
+            // The clock is right again, and the phone was started again half an hour ago.
+            fun later(after: Long, boot: Int = 8) = Moment(noon + after, after, boot)
+            assertThat(left(s, later(hour / 2))).isEqualTo(0)
+            assertThat(Tokens.now(s, Tier.FREE, later(hour / 2)).fullAt).isEqualTo(noon + 5 * hour)
+            assertThat(left(s, later(5 * hour))).isEqualTo(100)
+            // Somebody who starts it again and again loses only the time in which it was off.
+            s = Tokens.anchored(s, later(3 * hour))
+            assertThat(left(s, Moment(noon + 6 * hour, hour, 9))).isEqualTo(0)
+            assertThat(left(s, Moment(noon + 7 * hour, 2 * hour, 9))).isEqualTo(100)
+        }
+    }
+
+    @Test
+    fun `as long as the phone runs, a clock that is put forward after a restart fills nothing`() {
+        val s = Tokens.anchored(Tokens.spend(TokenState(), at(0), 100), Moment(noon + hour, hour / 2, 8))
+        assertThat(left(s, Moment(noon + 100 * hour, hour, 8))).isEqualTo(0)
     }
 }

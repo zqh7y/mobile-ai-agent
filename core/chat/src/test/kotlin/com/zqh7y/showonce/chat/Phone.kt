@@ -54,6 +54,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
     var settings = Settings()
     var mayNotify = false
     var terms = 1
+    var termsFrom: LocalDate? = null
 
     /** The note of the service about the last run. It is thrown away as soon as the chat knows how it ended. */
     var far: SoFar? = null
@@ -136,6 +137,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         settings = settings,
         mayNotify = mayNotify,
         terms = terms,
+        termsFrom = termsFrom,
     )
 
     private var booted = 1_000_000L
@@ -440,6 +442,13 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
             else -> error("nothing was asked")
         }
         tell(Event.TimeAnswered(ids, run))
+    }
+
+    /** Nobody touches the bar, and it counts to its end. The bar doesn't know what was said in the chat in the meantime. */
+    fun countsDown() = apply {
+        val ids = todo.filterIsInstance<Effect.CountDown>().map { it.taskId }
+        todo.removeAll { it is Effect.CountDown }
+        tell(Event.TimeAnswered(ids, run = true, counted = true))
     }
 
     fun ended(request: RunRequest, r: RunResult) = apply {

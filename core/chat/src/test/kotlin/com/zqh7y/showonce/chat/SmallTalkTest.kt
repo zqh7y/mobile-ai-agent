@@ -120,9 +120,11 @@ class SmallTalkTest {
     @Test
     fun `whoever has bought both is told to cancel the one that goes on`() {
         val both = "PLUS_GOES_ON [CANCEL_PLUS]"
-        // Google Play says it, the chat remembers it, or it is known from the tier.
+        // Only Google Play knows it. Whoever had Plus may have cancelled it before he bought Forever.
         assertThat(Phone().also { it.offers = sold }.ready().tell(Event.Bought(Tier.FOREVER, plusRenews = true)).heard).containsExactly("BOUGHT_FOREVER", both)
-        val p = Phone().also { it.offers = sold }.ready().tell(Event.Bought(Tier.PLUS)).quiet().tell(Event.Bought(Tier.FOREVER))
+        fun plus() = Phone().also { it.offers = sold }.ready().also { it.tier = Tier.PLUS }.tell(Event.Bought(Tier.PLUS)).quiet()
+        assertThat(plus().tell(Event.Bought(Tier.FOREVER)).heard).containsExactly("BOUGHT_FOREVER")
+        val p = plus().tell(Event.Bought(Tier.FOREVER, plusRenews = true))
         assertThat(p.heard).containsExactly("BOUGHT_FOREVER", both).inOrder()
         p.presses(Text.CANCEL_PLUS)
         assertThat(p.did).contains(Effect.OpenSubscriptions)
@@ -189,5 +191,16 @@ class SmallTalkTest {
     fun `whoever comes back later still finds it`() {
         val p = Phone().ready().withTask("Morning").opens().later(days = 1).tell(Event.Lost(all = false, tasks = 1)).later(minutes = 5).quiet().opens()
         assertThat(p.chat.messages.map { it.line }).containsAtLeast("LOST_TASKS(1)", "HOME").inOrder()
+    }
+
+    @Test
+    fun `money back for Forever isn't the end of Plus`() {
+        fun forever() = Phone().also { it.offers = sold }.ready().also { it.tier = Tier.FOREVER }.tell(Event.Bought(Tier.FOREVER)).quiet()
+        assertThat(forever().also { it.tier = Tier.PLUS }.tell(Event.PlanEnded).heard).containsExactly("FOREVER_ENDED(1000)")
+        val p = forever().also { it.tier = Tier.FREE }.tell(Event.PlanEnded)
+        assertThat(p.heard).containsExactly("FOREVER_ENDED(100)")
+        // The next time it is about Plus again.
+        p.also { it.tier = Tier.PLUS }.tell(Event.Bought(Tier.PLUS)).quiet().also { it.tier = Tier.FREE }.tell(Event.PlanEnded)
+        assertThat(p.heard).containsExactly("PLAN_ENDED(100)")
     }
 }

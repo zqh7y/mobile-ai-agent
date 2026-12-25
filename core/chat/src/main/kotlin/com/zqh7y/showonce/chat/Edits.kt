@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Groups
+import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Member
 import com.zqh7y.showonce.model.ScreenPrint
@@ -107,7 +108,7 @@ object Edits {
         return when (s.kind) {
             StepKind.OPEN_APP -> next.isEmpty() || next[0].kind == StepKind.OPEN_APP || next[0].kind == StepKind.HOME
             StepKind.PICK_IN_LIST -> s.group == null && next.takeWhile { !it.leadsAway }.none { it.person != null }
-            else -> s.group == null || s.kind !in moving
+            else -> s.group == null || !s.isMoving
         }
     }
 
@@ -118,7 +119,7 @@ object Edits {
         val left = t.steps.filter { it.id != stepId }
         val inGroup = left.filter { it.group != null && it.group == s.group }
         // Only opening people and going back again isn't a task.
-        val steps = if (inGroup.none { it.kind != StepKind.PICK_IN_LIST && it.kind !in moving }) left - inGroup.toSet() else left
+        val steps = if (inGroup.none { it.kind != StepKind.PICK_IN_LIST && !it.isMoving }) left - inGroup.toSet() else left
         return if (doesNothing(steps)) null else t.having(steps, now = now)
     }
 
@@ -134,7 +135,7 @@ object Edits {
         return t.having(steps, t.groups.map { if (it.id == groupId) it.copy(members = left) else it }, now)
     }
 
-    private fun doesNothing(steps: List<Step>): Boolean = steps.all { it.kind in moving || it.sometimes }
+    private fun doesNothing(steps: List<Step>): Boolean = steps.all { it.isMoving || it.sometimes }
 
     // ---- More -------------------------------------------------------------------------------------------------------
 
@@ -154,7 +155,7 @@ object Edits {
     }
 
     /** Is the page of a row still open behind these steps? */
-    private fun isInside(steps: List<Step>): Boolean = steps.lastOrNull { it.kind in moving || it.expected.newScreen }?.kind == StepKind.PICK_IN_LIST
+    private fun isInside(steps: List<Step>): Boolean = steps.lastOrNull { it.isMoving || it.expected.newScreen }?.kind == StepKind.PICK_IN_LIST
 
     /**
      * Puts newly shown steps behind the step [after], or at the end. One more person for a group joins the group.
@@ -190,7 +191,7 @@ object Edits {
         val left = way.leaveOut(shown) { was, own -> isSame(was, own, anyRow = was.group != null, anybody = was.group != null) }
         val all = if (old.group == null) way.openAgain(left) else left
         // Whatever he does for the next friends, the step is the same for all of them.
-        val new = withoutTheRest(t, place, if (old.group == null) all else all.takeWhile { it.kind !in moving })
+        val new = withoutTheRest(t, place, if (old.group == null) all else all.takeWhile { !it.isMoving })
         if (new.isEmpty()) return null
         if (old.group != null) return replaceInGroup(t, old, new, now)
         val back = if (there && !way.wasWalked) emptyList() else way.back(new.first())
@@ -208,7 +209,7 @@ object Edits {
 
     /** The same new button for everybody. Another row for one person can't be shown for all of them. */
     private fun replaceInGroup(t: Task, old: Step, new: List<Step>, now: Long): Task? {
-        if (old.kind == StepKind.PICK_IN_LIST || new.any { it.kind == StepKind.PICK_IN_LIST || it.kind in moving }) return null
+        if (old.kind == StepKind.PICK_IN_LIST || new.any { it.kind == StepKind.PICK_IN_LIST || it.isMoving }) return null
         val shared = fresh(t, keep(old, new)).map { it.copy(group = old.group, between = old.between, person = null) }
         val ids = shared.filter(::isFor).map { it.id }
         val at = t.steps.indexOf(old)
@@ -242,7 +243,7 @@ object Edits {
     /** One or more new people for a group that does exactly these steps. Whoever is in it already isn't added again. */
     private fun addPeople(t: Task, to: List<StepGroup>, new: List<Step>, now: Long): Task? {
         var groups = to
-        var rest = new.dropWhile { it.kind in moving }
+        var rest = new.dropWhile { it.isMoving }
         while (rest.isNotEmpty()) {
             var size = 0
             for (g in groups) {
@@ -255,7 +256,7 @@ object Edits {
                 break
             }
             if (size == 0) return null
-            rest = rest.drop(size).dropWhile { it.kind in moving }
+            rest = rest.drop(size).dropWhile { it.isMoving }
         }
         return t.having(t.steps, t.groups.map { g -> groups.firstOrNull { it.id == g.id } ?: g }, now)
     }
@@ -289,17 +290,17 @@ object Edits {
         if (at < 0) return null
         val part = t.steps.drop(at).filterNot { it.sometimes }
         val core = core(part)
-        if (core.any { it.kind in moving }) return null
+        if (core.any { it.isMoving }) return null
         val people = ArrayList<List<Step>>()
-        var rest = new.dropWhile { it.kind in moving }
+        var rest = new.dropWhile { it.isMoving }
         while (rest.isNotEmpty()) {
             if (rest.size < core.size) return null
             people += core.zip(rest, ::likeTheOthers)
-            rest = rest.drop(core.size).dropWhile { it.kind in moving }
+            rest = rest.drop(core.size).dropWhile { it.isMoving }
         }
         if (people.isEmpty()) return null
         // The list has to come back before the next one can be opened.
-        val back = part.drop(core.size).ifEmpty { wayBack(core, people[0].first()) }
+        val back = part.drop(core.size).ifEmpty { wayBack(core, people[0].first(), t.steps) }
         val all = people.fold(core) { out, p -> out + back + p }
         val before = t.steps.take(at) + t.steps.drop(at).filter { it.sometimes }
         val (steps, groups) = grouped(fresh(t, all, keep = core.size))
@@ -308,7 +309,7 @@ object Edits {
     }
 
     /** The steps for one person without opening the app before and going back behind. */
-    private fun core(steps: List<Step>): List<Step> = steps.dropWhile { it.kind == StepKind.OPEN_APP }.dropLastWhile { it.kind == StepKind.BACK }
+    private fun core(steps: List<Step>): List<Step> = steps.dropWhile { it.kind == StepKind.OPEN_APP }.dropLastWhile { it.onlyLeaves }
 
     /** Whatever the user decided about the steps of the others counts for the new one too. */
     private fun likeTheOthers(theirs: Step, own: Step): Step {
@@ -332,6 +333,7 @@ object Edits {
 
     /** The steps between the page where the user began to show and the place the new ones are for. */
     private class Way(t: Task, walked: Int, place: Int) {
+        private val all = t.steps
         private val begin = walked.coerceIn(0, place)
 
         /** Behind a group, the chat with the last person is open. */
@@ -386,14 +388,14 @@ object Edits {
             if (new.isEmpty() || leftOut.isEmpty() || isOpen) return new
             passed = steps.take(begin).filterNot { it.between }
             rest = steps.drop(begin).filterNot { it.between }
-            return leftOut.filter { it.expected.newScreen && !it.once } + new
+            return leftOut.filter { it.opensPage && !it.once } + new
         }
 
         /** The user showed [first] on a page that a run has left behind by then. This brings it back. */
         fun back(first: Step): List<Step> {
             val here = rest.takeWhile { it.kind != StepKind.OPEN_APP && it.kind != StepKind.HOME }
             val open = app?.takeIf { here.size < rest.size && appOf(rest) != it.values.appPackage }
-            return listOfNotNull(open) + wayBack(here, first)
+            return listOfNotNull(open) + wayBack(here, first, all)
         }
     }
 
@@ -409,7 +411,7 @@ object Edits {
         for (k in 1 until shown.size) {
             val new = shown.take(k)
             val tail = shown.drop(k)
-            val rest = tail.dropLastWhile { it.kind in moving }
+            val rest = tail.dropLastWhile { it.isMoving }
             if (isThere(tail) || rest.size < tail.size && isThere(rest) && isOn(new, t.steps[place], behind.firstOrNull())) return new
         }
         return shown
@@ -418,7 +420,7 @@ object Edits {
     /** Is the page still open behind these steps on which the next one is done? They are done instead of the [old] one. */
     private fun isOn(steps: List<Step>, old: Step, next: Step?): Boolean {
         val page = steps.lastOrNull { it.expected.newScreen }?.expected?.screen ?: old.mark?.screen
-        return steps.any { it.kind !in moving } && looksLike(page, next?.mark?.screen)
+        return steps.any { !it.isMoving } && looksLike(page, next?.mark?.screen)
     }
 
     /** @param anyRow it may open another row. @param anybody it may be typed or sent to somebody else. */
@@ -428,13 +430,20 @@ object Edits {
         return anybody || old.person == null || new.person == null || old.person == Step.THE_ROW || Compare.names(old.person, new.person)
     }
 
-    /** That many times back from the page behind [passed] to the one [first] is on. */
-    private fun wayBack(passed: List<Step>, first: Step): List<Step> {
+    /**
+     * That many times back from the page behind [passed] to the one [first] is on.
+     * @param all the task. Whoever left a page like this with an arrow does it with the same arrow here.
+     */
+    private fun wayBack(passed: List<Step>, first: Step, all: List<Step>): List<Step> {
         if (passed.any { it.kind == StepKind.OPEN_APP || it.kind == StepKind.HOME }) return emptyList()
-        val opened = passed.filter { it.expected.newScreen }
+        val opened = passed.filter { it.opensPage }
         if (looksLike(opened.lastOrNull()?.expected?.screen, first.mark?.screen)) return emptyList()
-        val deep = opened.size - passed.count { it.kind == StepKind.BACK && !it.between }
-        return List(deep.coerceAtLeast(0)) { Step("", StepKind.BACK) }
+        val deep = opened.size - passed.count { it.onlyLeaves && !it.between }
+        val arrows = all.filter { it.kind == StepKind.PRESS && it.onlyLeaves }
+        return opened.takeLast(deep.coerceAtLeast(0)).asReversed().map { o ->
+            val arrow = arrows.lastOrNull { looksLike(it.mark?.screen, o.expected.screen) }
+            arrow?.copy(id = "", group = null, between = false, person = null) ?: Step("", StepKind.BACK)
+        }
     }
 
     private fun looksLike(a: ScreenPrint?, b: ScreenPrint?): Boolean {
@@ -449,7 +458,7 @@ object Edits {
         if (next.kind == StepKind.OPEN_APP || next.kind == StepKind.HOME) return emptyList()
         val before = t.steps.take(place)
         val app = appOf(before)
-        if (appOf(told).let { it == null || it == app }) return wayBack(told, next)
+        if (appOf(told).let { it == null || it == app }) return wayBack(told, next, t.steps)
         // Another app is in front now. The old one still is where it was.
         return before.filter { it.kind == StepKind.OPEN_APP && it.values.appPackage == app }.takeLast(1)
     }

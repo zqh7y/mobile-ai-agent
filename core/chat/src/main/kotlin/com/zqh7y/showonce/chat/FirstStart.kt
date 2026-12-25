@@ -25,7 +25,11 @@ internal fun Talk.opened() {
             isOff()
         }
     }
-    if (memory.terms in 1 until world.terms && once(Text.TERMS_CHANGED)) say(Text.TERMS_CHANGED, Arg.Link(Text.TERMS, Page.TERMS), small = true)
+    if (memory.terms in 1 until world.terms && once(Text.TERMS_CHANGED)) {
+        val terms = Arg.Link(Text.TERMS, Page.TERMS)
+        val from = world.termsFrom?.takeIf { today.isBefore(it) }
+        if (from == null) say(Text.TERMS_CHANGED, terms, small = true) else say(Text.TERMS_CHANGE_ON, terms, Arg.Day("$from"), small = true)
+    }
 }
 
 /** Nobody answers questions of yesterday. What came in while nobody was here stays open. */
@@ -69,9 +73,14 @@ private fun Talk.hello() {
     if (memory.terms == 0) say(Text.ACCEPT, Arg.Link(Text.TERMS, Page.TERMS), Arg.Link(Text.PRIVACY_POLICY, Page.PRIVACY), small = true)
 }
 
-/** Whoever goes on accepts the terms that were shown. Only reading them isn't going on. */
+/** Whoever goes on accepts the terms that were shown. Only reading them isn't going on, and new ones count from their day. */
 internal fun Talk.acceptTerms() {
-    if (memory.terms == 0 || Text.TERMS_CHANGED in memory.told) memory = memory.copy(terms = world.terms, told = memory.told - Text.TERMS_CHANGED)
+    val counts = world.termsFrom?.let { !today.isBefore(it) } ?: true
+    if (memory.terms == 0 ||
+        Text.TERMS_CHANGED in memory.told && counts
+    ) {
+        memory = memory.copy(terms = world.terms, termsAt = now, told = memory.told - Text.TERMS_CHANGED)
+    }
 }
 
 /** The page of the three dots says the same. Here it stays for those who leave that page. */
@@ -209,27 +218,28 @@ internal fun Talk.pauseAll() {
 // ---- Tokens and plans -------------------------------------------------------------------------------------
 
 internal fun Talk.bought(e: Event.Bought) {
+    memory = memory.copy(has = e.tier)
     when (e.tier) {
         Tier.FREE -> Unit
 
         Tier.PLUS -> {
             say(Text.BOUGHT_PLUS, Arg.Number(e.tier.tokens ?: 0))
-            memory = memory.copy(hasPlus = true)
         }
 
         Tier.FOREVER -> {
             say(Text.BOUGHT_FOREVER)
-            // Google Play would go on taking money for it.
-            if (e.plusRenews || memory.hasPlus ||
-                world.tier == Tier.PLUS
-            ) {
+            // Google Play would go on taking money for it. Whoever has cancelled it before isn't told to do it again.
+            if (e.plusRenews) {
                 say(Text.PLUS_GOES_ON, choices = listOf(choice(Text.CANCEL_PLUS, Act.OpenSubscriptions)))
             }
         }
     }
 }
 
+/** Whoever gets his money back for Forever can still have Plus. */
 internal fun Talk.planEnded() {
-    memory = memory.copy(hasPlus = false)
-    say(Text.PLAN_ENDED, Arg.Number(Tier.FREE.tokens ?: 0))
+    val hadForever = memory.has == Tier.FOREVER || world.tier == Tier.PLUS
+    memory = memory.copy(has = world.tier)
+    val tokens = Arg.Number(world.tier.tokens ?: 0)
+    if (hadForever) say(Text.FOREVER_ENDED, tokens) else say(Text.PLAN_ENDED, tokens)
 }

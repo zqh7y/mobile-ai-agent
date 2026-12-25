@@ -56,6 +56,9 @@ enum class Text(vararg slots: Slot) {
     HELLO,
     ACCEPT(LINK, LINK),
     TERMS_CHANGED(LINK),
+
+    /** Some time before they count. */
+    TERMS_CHANGE_ON(LINK, DAY),
     TERMS,
     PRIVACY_POLICY,
     TRY_IT,
@@ -235,6 +238,9 @@ enum class Text(vararg slots: Slot) {
     MAYBE_SENT_NAMELESS,
     SENT_ALREADY(NAMES),
     SENT_PART,
+
+    /** Whoever begins from the start sends it to them once more. */
+    GOT_TODAY(NAMES),
     UNFINISHED(NAME),
 
     /** The last run of today didn't come to its end, but there is nothing left to do. Shall everybody get it once more? */
@@ -359,6 +365,9 @@ enum class Text(vararg slots: Slot) {
     PLUS_GOES_ON,
     NOTHING_BOUGHT,
     PLAN_ENDED(NUMBER),
+
+    /** The money went back. The number is what he has now, 100 or 1,000 tokens. */
+    FOREVER_ENDED(NUMBER),
     CANCEL_PLUS,
     OPEN_PLAY,
 

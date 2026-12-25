@@ -67,11 +67,12 @@ object Tokens {
 
     /**
      * Our own time. As long as the phone runs it doesn't care about the clock, so putting the clock forward does
-     * nothing. After a restart it believes the clock, but it never goes back.
+     * nothing. After a restart it believes the clock, but it never goes back, and what has gone by since the start really
+     * has. So nobody waits for ever whose clock was ahead once.
      */
     fun time(s: TokenState, m: Moment): Long {
         val a = s.anchor ?: return m.clock
-        return if (a.boot == m.boot && m.sinceBoot >= a.sinceBoot) a.time + (m.sinceBoot - a.sinceBoot) else maxOf(a.time, m.clock)
+        return if (a.boot == m.boot && m.sinceBoot >= a.sinceBoot) a.time + (m.sinceBoot - a.sinceBoot) else maxOf(a.time + m.sinceBoot, m.clock)
     }
 
     /** Remembers what time it is. Worth saving whenever something else is saved, so that a restart finds a fresh one. */

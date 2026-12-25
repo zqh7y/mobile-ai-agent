@@ -134,7 +134,7 @@ class ConversationTest {
         p.types("run streaks").runs(stopBefore = { it.once && it.person == "Cleo" })
 
         p.quiet().later(minutes = 50).types("streaks")
-        assertThat(p.heard).containsExactly("> streaks", "UNFINISHED(Streaks) [*GO_ON] [*FROM_START]").inOrder()
+        assertThat(p.heard).containsExactly("> streaks", "GOT_TODAY(Anna+Ben)", "UNFINISHED(Streaks) [*GO_ON] [*FROM_START]").inOrder()
         p.types("yes").runs()
 
         assertThat(p.lab.got).containsExactlyElementsIn(friends.map { it to "hi" }).inOrder()

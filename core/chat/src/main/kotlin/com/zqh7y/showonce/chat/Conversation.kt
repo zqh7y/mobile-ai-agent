@@ -20,13 +20,15 @@ object Conversation {
 
     /**
      * What becomes of a typed line. Typing the word on a choice is as good as pressing it, and only the app knows how its
-     * words look in the language of this phone.
+     * words look in the language of this phone. Ask only when the line's turn has come, with the newest chat: until then the
+     * question may be another one.
      *
      * @param say how a text is written on the choices.
+     * @return what [on] has to be told: [Event.Chose] for a word of the question at the bottom, else [Event.Typed].
      */
     fun typed(line: String, chat: Chat, say: (Words) -> String): Event {
         val words = Token.read(line).map { it.word }
-        val question = chat.messages.lastOrNull { it.asks }
+        val question = chat.messages.bottom()
         val i = question?.choices?.indexOfFirst { c -> words.isNotEmpty() && Token.read(say(c.word)).map { it.word } == words } ?: -1
         return if (question == null || i < 0) Event.Typed(line) else Event.Chose(question.id, i)
     }
@@ -37,36 +39,67 @@ private fun Talk.hear(e: Event) {
     if (tokens.anchor.let { it != null && it.boot != world.moment.boot }) tokens = Tokens.anchored(tokens, world.moment)
     // That was said by a clock that was ahead.
     if (isAhead(memory.onSince)) memory = memory.copy(onSince = now)
+    forgetTexts { u -> u.ends.none(::isToday) }
     isNews = e is Event.RunEnded || e is Event.ShowEnded
+    val before = memory
     if (e.isByHand && !e.onlyReads) acceptTerms()
     // Before anything new begins, it has to be clear what became of the last run or show. These two tell it themselves.
     if (!isNews) findBroken(isNew = e == Event.SwitchedOn)
     when (e) {
         Event.Opened -> opened()
-        is Event.Typed -> typed(e.text)
+
+        is Event.Typed -> {
+            typed(e.text)
+            // "Terms": he only wants to read them.
+            if (opens(Page.TERMS) || opens(Page.PRIVACY)) memory = memory.copy(terms = before.terms, termsAt = before.termsAt, told = memory.told + before.told)
+        }
+
         is Event.Chose -> message(e.message)?.let { press(it, e.choice) }
+
         is Event.PressedTask -> pressedTask(e.taskId)
+
         is Event.PressedLine -> pressedLine(e)
+
         is Event.PressedDay -> pressedDay(e)
+
         is Event.Did -> did(e.act)
+
         Event.Practised -> practised()
+
         is Event.Decided -> decided(e.agreed)
+
         Event.SwitchedOn -> switchedOn()
+
         Event.SwitchedOff -> switchedOff()
+
         Event.TurnedOff -> if (world.on) pauseAll()
+
         is Event.ShowEnded -> shown(e.shown)
+
         is Event.RunEnded -> ran(e.request, e.result)
+
         is Event.TimeCame -> timeCame(e)
+
         is Event.TimeAnswered -> timeAnswered(e)
+
         is Event.Bought -> bought(e)
+
         Event.PaymentPending -> say(Text.PENDING)
+
         Event.StoreOff -> say(Text.STORE_OFF)
+
         Event.NothingBought -> say(Text.NOTHING_BOUGHT)
+
         Event.PlanEnded -> planEnded()
+
         is Event.Loaded -> loaded(e)
+
         is Event.FileFailed -> fileFailed(e.why)
+
         is Event.FileSaved -> fileSaved(e.leftOut)
+
         Event.NotSaved -> notSaved()
+
         is Event.Lost -> somethingIsGone(e)
     }
 }
@@ -256,9 +289,21 @@ internal fun Talk.askClear() = say(Text.CLEAR_Q, choices = listOf(choice(Text.CL
 
 private fun Talk.clearChat() {
     clear()
+    forgetTexts { true }
     memory = memory.copy(waiting = null, question = 0, setup = null, topic = null)
     say(Text.CLEARED)
     home()
+}
+
+/**
+ * What somebody has typed for one run is his own business. It is only kept as long as that run can go on, and not longer
+ * than the chat. Who got something stays, or somebody would get it twice.
+ */
+private fun Talk.forgetTexts(which: (Unfinished) -> Boolean) {
+    val less = memory.unfinished.map { u -> if (u.wish.texts.isEmpty() || !which(u)) u else u.copy(wish = u.wish.copy(texts = emptyMap())) }
+    if (less != memory.unfinished) memory = memory.copy(unfinished = less)
+    // The question went away with the old messages.
+    if (memory.waiting != null && message(memory.question) == null) stopWaiting()
 }
 
 // ---- Files ----------------------------------------------------------------------------------------------
