@@ -22,6 +22,7 @@ import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.WholePage
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.comesIntoSight
 import com.zqh7y.showonce.model.Language
 import com.zqh7y.showonce.model.Settings
 import com.zqh7y.showonce.model.Speed
@@ -111,7 +112,7 @@ fun SettingsPage(
             }
         }
         Setting(R.string.settings_delete, R.string.settings_delete_note) {
-            if (notDeleted) Says(stringResource(R.string.settings_delete_not), Modifier.padding(bottom = Look.near))
+            if (notDeleted) Says(stringResource(R.string.settings_delete_not), Modifier.comesIntoSight().padding(bottom = Look.near))
             if (asking) {
                 Says(stringResource(R.string.settings_delete_q), Modifier.padding(bottom = Look.near))
                 Choices {

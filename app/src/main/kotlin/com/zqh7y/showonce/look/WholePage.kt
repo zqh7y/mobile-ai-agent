@@ -12,10 +12,15 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -39,6 +44,13 @@ fun Title(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun Says(text: String, modifier: Modifier = Modifier) {
     Writing(text, Type.SAYS, modifier.padding(Look.sides).widthIn(max = Look.line))
+}
+
+/** For news on a page that is longer than the screen: it is scrolled until everybody can see it. */
+fun Modifier.comesIntoSight(): Modifier = composed {
+    val here = remember { BringIntoViewRequester() }
+    LaunchedEffect(here) { here.bringIntoView() }
+    bringIntoViewRequester(here)
 }
 
 /** Something small on the side. */

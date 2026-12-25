@@ -18,6 +18,7 @@ import com.zqh7y.showonce.look.TaskFace
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.WholePage
 import com.zqh7y.showonce.look.WriteLine
+import com.zqh7y.showonce.look.comesIntoSight
 
 /** How far saving is. */
 enum class Saving { ASKS, BUSY, FAILED }
@@ -48,7 +49,7 @@ fun SavePage(tasks: Int, shortest: Int, state: Saving, save: (String) -> Unit, b
         Note(stringResource(if (state == Saving.BUSY) R.string.save_busy else R.string.save_note, shortest))
         if (state == Saving.FAILED) {
             Air(Look.near)
-            Says(stringResource(R.string.save_failed))
+            Says(stringResource(R.string.save_failed), Modifier.comesIntoSight())
         }
     }
 }

@@ -19,6 +19,7 @@ import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.WholePage
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.comesIntoSight
 import com.zqh7y.showonce.service.R as ServiceR
 
 /** While the app lock is on and nobody has opened it. */
@@ -45,7 +46,7 @@ fun NotNowPage(notDeleted: Boolean = false, again: () -> Unit, startOver: () -> 
         Note(stringResource(R.string.no_open_note))
         if (notDeleted) {
             Air(Look.near)
-            Says(stringResource(R.string.settings_delete_not))
+            Says(stringResource(R.string.settings_delete_not), Modifier.comesIntoSight())
         }
     }
 }
