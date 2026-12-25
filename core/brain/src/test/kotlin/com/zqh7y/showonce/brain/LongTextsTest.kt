@@ -18,10 +18,17 @@ class LongTextsTest {
         (System.nanoTime() - start) / 1e6
     }
 
+    /** 1 on the computer where the limits were set, 3 on one that needs three times as long for the same search. Never below 1. */
+    private fun slowness(): Double {
+        val search = Regex("[0-9]+x")
+        val text = "9".repeat(2_000)
+        return maxOf(1.0, millis { search.containsMatchIn(text) } / USUAL)
+    }
+
     @Test
     fun `no single thing takes longer than a moment, whatever is written on it`() {
-        Guard.press(Look(page("Warm up 12:30")), 0)
         val pieces = listOf("9", "1 ", "1.", "112 a ", "call ", "1,2 ₪ ", "a", " ", "(", "12:30 ", "7'", "9-", "\n", "١", "Pay later. ")
+        val limit = 5.0 * slowness()
         for (piece in pieces) {
             for (length in listOf(5_000, 20_000)) {
                 val s = page(piece.repeat(length / piece.length) + "x")
@@ -30,7 +37,7 @@ class LongTextsTest {
                 }
                 for ((where, page) in listOf("button" to s, "row" to row)) {
                     val took = millis { Guard.press(Look(page), page.nodes.lastIndex) }
-                    assertWithMessage("$length times '$piece' on a $where").that(took).isLessThan(5.0)
+                    assertWithMessage("$length times '$piece' on a $where").that(took).isLessThan(limit)
                 }
             }
         }
@@ -62,5 +69,10 @@ class LongTextsTest {
         for (text in listOf("+972 50 123 45 67", "DE89 3704 0044 0532 0130 00", "4580 1234 5678 9010", "A letter. ".repeat(80))) assertThat(Clean.short(text)).isEqualTo(text)
         val long = "1".repeat(5_000) + " and " + "word ".repeat(5_000)
         assertThat(Clean.short(Clean.short(long))).isEqualTo(Clean.short(long))
+    }
+
+    private companion object {
+        /** Milliseconds for the search in [slowness], where the limits were set. */
+        const val USUAL = 5.3
     }
 }
