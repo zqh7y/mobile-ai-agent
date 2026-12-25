@@ -8,6 +8,8 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Display
@@ -16,24 +18,39 @@ import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.concurrent.CountDownLatch
 
 /** The virtual phone. Touches go the same way as those of a real finger, through every window that lies on top. */
 object Phone {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     /** Without this flag Android switches other accessibility services off as long as the test runs. */
-    private val ui: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply { deafen() }
+    private val ui: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
 
     /**
-     * The test lives in the process of the app, and both share Android's memory of pages. Whenever the test hears that something
-     * changed, it locks that memory and asks the page again, and the app can wait five seconds for the lock. So it hears nothing.
+     * The test lives in the process of the app, and before Android 14 both share one memory of pages. Whenever the test hears that
+     * something on a page changed, it locks that memory and asks the page again. When that page is ours, the app waits for the lock
+     * and the test waits for the app, for five seconds. Android tells it even if it doesn't want to know, so what it hears waits
+     * in a queue, and that is only emptied while the memory is empty, too.
      */
-    private fun UiAutomation.deafen() {
-        // This also makes Android forget its old copies of the pages.
-        serviceInfo = serviceInfo.apply {
-            eventTypes = 0
+    private val ears = Handler(Thread.getAllStackTraces().keys.filterIsInstance<HandlerThread>().single { it.name == "UiAutomation" }.looper)
+    private var plug = CountDownLatch(0)
+
+    @Synchronized
+    private fun forgetPages() {
+        // Setting anything makes Android forget its copies of the pages.
+        ui.serviceInfo = ui.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
+        plug.countDown()
+        val next = CountDownLatch(1)
+        val shut = CountDownLatch(1)
+        ears.post {
+            shut.countDown()
+            next.await()
+        }
+        shut.await()
+        plug = next
     }
 
     val context: Context get() = instrumentation.targetContext
@@ -107,7 +124,7 @@ object Phone {
 
     /** The words of every window, the topmost window first. */
     fun words(): List<List<Word>> {
-        ui.deafen()
+        forgetPages()
         return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, all) } } }
     }
 
