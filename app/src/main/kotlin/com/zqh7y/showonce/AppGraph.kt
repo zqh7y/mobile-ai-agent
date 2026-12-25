@@ -57,8 +57,8 @@ class AppGraph(
     private val app: Application,
     val store: Store = Store(app),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    val clock: Clock = PhoneClock(app),
 ) {
-    val clock: Clock = PhoneClock(app)
     val phone = PhoneFacts(app)
     val places = Places()
     val lock = Lock(clock::running)
@@ -97,12 +97,15 @@ class AppGraph(
         shop.look()
     }
 
-    /** The keyboard of the app before may still be closing, and nobody is asked while a keyboard is open. */
+    /**
+     * The keyboard of the app before may still be closing, and nobody is asked while a keyboard is open. The chat has just
+     * told about it and says nothing twice within seconds, so this doesn't go through the chat.
+     */
     private suspend fun asksAgain() {
         repeat(LOOKS) {
             delay(LOOK_MILLIS)
             if (hands.front == null || !hands.isDue) return
-            timed.looked()
+            hands.askAgain(talk.chat.value?.memory?.due.orEmpty().filter { it.asks }.map { it.taskId })
         }
     }
 

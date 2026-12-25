@@ -97,6 +97,15 @@ class Hands(
         }
     }
 
+    /** He has only seen the notification, and now he is here himself. While he is busy it stays the way it is. */
+    fun askAgain(taskIds: List<String>) {
+        val names = taskIds.mapNotNull { store.task(it)?.name }
+        scope.launch {
+            if (names.isEmpty() || phone() != PhoneNow.FREE || !isDue) return@launch
+            if (Link.service.value?.askToRun(names) { answer(taskIds, it) } == true) notice.take()
+        }
+    }
+
     /** A notification says that it is time for something, and nobody has answered yet. */
     val isDue: Boolean get() = notice.isThere
 

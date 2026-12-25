@@ -203,6 +203,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
             SettingsPage(
                 settings,
                 graph.phone.version,
+                stringResource(R.string.legal_rights),
                 activity.canLock,
                 isOn = service != null,
                 notDeleted = notDeleted,
@@ -252,6 +253,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
                 forever = { did(Act.Buy(Tier.FOREVER)) },
                 restore = { did(Act.Restore) },
                 cancel = { did(Act.OpenSubscriptions) },
+                terms = { open(Page.TERMS) },
                 back = back,
             )
         }

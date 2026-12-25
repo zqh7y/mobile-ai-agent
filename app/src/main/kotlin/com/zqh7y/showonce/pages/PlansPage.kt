@@ -28,7 +28,7 @@ import com.zqh7y.showonce.tokens.Tokens
  * "best value". Google Play asks before anything is paid.
  */
 @Composable
-fun PlansPage(shelf: Shelf, plus: () -> Unit, forever: () -> Unit, restore: () -> Unit, cancel: () -> Unit, back: () -> Unit) {
+fun PlansPage(shelf: Shelf, plus: () -> Unit, forever: () -> Unit, restore: () -> Unit, cancel: () -> Unit, terms: () -> Unit, back: () -> Unit) {
     Uncovered()
     WholePage(bottom = {
         Circled(stringResource(R.string.page_back), press = back)
@@ -69,6 +69,8 @@ fun PlansPage(shelf: Shelf, plus: () -> Unit, forever: () -> Unit, restore: () -
         Note(stringResource(R.string.plan_fair, number(Tokens.MOST_RUNS_A_DAY)))
         Air(4.dp)
         Note(stringResource(R.string.plan_refund))
+        Air(Look.near)
+        Choices(Modifier.padding(Look.sides)) { Circled(stringResource(R.string.settings_terms), press = terms) }
     }
 }
 

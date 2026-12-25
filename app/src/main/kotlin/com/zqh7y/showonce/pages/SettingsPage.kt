@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.look.Air
@@ -31,6 +32,7 @@ import com.zqh7y.showonce.service.R as ServiceR
 
 /**
  * Plain lines. Everything counts at once, there is no "Save".
+ * @param rights whose app this is: "© 2026 ...".
  * @param isOn the phone lets the app watch and work.
  * @param notDeleted the phone didn't let go of something the last time.
  * @param canLock the phone has a screen lock that can be asked for.
@@ -40,6 +42,7 @@ import com.zqh7y.showonce.service.R as ServiceR
 fun SettingsPage(
     now: Settings,
     version: String,
+    rights: String,
     canLock: Boolean,
     asks: Boolean = false,
     isOn: Boolean = true,
@@ -128,6 +131,8 @@ fun SettingsPage(
         }
         Air()
         Note(stringResource(R.string.settings_version, stringResource(R.string.app_name), version))
+        Air(4.dp)
+        Note(rights)
     }
 }
 
