@@ -102,9 +102,10 @@ object Phone {
         e.recycle()
     }
 
-    /** Touches of a real finger carry its number. */
+    /** Touches of a real finger carry its number. The virtual Android 8 doesn't say which of its devices the touchscreen is. */
     private val touchScreen: Int by lazy {
-        InputDevice.getDeviceIds().first { InputDevice.getDevice(it)?.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) == true }
+        val all = InputDevice.getDeviceIds().toList()
+        all.firstOrNull { InputDevice.getDevice(it)?.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) == true } ?: all.firstOrNull { it > 0 } ?: 1
     }
 
     fun back() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)

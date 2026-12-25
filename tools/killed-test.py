@@ -247,9 +247,10 @@ class Phone:
             self.press(w)
         self.door("done")
         steps = self.until(40, lambda: self.note("steps.txt"))
-        if not steps or not steps.startswith("DONE"):
-            raise Trouble(f"{name} can't be shown: {steps}")
-        if len(steps.splitlines()) < 3:
+        if not steps or not steps.startswith("DONE") or len(steps.splitlines()) < 3:
+            # Everything that Android told and what the page looked like then.
+            (OUT / f"shown-{name}.jsonl").write_text(self.note("signs.jsonl"), encoding="utf-8")
+            self.picture(f"shown-{name}")
             sys.exit(f"What was pressed for {name} isn't in the task: {steps}")
         self.sh(f"run-as {APP} cp {DOOR}/task.json {DOOR}/task-{name}.json")
         print(f"  {name}: {'; '.join(steps.splitlines()[1:])}")
