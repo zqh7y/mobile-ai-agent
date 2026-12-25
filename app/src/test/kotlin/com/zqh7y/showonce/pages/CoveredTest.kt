@@ -33,7 +33,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
 
-/** Another app that lies on top of a page can't lead the finger to "Agree" or "Get Plus" (spec 21.1, danger 4). */
+/** Another app that lies on top of a page can't lead the finger to "Agree" or "Get Plus". */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 36], qualifiers = "en-w411dp-h891dp-mdpi")
 class CoveredTest {
