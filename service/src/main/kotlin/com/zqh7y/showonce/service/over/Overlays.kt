@@ -426,8 +426,10 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     /**
      * A small window whose place is counted from the corner of the screen, like everything that is read from it. Otherwise
-     * Android counts from below the status bar up to version 11, and from the corner later.
+     * Android counts from below the status bar up to version 11, and from the corner later. Places are counted from the left in
+     * every language, so it isn't the start of a line.
      */
+    @android.annotation.SuppressLint("RtlHardcoded")
     private fun fromCorner(width: Int, height: Int, flags: Int) =
         window(width, height, flags or LayoutParams.FLAG_LAYOUT_IN_SCREEN, whole = true).apply { gravity = Gravity.TOP or Gravity.LEFT }
 
