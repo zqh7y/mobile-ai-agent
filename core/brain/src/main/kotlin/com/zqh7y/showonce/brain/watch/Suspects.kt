@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain.watch
 
+import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.model.Role
 
@@ -37,6 +38,29 @@ internal object Suspects {
             }
         }
     }
+
+    /**
+     * "Nothing here yet" made room for the first rows. A page does that by itself while it is loading. Not when the button that is gone
+     * is there to load something. And it has to be the same page: the title and everything else that can be pressed are still there.
+     */
+    fun isFilled(before: Look, now: Look, gone: List<Int>): Boolean =
+        gone.isNotEmpty() && pressables(before).size > gone.size && before.titles() == now.titles() && before.rowCount() == 0 && now.rowCount() >= 2 &&
+            gone.none { i ->
+                Clean.words(Clean.text(before.face(i).name.orEmpty())).let { ws -> ws.isEmpty() || ws.any { w -> loads.any { w.startsWith(it) } } }
+            }
+
+    private fun Look.titles(): List<String> = screen.nodes.indices.filter { i ->
+        visible(i) && !screen.nodes[i].text.isNullOrBlank() && screen.nodes[i].box.top < screen.height * TOP && rowOf(i) == null
+    }.mapNotNull { screen.nodes[it].text }
+
+    private const val TOP = 0.15f
+
+    private fun Look.rowCount(): Int = screen.nodes.indices.filter { screen.nodes[it].role == Role.LIST && visible(it) }.sumOf { rows(it).size }
+
+    private val loads = setOf(
+        "again", "retry", "try", "refresh", "reload", "load", "more", "update", "sync", "show", "connect", "повтор", "ещё", "еще", "обнов", "загруз", "показ",
+        "снова", "синхрон", "подключ", "שוב", "נסה", "נסו", "רענן", "רענון", "טען", "טעינה", "עוד", "עדכן", "הצג", "סנכרן", "התחבר",
+    )
 
     /** Everything a finger could have pressed, without the things a press only gets to by accident. */
     private fun pressables(l: Look): List<Int> = l.screen.nodes.indices.filter { i ->

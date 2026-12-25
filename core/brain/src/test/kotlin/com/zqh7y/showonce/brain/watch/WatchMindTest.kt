@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Key
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
@@ -65,6 +66,9 @@ class WatchMindTest {
     }
     private var message = 0
 
+    /** What is written on the button that sends, what is read aloud, and what the makers of the app called it. */
+    private var sender: Triple<String?, String?, String?> = Triple(null, "Send", "send")
+
     private fun chat(typed: String? = null, keyboard: Boolean = false, sent: String? = null) = screen(APP, title = "Chat") {
         text("Anna", id = "title")
         button("Call", id = "call")
@@ -72,7 +76,8 @@ class WatchMindTest {
             for (t in listOfNotNull("Hi there", "How are you?", sent)) row(id = "bubble", clickable = false) { text(t, id = "body") }
         }
         message = field(hint = "Message", id = "entry", text = typed, box = Box(40, 1300, 900, 1420))
-        if (typed == null) icon("Voice message", id = "voice", box = Box(920, 1300, 1040, 1420)) else icon("Send", id = "send", box = Box(920, 1300, 1040, 1420))
+        val place = Box(920, 1300, 1040, 1420)
+        if (typed == null) icon("Voice message", id = "voice", box = place) else sender.let { (t, d, id) -> button(t, id = id, description = d, role = Role.IMAGE, box = place) }
         if (keyboard) keyboard(top = 1440)
     }
     private val options = screen(APP, title = "Settings") {
@@ -307,6 +312,54 @@ class WatchMindTest {
         assertThat(steps[2].values.text).isEqualTo("Hi Anna")
         assertThat(steps[3].once).isTrue()
         assertThat(steps[3].person).isEqualTo("Anna")
+    }
+
+    /** Anna's chat, and [text] is typed there and sent with the button that makes room for a microphone. */
+    private fun WatchMind.sendsToAnna(text: String, page: (String?, String?) -> Screen = { typed, sent -> chat(typed, keyboard = true, sent = sent) }) {
+        see(people)
+        click(anna, page(null, null))
+        now += 300
+        tell(Sign.Down(now))
+        tell(Sign.Typed(now + 40, APP, message, text))
+        see(page(text, null))
+        now += 700
+        tell(Sign.Down(now))
+        tell(Sign.Typed(now + 90, APP, message, ""))
+        see(page(null, text))
+    }
+
+    /** "SMS" for the eye, "OK" for the ear: only the id says that it sends. And whoever writes the same every day finds it on the page before. */
+    @Test
+    fun `it is clear what sent it, whatever is written on it, and also when it is the same as yesterday`() {
+        for (s in listOf(Triple("SMS", "OK", "thread_send_message"), Triple(null, "Send", "send"), Triple("Post", null, null), Triple("→", null, "btnSend"))) {
+            for (text in listOf("Hi Anna", "Hi there")) {
+                orders.clear()
+                sender = s
+                val m = mind()
+                m.sendsToAnna(text)
+                assertWithMessage("$s, $text").that(orders.filter { it is Order.Which || it == Order.Missed }).isEmpty()
+                val last = m.finish().last()
+                assertThat(last.mark?.viewId).isEqualTo(s.third?.let { "$APP:id/$it" })
+                assertWithMessage("$s, $text").that(last.once).isTrue()
+                assertThat(last.person).isEqualTo("Anna")
+            }
+        }
+    }
+
+    /** Neither word nor id. He is asked which one it was, and then the page shows what it did. */
+    @Test
+    fun `a button without a word is asked about, and it sent all the same`() {
+        sender = Triple("→", null, null)
+        val m = mind()
+        m.sendsToAnna("Hi Anna")
+        val q = orders.filterIsInstance<Order.Which>().single()
+        assertThat(q.names).containsExactly("→")
+        m.answer(q.nodes.single())
+        m.see(chat(keyboard = true, sent = "Hi Anna"))
+        val last = m.finish().last()
+        assertThat(last.mark?.name).isEqualTo("→")
+        assertThat(last.once).isTrue()
+        assertThat(last.person).isEqualTo("Anna")
     }
 
     @Test
@@ -762,6 +815,180 @@ class WatchMindTest {
         }
     }
 
+    /** A quick phone only says that the list scrolled. That the field is empty and the button is another one, the page has to tell. */
+    @Test
+    fun `send that turns into a microphone, and nobody says that the field is empty`() {
+        for (told in listOf(true, false)) {
+            orders.clear()
+            val m = mind()
+            m.see(people)
+            m.click(anna, chat())
+            m.tell(Sign.Down(now + 300))
+            m.see(chat(keyboard = true), 900)
+            now += 300
+            if (told) m.tell(Sign.Down(now))
+            m.tell(Sign.Typed(now + 40, APP, message, "Hi Anna"))
+            m.see(chat("Hi Anna", keyboard = true))
+            now += 700
+            m.tell(Sign.Down(now))
+            m.tell(Sign.Scrolled(now + 110, moved = false))
+            m.see(chat(keyboard = true, sent = "Hi Anna"))
+            m.see(chat(keyboard = true, sent = "Hi Anna"))
+            assertThat(orders.filter { it is Order.Which || it == Order.Missed }).isEmpty()
+            val steps = m.finish()
+            assertThat(steps.map { it.mark?.name ?: it.kind }).containsExactly(StepKind.OPEN_APP, "Anna", "Message", "Send").inOrder()
+            assertThat(steps.last().kind).isEqualTo(StepKind.PRESS)
+            assertThat(steps.last().once).isTrue()
+            assertThat(steps.last().person).isEqualTo("Anna")
+        }
+    }
+
+    // ---- A press that nobody noticed --------------------------------------------------------------------------------
+
+    /** An app that hides its presses, and "Hi Anna" stands in her chat. The clear window is on the page. */
+    private fun WatchMind.writesUnderTheGlass(text: String = "Hi Anna") {
+        see(people, hides = true)
+        tap(people, anna, chat(keyboard = true))
+        for (n in 1..text.length) tell(Sign.Typed(now + n * 150, APP, message, text.take(n)))
+        now += text.length * 150
+        see(chat(text, keyboard = true), hides = true)
+    }
+
+    private fun WatchMind.empties(then: Screen, clicked: Boolean = false) {
+        now += 900
+        tell(Sign.Scrolled(now))
+        tell(Sign.Typed(now + 60, APP, null, ""))
+        now += 60
+        val before = orders.size
+        see(then, 100, hides = true)
+        if (clicked) tell(Sign.Clicked(now + 50, APP, null))
+        // Whoever wants to look again gets another look.
+        if (orders.drop(before).any { it is Order.Again }) see(then, 400, hides = true)
+    }
+
+    private fun missed() = orders.count { it == Order.Missed }
+
+    @Test
+    fun `a message that went out without a press is said to be missed`() {
+        for (blind in listOf(false, true)) {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.writesUnderTheGlass()
+            // A slow phone sometimes sees only half a page.
+            if (blind) m.see(screen(APP, title = "Chat") { text("Anna", id = "title") }, hides = true)
+            m.empties(chat(sent = "Hi Anna", keyboard = true))
+            assertWithMessage("blind $blind").that(missed()).isEqualTo(1)
+            m.see(chat(sent = "Hi Anna", keyboard = true), hides = true)
+            assertWithMessage("only once").that(missed()).isEqualTo(1)
+            assertThat(m.finish().map { it.values.text ?: it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PICK_IN_LIST, "Hi Anna").inOrder()
+        }
+    }
+
+    @Test
+    fun `the next finger is no answer to the lost press`() {
+        val m = mind(hiding = setOf(APP))
+        m.writesUnderTheGlass()
+        now += 900
+        m.tell(Sign.Typed(now, APP, null, ""))
+        val sent = chat(sent = "Hi Anna", keyboard = true)
+        m.see(sent, 100, hides = true)
+        m.tap(sent, 2)
+        m.tell(Sign.Clicked(now + 50, APP, null))
+        assertThat(missed()).isEqualTo(1)
+    }
+
+    @Test
+    fun `it is quiet when the press came, also when it came late`() {
+        val pressed = mind(hiding = setOf(APP))
+        pressed.writesUnderTheGlass()
+        val page = chat("Hi Anna", keyboard = true)
+        pressed.tap(page, page.nodes.indexOfLast { it.viewId == "$APP:id/send" })
+        pressed.empties(chat(sent = "Hi Anna", keyboard = true))
+        assertThat(missed()).isEqualTo(0)
+        assertThat(pressed.finish().last().once).isTrue()
+
+        val late = mind(hiding = setOf(APP))
+        late.writesUnderTheGlass()
+        late.empties(chat(sent = "Hi Anna", keyboard = true), clicked = true)
+        assertThat(missed()).isEqualTo(0)
+    }
+
+    @Test
+    fun `letters that go one by one were taken out by the user`() {
+        val m = mind(hiding = setOf(APP))
+        m.writesUnderTheGlass("Hi")
+        m.tell(Sign.Typed(now + 100, APP, message, "H"))
+        m.empties(chat(keyboard = true))
+        assertThat(missed()).isEqualTo(0)
+    }
+
+    @Test
+    fun `what was typed before the field could be seen is found when the page is there`() {
+        val half = screen(APP, title = "Chat") { text("Anna", id = "title") }
+        for (comes in listOf(true, false)) {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(people, hides = true)
+            m.tap(people, anna, half)
+            now += 1_500
+            for (n in 1..7) m.tell(Sign.Typed(now + n * 150, APP, null, "Hi Anna".take(n)))
+            now += 1_100
+            if (comes) m.see(chat("Hi Anna", keyboard = true), hides = true)
+            val page = chat("Hi Anna", keyboard = true)
+            m.tap(page, page.nodes.indexOfLast { it.viewId == "$APP:id/send" }, chat(sent = "Hi Anna", keyboard = true))
+            assertWithMessage("the page comes: $comes").that(missed() > 0).isEqualTo(!comes)
+            if (!comes) continue
+            val typed = m.finish().single { it.kind == StepKind.TYPE }
+            assertThat(typed.values.text).isEqualTo("Hi Anna")
+            assertThat(typed.values.intoEmpty).isTrue()
+        }
+    }
+
+    @Test
+    fun `Save that closes its page at once is not the way back`() {
+        fun notes(milk: Boolean) = screen(APP, title = "Notes") {
+            text("All notes")
+            newNote = button("New note", id = "add")
+            for (t in listOfNotNull("Shopping list", "Things to fix", "Books to read", "Milk".takeIf { milk })) text(t)
+        }
+        for (kept in listOf(true, false)) {
+            for (keys in listOf(true, false)) {
+                orders.clear()
+                val m = mind()
+                m.see(notes(milk = false))
+                m.click(newNote, editor)
+                val typing = screen(APP, title = "New note") {
+                    text("Write something")
+                    field = field("Title", id = "title", text = "Milk")
+                    save = button("Save", id = "save")
+                    text("Pinned")
+                    text("Colour")
+                    if (keys) keyboard()
+                }
+                m.click(field)
+                m.tell(Sign.Typed(now + 40, APP, field, "Milk"))
+                m.see(typing)
+                m.silent(notes(milk = kept))
+                val isAsked = orders.any { it is Order.Which || it == Order.Missed }
+                assertWithMessage("kept $kept, keyboard $keys").that(isAsked).isEqualTo(kept)
+                // Back by hand saves it in some apps, too. The edge of the page tells.
+                if (kept || !keys) assertThat(StepKind.BACK in m.kinds()).isEqualTo(!kept)
+            }
+        }
+    }
+
+    @Test
+    fun `whoever writes after a missed press isn't on the way back`() {
+        val m = mind()
+        m.see(tools)
+        m.silent(editor)
+        assertThat(orders).contains(Order.Missed)
+        m.click(field)
+        m.tell(Sign.Typed(now + 40, APP, field, "Milk"))
+        m.click(save, tools)
+        assertThat(m.finish().map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.TYPE, StepKind.PRESS).inOrder()
+    }
+
     /** The app opens slowly. Before we have looked at it even once, a finger is on it. */
     private fun WatchMind.pressBeforeTheFirstLook(then: Screen, meanwhile: () -> Unit = {}) {
         see(home)
@@ -857,5 +1084,517 @@ class WatchMindTest {
         }
         assertThat(orders.none { it is Order.Which || it == Order.Missed }).isTrue()
         assertThat(m.kinds()).containsExactly(StepKind.OPEN_APP)
+    }
+
+    @Test
+    fun `a press that a slow phone tells late is a step, or it is missed, but never forgotten`() {
+        for ((slow, wait) in listOf(1_500L to 2_709L, 0L to 2_709L, 1_500L to 7_000L)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            now += 3_000
+            m.tell(Sign.Seen(now, list, lag = slow))
+            now += 5_000
+            m.tell(Sign.Down(now))
+            now += wait
+            m.tell(Sign.Clicked(now, APP, newNote))
+            m.see(editor, 900)
+            val isStep = slow > 0 && wait < 5_000
+            assertWithMessage("lag $slow, after $wait").that(m.kinds()).isEqualTo(listOfNotNull(StepKind.OPEN_APP, StepKind.PRESS.takeIf { isStep }))
+            assertWithMessage("lag $slow, after $wait").that(missed()).isEqualTo(if (isStep) 0 else 1)
+        }
+    }
+
+    @Test
+    fun `a press that is told after we stopped waiting is missed`() {
+        for (node in listOf(true, false)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(list)
+            now += 1_000
+            m.tell(Sign.Down(now))
+            m.see(list, 1_000)
+            m.see(editor, 4_000)
+            m.tell(Sign.Clicked(now + 100, APP, newNote.takeIf { node }))
+            assertWithMessage("found: $node").that(missed()).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `a press before the first page of the show was read is missed`() {
+        val m = mind()
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Clicked(now + 100, APP, null))
+        assertThat(missed()).isEqualTo(1)
+    }
+
+    @Test
+    fun `text that was typed while the page could only be read in part is in the task`() {
+        val m = mind(hiding = setOf(APP))
+        m.see(home)
+        m.see(editor, hides = true)
+        m.tap(editor, field)
+        m.see(editor, hides = true)
+        // Slow phone: nothing changed, but now there is no field.
+        now += 4_000
+        val part = editor.copy(nodes = editor.nodes.take(1), cut = true)
+        m.see(part, hides = true)
+        assertThat(orders.last()).isInstanceOf(Order.Again::class.java)
+        assertThat(m.page?.screen?.cut).isFalse()
+        // The watcher still knows the field then. Even if it doesn't, the page shows where it was typed.
+        for (n in 1..8) m.tell(Sign.Typed(now + n * 200, APP, null, "Buy milk".take(n)))
+        now += 1_600
+        val typed = screen(APP, title = "New note") {
+            text("Write something")
+            field = field("Title", id = "title", text = "Buy milk")
+            save = button("Save", id = "save")
+            text("Pinned")
+            text("Colour")
+        }
+        m.see(typed, 2_300, hides = true)
+        m.tap(typed, save, list)
+        assertThat(missed()).isEqualTo(0)
+        assertThat(m.finish().map { it.values.text ?: it.mark?.name ?: it.kind }).containsAtLeast("Buy milk", "Save").inOrder()
+    }
+
+    @Test
+    fun `a page that never can be read whole is taken as it is`() {
+        val m = mind()
+        m.see(home)
+        m.see(list)
+        repeat(6) { m.see(list.copy(cut = true)) }
+        assertThat(m.page?.screen?.cut).isTrue()
+    }
+
+    @Test
+    fun `text that stands in two fields or in none is missed, and a password is never read`() {
+        fun form(vararg texts: String?, secret: Boolean = false) = screen(APP, title = "Form") {
+            texts.forEachIndexed { k, t -> field("Field $k", id = "f$k", text = t, password = secret) }
+        }
+        for ((what, after) in listOf("two" to form("Milk", "Milk"), "none" to form("Bread", null))) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(screen(APP, title = "Form") { text("Loading") })
+            m.tell(Sign.Typed(now + 100, APP, null, "Milk"))
+            m.see(after, 2_000)
+            assertWithMessage(what).that(missed()).isEqualTo(1)
+        }
+        for (known in listOf(true, false)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(screen(APP, title = "Form") { text("Loading") })
+            m.tell(Sign.Typed(now + 100, APP, null, "hunter2".takeIf { !known }, password = known))
+            // The eye was open while he typed. Now it is closed, and the field says what it is.
+            m.see(if (known) form(null, secret = true) else screen(APP, title = "Form") { field("Password", id = "f0", text = "hunter2") }, 2_000)
+            val steps = m.finish()
+            assertWithMessage("known: $known").that(steps.last().kind).isEqualTo(StepKind.YOUR_TURN)
+            assertWithMessage("known: $known").that(steps.toString()).doesNotContain("hunter2")
+        }
+    }
+
+    /** The rule behind all of this: whatever the app told of is in the task, or the user hears that it was missed. */
+    @Test
+    fun `nothing the phone tells of disappears without a word`() {
+        val part = screen(APP, title = "New note") { text("Write something") }.copy(cut = true)
+        val pages = mapOf("no page yet" to emptyList(), "only a part" to listOf(home, part), "the whole page" to listOf(home, editor), "whole, then a part" to listOf(home, editor, part))
+        val written = editor.copy(nodes = editor.nodes.map { if (it.editable) it.copy(text = "Milk") else it })
+        val finger = { m: WatchMind -> m.tell(Sign.Down(now)) }
+        val signs = mapOf<String, (WatchMind, Boolean) -> Screen>(
+            "a press that was found" to { m, whole ->
+                finger(m)
+                m.tell(Sign.Clicked(now + 90, APP, save.takeIf { whole }))
+                list
+            },
+            "a press that was not found" to { m, _ ->
+                finger(m)
+                m.tell(Sign.Clicked(now + 90, APP, null))
+                list
+            },
+            "a press that comes late" to { m, whole ->
+                finger(m)
+                now += 2_800
+                m.tell(Sign.Clicked(now, APP, save.takeIf { whole }))
+                list
+            },
+            "a press that comes much too late" to { m, whole ->
+                finger(m)
+                now += 9_000
+                m.tell(Sign.Clicked(now, APP, save.takeIf { whole }))
+                list
+            },
+            "a long press" to { m, whole ->
+                finger(m)
+                m.tell(Sign.Clicked(now + 600, APP, save.takeIf { whole }, hold = true))
+                list
+            },
+            "a finger on the glass" to { m, _ ->
+                val b = editor.nodes[save].box
+                m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.TAP, b.centerX, b.centerY)))
+                list
+            },
+            "a text" to { m, whole ->
+                m.tell(Sign.Typed(now, APP, field.takeIf { whole }, "Milk"))
+                written
+            },
+            "a text that nobody sees" to { m, _ ->
+                m.tell(Sign.Typed(now, APP, null, "Milk"))
+                editor
+            },
+            "a password that nobody sees" to { m, _ ->
+                m.tell(Sign.Typed(now, APP, null, null, password = true))
+                editor
+            },
+            "the way back" to { m, _ ->
+                m.tell(Sign.SystemKey(now, Key.BACK))
+                list
+            },
+        )
+        for ((where, seen) in pages) {
+            for ((what, sign) in signs) {
+                // Before the first page there is nothing to go back from.
+                if (seen.isEmpty() && what == "the way back") continue
+                now = 1_000
+                orders.clear()
+                val m = mind()
+                for (p in seen) m.see(p)
+                now += 1_000
+                val steps = m.steps.size
+                val next = sign(m, where.startsWith("whole") || where.startsWith("the whole"))
+                m.see(next, 1_500)
+                m.see(next, 1_500)
+                val isTold = m.steps.size > steps && m.steps.last().kind != StepKind.OPEN_APP || orders.any { it is Order.Which || it == Order.Missed }
+                assertWithMessage("$what, $where").that(isTold).isTrue()
+            }
+        }
+    }
+
+    // ---- A button that answers before the app tells of the press -----------------------------------------------------
+
+    private var cards = emptyList<Int>()
+    private var rows = emptyList<Int>()
+
+    /** Four things to send, each with its own button, and a clock at the top. */
+    private fun places(said: List<String>, names: List<String> = listOf("My photo", "My place", "My number", "My file"), clock: String = "09:41") =
+        screen(APP, title = "Share") {
+            text(clock, id = "clock")
+            list(id = "cards") {
+                cards = emptyList()
+                names.forEachIndexed { k, n ->
+                    row(id = "card") {
+                        text(n, id = "card_title")
+                        cards = cards + button(said[k], id = "btn_send")
+                    }
+                }
+            }
+        }
+
+    /** The finger is on [pressed] of [old], and when the app tells of it, [new] is on the screen. */
+    private fun WatchMind.answers(old: Screen, pressed: Int, new: Screen, said: List<String>, guess: Int? = null) {
+        see(home)
+        see(old)
+        now += 700
+        tell(Sign.Down(now))
+        now += 190
+        tell(Sign.Clicked(now, APP, guess, other = pressed, said = said))
+        see(new, 300)
+    }
+
+    private fun isAsked() = orders.any { it is Order.Which || it == Order.Missed }
+
+    @Test
+    fun `Send that says Sent before the app tells of the press`() {
+        val old = places(listOf("Sent", "Send", "Send", "Send"))
+        val m = mind()
+        // The first one was sent before. Its words fit, too, but it is another button.
+        m.answers(old, cards[1], places(listOf("Sent", "Sent", "Send", "Send"), clock = "09:42"), listOf("Sent"), guess = cards[0])
+        assertThat(isAsked()).isFalse()
+        val step = m.finish().last()
+        assertThat(step.mark?.name).isEqualTo("Send")
+        assertThat(step.mark?.row?.name).isEqualTo("My place")
+    }
+
+    @Test
+    fun `whatever isn't sure about such a button is asked`() {
+        val one = listOf("Send", "Sent", "Send", "Send")
+        val others = listOf("My photo", "Bens place", "My number", "My file")
+        val old = places(List(4) { "Send" })
+        for ((what, new, said) in listOf(
+            Triple("the row is somebody else's now", places(one, others), "Sent"),
+            Triple("two buttons answer", places(listOf("Sent", "Sent", "Send", "Send")), "Sent"),
+            Triple("the app says something else", places(one), "Saved"),
+            Triple("another button changed", places(listOf("Send", "Send", "Sent", "Send")), "Sent"),
+            Triple("a word at the top changed, too", places(one, clock = "Anna"), "Sent"),
+            Triple("it costs money now", places(listOf("Send", "Pay 5 $", "Send", "Send")), "Pay 5 $"),
+        )) {
+            orders.clear()
+            val m = mind()
+            m.answers(old, cards[1], new, listOf(said))
+            assertWithMessage(what).that(isAsked()).isTrue()
+            assertWithMessage(what).that(m.kinds()).containsExactly(StepKind.OPEN_APP)
+        }
+    }
+
+    @Test
+    fun `a row that shows somebody else by now is that person, or a question`() {
+        fun chats(vararg names: String) = screen(APP, title = "Chats") {
+            list(id = "people") { rows = names.map { n -> row(id = "row") { text(n, id = "name") } } }
+        }
+        val old = chats("Anna", "Ben", "Carl")
+        val moved = mind()
+        moved.answers(old, rows[0], chats("Ben", "Anna", "Carl"), listOf("Ben"), guess = rows[1])
+        assertThat(moved.finish().last().mark?.row?.name).isEqualTo("Ben")
+        orders.clear()
+        val new = mind()
+        new.answers(old, rows[0], chats("Dana", "Ben", "Carl"), listOf("Dana"))
+        assertThat(isAsked()).isTrue()
+        assertThat(new.kinds()).containsExactly(StepKind.OPEN_APP)
+    }
+
+    @Test
+    fun `a switch that is on before the app tells of the press`() {
+        var row = -1
+        fun wifi(on: Boolean, clock: String) = screen(APP, title = "Settings") {
+            text(clock, id = "clock")
+            list(id = "settings") {
+                for (n in listOf("Bluetooth", "Wi-Fi")) {
+                    row = row(id = "row") {
+                        text(n, id = "title")
+                        switch(checked = on && n == "Wi-Fi", id = "row_switch")
+                    }
+                }
+            }
+        }
+        val m = mind()
+        m.answers(wifi(false, "10:00:01"), row, wifi(true, "10:00:02"), listOf("Wi-Fi"))
+        assertThat(isAsked()).isFalse()
+        val step = m.finish().last()
+        assertThat(step.kind to step.values.switchOn).isEqualTo(StepKind.SET_SWITCH to true)
+        assertThat(step.mark?.name ?: step.mark?.row?.name).isEqualTo("Wi-Fi")
+    }
+
+    @Test
+    fun `whoever is done right after Send has it in the task`() {
+        val m = mind()
+        m.see(people)
+        m.click(anna, chat())
+        m.tell(Sign.Down(now + 300))
+        m.see(chat(keyboard = true), 900)
+        now += 300
+        m.tell(Sign.Typed(now + 40, APP, message, "Hi Anna"))
+        m.see(chat("Hi Anna", keyboard = true))
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Typed(now + 120, APP, message, ""))
+        m.see(chat(keyboard = true, sent = "Hi Anna"), 200)
+        assertThat(orders.last()).isInstanceOf(Order.Again::class.java)
+        assertThat(m.finish().map { it.values.text ?: it.mark?.name ?: it.kind }).containsExactly(StepKind.OPEN_APP, "Anna", "Hi Anna", "Send").inOrder()
+        assertThat(m.isEndLost).isFalse()
+    }
+
+    @Test
+    fun `a press at the very end that nobody understands is told`() {
+        val m = mind()
+        m.see(tools)
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Clicked(now + 80, APP, null))
+        m.finish()
+        assertThat(m.isEndLost).isTrue()
+    }
+
+    @Test
+    fun `nobody is asked to choose from a page that was only read in part`() {
+        val part = screen(APP, title = "Notes") { button("Search", id = "search") }
+        val m = mind()
+        m.see(home)
+        m.see(part.copy(cut = true))
+        now += 700
+        m.tell(Sign.Down(now))
+        now += 100
+        m.tell(Sign.Clicked(now, APP, null))
+        m.see(screen(APP) { field("Title", id = "title") }, 900)
+        assertThat(orders.none { it is Order.Which }).isTrue()
+        assertThat(missed()).isEqualTo(1)
+    }
+
+    @Test
+    fun `what could not be read isn't gone`() {
+        for (pressed in listOf(true, false)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(list)
+            val rest = list.nodes.filterIndexed { i, _ -> i != newNote }.map { n -> n.copy(parent = if (n.parent > newNote) n.parent - 1 else n.parent) }
+            m.silent(list.copy(nodes = rest, cut = true))
+            assertThat(orders.none { it is Order.Which || it == Order.Missed }).isTrue()
+            m.see(if (pressed) editor else list, 1_200)
+            assertWithMessage("pressed: $pressed").that(orders.any { it is Order.Which || it == Order.Missed }).isEqualTo(pressed)
+        }
+    }
+
+    private var inTheMiddle = 0
+
+    private fun messages(button: String, names: List<String>) = screen(APP, title = "Messages") {
+        text("Messages", box = Box(40, 80, 600, 160))
+        button("Search", id = "search")
+        button("More options", id = "options")
+        if (names.isEmpty()) {
+            text("Nothing here yet", id = "empty", box = Box(200, 900, 900, 980))
+            inTheMiddle = button(button, id = "start")
+        } else {
+            list(id = "conversations") { for (n in names) row(id = "row") { text(n, id = "name") } }
+        }
+    }
+
+    @Test
+    fun `a page that gets its rows while the finger swipes isn't a press`() {
+        val names = listOf("Anna", "Ben", "Carl")
+        for ((button, wait, isAsked) in listOf(
+            Triple("Start a conversation", 1_000L, false),
+            // These bring the rows themselves.
+            Triple("Try again", 1_000L, true),
+            Triple("Обновить", 1_000L, true),
+            // The page was there for a long time.
+            Triple("Start a conversation", 60_000L, true),
+        )) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(messages(button, emptyList()))
+            now += wait
+            m.silent(messages(button, names))
+            assertWithMessage("$button after $wait").that(orders.any { it is Order.Which || it == Order.Missed }).isEqualTo(isAsked)
+        }
+    }
+
+    @Test
+    fun `Send that stays where it is was pressed, unless the finger was on the keyboard`() {
+        fun page(typed: String?, keyboard: Boolean, sent: String? = null, twice: Boolean = false) = screen(APP, title = "Chat") {
+            text("Anna", id = "title")
+            list(id = "messages") { for (t in listOfNotNull("Hi there", "How are you?", sent)) row(id = "bubble", clickable = false) { text(t, id = "body") } }
+            message = field(id = "entry", text = typed, box = Box(40, 1_300, 700, 1_420))
+            // Compose: the word stands in the button and not on it.
+            group(id = "send", clickable = true, box = Box(720, 1_300, 860, 1_420)) { text("Send", box = Box(730, 1_330, 850, 1_390)) }
+            if (twice) button("Send later", id = "later", box = Box(880, 1_300, 1_040, 1_420))
+            if (keyboard) keyboard(top = 1_440)
+        }
+        for ((fitted, twice, end) in listOf(Triple(false, false, "Send"), Triple(true, false, "enter"), Triple(false, true, "asked"))) {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(people, hides = true)
+            m.tell(Sign.Covered(now))
+            m.tap(people, anna, page(null, keyboard = false, twice = twice))
+            m.see(page(null, keyboard = true, twice = twice), hides = true)
+            if (fitted) m.tell(Sign.Covered(now + 50))
+            for (n in 1..7) m.tell(Sign.Typed(now + n * 100, APP, message, "Hi Anna".take(n)))
+            now += 800
+            m.see(page("Hi Anna", keyboard = true, twice = twice), hides = true)
+            now += 700
+            m.tell(Sign.Down(now))
+            m.tell(Sign.Typed(now + 200, APP, message, ""))
+            m.see(page(null, keyboard = true, sent = "Hi Anna", twice = twice), 700, hides = true)
+            assertWithMessage(end).that(orders.any { it is Order.Which }).isEqualTo(end == "asked")
+            if (end == "asked") continue
+            val step = m.finish().last()
+            assertWithMessage(end).that(if (step.kind == StepKind.ENTER) "enter" else step.mark?.name).isEqualTo(end)
+            assertWithMessage(end).that(step.once to step.person).isEqualTo(true to "Anna")
+        }
+    }
+
+    @Test
+    fun `the list may scroll to the new message before the field is empty`() {
+        val m = mind(hiding = setOf(APP))
+        m.see(people, hides = true)
+        m.tap(people, anna, chat(keyboard = true))
+        m.tell(Sign.Typed(now + 100, APP, message, "Hi Anna"))
+        m.see(chat("Hi Anna", keyboard = true), hides = true)
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Scrolled(now + 400))
+        m.tell(Sign.Typed(now + 440, APP, message, ""))
+        m.see(chat(keyboard = true, sent = "Hi Anna"), 900, hides = true)
+        assertThat(missed()).isEqualTo(0)
+        assertThat(m.finish().last().let { it.kind to it.mark?.name }).isEqualTo(StepKind.PRESS to "Send")
+    }
+
+    @Test
+    fun `text that is pasted into a page we haven't seen yet is in the task`() {
+        val m = mind()
+        m.see(people)
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Clicked(now + 80, APP, anna))
+        m.tell(Sign.Down(now + 900))
+        m.tell(Sign.Typed(now + 1_000, APP, null, "Hi Anna"))
+        now += 1_000
+        m.see(chat("Hi Anna", keyboard = true), 800)
+        assertThat(missed()).isEqualTo(0)
+        assertThat(m.finish().last().let { it.kind to it.values.text }).isEqualTo(StepKind.TYPE to "Hi Anna")
+    }
+
+    @Test
+    fun `undo says what it took back, also behind an open question`() {
+        val m = mind()
+        m.see(list)
+        m.silent(editor)
+        assertThat(orders.filterIsInstance<Order.Which>()).hasSize(1)
+        // This one waits behind the question, so nobody has counted it yet.
+        m.tell(Sign.Covered(now))
+        m.tap(editor, save, options, hides = false)
+        assertThat(m.steps.map { it.kind }).containsExactly(StepKind.OPEN_APP)
+        m.undo()
+        assertThat(m.undone?.mark?.name).isEqualTo("Save")
+        assertThat(m.steps.map { it.kind }).containsExactly(StepKind.OPEN_APP)
+    }
+
+    @Test
+    fun `a swipe that did something is said to be missed`() {
+        var row = 0
+        fun inbox(vararg names: String) = screen(APP, title = "Mail") {
+            list(id = "mails") { for (n in names) row(id = "mail") { text(n, id = "sender") }.also { if (n == "Shop") row = it } }
+        }
+        fun sound(value: String) = screen(APP, title = "Sound") {
+            text("Ringtone")
+            node(Node(role = Role.SLIDER, viewId = "volume", state = value, box = Box(40, 800, 1_040, 900)))
+        }
+        fun over(page: Screen, y: Int, toX: Int, toY: Int, then: Screen): Int {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.see(page, hides = true)
+            now += 700
+            m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.MOVE, 800, y, toX, toY, 200)))
+            m.see(then, 700, hides = true)
+            return missed()
+        }
+        val mails = inbox("Anna", "Shop", "Ben", "Carl")
+        val y = mails.nodes[row].box.centerY
+        assertWithMessage("pushed away").that(over(mails, y, 100, y, inbox("Anna", "Ben", "Carl"))).isEqualTo(1)
+        assertWithMessage("nothing happened").that(over(mails, y, 100, y, mails)).isEqualTo(0)
+        assertWithMessage("scrolled").that(over(mails, y, 800, y - 600, inbox("Ben", "Carl", "Dana", "Eli"))).isEqualTo(0)
+        assertWithMessage("slider").that(over(sound("20 percent"), 850, 200, 850, sound("60 percent"))).isEqualTo(1)
+        assertWithMessage("slider not moved").that(over(sound("20 percent"), 850, 200, 850, sound("20 percent"))).isEqualTo(0)
+    }
+
+    @Test
+    fun `another tab after a swipe that only scrolled is said to be missed`() {
+        fun tabs(open: String) = screen(APP, title = "Clock") {
+            for (t in listOf("Alarm", "Timer", "Stopwatch")) node(Node(role = Role.TAB, text = t, clickable = t != open, selected = t == open, box = Box(0, 0, 300, 100)))
+            text("Page of $open")
+        }
+        for ((then, count) in listOf("Timer" to 1, "Alarm" to 0)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(tabs("Alarm"))
+            now += 700
+            m.tell(Sign.Down(now))
+            m.tell(Sign.Scrolled(now + 100))
+            m.see(tabs(then), 700)
+            assertWithMessage(then).that(missed()).isEqualTo(count)
+        }
     }
 }
