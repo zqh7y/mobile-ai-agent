@@ -22,7 +22,19 @@ object Phone {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
     /** Without this flag Android switches other accessibility services off as long as the test runs. */
-    private val ui: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private val ui: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).apply { deafen() }
+
+    /**
+     * The test lives in the process of the app, and both share Android's memory of pages. Whenever the test hears that something
+     * changed, it locks that memory and asks the page again, and the app can wait five seconds for the lock. So it hears nothing.
+     */
+    private fun UiAutomation.deafen() {
+        // This also makes Android forget its old copies of the pages.
+        serviceInfo = serviceInfo.apply {
+            eventTypes = 0
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        }
+    }
 
     val context: Context get() = instrumentation.targetContext
     val args = InstrumentationRegistry.getArguments()
@@ -95,10 +107,7 @@ object Phone {
 
     /** The words of every window, the topmost window first. */
     fun words(): List<List<Word>> {
-        // This also makes Android forget its old copies of the pages.
-        ui.serviceInfo = ui.serviceInfo.apply {
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        }
+        ui.deafen()
         return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, all) } } }
     }
 
@@ -137,7 +146,7 @@ object Phone {
     private val ourName by lazy { "${context.applicationInfo.loadLabel(context.packageManager)}" }
     private val region = Regex("touchableRegion=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
     private val flags = Regex(" flags=0x([0-9a-f]+)")
-    private val name = Regex("name='(?:Window\\{)?\\S+ (?:u\\d+ )?(.+?)\\}?'")
+    private val name = Regex("name='?(?:Window\\{)?\\S+ (?:u\\d+ )?(.+?)\\}?(?:'|, )")
     private val deaf = listOf("NOT_VISIBLE", "NOT_TOUCHABLE", "SPY", "NO_INPUT_CHANNEL")
 
     /** Goes to the home screen and waits until it is there. On a slow phone it would otherwise cover the app opened next. */

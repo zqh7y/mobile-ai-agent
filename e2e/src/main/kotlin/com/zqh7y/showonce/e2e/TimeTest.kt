@@ -86,6 +86,8 @@ class TimeTest {
     fun allSituations() {
         Phone.shell("settings put global auto_time 0")
         Phone.shell("settings put global auto_time_zone 0")
+        // Below it reads "8:00", not "8:00 AM".
+        Phone.shell("settings put system time_12_24 24")
         turnOn()
         val from = Phone.args.getString("from", "1").toInt()
         val to = Phone.args.getString("to", "99").toInt()
