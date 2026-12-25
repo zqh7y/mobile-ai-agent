@@ -32,6 +32,8 @@ abstract class PhoneTests : OnVirtualPhone() {
             val said = instrument(words.first(), *settings.toTypedArray(), minutes = LONGEST)
             // What the tests print for people to read.
             val printed = adb("logcat", "-d", "-v", "raw", "-s", "System.out:I").trim()
+            // Everything else that the phone has to say, for looking for reasons.
+            File(folder, "$name.log").writeText(adb("logcat", "-d", "-v", "threadtime"))
             File(folder, "$name.txt").writeText("$one\n\n$printed\n\n${said.trim()}\n")
             logger.lifecycle("$one\n${printed.takeLast(SHOWN)}\n${said.trim().takeLast(SHOWN)}")
             if ("OK (" !in said) problems.add("$one: ${said.trim().take(SHOWN)}")

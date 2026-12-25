@@ -123,7 +123,9 @@ object Phone {
         val window = shell("dumpsys input").lineSequence().firstOrNull { l ->
             val box = region.find(l)?.groupValues?.drop(1)?.map(String::toInt) ?: return@firstOrNull false
             val flags = flags.find(l)?.groupValues?.get(1)?.toLong(16) ?: 0
-            "visible=true" in l && flags and NOT_TOUCHABLE == 0L && x >= box[0] && y >= box[1] && x < box[2] && y < box[3]
+            // Since Android 13 the list has words where it had numbers.
+            val hears = if ("inputConfig=" in l) deaf.none { it in l } else "visible=true" in l && flags and NOT_TOUCHABLE == 0L
+            hears && x >= box[0] && y >= box[1] && x < box[2] && y < box[3]
         }
         val name = window?.let { name.find(it)?.groupValues?.get(1) } ?: return false
         return name == ourName || name.startsWith("${context.packageName}/")
@@ -132,7 +134,8 @@ object Phone {
     private val ourName by lazy { "${context.applicationInfo.loadLabel(context.packageManager)}" }
     private val region = Regex("touchableRegion=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
     private val flags = Regex(" flags=0x([0-9a-f]+)")
-    private val name = Regex("name='Window\\{\\S+ \\S+ (.+?)\\}'")
+    private val name = Regex("name='(?:Window\\{)?\\S+ (?:u\\d+ )?(.+?)\\}?'")
+    private val deaf = listOf("NOT_VISIBLE", "NOT_TOUCHABLE", "SPY", "NO_INPUT_CHANNEL")
 
     /** Goes to the home screen and waits until it is there. On a slow phone it would otherwise cover the app opened next. */
     fun home() {
@@ -143,7 +146,7 @@ object Phone {
 
     private fun atHome() = isInFront(homeApp)
 
-    fun isInFront(packageName: String) = shell("dumpsys activity activities").lines().any { "mResumedActivity" in it && "$packageName/" in it }
+    fun isInFront(packageName: String) = shell("dumpsys activity activities").lines().any { "ResumedActivity" in it && "$packageName/" in it }
 
     private val homeApp: String by lazy {
         shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().lines().last().substringBefore('/')
