@@ -53,6 +53,8 @@ abstract class OnVirtualPhone : DefaultTask() {
     }
 
     private lateinit var adb: List<String>
+
+    @get:Internal
     protected val home: File get() = root.get().asFile
 
     @TaskAction
