@@ -1,8 +1,6 @@
 package com.zqh7y.showonce.phone
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -102,20 +100,17 @@ class PhoneFacts(private val app: Context) {
     }
 
     /**
-     * Since Android 13 an app that came as a file needs one more yes from the user. The phone notes that with a mark of
-     * its own, but doesn't promise apps that they can read it. Then the way the app came here has to do.
+     * Since Android 13 an app that came as a file needs one more yes from the user. Whether he said it is written down in the
+     * phone, but asking for it ends our app: only the system may do that. So the way the app came here has to do, and whoever
+     * said yes already can go on with the switch anyway.
      */
-    @SuppressLint("WrongConstant")
-    @Suppress("DEPRECATION")
     private fun isRestricted(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val mark = try {
-            app.getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(RESTRICTED_SETTINGS, app.applicationInfo.uid, app.packageName)
-        } catch (_: IllegalArgumentException) {
-            null
+        val source = try {
+            app.packageManager.getInstallSourceInfo(app.packageName).packageSource
+        } catch (_: PackageManager.NameNotFoundException) {
+            return false
         }
-        if (mark != null) return mark == AppOpsManager.MODE_ERRORED || mark == AppOpsManager.MODE_IGNORED
-        val source = app.packageManager.getInstallSourceInfo(app.packageName).packageSource
         return source == PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE || source == PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE
     }
 
@@ -125,6 +120,5 @@ class PhoneFacts(private val app: Context) {
     private companion object {
         const val DAYS = 7
         const val CONNECTS_MILLIS = 2_000L
-        const val RESTRICTED_SETTINGS = "android:access_restricted_settings"
     }
 }
