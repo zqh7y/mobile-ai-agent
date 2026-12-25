@@ -11,6 +11,7 @@ On Windows, clone into a short path without spaces, for example `C:\dev\show-onc
 | `./gradlew :app:recordRoborazziDebug` | draws the pictures of the pages again after a change to the design |
 | `./gradlew benchFull` | full benchmark, writes the table to `docs/bench` |
 | `./gradlew e2eShort` | tests on a running emulator, with the practice app from `gym` |
+| `./gradlew phoneTest --tests "StopTest n=50"` | one test class on a running emulator, results in `build/phone` |
 | `./gradlew e2eFull` | the same with many more cases, takes hours |
 
 Emulator tests never touch a real phone, even if one is connected.

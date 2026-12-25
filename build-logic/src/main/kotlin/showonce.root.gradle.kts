@@ -6,6 +6,7 @@ import checks.CheckTexts
 import checks.CheckTruth
 import checks.EmulatorDays
 import checks.OnVirtualPhone
+import checks.PhoneTests
 import checks.RealAppLab
 import checks.SitePages
 
@@ -157,6 +158,12 @@ tasks.register<RealAppLab>("lab") {
     description = "Everyday tasks in real apps from F-Droid. Takes hours."
     withOurApps()
     apps = layout.projectDirectory.file("config/lab-apps.txt")
+}
+
+tasks.register<PhoneTests>("phoneTest") {
+    description = "Any test on a virtual phone: --tests \"StopTest n=50; SleepTest\"."
+    withOurApps()
+    into = layout.buildDirectory.dir("phone")
 }
 
 tasks.register("checks") {

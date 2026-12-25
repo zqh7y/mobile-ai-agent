@@ -108,6 +108,8 @@ abstract class OnVirtualPhone : DefaultTask() {
 
     protected fun forgetNotes(file: String) = adb("shell", "rm", "-f", "$NOTES/$file")
 
+    protected fun fetchNotes(into: File) = adb("pull", NOTES, into.path, seconds = 600)
+
     /** Says what was tested and where. */
     protected fun title(what: String): String {
         val commit = shell(listOf("git", "-C", home.path, "rev-parse", "--short", "HEAD"), 30).trim()
