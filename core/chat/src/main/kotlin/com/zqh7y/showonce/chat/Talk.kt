@@ -2,8 +2,10 @@ package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Settings
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.tokens.TimePlan
+import com.zqh7y.showonce.tokens.Timetable
 import com.zqh7y.showonce.tokens.TokenState
 import java.time.LocalDate
 import kotlin.math.abs
@@ -19,10 +21,11 @@ internal class Talk(chat: Chat, val world: World) {
     var settings: Settings = world.settings
     var tokens: TokenState = world.tokens
 
-    private val all = ArrayList(chat.messages.filter { now - it.at < KEPT_MILLIS })
+    // The app keeps them by their time, but the clock may have been wrong for a while. What was said later isn't older.
+    private val all = ArrayList(chat.messages.sortedBy { it.id }.dropWhile { now - it.at >= KEPT_MILLIS })
     private val lastAtFirst: Message? = all.lastOrNull()
     private val taskList = ArrayList(world.tasks)
-    private val planList = ArrayList(world.plans)
+    private val planList = ArrayList(world.plans.map { it.copy(on = Timetable.isOn(it, world.now, world.moment)) })
     private val newRuns = ArrayList<RunRecord>()
     private val effects = ArrayList<Effect>()
 
@@ -38,9 +41,6 @@ internal class Talk(chat: Chat, val world: World) {
 
     /** The app is switched on, and the user agreed to it. Nothing is watched or done without both. */
     val canAct: Boolean get() = world.on && settings.agreedAt > 0
-
-    /** When the phone was started, by its clock. */
-    val bootedAt: Long = world.moment.clock - world.moment.sinceBoot
 
     /** Nobody was here for a while, so the chat starts fresh. */
     val isNewVisit: Boolean = chat.messages.isEmpty() || abs(now - chat.memory.lastUsed) >= PAUSE_MILLIS
@@ -122,8 +122,8 @@ internal class Talk(chat: Chat, val world: World) {
     val tasks: List<Task> get() = taskList
     val plans: List<TimePlan> get() = planList
 
-    /** The newest first. */
-    val runs: List<RunRecord> get() = newRuns + world.runs
+    /** The newest first, without those of a clock that was wrong. */
+    val runs: List<RunRecord> get() = newRuns + world.runs.filterNot { isAhead(it.start) }
 
     fun task(id: String?): Task? = taskList.firstOrNull { it.id == id }
 
@@ -136,6 +136,16 @@ internal class Talk(chat: Chat, val world: World) {
         val i = taskList.indexOfFirst { it.id == t.id }
         if (i < 0) taskList += t else taskList[i] = t
     }
+
+    /** So far that it can only be from a clock that was wrong. */
+    fun isAhead(at: Long): Boolean = Timetable.isAhead(at, now)
+
+    /**
+     * The same, or is the clock wrong that the phone has now? With an empty battery it may not know which day it is until it
+     * has found the net. That is only so in the first hours after a new start.
+     * @param boot the start of the phone at which it was.
+     */
+    fun wasWrong(at: Long, boot: Int?): Boolean = isAhead(at) && (boot == null || world.moment.boot != boot + 1 || world.moment.sinceBoot > A_DAY)
 
     fun setTime(p: TimePlan) {
         planList.removeAll { it.taskId == p.taskId }
@@ -169,7 +179,7 @@ internal class Talk(chat: Chat, val world: World) {
     /** Counted, and never used twice: an old choice in the chat must not mean another task one day. */
     fun newTaskId(): String {
         val said = all.flatMap { m -> m.choices.mapNotNull { it.act.task } + listOfNotNull((m.body as? Body.Steps)?.taskId) }
-        val used = taskList.map { it.id } + planList.map { it.taskId } + runs.map { it.taskId } + said
+        val used = taskList.map { it.id } + planList.map { it.taskId } + world.runs.map { it.taskId } + said
         val n = maxOf(memory.lastTask, used.maxOfOrNull { it.drop(1).toIntOrNull() ?: 0 } ?: 0) + 1
         memory = memory.copy(lastTask = n)
         return "t$n"
@@ -182,11 +192,24 @@ internal class Talk(chat: Chat, val world: World) {
 
     /** Remembers what the show or the run that begins now is for. */
     fun begin(e: Errand) {
-        memory = memory.copy(errand = e, busySince = now)
+        memory = memory.copy(errand = e, begun = Began(world.moment))
     }
 
     /** Something is shown or done right now. What never said how it ended doesn't count for ever. */
-    val isWorking: Boolean get() = memory.errand != null && now - memory.busySince in 0 until LONGEST_ERRAND
+    val isWorking: Boolean get() = memory.errand != null && !isGone && world.moment.sinceBoot - (memory.begun?.sinceBoot ?: 0) < LONGEST_ERRAND
+
+    /** The phone or the service was started again since it began, so nobody will ever say how it ended. */
+    val isGone: Boolean get() = isBeforeStart(memory.begun)
+
+    fun isBeforeStart(b: Began?): Boolean = b == null || b.boot != world.moment.boot || b.sinceBoot < (world.connected ?: 0)
+
+    /** What the service has written down about a run, as long as it isn't known how that one ended. */
+    fun note(): SoFar? = world.far?.takeIf { it != memory.noted?.far || isBeforeStart(memory.noted?.at) }
+
+    /** Now it is known how it ended, so nobody needs this any more. */
+    fun isDone(far: SoFar) {
+        memory = memory.copy(noted = Noted(far, Began(world.moment)))
+    }
 
     /** Says so when something else is still going on. @param again does it later. */
     fun isBusy(again: Act): Boolean {
@@ -236,6 +259,7 @@ internal class Talk(chat: Chat, val world: World) {
 
         /** Something that never said how it ended doesn't block everything else for longer than this. */
         private const val LONGEST_ERRAND = 60 * 60 * 1000L
+        private const val A_DAY = 24 * 60 * 60 * 1000L
     }
 }
 

@@ -3,6 +3,7 @@ package com.zqh7y.showonce.chat
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TaskState
+import com.zqh7y.showonce.tokens.Timetable
 import java.time.Instant
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -16,7 +17,7 @@ object Likely {
 
     /** The most likely first. */
     fun now(tasks: List<Task>, runs: List<RunRecord>, now: ZonedDateTime, most: Int = MOST): List<Task> {
-        val byTask = runs.groupBy { it.taskId }
+        val byTask = runs.filterNot { Timetable.isAhead(it.start, now.toInstant().toEpochMilli()) }.groupBy { it.taskId }
         return tasks.sortedWith(
             compareBy<Task> { it.state == TaskState.DRAFT }
                 .thenByDescending { score(it, byTask[it.id].orEmpty(), now) }
@@ -35,7 +36,7 @@ object Likely {
             val day = if (then.dayOfWeek == now.dayOfWeek) SAME_DAY else 1.0
             0.5.pow(days(r.start) / HALF_LIFE) * exp(-(hours / NEAR).pow(2)) * day
         }
-        val last = maxOf(runs.maxOfOrNull { it.start } ?: 0, t.created)
+        val last = maxOf(runs.maxOfOrNull { it.start } ?: 0, t.created.takeUnless { Timetable.isAhead(it, millis) } ?: 0)
         return habit + 0.5.pow(days(last) / FRESH)
     }
 

@@ -111,6 +111,18 @@ class GoingOnTest {
     }
 
     @Test
+    fun `somebody wasn't in the list, so it isn't over when the others got it`() {
+        val t = streaks("Anna", "Ben", "Dana")
+        val lab = Lab(listOf("Ben", "Dana", "Mia"))
+        val r = lab.run(RunRequest(t)) { it.kind == StepKind.BACK && lab.got.size == 2 } as RunResult.Stopped
+        assertThat(lab.got.map { it.first }).containsExactly("Ben", "Dana").inOrder()
+        val u = stopped(t, r)
+        assertThat(GoingOn.isOver(t, u)).isFalse()
+        lab.people += "Anna"
+        assertThat(lab.goesOn(t, u)).containsExactly("Ben", "Dana", "Anna").inOrder()
+    }
+
+    @Test
     fun `only the way back is missing, so it is over`() {
         val t = streaks("Anna")
         val all = t.counted.filter { it.step.once }.mapTo(HashSet()) { it.key }
@@ -141,7 +153,7 @@ class GoingOnTest {
         val t = streaks("Anna", "Ben", "Dana", "Mia")
         val (lab, u) = half(t)
         val less = checkNotNull(Edits.removePerson(t, t.groups.single().id, "Anna", 2))
-        val v = checkNotNull(GoingOn.after(t, less, u, byHand = emptySet()))
+        val v = GoingOn.after(t, less, u)
         // Ben has moved up to the first place.
         assertThat(v.wish.sent.map { it.substringAfter("/") }.distinct()).containsExactly("0")
         assertThat(lab.goesOn(less, v)).containsExactly("Anna", "Ben", "Dana", "Mia").inOrder()
@@ -151,9 +163,12 @@ class GoingOnTest {
     fun `without those who are still missing nothing is left to do`() {
         val t = streaks("Anna", "Ben", "Dana")
         val (_, u) = half(t)
-        assertThat(GoingOn.after(t, checkNotNull(Edits.removePerson(t, t.groups.single().id, "Dana", 2)), u, byHand = emptySet())).isNull()
-        val whole = streaks("Anna", "Ben", "Dana")
-        assertThat(GoingOn.after(whole, whole, u, byHand = emptySet())).isNotNull()
+        val less = checkNotNull(Edits.removePerson(t, t.groups.single().id, "Dana", 2))
+        assertThat(GoingOn.isOver(less, GoingOn.after(t, less, u))).isTrue()
+        assertThat(GoingOn.isOver(t, GoingOn.after(t, t, u))).isFalse()
+        // Nothing of what went out is a part of the task any more.
+        val none = t.copy(steps = t.steps.filter { it.group == null }, groups = emptyList())
+        assertThat(GoingOn.after(t, none, u).wish.sent).isEmpty()
     }
 
     @Test
@@ -170,12 +185,12 @@ class GoingOnTest {
         assertThat(lab.got).hasSize(1)
         val changed = checkNotNull(Edits.replace(t, send.id, new, walked = 1, now = 2, there = false))
         val r = Lab().run(RunRequest(t)) { it.once && it.person == "Dana" } as RunResult.Stopped
-        val byDana = GoingOn.after(t, changed, stopped(t, r), byHand = setOf("Dana"))
-        assertThat(byDana).isNull()
-        val nobodyKnows = GoingOn.after(t, changed, stopped(t, r), byHand = null)
-        assertThat(nobodyKnows).isNull()
+        // The second time Dana's chat was open already, and the third time nobody knows whose it was.
+        for (hand in listOf(ByHand(new), ByHand(new.takeLast(1).map { it.copy(person = null) }, open = "Dana"), ByHand(new.takeLast(1).map { it.copy(person = null) }))) {
+            assertThat(GoingOn.isOver(changed, GoingOn.after(t, changed, stopped(t, r), hand))).isTrue()
+        }
         // Shown without sending it to anybody: only Dana is left.
-        val left = checkNotNull(GoingOn.after(t, changed, stopped(t, r), byHand = emptySet()))
+        val left = GoingOn.after(t, changed, stopped(t, r))
         val third = Lab()
         third.run(RunRequest(changed, from = GoingOn.from(changed, left), sent = left.wish.sent))
         assertThat(third.got.map { it.first }).containsExactly("Dana")
@@ -188,6 +203,6 @@ class GoingOnTest {
         val same = t.copy(groups = listOf(g.copy(members = g.members.map { it.copy(name = "Anna") })))
         val sent = same.counted.filter { it.step.once && it.member!! < 2 }.mapTo(HashSet()) { it.key }
         val u = Unfinished(RunWish(t.id, sent = sent), same.counted.size - 2, 1, "2026-12-25")
-        assertThat(checkNotNull(GoingOn.after(same, same, u, byHand = emptySet())).wish.sent).isEqualTo(sent)
+        assertThat(GoingOn.after(same, same, u).wish.sent).isEqualTo(sent)
     }
 }

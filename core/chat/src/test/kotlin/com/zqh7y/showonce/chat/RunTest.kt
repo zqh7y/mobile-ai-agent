@@ -326,6 +326,125 @@ class RunTest {
     }
 
     @Test
+    fun `from the start didn't begin, so what everybody got before still counts`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben")
+        p.pressesTask("Both").runs { it.once && it.person == "Ben" }
+        p.pressesTask("Both").presses(Text.FROM_START).quiet().runs(problem = StartProblem.LOCKED)
+        assertThat(p.heard).containsExactly("LOCKED [*TRY_AGAIN]")
+        // Said in other words it is only a wish to run, so it is asked again.
+        p.quiet().types("run both")
+        assertThat(p.heard.last()).isEqualTo("UNFINISHED(Both) [*GO_ON] [*FROM_START]")
+        assertThat(p.todo).isEmpty()
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi").inOrder()
+    }
+
+    @Test
+    fun `from the start didn't begin, and trying again means from the start`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben")
+        p.pressesTask("Both").runs { it.once && it.person == "Ben" }
+        p.pressesTask("Both").presses(Text.FROM_START).runs(problem = StartProblem.LOCKED).quiet().presses(Text.TRY_AGAIN)
+        assertThat(p.heard).isEmpty()
+        p.dies(0)
+        assertThat(p.heard).containsExactly("CUT_SHORT(Both) [*TRY_AGAIN]")
+        p.presses(Text.TRY_AGAIN).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Anna" to "hi", "Ben" to "hi").inOrder()
+    }
+
+    @Test
+    fun `from the start broke off before anything went out, and what they got before still counts`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben")
+        p.pressesTask("Both").runs { it.once && it.person == "Ben" }
+        p.pressesTask("Both").presses(Text.FROM_START).dies(3).quiet().pressesTask("Both")
+        assertThat(p.heard).containsExactly("UNFINISHED(Both) [*GO_ON] [*FROM_START]")
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi").inOrder()
+    }
+
+    @Test
+    fun `from the start was stopped before anything went out, so what everybody got before still counts`() {
+        fun stoppedTwice() = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben").also { p ->
+            p.pressesTask("Both").runs { it.once && it.person == "Ben" }
+            p.pressesTask("Both").presses(Text.FROM_START).quiet().runs { it.once }
+            assertThat(p.heard.last()).isEqualTo("STOPPED(4) [*TRY_AGAIN] [STEP_WAS_WRONG]")
+        }
+        var p = stoppedTwice().quiet().pressesTask("Both")
+        assertThat(p.heard).containsExactly("UNFINISHED(Both) [*GO_ON] [*FROM_START]")
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi").inOrder()
+        // Right under the answer it is clear what he wants to try again.
+        p = stoppedTwice().quiet().presses(Text.TRY_AGAIN).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Anna" to "hi", "Ben" to "hi").inOrder()
+    }
+
+    /** Both got it, and in front of the last way back nobody answers. */
+    private fun almost() = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben").also { p ->
+        p.pressesTask("Both").quiet().runs(reason = StopReason.NO_ANSWER) { it.kind == StepKind.BACK && p.lab.got.size == 2 }
+    }
+
+    @Test
+    fun `everybody got it, but the run didn't come to its end, so once more is asked first`() {
+        val p = almost()
+        assertThat(p.heard).containsExactly("STOPPED_NO_ANSWER(9)", "SENT_ALREADY(Anna+Ben)").inOrder()
+        for (wish in listOf<Phone.() -> Phone>({ pressesTask("Both") }, { types("run both") }, { types("again") }, { tell(Event.Did(Act.GoOn(task("Both").id))) })) {
+            p.quiet().wish()
+            assertThat(p.chat.messages.last().line).isEqualTo("NOTHING_LEFT(Both) [*FROM_START] [CANCEL]")
+            assertThat(p.todo).isEmpty()
+        }
+        p.presses(Text.FROM_START).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi", "Anna" to "hi", "Ben" to "hi").inOrder()
+        // That one came to its end. Whoever presses it now knows what he wants.
+        assertThat(p.quiet().pressesTask("Both").todo).hasSize(1)
+    }
+
+    @Test
+    fun `everybody got it, but the run didn't come to its end, and tomorrow is a new day`() {
+        val p = almost().later(days = 1).quiet().pressesTask("Both").runs()
+        assertThat(p.lab.got).hasSize(4)
+        assertThat(p.heard).doesNotContain("NOTHING_LEFT(Both) [*FROM_START] [CANCEL]")
+    }
+
+    @Test
+    fun `everybody got it, and whoever then adds something doesn't send to the others again`() {
+        // One more friend. The user sends it to him himself while he shows it.
+        val p = almost().also { it.lab.people += "Cleo" }.types("add to both").presses(Text.OK).runs()
+        p.shows {
+            // It stopped in the chat with Ben.
+            back()
+            tap("Cleo")
+            send("hi")
+            back()
+        }
+        p.quiet().pressesTask("Both")
+        assertThat(p.heard).containsExactly("NOTHING_LEFT(Both) [*FROM_START] [CANCEL]")
+        assertThat(p.lab.got.map { it.first }).containsExactly("Anna", "Ben", "Cleo").inOrder()
+
+        // Something else behind it. Only that is still missing today.
+        val q = almost().types("add to both").presses(Text.OK).runs().quiet()
+        q.shows {
+            open("Clock")
+            tap("Early alarm")
+        }
+        while (q.find(Text.SWITCH_ON) != null) q.presses(Text.SWITCH_ON)
+        assertThat(q.heard.last()).isEqualTo("SENT_ALREADY(Anna+Ben) [*GO_ON]")
+        q.lab.alarm = false
+        q.presses(Text.GO_ON).runs()
+        assertThat(q.lab.alarm).isTrue()
+        assertThat(q.lab.got.map { it.first }).containsExactly("Anna", "Ben").inOrder()
+    }
+
+    @Test
+    fun `whoever went on after all can't begin again with an old word`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben")
+        p.pressesTask("Both").runs { it.once && it.person == "Ben" }
+        p.pressesTask("Both").presses(Text.FROM_START).quiet().runs(problem = StartProblem.LOCKED)
+        assertThat(p.heard).containsExactly("LOCKED [*TRY_AGAIN]")
+        p.pressesTask("Both").presses(Text.GO_ON).runs()
+        assertThat(p.find(Text.TRY_AGAIN)).isNull()
+        assertThat(p.find(Text.FROM_START)).isNull()
+    }
+
+    @Test
     fun `whoever is first in the list got the first message, and nobody knows who that was`() {
         val p = Phone().ready().types("new").shows {
             open("Chat")
@@ -347,10 +466,10 @@ class RunTest {
     @Test
     fun `Android ended the app while something was being sent`() {
         val p = message().pressesTask("Anna").quiet().dies()
-        assertThat(p.heard).containsExactly("CUT_SHORT(Anna)")
-        // What sends nothing isn't worth a word.
+        assertThat(p.heard).containsExactly("CUT_SHORT(Anna)", "MAYBE_SENT(Anna) [*FROM_START]").inOrder()
+        // Whatever sends nothing can simply be done again.
         val q = tried().pressesTask("Morning").quiet().dies()
-        assertThat(q.heard).isEmpty()
+        assertThat(q.heard).containsExactly("CUT_SHORT(Morning) [*TRY_AGAIN]")
         q.pressesTask("Morning")
         assertThat(q.todo.single()).isInstanceOf(Effect.Run::class.java)
     }

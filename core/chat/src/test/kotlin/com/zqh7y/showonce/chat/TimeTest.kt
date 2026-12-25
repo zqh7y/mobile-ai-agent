@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.tokens.Repeat
@@ -9,6 +10,7 @@ import com.zqh7y.showonce.tokens.TimePlan
 import com.zqh7y.showonce.tokens.TokenState
 import com.zqh7y.showonce.tokens.Tokens
 import org.junit.Test
+import java.time.Duration
 
 /** Tasks that run by themselves: setting a time, and what comes of it. It begins on Friday, 25 December, at 10:00. */
 class TimeTest {
@@ -34,6 +36,16 @@ class TimeTest {
         assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi", "Cleo" to "hi").inOrder()
         // The chat was about it just now.
         assertThat(p.heard).containsExactly("FINISHED(8)")
+    }
+
+    @Test
+    fun `the same when he then wanted to begin again and stopped before anybody got it`() {
+        val p = messages().at("2026-12-26T07:50:00").pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        p.pressesTask("Streaks").presses(Text.FROM_START).runs { it.once }
+        p.inUseAt("2026-12-26T08:00:03")
+        assertThat(p.todo).containsExactly(Effect.CountDown(p.task("Streaks").id))
+        p.answers(run = true).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi", "Cleo" to "hi").inOrder()
     }
 
     @Test
@@ -67,9 +79,9 @@ class TimeTest {
     }
 
     @Test
-    fun `Android ended the app in the middle of it, so nobody knows who got it`() {
+    fun `Android ended the app at the end of it, so nobody knows whether the last one got it`() {
         val p = messages().at("2026-12-26T07:58:00").pressesTask("Streaks").quiet().dies()
-        assertThat(p.heard).containsExactly("CUT_SHORT(Streaks)")
+        assertThat(p.heard).containsExactly("CUT_SHORT(Streaks)", "SENT_ALREADY(Anna+Ben)", "MAYBE_SENT(Cleo)").inOrder()
         // Two minutes later nothing goes out by itself. The user has to look first.
         p.inUseAt("2026-12-26T08:00:03")
         assertThat(p.todo).isEmpty()
@@ -119,6 +131,89 @@ class TimeTest {
     }
 
     @Test
+    fun `a countdown that was cut off is a question from then on`() {
+        for (yes in listOf(true, false)) {
+            val p = messages("Anna").inUseAt("2026-12-26T08:00:00")
+            val id = p.task("Streaks").id
+            assertThat(p.todo).containsExactly(Effect.CountDown(id))
+            // The screen goes dark after three seconds, and nobody has answered. Maybe somebody wanted to stop it.
+            p.todo.clear()
+            p.at("2026-12-26T08:00:20").looksAtTheClock()
+            assertThat(p.todo).containsExactly(Effect.AskTime(listOf(id)))
+            // That one is cut off, too. It goes on with questions.
+            for (time in listOf("08:00:50", "08:02:00", "10:59:00")) {
+                p.todo.clear()
+                p.at("2026-12-26T$time").looksAtTheClock()
+                assertWithMessage(time).that(p.todo).containsExactly(Effect.AskTime(listOf(id)))
+            }
+            p.answers(yes)
+            if (yes) p.runs()
+            assertThat(p.todo).isEmpty()
+            assertThat(p.lab.got).hasSize(if (yes) 1 else 0)
+            assertThat(p.heard).hasSize(if (yes) 2 else 0)
+            // This day is over, and tomorrow is a day like every other.
+            assertThat(p.at("2026-12-26T10:59:40").looksAtTheClock().todo).isEmpty()
+            assertThat(p.inUseAt("2026-12-27T08:00:03").todo).containsExactly(Effect.CountDown(id))
+        }
+    }
+
+    @Test
+    fun `the same when the app was ended in the middle of the countdown, or something was started by hand`() {
+        for (cut in listOf<Phone.() -> Phone>({ dies() }, { restarts() }, { pressesTask("Work").runs() })) {
+            val p = messages("Anna").withTask("Work").inUseAt("2026-12-26T08:00:00").later(seconds = 3).also { it.todo.clear() }.cut().later(seconds = 25).looksAtTheClock()
+            assertThat(p.todo).containsExactly(Effect.AskTime(listOf(p.task("Streaks").id)))
+            assertThat(p.lab.got).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a look at the clock three seconds into the countdown leaves it alone`() {
+        for (yes in listOf(true, false)) {
+            val p = messages("Anna").inUseAt("2026-12-26T08:00:00")
+            for (phone in PhoneNow.entries) p.later(seconds = 1).looksAtTheClock(phone)
+            assertThat(p.todo).containsExactly(Effect.CountDown(p.task("Streaks").id))
+            // "Now", or the ten seconds are over. The other one is "Not today".
+            p.at("2026-12-26T08:00:10").answers(yes)
+            if (yes) p.runs()
+            assertThat(p.lab.got).hasSize(if (yes) 1 else 0)
+            assertThat(p.at("2026-12-26T08:00:50").looksAtTheClock().todo).isEmpty()
+        }
+    }
+
+    @Test
+    fun `two at the same time, and the first countdown was cut off`() {
+        for (time in listOf("08:00:20", "08:02:00", "08:20:00", "09:00:00")) {
+            for (yes in listOf(true, false)) {
+                val p = messages("Anna").withTask("Morning").types("morning every day at 8").also { it.lab.online = false }.inUseAt("2026-12-26T08:00:00")
+                assertThat(p.todo).containsExactly(Effect.CountDown(p.task("Streaks").id))
+                p.todo.clear()
+                // One question for both of them. Whoever wanted to stop the first one doesn't have to be quick with the second.
+                p.at("2026-12-26T$time").looksAtTheClock()
+                assertWithMessage(time).that(p.todo).containsExactly(Effect.AskTime(p.tasks.map { it.id }))
+                p.answers(yes)
+                if (yes) p.runs().runs()
+                assertThat(p.todo).isEmpty()
+                assertThat(p.lab.got).hasSize(if (yes) 1 else 0)
+                assertThat(p.lab.online).isEqualTo(yes)
+                assertThat(p.later(minutes = 5).looksAtTheClock().todo).isEmpty()
+                assertThat(p.inUseAt("2026-12-27T08:00:03").todo).containsExactly(Effect.CountDown(p.task("Streaks").id))
+            }
+        }
+    }
+
+    @Test
+    fun `a question that nobody answers doesn't stand in the way of the next one that is on time`() {
+        val p = messages("Anna").withTask("Morning").types("morning every day at 8:30").inUseAt("2026-12-26T08:00:00")
+        p.todo.clear()
+        p.at("2026-12-26T08:00:20").looksAtTheClock()
+        p.todo.clear()
+        p.at("2026-12-26T08:30:02").looksAtTheClock()
+        assertThat(p.todo).containsExactly(Effect.CountDown(p.task("Morning").id))
+        p.answers(run = true).runs()
+        assertThat(p.todo).containsExactly(Effect.AskTime(listOf(p.task("Streaks").id)))
+    }
+
+    @Test
     fun `whoever ran it himself doesn't get it a second time by the clock`() {
         // Whatever sends something runs once a day.
         val p = messages("Anna").at("2026-12-25T12:00:00").types("streaks every day at 20:00").pressesTask("Streaks").runs()
@@ -141,9 +236,61 @@ class TimeTest {
         p.types("streaks every day at 12:00")
         assertThat(p.inUseAt("2026-12-25T12:00:03").todo).isEmpty()
         assertThat(p.inUseAt("2026-12-26T12:00:03").todo).hasSize(1)
+        val later = messages("Anna").pressesTask("Streaks").runs().at("2026-12-26T10:00:00").types("streaks every day at 12:00")
+        assertThat(later.inUseAt("2026-12-26T12:00:03").todo).hasSize(1)
         // But whoever says "today" wants it today.
         val q = messages("Anna").pressesTask("Streaks").runs().types("streaks today at 12:00")
         assertThat(q.inUseAt("2026-12-25T12:00:03").todo).hasSize(1)
+    }
+
+    /** Anna got it. Then it was stopped, or the phone died, before the run came to its end. */
+    private fun almost(isTold: Boolean = true) =
+        messages("Anna").pressesTask("Streaks").run { if (isTold) runs { it.kind == StepKind.BACK } else dies() }.later(minutes = 1).also { assertThat(it.lab.got).hasSize(1) }
+
+    @Test
+    fun `a time that is set after everybody got it, though that run didn't come to its end`() {
+        for (isTold in listOf(true, false)) {
+            val p = almost(isTold).types("streaks every day at 12:00")
+            assertThat(p.inUseAt("2026-12-25T12:00:03").todo).isEmpty()
+            assertThat(p.heard).isEmpty()
+            assertThat(p.inUseAt("2026-12-26T12:00:03").todo).hasSize(1)
+
+            // "Today" means once more today, and nobody has to be asked for that a second time.
+            val q = almost(isTold).types("streaks today at 12:00").inUseAt("2026-12-25T12:00:03").answers(run = true).runs()
+            assertThat(q.lab.got).containsExactly("Anna" to "hi", "Anna" to "hi")
+        }
+        // Without tokens it is said at once, and not after a countdown.
+        val poor = almost().types("streaks today at 12:00").also { it.tokens = Tokens.spend(TokenState(), it.moment, 100) }.inUseAt("2026-12-25T12:00:03")
+        assertThat(poor.todo).isEmpty()
+        assertThat(poor.heard).containsExactly("= Streaks", "OUT(100, at)").inOrder()
+    }
+
+    @Test
+    fun `changing the task doesn't take away a time that was set after everybody got it`() {
+        val p = almost().types("streaks today at 12:00")
+        p.tell(Event.Did(Act.Settle(p.task("Streaks").id, p.task("Streaks").steps.first { it.once }.id, Answer.USER_PRESSES)))
+        assertThat(p.inUseAt("2026-12-25T12:00:03").todo).hasSize(1)
+    }
+
+    @Test
+    fun `the second round of that day ended before anything went out, so the one from this morning still counts`() {
+        for (end in listOf<Phone.() -> Phone>({ dies(1) }, { runs { it.once } })) {
+            val p = almost().types("streaks today at 12:00").inUseAt("2026-12-25T12:00:03").answers(run = true).end().quiet().pressesTask("Streaks")
+            assertThat(p.heard).containsExactly("NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]")
+            assertThat(p.lab.got).hasSize(1)
+        }
+    }
+
+    @Test
+    fun `a time from before never sends to them again, whatever became of the mark in the timetable`() {
+        for (isTold in listOf(true, false)) {
+            val p = messages("Anna").at("2026-12-26T07:50:00").pressesTask("Streaks").run { if (isTold) runs { it.kind == StepKind.BACK } else dies() }
+            assertThat(p.plan.handled).isEqualTo("2026-12-26")
+            p.plans = p.plans.map { it.copy(handled = null, marks = emptyList()) }
+            p.inUseAt("2026-12-26T08:00:03").answers(run = true)
+            assertThat(p.todo).isEmpty()
+            assertThat(p.heard.last()).isEqualTo("NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]")
+        }
     }
 
     @Test
@@ -241,7 +388,7 @@ class TimeTest {
         val p = messages("Anna").withTask("Morning").types("morning every day at 8")
         p.lab.online = false
         p.locked("2026-12-26T08:00:03").inUseAt("2026-12-26T08:30:00").answers(run = true).quiet().dies()
-        assertThat(p.heard).containsExactly("CUT_SHORT(Streaks)", "MISSED(Morning) [*RUN]").inOrder()
+        assertThat(p.heard).containsExactly("CUT_SHORT(Streaks)", "MAYBE_SENT(Anna) [*FROM_START]", "MISSED(Morning) [*RUN]").inOrder()
         assertThat(p.todo).isEmpty()
         // Hours later another run begins and ends.
         p.at("2026-12-26T15:00:00").withTask("Work").pressesTask("Work").runs()
@@ -267,6 +414,18 @@ class TimeTest {
         assertThat(p.lab.got).isEmpty()
     }
 
+    @Test
+    fun `a text that the user types himself needs no question`() {
+        val p = messages("Anna")
+        val t = p.task("Streaks")
+        p.tasks = listOf(t.copy(steps = t.steps.map { if (it.kind == StepKind.TYPE) it.copy(values = it.values.copy(askText = true), doer = Doer.USER) else it }))
+        p.lab.help = Lab.Help.HELPS
+        p.inUseAt("2026-12-26T08:00:03")
+        assertThat(p.todo).containsExactly(Effect.CountDown(t.id))
+        p.answers(run = true).runs()
+        assertThat(p.lab.got.map { it.first }).containsExactly("Anna")
+    }
+
     // ---- What is said about a missed time is true -------------------------------------------------------------------
 
     @Test
@@ -285,9 +444,24 @@ class TimeTest {
     }
 
     @Test
+    fun `the app was switched off, and the phone was started again before somebody switched it on`() {
+        for (switchOff in listOf<Phone.() -> Phone>({ types("turn off").presses(Text.TURN_OFF) }, { also { it.on = false }.tell(Event.SwitchedOff) })) {
+            val p = messages().switchOff().at("2026-12-26T07:00:00").restarts()
+            p.at("2026-12-26T11:30:00").also { it.on = true }.tell(Event.SwitchedOn).quiet().looksAtTheClock()
+            assertThat(p.heard).containsExactly("MISSED(Streaks) [*RUN]")
+        }
+    }
+
+    @Test
     fun `Android had ended the app`() {
         val p = messages().at("2026-12-26T11:20:00").dies().quiet().looksAtTheClock()
         assertThat(p.heard).containsExactly("MISSED(Streaks) [*RUN]")
+        // The same on a phone that was started again in the morning.
+        val q = messages().at("2026-12-26T07:00:00").restarts().at("2026-12-26T11:20:00").dies().quiet().looksAtTheClock()
+        assertThat(q.heard).containsExactly("MISSED(Streaks) [*RUN]")
+        // The next day has nothing to do with that.
+        q.locked("2026-12-27T08:00:03").inUseAt("2026-12-27T11:05:00")
+        assertThat(q.heard).containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]")
     }
 
     @Test
@@ -316,7 +490,31 @@ class TimeTest {
     @Test
     fun `the phone itself was off`() {
         val p = messages().at("2026-12-26T11:20:00").restarts().quiet().looksAtTheClock()
+        assertThat(p.heard).containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]")
+        // For days, and this time somebody looks at the clock before the service is there.
+        p.breaksOff().at("2026-12-29T07:00:00").starts().quiet().looksAtTheClock().comesBack()
+        assertThat(p.heard).containsExactly("MISSED_DAY(Streaks, 2026-12-28, 8:00) [*RUN]")
+    }
+
+    @Test
+    fun `the phone was started again, but nobody has unlocked it`() {
+        // Before that no app begins to work.
+        val p = messages().breaksOff().at("2026-12-26T07:30:00").starts().at("2026-12-26T11:20:00").comesBack().quiet().looksAtTheClock()
+        assertThat(p.heard).containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]")
+        // It was started long before that, or after it.
+        for (time in listOf("07:00:00", "09:00:00")) {
+            val q = messages().locked("2026-12-26T08:00:03").at("2026-12-26T$time").restarts().inUseAt("2026-12-26T11:05:00")
+            assertWithMessage(time).that(q.heard).containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]")
+        }
+    }
+
+    @Test
+    fun `the clock was ahead when the app came back`() {
+        val p = messages().turns(Duration.ofDays(3)).dies().turns(Duration.ofDays(-3)).inUseAt("2026-12-26T11:05:00")
+        // Since when it is there nobody knows any more.
         assertThat(p.heard).containsExactly("MISSED(Streaks) [*RUN]")
+        p.locked("2026-12-27T08:00:03").inUseAt("2026-12-27T11:05:00")
+        assertThat(p.heard).containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]")
     }
 
     @Test

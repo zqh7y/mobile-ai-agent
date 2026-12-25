@@ -6,7 +6,6 @@ import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StartProblem
 import com.zqh7y.showonce.brain.run.StopReason
-import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.RunEnd
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Step
@@ -16,6 +15,7 @@ import com.zqh7y.showonce.model.TaskState
 import com.zqh7y.showonce.tokens.Fit
 import com.zqh7y.showonce.tokens.Moment
 import com.zqh7y.showonce.tokens.Tokens
+import kotlin.math.abs
 
 // Before and after a run. The run itself belongs to the service.
 
@@ -25,11 +25,16 @@ internal fun Talk.want(wish: RunWish) {
     talkAbout(t)
     if (t.counted.isEmpty()) return say(Text.NO_STEPS, Arg.Name(t.name))
     if (!canAct) return needsSwitch()
-    if (isBusy(Act.Run(t.id))) return
+    if (isBusy(wish.act)) return
     if (t.careful && t.id !in memory.warned) return warnAboutFile(t)
-    if (t.warnBeforeRun && Text.OTHER_RULES !in memory.told) return offerTry(t)
+    if (t.warnBeforeRun && Text.OTHER_RULES !in memory.told && !hasWorked(t)) return offerTry(t)
     val left = unfinished(t.id)
-    if (left != null && wish.sent.isEmpty()) {
+    if (left != null && wish.sent.isEmpty() && !wish.again) {
+        if (!canGoOn(t)) {
+            // Everybody got it. Only a time that was set after that means once more today.
+            val isWanted = wish.counted && plan(t.id)?.let { it.from >= left.ended && !isAhead(it.from) } == true
+            return if (isWanted) want(wish.copy(again = true)) else askAgain(t, left)
+        }
         // At a planned time nobody is asked. Whoever got something today doesn't get it again.
         if (wish.counted) return want(goingOn(t, left).copy(counted = true))
         return say(Text.UNFINISHED, Arg.Name(t.name), choices = listOf(choice(Text.GO_ON, Act.GoOn(t.id)), choice(Text.FROM_START, Act.StartOver(t.id))))
@@ -43,7 +48,7 @@ internal fun Talk.want(wish: RunWish) {
 
 /** The next text that is asked each time and that nobody has typed yet. All of them come before the run, not in the middle. */
 internal fun asked(t: Task, wish: RunWish): Step? = t.counted.drop(wish.from).map { it.step }
-    .firstOrNull { it.kind == StepKind.TYPE && it.values.askText && it.doer == Doer.APP && wish.texts[it.id].isNullOrBlank() }
+    .firstOrNull { it.needsText && wish.texts[it.id].isNullOrBlank() }
 
 /** Whatever was typed is the text, also if it looks like a command. */
 internal fun Talk.runText(wish: RunWish, typed: String) {
@@ -95,45 +100,74 @@ private fun Talk.start(t: Task, wish: RunWish) {
     if (t.state == TaskState.DRAFT) keep(t.copy(state = TaskState.UNTESTED))
     closeOffers(t.id)
     takesCare(t)
-    begin(Errand.Run(wish, Began(world.moment), first = !t.hasRun))
+    // The next note is about this run, even if it says the same as the last one.
+    memory = memory.copy(noted = memory.noted?.takeIf { it.far.taskId != t.id })
+    begin(Errand.Run(wish, first = !t.hasRun))
     effect(Effect.Run(RunRequest(task(t.id) ?: t, wish.texts, wish.from, sent = wish.sent, counted = wish.counted)))
 }
 
 /** Questions about the run before this one. */
-private fun Talk.closeOffers(id: String) = close { m ->
-    m.choices.any { c -> c.act.task == id && (c.act is Act.Run || c.act is Act.GoOn || c.act is Act.Worked || c.act is Act.KeepSoFar) }
+internal fun Talk.closeOffers(id: String) = close { m ->
+    m.choices.any { c ->
+        c.act.task == id && (c.act is Act.Run || c.act is Act.GoOn || c.act is Act.StartOver || c.act is Act.Worked || c.act is Act.KeepSoFar)
+    }
 }
 
 // ---- Going on -------------------------------------------------------------------------------------------------------
 
-/** A run of today that ended after something went out. Tomorrow everybody may get it again. */
-internal fun Talk.unfinished(id: String): Unfinished? =
-    memory.unfinished.firstOrNull { it.wish.taskId == id && (it.day == today.toString() || now - it.ended in 0 until SAME_NIGHT) }
+/** A run of today that ended after something went out. */
+internal fun Talk.unfinished(id: String): Unfinished? = cutOff(id)?.takeIf { it.wish.sent.isNotEmpty() }
+
+/** A run of today that ended too early. Tomorrow everybody may get it again. */
+internal fun Talk.cutOff(id: String): Unfinished? = memory.unfinished.firstOrNull { it.wish.taskId == id && it.ends.any(::isToday) }
+
+private fun Talk.isToday(e: End): Boolean = e.day == "$today" || now - e.at < SAME_NIGHT && !wasWrong(e.at, e.boot)
+
+/** It takes the place of the one before it. */
+internal fun Talk.isOpen(u: Unfinished) {
+    memory = memory.copy(unfinished = memory.unfinished.filter { it.wish.taskId != u.wish.taskId } + u)
+}
 
 internal fun goingOn(t: Task, u: Unfinished): RunWish = u.wish.copy(from = GoingOn.from(t, u))
+
+/** There is nothing left to do. Whoever wants to send it to everybody once more has to say so. */
+private fun Talk.askAgain(t: Task, u: Unfinished) {
+    val unsure = maybeSent(t, u.unsure)
+    // Right after a crash this was said a moment ago.
+    val isSaid = messages.lastOrNull()?.takeIf { it.at == now }?.body.let { it is Body.Said && it.words == unsure }
+    if (u.unsure.isNotEmpty() && !isSaid) say(unsure)
+    say(Text.NOTHING_LEFT, Arg.Name(t.name), choices = listOf(choice(Text.FROM_START, Act.StartOver(t.id)), choice(Text.CANCEL, Act.Nothing)))
+}
+
+/** Some of them got it today, and the others didn't yet. */
+internal fun Talk.offerRest(t: Task) {
+    val u = unfinished(t.id) ?: return
+    if (canGoOn(t) || u.unsure.isNotEmpty()) whoGotIt(t, u.wish.sent, u.unsure, listOfNotNull(choice(Text.GO_ON, Act.GoOn(t.id)).takeIf { canGoOn(t) }))
+}
+
+/** There is still something to do. */
+internal fun Talk.canGoOn(t: Task): Boolean = unfinished(t.id)?.let { !GoingOn.isOver(t, it) } == true
 
 internal fun Talk.goOn(taskId: String) {
     val t = task(taskId) ?: return gone()
     val u = unfinished(t.id)
-    if (u != null) return want(goingOn(t, u))
+    if (u != null) return want(if (canGoOn(t)) goingOn(t, u) else RunWish(t.id))
     outdated()
     stripes(listOf(t))
 }
 
-/** The user knows that it goes out again. */
-internal fun Talk.startOver(taskId: String) {
-    val t = task(taskId) ?: return gone()
-    if (!canAct) return needsSwitch()
-    if (isBusy(Act.StartOver(t.id)) || isRefused(t, RunWish(t.id))) return
-    memory = memory.copy(unfinished = memory.unfinished.filter { it.wish.taskId != t.id })
-    want(RunWish(t.id))
-}
+/** The user knows that it goes out again. As long as nothing has gone out, what he got before still counts. */
+internal fun Talk.startOver(taskId: String) = want(RunWish(taskId, again = true))
+
+/** To say the same once more. */
+internal val RunWish.act: Act get() = if (again) Act.StartOver(taskId) else Act.Run(taskId)
 
 // ---- How it ended ---------------------------------------------------------------------------------------------------
 
 internal fun Talk.ran(request: RunRequest, r: RunResult) {
     val errand = memory.errand
     val id = request.task.id
+    world.far?.takeIf { it.taskId == id }?.let(::isDone)
     if (errand is Errand.Change && errand.taskId == id && !errand.showing) {
         memory = memory.copy(errand = null)
         return arrived(errand, r)
@@ -144,32 +178,24 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     if (run != null) memory = memory.copy(errand = null)
     val t = task(id) ?: return next()
     val wish = run?.wish ?: RunWish(id, request.texts, request.from, request.sent, request.counted)
-    val began = run?.began?.moment ?: world.moment.let { Moment(it.clock - r.millis, it.sinceBoot - r.millis, it.boot) }
+    val began = memory.begun?.takeIf { run != null }?.moment ?: world.moment.let { Moment(it.clock - r.millis, it.sinceBoot - r.millis, it.boot) }
     talkAbout(t)
+    // The clock may have been changed during the run.
+    val start = began.clock.takeIf { it <= now && now - it < LONGEST_RUN } ?: (now - r.millis)
+    val past = Past(began, start, now, isFirst = run?.first ?: !t.hasRun)
     val problem = (r as? RunResult.Failed)?.takeIf { it.reason == FailReason.CANT_START }?.let { it.problem ?: StartProblem.BUSY }
     if (problem != null) {
-        cantStart(t, problem, Act.Run(t.id), wish)
+        cantStart(t, problem, wish.act, wish)
         // It will be like that tomorrow too, so it belongs into a report.
-        if (problem == StartProblem.NOT_INSTALLED || problem == StartProblem.CHANGED_APP) remember(record(t, r, began, 0))
+        if (problem == StartProblem.NOT_INSTALLED || problem == StartProblem.CHANGED_APP) remember(record(t, r, past, 0))
         return next()
     }
-    val isFree = r is RunResult.Failed || run?.first ?: !t.hasRun
-    val cost = if (isFree) 0 else r.steps
-    tokens = if (isFree) Tokens.anchored(tokens, world.moment) else Tokens.spend(tokens, began, r.steps)
     // Nobody runs something again that went wrong, without a word about it.
-    val again = runs.any { it.taskId == id && it.how == RunEnd.DONE && it.start >= t.changed }
-    val record = record(t, r, began, cost)
-    remember(record)
-    val step = if (r is RunResult.Done) null else t.counted.getOrNull(r.at)?.step
-    memory = memory.copy(ended = step?.let { Ended(id, it.id, now) })
-    val rest = Unfinished(wish.copy(sent = r.sent, counted = false), maxOf(r.at, wish.from), now, "$today").takeUnless {
-        r is RunResult.Done || r.sent.isEmpty()
-    }
-    val isOver = rest != null && GoingOn.isOver(t, rest)
-    memory = memory.copy(unfinished = memory.unfinished.filter { it.wish.taskId != id } + listOfNotNull(rest.takeUnless { isOver }))
-    // Everybody can have got it without the run coming to its last step.
-    if (r is RunResult.Done || isOver) tookCare(t, record.start)
-    closeOffers(id)
+    val again = hasWorked(t)
+    val last = if (r is RunResult.Done) null else t.counted.getOrNull(r.at)
+    memory = memory.copy(ended = last?.let { Ended(id, it.step.id, now, t.whom(it)) })
+    val unsure = if (wish.again) emptySet() else unfinished(id)?.unsure.orEmpty().filterTo(LinkedHashSet()) { it in r.sent }
+    keepBooks(t, wish, r, past, unsure)
     if (!isNamedAbove(t)) stripes(listOf(t))
     when (r) {
         is RunResult.Done -> {
@@ -184,13 +210,13 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
         }
 
         is RunResult.Stopped -> {
-            stopped(t, wish, r)
+            stopped(t, wish, r, unsure)
             // Whoever pressed Stop is busy with something else now.
             if (r.reason == StopReason.NO_ANSWER || r.reason == StopReason.NO_PRESS) mustBeSeen = true
         }
 
         is RunResult.Failed -> {
-            failed(t, r)
+            failed(t, wish, r, unsure)
             mustBeSeen = true
         }
     }
@@ -199,15 +225,47 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     next()
 }
 
-private fun Talk.record(t: Task, r: RunResult, began: Moment, cost: Int): RunRecord {
+/**
+ * When a run was.
+ * @property began for counting tokens.
+ * @property start by the clock of the phone, like [end].
+ * @property isFirst it was a try that costs nothing.
+ */
+internal class Past(val began: Moment, val start: Long, val end: Long, val isFirst: Boolean)
+
+/**
+ * Writes down what it cost and what is left to do.
+ * @param unsure of whatever went out: nobody knows whether this really did.
+ */
+internal fun Talk.keepBooks(t: Task, wish: RunWish, r: RunResult, past: Past, unsure: Set<String>) {
+    val isFree = r is RunResult.Failed || past.isFirst
+    tokens = if (isFree) Tokens.anchored(tokens, world.moment) else Tokens.spend(tokens, past.began, r.steps)
+    remember(record(t, r, past, if (isFree) 0 else r.steps))
+    val end = End(past.end, "${dayOf(past.end)}", past.began.boot)
+    val earlier = cutOff(t.id)?.ends.orEmpty().filter { it.day != end.day || it.boot != end.boot }
+    val rest = Unfinished(wish.copy(sent = r.sent, counted = false, again = false), maxOf(r.at, wish.from), end.at, end.day, unsure, end.boot, earlier)
+    // Everybody can have got it without the run coming to its last step.
+    val isOver = r is RunResult.Done || r.sent.isNotEmpty() && GoingOn.isOver(t, rest)
+    if (isOver) tookCare(t, past.start)
+    closeOffers(t.id)
+    // He wanted everybody to get it once more, but nothing went out. So whatever they got before still counts.
+    if (wish.again && !isOver && r.sent.isEmpty() && unfinished(t.id) != null) return
+    memory = memory.copy(unfinished = memory.unfinished.filter { it.wish.taskId != t.id })
+    // Even if nothing went out: the user may send the first one by hand when he repairs the step at which it ended. And even
+    // if nothing is left to do: whoever hears that it stopped at the last step may press it again, and only wants that one.
+    if (r !is RunResult.Done || unsure.isNotEmpty()) isOpen(rest)
+}
+
+/** It went through once, with the steps it has now. Nobody knows that if they were changed while the clock was wrong. */
+private fun Talk.hasWorked(t: Task): Boolean = runs.any { it.taskId == t.id && it.how == RunEnd.DONE && (it.start >= t.changed || isAhead(t.changed)) }
+
+private fun record(t: Task, r: RunResult, past: Past, cost: Int): RunRecord {
     val (how, why) = when (r) {
         is RunResult.Done -> RunEnd.DONE to null
         is RunResult.Stopped -> RunEnd.STOPPED to r.reason.name
         is RunResult.Failed -> RunEnd.FAILED to (r.problem?.name ?: r.reason.name)
     }
-    // The clock may have been changed during the run.
-    val start = began.clock.takeIf { it <= now && now - it < LONGEST_RUN } ?: (now - r.millis)
-    return RunRecord(t.id, start, now, how, r.steps, cost, why)
+    return RunRecord(t.id, past.start, past.end, how, r.steps, cost, why)
 }
 
 private val RunResult.at: Int get() = when (this) {
@@ -219,7 +277,7 @@ private val RunResult.at: Int get() = when (this) {
 /** Does the last thing in the chat say already which task this is about? What was said yesterday doesn't. */
 private fun Talk.isNamedAbove(t: Task): Boolean {
     for (m in messages.asReversed()) {
-        if (now - m.at >= Talk.PAUSE_MILLIS) return false
+        if (abs(now - m.at) >= Talk.PAUSE_MILLIS) return false
         when (val b = m.body) {
             is Body.Stripes -> return b.tasks.singleOrNull()?.id == t.id
             is Body.Steps -> return b.taskId == t.id
@@ -264,7 +322,7 @@ private fun Talk.already(t: Task, s: Step) {
     }
 }
 
-private fun Talk.stopped(t: Task, wish: RunWish, r: RunResult.Stopped) {
+private fun Talk.stopped(t: Task, wish: RunWish, r: RunResult.Stopped, unsure: Set<String>) {
     val early = r.steps == 0 && r.at <= wish.from
     val n = Arg.Number(r.at + 1)
     val words = when (r.reason) {
@@ -283,10 +341,10 @@ private fun Talk.stopped(t: Task, wish: RunWish, r: RunResult.Stopped) {
 
         else -> null
     }
-    howToGoOn(t, words, more, r.sent, canAgain = !early)
+    howToGoOn(t, words, r.sent, unsure, wish.act.takeUnless { early }, more)
 }
 
-private fun Talk.failed(t: Task, r: RunResult.Failed) {
+private fun Talk.failed(t: Task, wish: RunWish, r: RunResult.Failed, unsure: Set<String>) {
     val n = Arg.Number(r.at + 1)
     val step = r.step ?: t.counted.getOrNull(r.at)?.step
     val name = step?.called
@@ -301,47 +359,45 @@ private fun Talk.failed(t: Task, r: RunResult.Failed) {
     notes(t, r.notes)
     // Showing a step again doesn't help against a rule.
     val canHelp = r.reason == FailReason.NOT_FOUND || r.reason == FailReason.WRONG_CHAT
-    howToGoOn(t, words, if (canHelp) showAgain(t, r.at) else null, r.sent, canAgain = true)
+    howToGoOn(t, words, r.sent, unsure, wish.act, if (canHelp) showAgain(t, r.at) else null)
 }
 
 /** Offers to show the step again at which a run ended. */
 internal fun showAgain(t: Task, at: Int): Choice? =
     t.counted.getOrNull(at)?.step?.takeIf(Notes::canShowAgain)?.let { choice(Text.SHOW_STEP_AGAIN, Act.ShowAgain(t.id, it.id), Arg.Number(at + 1)) }
 
-/** @param canAgain false when nothing was done, so there is nothing to do again. */
-private fun Talk.howToGoOn(t: Task, words: Words, more: Choice?, sent: Set<String>, canAgain: Boolean) {
+/** @param again null when nothing was done, so there is nothing to do again. */
+private fun Talk.howToGoOn(t: Task, words: Words, sent: Set<String>, unsure: Set<String>, again: Act?, more: Choice?) {
     // Once more from the beginning would send it to everybody again.
-    if (sent.isEmpty()) return say(words, if (canAgain) listOfNotNull(choice(Text.TRY_AGAIN, Act.Run(t.id)), more) else emptyList())
+    if (sent.isEmpty()) return say(words, if (again == null) emptyList() else listOfNotNull(choice(Text.TRY_AGAIN, again), more))
     say(words)
-    whoGotIt(t, sent, listOfNotNull(choice(Text.GO_ON, Act.GoOn(t.id)).takeIf { unfinished(t.id) != null }, more))
+    whoGotIt(t, sent, unsure, listOfNotNull(choice(Text.GO_ON, Act.GoOn(t.id)).takeIf { canGoOn(t) }, more))
 }
 
-internal fun Talk.whoGotIt(t: Task, sent: Set<String>, choices: List<Choice>) {
-    val names = sentTo(t, sent)
-    say(if (names == null) Words(Text.SENT_PART) else Words(Text.SENT_ALREADY, Arg.Names(names)), choices)
-}
-
-/** Null when it isn't clear who got it. */
-private fun sentTo(t: Task, sent: Set<String>): List<String>? {
-    val all = t.flat.filter { it.key in sent }.map { f -> t.nameOf(f) ?: f.step.person?.takeIf { it != Step.THE_ROW } ?: return null }
-    return all.distinct().ifEmpty { null }
-}
-
-/** Android ended the app in the middle of it, so nobody ever said how it went. */
-internal fun Talk.cutShort(e: Errand) {
-    when (e) {
-        // What went out by then isn't known, and nobody should get it twice.
-        is Errand.Run -> task(e.wish.taskId)?.takeIf { it.warnBeforeRun }?.let { t ->
-            memory = memory.copy(unfinished = memory.unfinished.filter { it.wish.taskId != t.id })
-            tookCare(t, e.began.clock)
-            say(Text.CUT_SHORT, Arg.Name(t.name))
-        }
-
-        is Errand.New -> say(Text.SHOW_BROKE, choices = listOf(choice(Text.SHOW_NEW, Act.Show)))
-
-        is Errand.Change -> task(e.taskId)?.let { say(Text.CUT_OFF_CHANGE, choices = listOf(choice(Text.TRY_AGAIN, e.act))) }
+/** @param unsure of whatever was [sent]: nobody knows whether this really went out. */
+internal fun Talk.whoGotIt(t: Task, sent: Set<String>, unsure: Set<String>, choices: List<Choice>) {
+    val sure = names(t, sent - unsure)
+    // Whoever got only the first of two messages for sure stands in the second sentence.
+    val names = sure?.minus(names(t, unsure).orEmpty().toSet())
+    val first = when {
+        names == null || names.isEmpty() && unsure.isEmpty() -> Words(Text.SENT_PART)
+        names.isEmpty() -> null
+        else -> Words(Text.SENT_ALREADY, Arg.Names(names))
     }
+    if (unsure.isEmpty()) return say(first ?: Words(Text.SENT_PART), choices)
+    if (first != null) say(first)
+    say(maybeSent(t, unsure), choices)
 }
+
+/** The user has to look there himself. */
+private fun maybeSent(t: Task, unsure: Set<String>): Words {
+    val names = names(t, unsure).orEmpty()
+    return if (names.isEmpty()) Words(Text.MAYBE_SENT_NAMELESS) else Words(Text.MAYBE_SENT, Arg.Names(names))
+}
+
+/** Who got these. Null when that isn't clear for one of them. */
+private fun names(t: Task, keys: Set<String>): List<String>? =
+    t.flat.filter { it.key in keys }.map { t.whom(it) ?: return null }.distinct()
 
 /** @param act what was wanted. */
 internal fun Talk.cantStart(t: Task, why: StartProblem, act: Act, wish: RunWish = RunWish(t.id)) {

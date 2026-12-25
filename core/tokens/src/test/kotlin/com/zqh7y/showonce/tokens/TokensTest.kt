@@ -104,4 +104,13 @@ class TokensTest {
         )
         assertThat(Tokens.cost(Task("t", "T", steps))).isEqualTo(2)
     }
+
+    @Test
+    fun `without Google Play the subscription counts for 14 days, and what was paid once stays`() {
+        val day = 24 * 60 * 60 * 1000L
+        val plus = KnownPlan(Tier.PLUS, at = 0)
+        assertThat(plus.tier(14 * day)).isEqualTo(Tier.PLUS)
+        assertThat(plus.tier(14 * day + 1)).isEqualTo(Tier.FREE)
+        assertThat(KnownPlan(Tier.FOREVER, at = 0).tier(400 * day)).isEqualTo(Tier.FOREVER)
+    }
 }

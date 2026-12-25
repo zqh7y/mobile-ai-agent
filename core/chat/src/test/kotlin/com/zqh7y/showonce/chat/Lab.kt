@@ -16,6 +16,7 @@ import com.zqh7y.showonce.brain.run.StopReason
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawKey
@@ -23,6 +24,7 @@ import com.zqh7y.showonce.model.RawScreen
 import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
@@ -292,24 +294,52 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
     /** What the machine learned in the last run. */
     var learned: Task? = null
 
+    /** What the service wrote down last in the last run. When the phone dies, this is all that is left of it. */
+    var far: SoFar? = null
+        private set
+
+    /** So many moments the last run had. */
+    var moments = 0
+        private set
+
     /** @param stopBefore something ends the run right before this step is done, usually the user with Stop. */
     fun run(
         request: RunRequest,
         problem: StartProblem? = null,
         reason: StopReason = StopReason.USER,
         stopBefore: (Step) -> Boolean = { false },
-    ): RunResult {
+    ): RunResult = checkNotNull(run(request, Int.MAX_VALUE, problem, reason, stopBefore))
+
+    /**
+     * The same, but after so many moments the phone dies: before everything the machine wants to be done, between the note
+     * and the step it is about, or right after a step.
+     * @return null when it died before the run was over.
+     */
+    fun run(
+        request: RunRequest,
+        most: Int,
+        problem: StartProblem? = null,
+        reason: StopReason = StopReason.USER,
+        stopBefore: (Step) -> Boolean = { false },
+    ): RunResult? {
         done.clear()
         asked.clear()
         learned = null
+        far = null
+        moments = 0
         val machine = RunMachine()
         val queue = ArrayDeque<RunEffect>()
         var look: RunEffect.LookIn? = null
+
+        fun dies() = moments++ >= most
         fun send(e: RunEvent) {
             for (x in machine.on(e)) if (x is RunEffect.LookIn) look = x else queue += x
+            // The user pressed it himself.
+            if (machine.outCount > (far?.sent ?: request.sent).size) far = machine.soFar(now, now = false)
         }
         send(RunEvent.Start(request.task, now, from = request.from, until = request.until, sent = request.sent))
         repeat(20_000) {
+            if (dies()) return null
             val e = queue.removeFirstOrNull() ?: look?.also { look = null } ?: error("nothing to do any more in ${machine.state}")
             if (e is RunEffect.Act && e.step?.let(stopBefore) == true) {
                 queue.clear()
@@ -323,7 +353,8 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
                 is RunEffect.AskTexts -> {
                     // The machine asks for all of them. Whoever goes on in the middle doesn't type the ones before that again.
                     val done = request.task.flat.filterNot { it.step.sometimes }.take(request.until).drop(request.from).map { it.step.id }
-                    val missing = e.steps.map { it.step.id }.filter { it in done && request.texts[it].isNullOrEmpty() }
+                    // What the user types himself he sees when it is his turn.
+                    val missing = e.steps.filter { it.step.doer == Doer.APP }.map { it.step.id }.filter { it in done && request.texts[it].isNullOrEmpty() }
                     check(missing.isEmpty()) { "the run began without the texts $missing" }
                     send(RunEvent.Texts(request.texts))
                 }
@@ -341,7 +372,10 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
                 is RunEffect.Act -> {
                     now += e.ring + 20
                     done += e.action
+                    if (e.step?.once == true) far = machine.soFar(now, now = true)
+                    if (dies()) return null
                     act(e.action, (e.action as? Action.Press)?.node ?: (e.action as? Action.Write)?.node)
+                    if (dies()) return null
                     send(RunEvent.Acted(Outcome.DONE, now))
                 }
 
@@ -385,6 +419,15 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         it.gone = gone
         it.noShift = noShift
         it.help = help
+    }
+
+    /** The same, with the pages open that are open here. */
+    fun copy(): Lab = twin().also {
+        it.app = app
+        it.chat = chat
+        it.mail = mail
+        it.page = page
+        it.drafts += drafts
     }
 
     companion object {

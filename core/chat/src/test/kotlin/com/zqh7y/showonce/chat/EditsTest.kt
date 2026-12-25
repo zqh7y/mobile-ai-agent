@@ -394,6 +394,105 @@ class EditsTest {
         assertThat(Edits.replace(t, t.one(StepKind.PICK_IN_LIST).id, inChat { tap("Dana") }, 1, 5)).isNull()
     }
 
+    /** Two messages each, and Ben's chat is open with the first text in it when the user begins to show. */
+    private fun repaired(vararg friends: String, what: Lab.User.() -> Unit): Pair<Task, Task?> {
+        val t = task(
+            Lab().show {
+                open("Chat")
+                friends.forEachIndexed { i, f ->
+                    tap(f)
+                    send("hi")
+                    send("how are you")
+                    if (i < friends.lastIndex) back()
+                }
+            },
+        )
+        val lab = Lab()
+        lab.show {
+            open("Chat")
+            tap("Ben")
+            type("hi")
+        }
+        val shown = lab.show(fromHome = false, what = what).steps
+        return t to Edits.replace(t, t.steps.first { it.once }.id, shown, 1, 5, there = true)
+    }
+
+    @Test
+    fun `whoever repairs a step may go on with what is there already, or leave the page`() {
+        val ways = listOf<Lab.User.() -> Unit>(
+            { tap("Send") },
+            {
+                tap("Send")
+                back()
+            },
+            {
+                tap("Send")
+                back()
+                back()
+            },
+            {
+                tap("Send")
+                send("how are you")
+            },
+            {
+                tap("Send")
+                send("how are you")
+                back()
+            },
+            {
+                tap("Send")
+                type("how are you")
+                back()
+            },
+        )
+        val more = listOf<Lab.User.() -> Unit>(
+            {
+                tap("Send")
+                send("how are you")
+                for (n in listOf("Dana", "Mia")) {
+                    back()
+                    tap(n)
+                    send("hi")
+                    send("how are you")
+                }
+            },
+            {
+                // Whatever he does with the others doesn't matter for this step.
+                tap("Send")
+                back()
+                tap("Dana")
+                send("bye")
+            },
+        )
+        for ((friends, all) in listOf(listOf("Ben") to ways, listOf("Anna", "Ben", "Dana", "Mia") to ways + more)) {
+            for ((i, way) in all.withIndex()) {
+                val (t, new) = repaired(*friends.toTypedArray(), what = way)
+                assertWithMessage("$friends, way $i").that(new?.kinds).isEqualTo(t.kinds)
+                assertWithMessage("$friends, way $i").that(checkNotNull(new).steps.map { it.id }).isNotEqualTo(t.steps.map { it.id })
+                assertWithMessage("$friends, way $i").that(sent(new)).isEqualTo(sent(t))
+            }
+        }
+    }
+
+    @Test
+    fun `going back stays when the next step needs it`() {
+        val steps = Lab().show {
+            open("Mail")
+            tap("Sale")
+            tap("Delete")
+            tap("Meeting")
+        }.steps
+        val t = Task("t1", "Task", steps, state = TaskState.WORKS, salt = Lab.SALT)
+        val delete = t.steps.first { it.once }
+        // Deleting leads back to the list by itself, another button may not.
+        val other = Lab().show {
+            open("Taxi")
+            tap("Go online")
+        }.steps.last()
+        val new = checkNotNull(Edits.replace(t, delete.id, listOf(other, Step("", StepKind.BACK)), 1, 5, there = true))
+        assertThat(new.kinds).containsExactly(StepKind.OPEN_APP, StepKind.PICK_IN_LIST, StepKind.PRESS, StepKind.BACK, StepKind.PICK_IN_LIST).inOrder()
+    }
+
     // ---- Answers ----------------------------------------------------------------------------------------------------
 
     @Test

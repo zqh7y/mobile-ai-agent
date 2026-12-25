@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.chat
 
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.tokens.Moment
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,22 +26,28 @@ data class Memory(
     /** The version of the terms the user went on with. */
     val terms: Int = 0,
     val power: Power = Power.NEVER,
-    /** Since when it is on, or since Android started the app the last time. */
+    /** Since when it is on, or since Android had ended it and started it again. That the phone itself was off doesn't matter. */
     val onSince: Long = 0,
+    /** The start of the phone at which the service was there the last time. */
+    val onBoot: Int? = null,
     /** What the next typed words are, if they aren't a command. */
     val waiting: Waiting? = null,
     /** The message that asks for them. */
     val question: Long = 0,
+    /** The message whose word led to the practice. "Again" on that page itself is no word of the chat. */
+    val practice: Long = 0,
     /** The task that was just shown, as long as there are questions about it. */
     val setup: Setup? = null,
     /** What the show or run that is going on is for. */
     val errand: Errand? = null,
     /** When it began. */
-    val busySince: Long = 0,
+    val begun: Began? = null,
     /** Where the last run ended. For a while that page is still open. */
     val ended: Ended? = null,
-    /** Runs that ended too early after something went out, one for each task. */
+    /** Runs of today that didn't come to their end, one for each task. */
     val unfinished: List<Unfinished> = emptyList(),
+    /** The last note about a run that is known to be over. On a full phone the app can't throw it away at once. */
+    val noted: Noted? = null,
     /** Planned times that have come and aren't answered yet. */
     val due: List<Turn> = emptyList(),
     /** Timed tasks the user said yes to. Each waits until the one before it is done. */
@@ -97,15 +104,18 @@ sealed interface Waiting {
     data class Time(val taskId: String, val wish: TimeWish) : Waiting
 }
 
-/** A run stopped in front of this step. */
+/**
+ * A run stopped in front of this step.
+ * @property whom whose chat is open there, null when nobody knows.
+ */
 @Serializable
-data class Ended(val taskId: String, val stepId: String, val at: Long)
+data class Ended(val taskId: String, val stepId: String, val at: Long, val whom: String? = null)
 
 /**
  * The time of a task has come.
  * @property day it was planned for (ISO).
- * @property asks it needs a yes first, because it is late or needs a text.
- * @property told when the user was told the last time, with a countdown or a question. 0 is not yet.
+ * @property asks it needs a yes first, because it is late, needs a text or was asked about before.
+ * @property told when the user was told the last time, with a countdown or a question. 0 is not yet. A countdown comes only once.
  */
 @Serializable
 data class Turn(val taskId: String, val day: String, val asks: Boolean, val told: Long = 0)
@@ -121,6 +131,8 @@ data class RunWish(
     val sent: Set<String> = emptySet(),
     /** There was a countdown already. */
     val counted: Boolean = false,
+    /** The user said that everybody gets it once more today. */
+    val again: Boolean = false,
 )
 
 /** @property ask ids of the steps with a question that is still open. */
@@ -167,10 +179,10 @@ sealed interface Errand {
     /** @property first a try that costs nothing. */
     @Serializable
     @SerialName("run")
-    data class Run(val wish: RunWish, val began: Began, val first: Boolean) : Errand
+    data class Run(val wish: RunWish, val first: Boolean) : Errand
 }
 
-/** The moment a run began, for counting tokens. */
+/** The moment something began, by the clock and by the time since the phone was started. */
 @Serializable
 data class Began(val clock: Long, val sinceBoot: Long, val boot: Int) {
     constructor(m: Moment) : this(m.clock, m.sinceBoot, m.boot)
@@ -179,9 +191,38 @@ data class Began(val clock: Long, val sinceBoot: Long, val boot: Int) {
 }
 
 /**
- * A run that ended before its last step.
- * @property wish with everything that went out until now.
- * @property at the step it couldn't do any more, counted as in [com.zqh7y.showonce.brain.run.RunRequest.from].
+ * What was written down about a run that is over.
+ * @property at when that became clear. After a new start the same note can be news, if the memory is older than the note.
  */
 @Serializable
-data class Unfinished(val wish: RunWish, val at: Int, val ended: Long, val day: String)
+data class Noted(val far: SoFar, val at: Began)
+
+/**
+ * A run that ended before its last step, maybe even before anything went out.
+ * @property wish with everything that went out until now.
+ * @property at the step it couldn't do any more, counted as in [com.zqh7y.showonce.brain.run.RunRequest.from].
+ * @property unsure a part of what went out: the phone died right then, so nobody knows whether it really did.
+ * @property boot the start of the phone at which that was.
+ * @property earlier the ends of the runs that this one has gone on from. If somebody has set the clock back since, their day
+ * comes once more.
+ */
+@Serializable
+data class Unfinished(
+    val wish: RunWish,
+    val at: Int,
+    val ended: Long,
+    val day: String,
+    val unsure: Set<String> = emptySet(),
+    val boot: Int? = null,
+    val earlier: List<End> = emptyList(),
+) {
+    val ends: List<End> get() = earlier + End(ended, day, boot)
+}
+
+/**
+ * When a run ended.
+ * @property day by the clock of the phone (ISO).
+ * @property boot the start of the phone at which that was.
+ */
+@Serializable
+data class End(val at: Long, val day: String, val boot: Int? = null)

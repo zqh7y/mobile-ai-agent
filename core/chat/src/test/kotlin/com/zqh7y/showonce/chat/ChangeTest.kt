@@ -9,7 +9,9 @@ import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StartProblem
 import com.zqh7y.showonce.brain.run.StopReason
 import com.zqh7y.showonce.brain.watch.ShowEnd
+import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TaskState
@@ -278,6 +280,242 @@ class ChangeTest {
         }
         assertThat(p.heard).containsExactly("ALREADY_IN(Ben)")
         assertThat(p.task("Streaks").groups.single().members).hasSize(3)
+    }
+
+    // ---- What goes out by hand while something is shown -------------------------------------------------------------
+
+    /** The run didn't find the button in front of which it was. The page is still open. */
+    private fun Phone.fails(before: (Step) -> Boolean) = runs(
+        turn = { r -> (r as RunResult.Stopped).let { RunResult.Failed(FailReason.NOT_FOUND, null, it.at, null, it.steps, it.notes, it.millis, it.sent) } },
+        stopBefore = before,
+    )
+
+    private val Phone.gotIt: List<String> get() = lab.got.map { it.first }
+
+    @Test
+    fun `whoever got the rest by hand doesn't get it again`() {
+        val p = Phone(Lab(listOf("Rita", "Ben", "Mia"))).ready().withMessages("Streaks", "Rita", "Ben", texts = listOf("hi", "good morning"))
+        p.pressesTask("Streaks").runs { it.kind == StepKind.TYPE && it.values.text == "good morning" }
+        assertThat(p.lab.got).containsExactly("Rita" to "hi")
+        p.types("add someone").presses(Text.OK).runs().quiet().shows {
+            back()
+            for (n in listOf("Rita", "Mia")) {
+                tap(n)
+                send("hi")
+                send("good morning")
+                back()
+            }
+        }
+        assertThat(p.heard.last()).isEqualTo("SENT_ALREADY(Rita+Mia) [*GO_ON]")
+        p.lab.got.clear()
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Ben" to "hi", "Ben" to "good morning").inOrder()
+    }
+
+    @Test
+    fun `a friend who is in it already gets it by hand, and the others by the app`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        p.types("add someone").presses(Text.OK).runs().quiet().shows {
+            back()
+            tap("Ben")
+            send("hi")
+            back()
+        }
+        assertThat(p.heard).containsExactly("ALREADY_IN(Ben)", "SENT_ALREADY(Anna+Ben) [*GO_ON]").inOrder()
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `half a new friend stays outside, but whoever got it on the way there has got it`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        p.types("add someone").presses(Text.OK).runs().quiet().shows(ShowEnd.CALL) {
+            back()
+            tap("Ben")
+            send("hi")
+            back()
+            tap("Dan")
+        }
+        assertThat(p.heard).containsExactly("CUT_OFF_CHANGE [TRY_AGAIN]")
+        p.pressesTask("Streaks").presses(Text.GO_ON).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `whoever repairs a step and does the rest himself has done it all`() {
+        val p = streaks().pressesTask("Streaks").fails { it.once && it.person == "Ben" }
+        p.presses(Text.SHOW_STEP_AGAIN).presses(Text.OK).runs().quiet().shows {
+            tap("Send")
+            back()
+            tap("Cleo")
+            send("hi")
+            back()
+        }
+        assertThat(p.heard).containsExactly("CHANGED", "steps: open Chat, for Anna+Ben+Cleo: type hi, press Send").inOrder()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+        p.quiet().pressesTask("Streaks")
+        assertThat(p.heard).containsExactly("NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]")
+    }
+
+    @Test
+    fun `the very first message is sent by hand, and the app does the rest`() {
+        val p = streaks().types("streaks every day at 10:30").pressesTask("Streaks").fails { it.once }
+        assertThat(p.gotIt).isEmpty()
+        p.presses(Text.SHOW_STEP_AGAIN).presses(Text.OK).runs().quiet().shows {
+            tap("Send")
+            back()
+        }
+        assertThat(p.heard.last()).isEqualTo("SENT_ALREADY(Anna) [*GO_ON]")
+        // The user forgets about it, but the clock doesn't.
+        p.at("2026-12-25T10:30:03").looksAtTheClock().answers(run = true).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `one friend, and the message was sent by hand`() {
+        val p = streaks("Anna").types("streaks every day at 10:30").pressesTask("Streaks").fails { it.once }
+        p.presses(Text.SHOW_STEP_AGAIN).presses(Text.OK).runs().quiet().shows { tap("Send") }
+        assertThat(p.gotIt).containsExactly("Anna")
+        p.at("2026-12-25T10:30:03").looksAtTheClock()
+        assertThat(p.todo).isEmpty()
+        p.quiet().pressesTask("Streaks")
+        assertThat(p.heard).containsExactly("NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]")
+    }
+
+    @Test
+    fun `until now it only opened the chats, and the first messages are sent by hand`() {
+        // It was stopped, or the phone died. What the user sends himself after that counts, though nothing had gone out before.
+        for (end in listOf<Phone.() -> Phone>({ runs { it.kind == StepKind.PICK_IN_LIST } }, { dies(3) })) {
+            val p = Phone(Lab(listOf("Eva", "Anna", "Ben"))).ready().tell(Event.Did(Act.Show)).shows {
+                open("Chat")
+                tap("Eva")
+                back()
+            }
+            p.presses(Text.ALWAYS).presses(Text.RENAME).types("Streaks").presses(Text.LATER)
+            p.pressesTask("Streaks").end().types("add to streaks").presses(Text.OK).runs().shows {
+                for (n in listOf("Anna", "Ben")) {
+                    tap(n)
+                    send("hi")
+                    back()
+                }
+            }
+            while (p.find(Text.SAME_TEXT) != null) p.presses(Text.SAME_TEXT)
+            assertThat(p.gotIt).containsExactly("Anna", "Ben").inOrder()
+            // From now on it sends something, and that is said once.
+            p.quiet().pressesTask("Streaks")
+            assertThat(p.heard).containsExactly("OTHER_RULES", "TRY_SENDS [*RUN] [LATER]").inOrder()
+            p.quiet().presses(Text.RUN)
+            assertThat(p.heard).containsExactly("UNFINISHED(Streaks) [*GO_ON] [*FROM_START]")
+            assertThat(p.todo).isEmpty()
+            // Only Eva's chat is still to be opened.
+            p.presses(Text.GO_ON).runs()
+            assertThat(p.gotIt).containsExactly("Anna", "Ben").inOrder()
+        }
+    }
+
+    @Test
+    fun `nobody knew whether it had arrived, so the user sends it himself`() {
+        val p = streaks().pressesTask("Streaks")
+        val n = (0..1_000).first { n -> p.lab.copy().also { it.run((p.todo.single() as Effect.Run).request, n) }.far?.sent?.size == 2 }
+        p.dies(n)
+        assertThat(p.heard.last()).isEqualTo("MAYBE_SENT(Ben) [*GO_ON]")
+        p.types("add someone").presses(Text.OK).runs().quiet().shows {
+            back()
+            tap("Ben")
+            send("hi")
+            back()
+        }
+        assertThat(p.heard).containsExactly("ALREADY_IN(Ben)", "SENT_ALREADY(Anna+Ben) [*GO_ON]").inOrder()
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `the phone died before anybody got it, and the first one gets it by hand`() {
+        val p = streaks().pressesTask("Streaks").dies(3)
+        assertThat(p.heard.last()).isEqualTo("CUT_SHORT(Streaks) [*TRY_AGAIN]")
+        p.types("add someone").presses(Text.OK).runs().quiet().shows {
+            tap("Anna")
+            send("hi")
+            back()
+        }
+        assertThat(p.heard).containsExactly("ALREADY_IN(Anna)", "SENT_ALREADY(Anna) [*GO_ON]").inOrder()
+        p.presses(Text.GO_ON).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `one press by hand is one message, and the second text still goes out`() {
+        val p = Phone(Lab(listOf("Anna", "Ben"))).ready().withMessages("Both", "Anna", "Ben", texts = listOf("hi", "how are you"))
+        p.pressesTask("Both").fails { it.once }.presses(Text.SHOW_STEP_AGAIN).presses(Text.OK).runs().shows { tap("Send") }
+        assertThat(p.lab.got).containsExactly("Anna" to "hi")
+        p.pressesTask("Both").presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Anna" to "how are you", "Ben" to "hi", "Ben" to "how are you").inOrder()
+    }
+
+    @Test
+    fun `it is the chat in which the last run ended, also when it was a new round`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once && it.person == "Cleo" }
+        // Now it ends at Anna.
+        p.pressesTask("Streaks").presses(Text.FROM_START).fails { it.once }.presses(Text.SHOW_STEP_AGAIN).presses(Text.OK).runs().shows { tap("Send") }
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Anna").inOrder()
+        p.pressesTask("Streaks").presses(Text.GO_ON).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Anna", "Cleo").inOrder()
+    }
+
+    @Test
+    fun `nobody knows in whose chat it was, so nobody gets it again and the user hears about it`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once && it.person == "Ben" }
+        // Six minutes later the same chat may still be open, but the app can't know that. This page doesn't say whose it is.
+        val send = p.task("Streaks").steps.single { it.once }
+        p.later(minutes = 6).tell(Event.Did(Act.ShowAgain(p.task("Streaks").id, send.id))).presses(Text.OK).runs().quiet()
+        p.todo.clear()
+        p.tell(Event.ShowEnded(Shown(listOf(send.copy(group = null, person = null)), ShowEnd.DONE)))
+        assertThat(p.heard.takeLast(2)).containsExactly("SENT_ALREADY(Anna)", "MAYBE_SENT(Ben+Cleo)").inOrder()
+        p.quiet().pressesTask("Streaks")
+        assertThat(p.heard.last()).isEqualTo("NOTHING_LEFT(Streaks) [*FROM_START] [CANCEL]")
+        assertThat(p.todo).isEmpty()
+    }
+
+    @Test
+    fun `another text is another message`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once }
+        p.types("add someone").presses(Text.OK).runs().quiet().shows {
+            back()
+            tap("Ben")
+            send("how are you")
+            back()
+        }
+        p.lab.got.clear()
+        p.pressesTask("Streaks").presses(Text.GO_ON).runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi", "Cleo" to "hi").inOrder()
+    }
+
+    @Test
+    fun `the same when the other text doesn't come into the task`() {
+        val p = streaks().pressesTask("Streaks").runs { it.once }
+        p.types("add someone").presses(Text.OK).runs().quiet().shows(ShowEnd.CALL) {
+            back()
+            tap("Ben")
+            send("how are you")
+        }
+        assertThat(p.heard).containsExactly("CUT_OFF_CHANGE [TRY_AGAIN]")
+        p.lab.got.clear()
+        p.pressesTask("Streaks").runs()
+        assertThat(p.lab.got).containsExactly("Anna" to "hi", "Ben" to "hi", "Cleo" to "hi").inOrder()
+    }
+
+    @Test
+    fun `without a run of that day everybody gets it, also whoever got it while it was shown`() {
+        val p = streaks().types("streaks every day at 10:30")
+        p.types("add someone").presses(Text.OK).runs().shows {
+            tap("Dan")
+            send("hi")
+            back()
+        }
+        p.lab.got.clear()
+        p.at("2026-12-25T10:30:03").looksAtTheClock().answers(run = true).runs()
+        assertThat(p.gotIt).containsExactly("Anna", "Ben", "Cleo", "Dan").inOrder()
     }
 
     @Test

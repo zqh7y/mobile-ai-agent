@@ -60,7 +60,9 @@ private fun Talk.obey(c: Command?, question: Message?) {
 
         is Command.Run -> forTask(c.task) { Act.Run(it) }
 
-        Command.Again -> forTask(runs.firstOrNull { task(it.taskId) != null }?.let { Which.One(it.taskId) } ?: Which.Unsaid) { Act.Run(it) }
+        Command.Again -> if (!presses(question, setOf(Text.TRY_AGAIN))) {
+            forTask(runs.firstOrNull { task(it.taskId) != null }?.let { Which.One(it.taskId) } ?: Which.Unsaid) { Act.Run(it) }
+        }
 
         Command.Tasks -> allTasks()
 
@@ -231,8 +233,16 @@ private fun Talk.renameCommand(c: Command.Rename) {
 // ---- Yes, no and numbers --------------------------------------------------------------------------------------------
 
 private fun Talk.presses(question: Message?, words: Set<Text>): Boolean {
-    // "Show me the first real one?"
-    val all = if (words === yes && (question?.text == Text.ON_FIRST || question?.text == Text.HOME_EMPTY)) words + Text.SHOW_NEW else words
+    val more = when (question?.text) {
+        // "Show me the first real one?"
+        Text.ON_FIRST, Text.HOME_EMPTY -> Text.SHOW_NEW
+
+        // "Send everything once more?"
+        Text.NOTHING_LEFT -> Text.FROM_START
+
+        else -> null
+    }
+    val all = if (words === yes) words + listOfNotNull(more) else words
     val i = question?.choices?.indexOfFirst { it.word.text in all } ?: -1
     if (question == null || i < 0) return false
     press(question, i, typed = true)
@@ -333,9 +343,9 @@ private val no = setOf(Text.NO, Text.CANCEL, Text.LATER, Text.WAIT, Text.ASK_ME)
 private val questions = setOf(
     Text.STILL_OFF, Text.ON_FIRST, Text.SWITCHED_OFF, Text.PAUSE_ALL_Q, Text.CLEAR_Q, Text.WHICH_TASK, Text.DID_YOU_MEAN, Text.NOTHING_SEEN, Text.CUT_OFF,
     Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,
-    Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN, Text.IT_COUNTS, Text.REMOVE_STEP_Q,
-    Text.REMOVE_PERSON_Q, Text.ONLY_STEP, Text.DELETE_Q, Text.WHEN, Text.WHICH_DAY, Text.WHAT_TIME, Text.MORNING_OR_EVENING, Text.ONCE_OR_WEEKLY,
-    Text.TIME_OVER,
+    Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.NOTHING_LEFT, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN, Text.IT_COUNTS,
+    Text.REMOVE_STEP_Q, Text.REMOVE_PERSON_Q, Text.ONLY_STEP, Text.DELETE_Q, Text.WHEN, Text.WHICH_DAY, Text.WHAT_TIME, Text.MORNING_OR_EVENING,
+    Text.ONCE_OR_WEEKLY, Text.TIME_OVER,
 )
 
 private const val MOST_NAMES = 6

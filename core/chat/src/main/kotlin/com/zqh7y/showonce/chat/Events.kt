@@ -45,6 +45,9 @@ sealed interface Event {
     /** Whoever did it. The chat knows if it was asked to. */
     data object SwitchedOff : Event
 
+    /** The user turned it off with the switch in our settings. That is a press on its own word, so nobody asks again. */
+    data object TurnedOff : Event
+
     class ShowEnded(val shown: Shown) : Event
 
     class RunEnded(val request: RunRequest, val result: RunResult) : Event

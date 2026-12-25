@@ -145,7 +145,7 @@ class TimetableTest {
     @Test
     fun `somebody already did it by hand`() {
         fun start(ranAt: String?, sends: Boolean) =
-            Timetable.look(listOf(daily(from = "2026-12-20T00:00")), time("2026-12-25T08:00:05"), FREE, { ranAt?.let(::ms) }, { sends }).start.isNotEmpty()
+            Timetable.look(listOf(daily(from = "2026-12-20T00:00")), time("2026-12-25T08:00:05"), FREE, { listOfNotNull(ranAt?.let(::ms)) }, { sends }).start.isNotEmpty()
         assertThat(start(null, sends = true)).isTrue()
         assertThat(start("2026-12-25T07:30", sends = false)).isFalse()
         assertThat(start("2026-12-25T00:30", sends = false)).isTrue()
@@ -160,5 +160,14 @@ class TimetableTest {
         assertThat(t.missed.map { it.day.toString() }).containsExactly("2026-12-25")
         val p = Timetable.handled(daily(), LocalDate.parse("2026-12-25"))
         assertThat(look("2026-12-25T15:00", FREE, p).missed).isEmpty()
+    }
+
+    @Test
+    fun `what was planned before somebody picked the phone up asks`() {
+        fun since(s: String) = Timetable.look(listOf(daily()), time("2026-12-25T08:00:25"), FREE, since = time(s))
+        assertThat(ids(since("2026-12-25T08:00:20").ask)).containsExactly("a")
+        assertThat(since("2026-12-25T08:00:20").start).isEmpty()
+        assertThat(ids(since("2026-12-25T08:00:00").start)).containsExactly("a")
+        assertThat(ids(since("2026-12-25T07:59:50").start)).containsExactly("a")
     }
 }

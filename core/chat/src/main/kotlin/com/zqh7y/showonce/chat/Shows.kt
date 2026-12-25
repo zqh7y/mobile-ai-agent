@@ -134,8 +134,7 @@ private fun Talk.askNext() {
         memory = memory.copy(setup = null)
         // Only to try whether the new friend gets it, all the others would get it once more.
         if (!t.warnBeforeRun) return offerTry(t)
-        unfinished(t.id)?.let { whoGotIt(t, it.wish.sent, listOf(choice(Text.GO_ON, Act.GoOn(t.id)))) }
-        return
+        return offerRest(t)
     }
     // The answers may have changed what is most telling.
     val named = t.copy(name = Naming.suggest(t, namesBut(t.id)))

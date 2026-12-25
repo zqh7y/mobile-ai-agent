@@ -227,11 +227,18 @@ enum class Text(vararg slots: Slot) {
     STOPPED_BANK(NUMBER),
     STOPPED_HIDDEN(NUMBER),
 
-    /** Android ended the app in the middle of a run, so nobody knows what went out. */
+    /** The app or the phone died in the middle of a run. Whatever had gone out by then is said behind it. */
     CUT_SHORT(NAME),
+
+    /** Right when the app or the phone died, it was being sent to them. Only the user can find out whether they got it. */
+    MAYBE_SENT(NAMES),
+    MAYBE_SENT_NAMELESS,
     SENT_ALREADY(NAMES),
     SENT_PART,
     UNFINISHED(NAME),
+
+    /** The last run of today didn't come to its end, but there is nothing left to do. Shall everybody get it once more? */
+    NOTHING_LEFT(NAME),
     GO_ON,
     FROM_START,
     TRY_AGAIN,

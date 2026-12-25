@@ -16,6 +16,8 @@ import com.zqh7y.showonce.tokens.Tier
 import com.zqh7y.showonce.tokens.Timetable
 import com.zqh7y.showonce.tokens.TokenState
 import org.junit.Test
+import java.time.Duration
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlin.random.Random
 
@@ -49,6 +51,19 @@ class ConversationChaosTest {
         }
     }
 
+    /** The same with somebody who plays a game in which the clock has to be set ahead, or whose phone has the wrong date for a while. */
+    @Test
+    fun `whatever somebody does with the clock, nobody gets anything twice, and the times go on when it is right again`() {
+        for (seed in 1..300) {
+            val s = Story(seed)
+            try {
+                s.tellClocks()
+            } catch (e: Throwable) {
+                throw AssertionError("seed $seed: ${e.message}\n${s.log.takeLast(60).joinToString("\n")}", e)
+            }
+        }
+    }
+
     private class Story(private val seed: Int) {
         private val r = Random(seed)
         private val people = listOf("Anna", "Ben", "Dana", "Mia", "Noa", "Oleg", "Pavel", "Rita", "Sasha", "Tom")
@@ -58,6 +73,7 @@ class ConversationChaosTest {
         val log: List<String> get() = p.log
 
         fun tell() {
+            p.knowsConnected = seed % 3 > 0
             p.hours24 = r.nextBoolean()
             p.brand = Brand.entries.random(r)
             if (seed % 2 == 0) p.offers = Offers("3.99", "24.99")
@@ -69,7 +85,8 @@ class ConversationChaosTest {
         }
 
         /** Every day around the same time, by hand and by the clock, and many runs don't come to their end. */
-        fun tellTimes() {
+        fun tellTimes(turnsClock: Boolean = false) {
+            p.knowsConnected = seed % 3 > 0
             p.on = true
             p.ready()
             begin()
@@ -80,18 +97,57 @@ class ConversationChaosTest {
             repeat(EVENTS) {
                 p.later(seconds = r.nextLong(1, 30))
                 val next = p.todo.firstOrNull()
-                when (if (next != null && r.nextInt(8) > 0) -1 else r.nextInt(12)) {
+                when (if (next != null && r.nextInt(8) > 0) -1 else r.nextInt(if (turnsClock) 14 else 12)) {
                     -1 -> if (next != null) carryOn(next)
                     in 0..3 -> clock()
                     in 4..6 -> beforeTheTime()
                     in 7..8 -> answer()
-                    9 -> p.dies()
+                    9 -> dies()
                     10 -> p.later(minutes = r.nextLong(5, 700))
-                    else -> p.opens()
+                    11 -> p.opens()
+                    else -> before += turns()
                 }
                 // Nobody's clock goes back here.
                 if (p.now.isBefore(before)) p.now = before
                 before = p.now
+            }
+        }
+
+        /** Ahead, back, or right again. */
+        private fun turns(): Duration {
+            val by = listOf(1L, 5, 20, 24, 24, 48, 72, 240, 720, 8_760).random(r).let { Duration.ofHours(if (r.nextBoolean()) it else -it) }
+            return (if (r.nextInt(3) == 0) p.ahead.negated() else by).also(p::turns)
+        }
+
+        /** In the end the clock is right, and nobody stands in the way any more. */
+        fun tellClocks() {
+            p.tellsRuns = true
+            tellTimes(turnsClock = true)
+            p.log += "---- the clock is right"
+            p.turns(p.ahead.negated())
+            p.lab.help = Lab.Help.HELPS
+            p.todo.clear()
+            p.dies()
+            p.tasks = p.tasks.map { it.copy(hasRun = true, careful = false) }
+            p.types("cancel")
+            if (seed % 3 == 0) p.types("every day at 8")
+            val today = p.now.toLocalDate()
+            val came = ArrayList<Pair<String, LocalDate>>()
+            while (p.now.toLocalDate() < today.plusDays(9)) {
+                p.now = p.plans.mapNotNull { Timetable.next(it, p.now, p.moment) }.minOrNull()?.plusSeconds(3) ?: return
+                p.page = null
+                p.looksAtTheClock()
+                while (p.todo.isNotEmpty()) {
+                    val e = p.todo.first()
+                    val ids = (e as? Effect.AskTime)?.taskIds ?: listOfNotNull((e as? Effect.CountDown)?.taskId)
+                    ids.mapTo(came) { it to p.now.toLocalDate() }
+                    if (e is Effect.Run) p.runs() else p.answers(run = true)
+                }
+            }
+            for (plan in p.plans.filter { it.repeat == Repeat.DAILY }) {
+                val days = came.filter { it.first == plan.taskId }.map { it.second }
+                assertWithMessage("$plan came up on").that(days).containsNoDuplicates()
+                assertWithMessage("$plan came up only on $days").that((1L..6L).filter { n -> (n..n + 2).none { today.plusDays(it) in days } }).isEmpty()
             }
         }
 
@@ -131,7 +187,7 @@ class ConversationChaosTest {
                 in 71..77 -> p.tell(Event.Did(act()))
                 in 78..87 -> clock()
                 in 88..89 -> switch()
-                90 -> p.dies()
+                90 -> dies()
                 91 -> shop()
                 92 -> p.tell(Event.Loaded(p.tasks.shuffled(r).take(2), p.plans))
                 93 -> p.tell(listOf(Event.FileFailed(FileProblem.entries.random(r)), Event.FileSaved(r.nextInt(3))).random(r))
@@ -140,11 +196,36 @@ class ConversationChaosTest {
                 96 -> p.tokens = TokenState(r.nextInt(80, 101), p.moment.clock)
                 97 -> manyRuns()
                 98 -> p.lab.people = people.filter { r.nextInt(5) > 0 }
-                99 -> p.dies(::loses)
+                99 -> p.breaksOff(r.nextInt(100)).tell(loses()).comesBack()
                 100 -> p.tell(Event.NotSaved)
-                101 -> p.restarts()
+                101 -> p.restarts(r.nextInt(100))
                 else -> p.lab.people = p.lab.people.shuffled(r)
             }
+        }
+
+        /** At any moment, and sometimes the whole phone. After that not always the service is the first one to speak. */
+        private fun dies() {
+            val runs = p.todo.any { it is Effect.Run }
+            p.breaksOff(if (r.nextInt(4) == 0) Int.MAX_VALUE else r.nextInt(150))
+            when (r.nextInt(6)) {
+                0 -> p.forgets()
+                1 -> if (runs) p.goesBack()
+            }
+            p.later(seconds = r.nextLong(1, 60))
+            // A phone that was off can't know that its clock was set just before. Only a few stories go that far.
+            if (r.nextInt(3) == 0 && (seed % 5 == 0 || !p.wasTurned)) p.starts()
+            p.later(seconds = r.nextLong(1, 20)).connects()
+            repeat(r.nextInt(4)) {
+                if (p.todo.isNotEmpty()) return@repeat
+                // If the app doesn't know since when the service is there, the service cuts off whatever has begun before.
+                when (r.nextInt(if (p.knowsConnected) 4 else 2)) {
+                    0 -> p.opens()
+                    1 -> p.looksAtTheClock()
+                    2 -> answer()
+                    else -> p.tell(Event.PressedTask(p.tasks.randomOrNull(r)?.id ?: "t1"))
+                }
+            }
+            if (p.on) p.tell(Event.SwitchedOn)
         }
 
         /** Mostly right when something is due, sometimes later or while the phone is locked. */

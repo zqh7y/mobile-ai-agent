@@ -4,6 +4,7 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.StepLine
 import com.zqh7y.showonce.brain.TaskLine
+import com.zqh7y.showonce.brain.run.FailReason
 import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StartProblem
@@ -14,6 +15,7 @@ import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.model.RunEnd
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Settings
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
@@ -26,7 +28,9 @@ import com.zqh7y.showonce.tokens.Timetable
 import com.zqh7y.showonce.tokens.TokenState
 import com.zqh7y.showonce.tokens.Tokens
 import kotlinx.serialization.json.Json
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
@@ -51,6 +55,16 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
     var mayNotify = false
     var terms = 1
 
+    /** The note of the service about the last run. It is thrown away as soon as the chat knows how it ended. */
+    var far: SoFar? = null
+
+    /** There is no room to write that down either, so an old note stays. */
+    var keepsNotes = false
+
+    /** Not every version of the app tells since when the service is there. */
+    var knowsConnected = false
+    private var connected = 0L
+
     /** What the app still has to do, in order. */
     val todo = ArrayDeque<Effect>()
 
@@ -59,6 +73,12 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
 
     /** The page that is open, or null when another app is in front. */
     var page: Page? = Page.CHAT
+
+    /** What was taken under the messages and keeps its circle. The oldest first. */
+    val circled: List<String> get() = chat.messages.mapNotNull { m -> m.chosen?.let { "${m.text}: ${m.choices[it].word.text}" } }
+
+    /** What can still be pressed. The oldest first. */
+    val open: List<String> get() = chat.messages.filter { it.asks }.map { it.line }
 
     /** What the chat said since [quiet], one line for each message. */
     val heard: List<String> get() = chat.messages.filter { it.id > heardUntil }.map { it.line }
@@ -70,10 +90,28 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
     /** Everything that happened, to be read when something is wrong. */
     val log = ArrayList<String>()
 
-    /** What went out since a run began at its first step, until everybody got everything. By task. */
+    /** What went out since a run began at its first step, until one came to its end. By task. */
     private val rounds = HashMap<String, Round>()
 
-    private class Round(val got: List<Pair<String, String>>, val at: ZonedDateTime)
+    /** @property isOver nobody is left who could get something. */
+    private class Round(val got: List<Pair<String, String>>, val at: ZonedDateTime, val isOver: Boolean, val by: Wrong)
+
+    /** By which clock something happened: so far [ahead] of the right one, and in this start of the phone. */
+    private data class Wrong(val ahead: Duration, val boot: Int)
+
+    private val clock get() = Wrong(ahead, boots)
+    private val ranBy = HashMap<RunRecord, Wrong>()
+
+    /** What happened more than a day ahead doesn't count. */
+    private fun Wrong.counts(now: Wrong): Boolean = ahead - now.ahead <= Duration.ofHours(25)
+
+    /** But a phone that was just started may be the one that is wrong. */
+    private fun Wrong.isOld(run: Start): Boolean = !counts(run.by) && !(run.isFresh && run.by.boot == boot + 1)
+
+    /** When the last run or show began, as it looked then. @property isFresh nobody has set the clock since the phone was started today. */
+    private class Start(val at: ZonedDateTime, val by: Wrong, val isFresh: Boolean)
+
+    private var begun: Start? = null
 
     /** The user said that everybody gets it again. */
     private val again = HashSet<String>()
@@ -85,10 +123,12 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         tasks = tasks,
         plans = plans,
         runs = runs,
+        far = far,
         tokens = tokens,
         tier = tier,
         offers = offers,
         on = on,
+        connected = connected.takeIf { knowsConnected },
         blocked = blocked,
         brand = brand,
         hours24 = hours24,
@@ -112,6 +152,31 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
 
     fun later(minutes: Long = 0, seconds: Long = 0, days: Long = 0) = apply { now = now.plusDays(days).plusMinutes(minutes).plusSeconds(seconds) }
 
+    /** Times in which nothing was written down since somebody has set the clock. */
+    private val turned = HashSet<String>()
+
+    /** And then the phone was started again, so nobody can know that its clock was set. There a day may come twice. */
+    private val blind = HashSet<String>()
+
+    val wasTurned: Boolean get() = turned.isNotEmpty()
+
+    /** Somebody has set the clock since the phone was started. */
+    private var isSet = false
+
+    /** Somebody sets the clock. For the phone itself no time goes by. */
+    fun turns(by: Duration) = apply {
+        isSet = true
+        turned += plans.map { it.taskId }
+        now = now.plus(by)
+        booted += by.toMillis()
+        goingSince = goingSince.plus(by)
+        ahead += by
+        log += "$now (the clock was set, it is $ahead ahead)"
+    }
+
+    var ahead: Duration = Duration.ZERO
+        private set
+
     /** On, agreed to, and the first words are over. */
     fun ready() = apply {
         on = true
@@ -120,13 +185,13 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         quiet()
     }
 
-    /** Writes "hi" to these people. Shown and tried, but on this day nobody got anything yet. */
-    fun withMessages(name: String, vararg people: String) = apply {
+    /** Writes to these people. Shown and tried, but on this day nobody got anything yet. */
+    fun withMessages(name: String, vararg people: String, texts: List<String> = listOf("hi")) = apply {
         tell(Event.Did(Act.Show)).shows {
             open("Chat")
             for (n in people) {
                 tap(n)
-                send("hi")
+                texts.forEach(::send)
                 back()
             }
         }
@@ -171,16 +236,20 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
     fun shows(end: ShowEnd = ShowEnd.DONE, what: Lab.User.() -> Unit) = apply {
         val request = todo.filterIsInstance<Effect.Show>().single().also { todo -= it }.request
         val id = (chat.memory.errand as? Errand.Change)?.taskId
-        val old = tasks.firstOrNull { it.id == id }
         val before = lab.got.size
         val shown = lab.show(request.salt, request.fromHome, end, what)
         val byHand = lab.got.drop(before)
         later(seconds = 20)
         tell(Event.ShowEnded(shown))
-        val new = tasks.firstOrNull { it.id == id } ?: return@apply
-        // What the user just sent himself counts too, if it is a part of the task now.
-        val round = rounds[new.id]
-        if (round != null && new != old) goesOut(new, Round(round.got + byHand, round.at))
+        val t = tasks.firstOrNull { it.id == id } ?: return@apply
+        // Of a show that was cancelled the app knows nothing.
+        val round = rounds[t.id]?.takeIf { shown.steps.isNotEmpty() } ?: return@apply
+        // What the user just sent himself counts too, as long as it was missing. He may have sent something else or once more.
+        val all = messages(t, emptyMap(), lab.twin())
+        val own = ArrayList<Pair<String, String>>()
+        for (x in byHand) if (all == null || (round.got + own).count { it == x } < all.count { it == x }) own += x
+        if (own.isNotEmpty()) log += "    by hand: $own"
+        rounds[t.id] = Round(round.got + own, round.at, all != null && whole(all).isIn(round.got + own), round.by)
     }
 
     /**
@@ -199,87 +268,167 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         val before = lab.got.size
         val mails = lab.mails
         val r = turn(lab.run(request, problem, reason, stopBefore))
+        lab.far?.let { far = it }
         val out = lab.got.drop(before)
         if (request.until != Int.MAX_VALUE) {
             assertWithMessage("went out on the way to a place").that(out).isEmpty()
             assertThat(lab.mails).isEqualTo(mails)
         } else {
-            twiceToNobody(request, out, r is RunResult.Done, twin)
+            twiceToNobody(request, out, r, twin)
         }
         later(seconds = r.millis / 1000 + 1)
         ended(request, r)
     }
 
-    /** The phone is started again. The service comes back as soon as it was unlocked for the first time. */
-    fun restarts() = apply {
+    /** The battery is empty in the middle of whatever is going on, and later the phone is started again. */
+    fun restarts(after: Int = Int.MAX_VALUE) = breaksOff(after).starts().comesBack()
+
+    fun starts() = apply {
+        blind += turned
+        isSet = false
         booted = now.toInstant().toEpochMilli()
         boots++
-        dies()
+        connected = 0
+        lab.closeAll()
     }
 
+    /** Android ends the app in the middle of whatever is going on, and starts it again. */
+    fun dies(after: Int = Int.MAX_VALUE) = breaksOff(after).comesBack()
+
     /**
-     * Android ends the app, and nobody ever hears what became of the run or the show.
-     * @param loses a part of what was saved can't be read any more when it starts again.
+     * The app is gone, and nobody ever hears what became of the run or the show.
+     * @param after so many moments of the run.
      */
-    fun dies(loses: (() -> Event.Lost)? = null) = apply {
-        log += "$now (dies)"
+    fun breaksOff(after: Int = Int.MAX_VALUE) = apply {
+        log += "$now (breaks off)"
         for (e in todo) {
             if (e !is Effect.Run) continue
-            if (e.request.until == Int.MAX_VALUE) lab.run(e.request)
-            rounds -= e.request.task.id
+            val twin = lab.twin()
+            val before = lab.got.size
+            lab.run(e.request, after)
+            lab.learned = null
+            val out = lab.got.drop(before)
+            if (out.isNotEmpty() || lab.far != null) log += "    went out: ${out.map { it.first }}, note: ${lab.far?.sent}"
+            if (e.request.until != Int.MAX_VALUE) continue
+            twiceToNobody(e.request, out, null, twin)
+            // It may have waited for the user for a while.
+            lab.far?.let { far = it.copy(millis = it.millis + Duration.between(goingSince, now).toMillis()) }
         }
         todo.clear()
         going = null
         page = null
-        loses?.let { tell(it()) }
+    }
+
+    /** The service is there again. That it is there is only told a moment later, and somebody can be faster. */
+    fun connects() = apply { connected = moment.sinceBoot }
+
+    fun comesBack() = apply {
+        connects()
         if (on) tell(Event.SwitchedOn)
     }
 
-    /** Whoever got something in a run that ended too early doesn't get it again in the next one of that day. */
-    private fun twiceToNobody(request: RunRequest, out: List<Pair<String, String>>, isDone: Boolean, twin: Lab) {
+    /** What the chat remembers can't be read any more. What stands in it is still there. */
+    fun forgets() = apply {
+        log += "$now (forgets)"
+        chat = chat.copy(memory = Memory(lastMessage = chat.messages.maxOfOrNull { it.id } ?: 0))
+        // Only the note says who got something, and it is about one task.
+        rounds.keys.retainAll { it == far?.taskId }
+    }
+
+    /**
+     * The answer that began the last run couldn't be saved, and nothing after that. Only the note was written.
+     *
+     * The note doesn't say on which day that was. If the chat still believes in a run of yesterday for the same task, it takes
+     * the note for that one, and mostly that is right. So this doesn't go back that far. The real store can't either: it only
+     * writes a note together with all the answers before it.
+     */
+    fun goesBack() = apply {
+        val s = beforeRun ?: return@apply
+        val old = s.chat.memory
+        val isSameTask = (old.errand as? Errand.Run)?.let { it.wish.taskId == far?.taskId } == true
+        if (isSameTask && old.begun?.let { Instant.ofEpochMilli(it.clock).atZone(now.zone).toLocalDate() } != now.toLocalDate()) return@apply
+        log += "$now (goes back)"
+        chat = s.chat
+        tasks = s.world.tasks
+        plans = s.world.plans
+        runs = s.world.runs
+        tokens = s.world.tokens
+        settings = s.world.settings
+    }
+
+    private class Saved(val chat: Chat, val world: World)
+
+    private var beforeRun: Saved? = null
+
+    /**
+     * Whoever got something in a run that didn't come to its end doesn't get it again in the next one of that day, unless
+     * the user wants it.
+     * @param r null when nobody ever heard how it ended.
+     */
+    private fun twiceToNobody(request: RunRequest, out: List<Pair<String, String>>, r: RunResult?, twin: Lab) {
         val t = request.task
         // What counts is the day on which it began.
-        val round = rounds[t.id]?.takeIf { t.id !in again && (it.at.toLocalDate() == goingSince.toLocalDate() || it.at.plusHours(3).isAfter(goingSince)) }
-        again -= t.id
+        val run = checkNotNull(begun)
+        val last = rounds[t.id]?.takeIf { !it.by.isOld(run) && (it.at.toLocalDate() == run.at.toLocalDate() || it.at.plusHours(3).isAfter(run.at)) }
+        // "Today at six", said after everybody got it, means once more.
+        val isPlanned = request.counted && last?.isOver == true && plans.any { it.taskId == t.id && it.from > last.at.toInstant().toEpochMilli() }
+        val isAgain = again.remove(t.id) || isPlanned
+        val round = last.takeUnless { isAgain }
         val got = round?.got.orEmpty()
-        val whole = whole(t, request.texts, twin)
+        val whole = messages(t, request.texts, twin)?.let(::whole)
         if (whole != null) {
-            for ((who, n) in out.groupingBy { it.first }.eachCount()) {
+            for ((who, n) in whole(out)) {
                 val had = got.count { it.first == who }
                 assertWithMessage("$who got $had before and $n now, of ${whole[who]} (sent: ${request.sent}, from ${request.from})")
                     .that(n).isAtMost((whole[who] ?: 0).minus(had).coerceAtLeast(0))
             }
         }
+        if (round == null && (r as? RunResult.Failed)?.reason == FailReason.CANT_START) return
+        // He wanted everybody to get it again, but nothing went out. So whatever they got before still counts.
+        if (isAgain && last != null && out.isEmpty() && r !is RunResult.Done) return
         rounds -= t.id
-        // The day is the one on which something went out last.
-        if (!isDone) goesOut(t, Round(got + out, if (out.isEmpty() && round != null) round.at else now), whole)
+        if (r is RunResult.Done) return
+        // Also when nobody got anything yet: maybe the user sends the first message himself. The day is the one of the last message.
+        val old = round.takeIf { out.isEmpty() }
+        rounds[t.id] = Round(got + out, old?.at ?: now, whole?.isIn(got + out) == true || r != null && isBehindAll(t, r), old?.by ?: clock)
     }
 
-    private fun goesOut(t: Task, r: Round, whole: Map<String, Int>? = whole(t, emptyMap(), lab.twin())) {
-        val isOver = whole != null && whole.all { (who, n) -> r.got.count { it.first == who } >= n }
-        if (r.got.isEmpty() || isOver) rounds -= t.id else rounds[t.id] = r
+    /** It went past everything that sends. A list that was left behind isn't opened again for those who weren't in it. */
+    private fun isBehindAll(t: Task, r: RunResult): Boolean {
+        val at = (r as? RunResult.Stopped)?.at ?: (r as? RunResult.Failed)?.at ?: return true
+        val steps = t.flat.filterNot { it.step.sometimes }
+        val group = steps.getOrNull(at)?.step?.group
+        val rest = steps.drop(if (group == null) at else steps.indexOfFirst { it.step.group == group })
+        return r.sent.isNotEmpty() && rest.none { it.step.once && it.key !in r.sent }
     }
 
-    /** What everybody gets from a run that goes through. Null when that depends on who is first in the list. */
-    private fun whole(t: Task, texts: Map<String, String>, twin: Lab): Map<String, Int>? {
+    /** How many messages everybody gets. */
+    private fun whole(all: List<Pair<String, String>>): Map<String, Int> = all.groupingBy { it.first }.eachCount()
+
+    private fun Map<String, Int>.isIn(got: List<Pair<String, String>>): Boolean = all { (who, n) -> got.count { it.first == who } >= n }
+
+    /** All that goes out in a run that goes through. Null when that depends on who is first in the list. */
+    private fun messages(t: Task, texts: Map<String, String>, twin: Lab): List<Pair<String, String>>? {
         if (t.steps.any { it.values.byPosition }) return null
         // The chat with somebody can still be open when he isn't in the list any more.
         twin.people += t.people.distinct() - twin.people.toSet()
         twin.help = Lab.Help.HELPS
         val all = t.steps.filter { it.values.askText }.associate { it.id to "asked" }
         val r = twin.run(RunRequest(t, all + texts))
-        return if (r is RunResult.Done) twin.got.groupingBy { it.first }.eachCount() else null
+        return if (r is RunResult.Done) twin.got else null
     }
 
     /** By the clock on the wall. */
     fun at(time: String) = apply { now = LocalDateTime.parse(time).atZone(now.zone) }
 
-    /**
-     * What is due is found out the real way. The timetable isn't told what ran today: the conversation has marked it in
-     * the plans.
-     */
+    /** Mostly the timetable isn't told what ran lately, as the app does it. The conversation has to mark it in the plans. */
+    var tellsRuns = false
+
+    /** What is due is found out the real way. */
     fun looksAtTheClock(phone: PhoneNow = PhoneNow.FREE) = apply {
-        val t = Timetable.look(plans, now, phone)
+        val lately = now.minusDays(2).toInstant().toEpochMilli()
+        fun done(id: String) = runs.filter { tellsRuns && it.taskId == id && it.how == RunEnd.DONE && it.start >= lately }.map { it.start }
+        val t = Timetable.look(plans, now, phone, ::done, sends = { id -> tasks.any { it.id == id && it.warnBeforeRun } }, moment = moment)
         if (t.start.isNotEmpty() || t.ask.isNotEmpty() || t.missed.isNotEmpty()) tell(Event.TimeCame(t.start, t.ask, t.missed))
     }
 
@@ -311,6 +460,8 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         chat.messages.filter { it.id > before.memory.lastMessage }.mapTo(log) { "    ${it.line}" }
         reply.effects.filterNot { it is Effect.Keep || it is Effect.SaveTokens || it is Effect.Remember }.mapTo(log) { "    -> ${it.line}" }
         check(e, before, world, reply)
+        if (reply.effects.any { it is Effect.Run }) beforeRun = Saved(before, world)
+        if (chat.memory.errand == null && !keepsNotes) far = null
         reply.effects.forEach(::carryOut)
     }
 
@@ -325,11 +476,17 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
                 runs = runs.filter { it.taskId != e.taskId }
             }
 
-            is Effect.SetTime -> plans = plans.filter { it.taskId != e.plan.taskId } + e.plan
+            is Effect.SetTime -> {
+                plans = plans.filter { it.taskId != e.plan.taskId } + e.plan
+                turned -= e.plan.taskId
+            }
 
             is Effect.RemoveTime -> plans = plans.filter { it.taskId != e.taskId }
 
-            is Effect.Remember -> runs = listOf(e.run) + runs
+            is Effect.Remember -> {
+                runs = listOf(e.run) + runs
+                ranBy[e.run] = clock
+            }
 
             is Effect.SaveTokens -> tokens = e.state
 
@@ -343,6 +500,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
                 todo.removeAll { it === going }
                 going = e
                 goingSince = now
+                begun = Start(now, clock, isFresh = !isSet && moment.sinceBoot < 86_400_000)
                 page = null
                 todo += e
             }
@@ -364,9 +522,13 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         // Android can end the app at any moment.
         assertThat(Json.decodeFromString<Chat>(Json.encodeToString(chat))).isEqualTo(chat)
         if (e is Event.ShowEnded || e is Event.RunEnded) going = null
-        for (a in taken(e, before)) {
-            if (a is Act.StartOver) again += a.taskId
-            if (a is Act.GoOn) again -= a.taskId
+        // While something else is going on it is only answered with "wait", and changes nothing.
+        val isTaken = reply.effects.any { it is Effect.Run } || chat.messages.lastOrNull()?.text != Text.BUSY
+        if (isTaken) {
+            for (a in taken(e, before)) {
+                if (a is Act.StartOver) again += a.taskId
+                if (a is Act.GoOn) again -= a.taskId
+            }
         }
         if (e is Event.Typed && e.text.isNotBlank()) {
             val said = chat.messages.any { it.id > before.memory.lastMessage && it.who == Who.APP }
@@ -381,7 +543,13 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
 
                 is Effect.Show -> mayBegin(world, reply, x)
 
-                is Effect.CountDown -> mayComeUp(world, reply, listOf(x.taskId))
+                is Effect.CountDown -> {
+                    mayComeUp(world, reply, listOf(x.taskId))
+                    val day = reply.chat.memory.due.first { it.taskId == x.taskId }.day
+                    val old = before.memory.due.firstOrNull { it.taskId == x.taskId && it.day == day }
+                    // Whoever put the phone away in the middle of it may have wanted to stop it.
+                    assertWithMessage("a second countdown for $old").that(old?.told ?: 0).isEqualTo(0)
+                }
 
                 is Effect.AskTime -> mayComeUp(world, reply, x.taskIds)
 
@@ -402,6 +570,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         }
         val moves = reply.effects.filter { it is Effect.Run || it is Effect.Show || it is Effect.CountDown || it == Effect.ComeBack }
         assertWithMessage("things in front at the same time after $e").that(moves.size).isAtMost(1)
+        assertWithMessage("asked and told at once after $e").that(reply.effects.count { it is Effect.CountDown || it is Effect.AskTime }).isAtMost(1)
     }
 
     /** One day, one run. */
@@ -410,9 +579,9 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         for (id in ids) {
             val day = reply.chat.memory.due.first { it.taskId == id }.day
             val plan = world.plans.first { it.taskId == id }
-            assertWithMessage("$plan").that(plan.on && plan.handled.orEmpty() < day).isTrue()
-            if (!world.tasks.first { it.id == id }.warnBeforeRun) continue
-            val done = world.runs.filter { it.taskId == id && it.how == RunEnd.DONE }.map { Instant.ofEpochMilli(it.start).atZone(now.zone) }
+            assertWithMessage("$plan").that(plan.on && !Timetable.isHandled(plan, LocalDate.parse(day), world.now, world.moment)).isTrue()
+            if (id in blind || !world.tasks.first { it.id == id }.warnBeforeRun) continue
+            val done = world.runs.filter { it.taskId == id && it.how == RunEnd.DONE && ranBy[it]?.counts(clock) != false }.map { Instant.ofEpochMilli(it.start).atZone(now.zone) }
             // What ran after midnight may have been for the evening before. A time that was set for this one day later on is wanted.
             val today = done.filter { it.toLocalDate().toString() == day && it.hour >= 3 && (plan.repeat != Repeat.ONCE || it.toInstant().toEpochMilli() > plan.from) }
             assertWithMessage("$plan comes up again on $day").that(today).isEmpty()

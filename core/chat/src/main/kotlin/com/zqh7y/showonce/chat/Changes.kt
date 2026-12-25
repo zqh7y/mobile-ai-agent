@@ -12,6 +12,7 @@ import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TaskState
@@ -20,14 +21,18 @@ import com.zqh7y.showonce.model.TaskState
 
 /**
  * Keeps the changed task, and everything that has to go on fitting to it.
- * @param byHand for whom the user has just done the new steps himself, null when nobody knows.
+ * @param hand what the user has just done himself. That counts even if the task stays as it was.
  */
-internal fun Talk.changeSteps(old: Task, new: Task, byHand: Set<String>? = emptySet()) {
-    if (new == old) return
-    keep(new)
-    // "Did that do what you wanted?" was about the old steps.
-    close { m -> m.choices.any { (it.act as? Act.Worked)?.taskId == new.id } }
-    memory = memory.copy(unfinished = memory.unfinished.mapNotNull { if (it.wish.taskId == new.id) GoingOn.after(old, new, it, byHand) else it })
+internal fun Talk.changeSteps(old: Task, new: Task, hand: ByHand = ByHand(emptyList())) {
+    if (new != old) {
+        keep(new)
+        // "Did that do what you wanted?" was about the old steps.
+        close { m -> m.choices.any { (it.act as? Act.Worked)?.taskId == new.id } }
+    }
+    val wasOpen = cutOff(new.id)?.let { !GoingOn.isOver(old, it) } == true
+    memory = memory.copy(unfinished = memory.unfinished.map { if (it.wish.taskId == new.id) GoingOn.after(old, new, it, hand) else it })
+    // What was missing has just been done by hand or taken out. Then the clock has nothing to do any more today.
+    if (wasOpen) unfinished(new.id)?.takeIf { GoingOn.isOver(new, it) }?.let { tookCare(new, it.ended) }
 }
 
 private fun Talk.changed(t: Task) {
@@ -142,6 +147,9 @@ internal fun Talk.changedByShow(e: Errand.Change, s: Shown) {
     val isDraft = t.state == TaskState.DRAFT && !e.instead
     // One more friend is one more friend, whatever came in between afterwards.
     val isWhole = s.end == ShowEnd.DONE || isDraft || new != null && new.steps == t.steps
+    val fits = new != null && isWhole && Notes.count(new) <= Task.MAX_STEPS
+    val hand = ByHand(s.steps, if (e.there) memory.ended?.takeIf { it.taskId == t.id }?.whom else null)
+    changeSteps(t, if (new != null && fits) new else t, hand)
     when {
         !isWhole -> {
             why(s.end)
@@ -150,18 +158,18 @@ internal fun Talk.changedByShow(e: Errand.Change, s: Shown) {
 
         new == null -> {
             nothingNew(t, s, if (isDraft) emptyList() else listOf(choice(Text.TRY_AGAIN, e.act)))
-            if (isDraft) isThatAll(t)
+            if (isDraft) {
+                isThatAll(t)
+            } else if (hand.sent.isNotEmpty()) {
+                offerRest(t)
+            }
         }
 
-        Notes.count(new) > Task.MAX_STEPS -> say(Text.TOO_LONG, Arg.Number(Task.MAX_STEPS))
+        !fits -> say(Text.TOO_LONG, Arg.Number(Task.MAX_STEPS))
 
-        isDraft -> {
-            changeSteps(t, new, byHand(t, e, s))
-            got(if (s.end == ShowEnd.DONE) new.copy(state = TaskState.UNTESTED) else new, s.end)
-        }
+        isDraft -> got(if (s.end == ShowEnd.DONE) new.copy(state = TaskState.UNTESTED) else new, s.end)
 
         else -> {
-            changeSteps(t, new, byHand(t, e, s))
             val more = new.groups.flatMap { g -> g.members.map { it.name } }.filter { n -> t.people.none { Compare.names(it, n) } }.distinct()
             for (n in more) say(Text.ADDED_PERSON, Arg.Name(n))
             if (more.isEmpty()) say(Text.CHANGED)
@@ -169,13 +177,6 @@ internal fun Talk.changedByShow(e: Errand.Change, s: Shown) {
             askAbout(new, new.steps.map { it.id }.toSet() - t.steps.map { it.id }.toSet(), isNew = false)
         }
     }
-}
-
-/** With whom the user has just done it: the people he opened, or the one whose chat was still open. */
-private fun Talk.byHand(t: Task, e: Errand.Change, s: Shown): Set<String>? {
-    val all = s.steps.mapNotNullTo(HashSet()) { it.person ?: it.mark?.row?.name.takeIf { _ -> it.kind == StepKind.PICK_IN_LIST } }
-    val open = if (e.there) unfinished(t.id)?.let { t.counted.getOrNull(it.at) }?.let(t::nameOf) else null
-    return (all + listOfNotNull(open.takeIf { all.isEmpty() })).ifEmpty { null }
 }
 
 private fun Talk.nothingNew(t: Task, s: Shown, choices: List<Choice>) {

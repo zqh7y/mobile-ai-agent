@@ -189,7 +189,8 @@ object Edits {
         // In a group it doesn't matter with whom the user shows it.
         val left = way.leaveOut(shown) { was, own -> isSame(was, own, anyRow = was.group != null, anybody = was.group != null) }
         val all = if (old.group == null) way.openAgain(left) else left
-        val new = withoutTheRest(t, place + 1, all)
+        // Whatever he does for the next friends, the step is the same for all of them.
+        val new = withoutTheRest(t, place, if (old.group == null) all else all.takeWhile { it.kind !in moving })
         if (new.isEmpty()) return null
         if (old.group != null) return replaceInGroup(t, old, new, now)
         val back = if (there && !way.wasWalked) emptyList() else way.back(new.first())
@@ -396,15 +397,28 @@ object Edits {
         }
     }
 
-    /** The user showed the wrong step again and then went on with the ones behind it. They are there already. */
-    private fun withoutTheRest(t: Task, from: Int, shown: List<Step>): List<Step> {
-        val behind = t.steps.drop(from).filterNot { it.sometimes }
+    /**
+     * The user showed the wrong step again and then went on with the ones behind it. They are there already. Or he left
+     * the page at the end, though it is still needed.
+     */
+    private fun withoutTheRest(t: Task, place: Int, shown: List<Step>): List<Step> {
+        val behind = t.steps.drop(place + 1).filterNot { it.sometimes }
+
+        // The step before it may have opened somebody else.
+        fun isThere(some: List<Step>) = some.size <= behind.size && some.zip(behind).all { (n, old) -> isSame(old, n, anybody = true) }
         for (k in 1 until shown.size) {
+            val new = shown.take(k)
             val tail = shown.drop(k)
-            // The step before it may have opened somebody else.
-            if (tail.size <= behind.size && tail.zip(behind).all { (n, old) -> isSame(old, n, anybody = true) }) return shown.take(k)
+            val rest = tail.dropLastWhile { it.kind in moving }
+            if (isThere(tail) || rest.size < tail.size && isThere(rest) && isOn(new, t.steps[place], behind.firstOrNull())) return new
         }
         return shown
+    }
+
+    /** Is the page still open behind these steps on which the next one is done? They are done instead of the [old] one. */
+    private fun isOn(steps: List<Step>, old: Step, next: Step?): Boolean {
+        val page = steps.lastOrNull { it.expected.newScreen }?.expected?.screen ?: old.mark?.screen
+        return steps.any { it.kind !in moving } && looksLike(page, next?.mark?.screen)
     }
 
     /** @param anyRow it may open another row. @param anybody it may be typed or sent to somebody else. */

@@ -12,6 +12,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import kotlin.math.abs
 
 // When a task runs by itself. What is due decides the timetable. Here it is set, and here is said what comes of it.
 
@@ -61,7 +62,10 @@ internal fun Talk.setTime(taskId: String, said: TimeWish) {
             waitFor(Waiting.Time(t.id, w.copy(minute = null)), Words(Text.TIME_OVER), listOf(tomorrow, cancel))
         }
 
-        else -> plan(t, TimePlan(t.id, w.repeat, minute, w.days, w.date, from = now))
+        else -> {
+            val ran = world.runs.filter { it.taskId == t.id }.map { it.start }
+            plan(t, Timetable.begin(TimePlan(t.id, w.repeat, minute, w.days, w.date, from = now), ran, world.now, world.moment))
+        }
     }
 }
 
@@ -124,7 +128,9 @@ private fun Talk.plan(t: Task, p: TimePlan) {
     stopWaiting()
     setTime(p)
     // Everybody got it today already, and "every day" can begin tomorrow. "Today at 6" is wanted once more.
-    if (p.repeat != Repeat.ONCE && t.warnBeforeRun && runs.any { it.taskId == t.id && it.how == RunEnd.DONE && dayOf(it.start) == today }) handled(t.id, today)
+    val isOver = unfinished(t.id) != null && !canGoOn(t)
+    val gotIt = runs.any { it.taskId == t.id && (isOver || it.how == RunEnd.DONE) && dayOf(it.start) == today }
+    if (p.repeat != Repeat.ONCE && t.warnBeforeRun && gotIt) handled(t.id, today)
     // A time from before may just be asked for.
     memory = memory.copy(due = memory.due.filter { it.taskId != t.id })
     val name = Arg.Name(t.name)
@@ -192,8 +198,10 @@ private fun TimeWish.settled(): TimeWish {
 // ---- The time has come ----------------------------------------------------------------------------------------------
 
 internal fun Talk.timeCame(e: Event.TimeCame) {
-    e.missed.forEach(::missed)
-    val turns = e.start.mapNotNull { turn(it, asks = false) } + e.ask.mapNotNull { turn(it, asks = true) }
+    // Those of the same minute come in the order of the tasks.
+    fun List<Due>.sorted() = sortedWith(compareBy({ it.at }, { place(it.plan.taskId) }))
+    e.missed.sorted().forEach(::missed)
+    val turns = e.start.sorted().mapNotNull { turn(it, asks = false) } + e.ask.sorted().mapNotNull { turn(it, asks = true) }
     val come = turns.map { it.taskId }.toSet()
     // The others may be counting down right now.
     memory = memory.copy(due = memory.due.filter { it.taskId !in come } + turns)
@@ -206,19 +214,23 @@ private fun Talk.turn(d: Due, asks: Boolean): Turn? {
     val t = task(id)
     if (t == null) removeTime(id)
     if (t == null || plan(id) == null || !canAct || id in memory.queue) return null
-    if (isRefused(t, unfinished(id)?.let { goingOn(t, it) } ?: RunWish(id), before = { stripes(listOf(t)) })) {
+    if (isRefused(t, unfinished(id)?.takeIf { canGoOn(t) }?.let { goingOn(t, it) } ?: RunWish(id), before = { stripes(listOf(t)) })) {
         handled(id, d.day)
         return null
     }
     val old = memory.due.firstOrNull { it.taskId == id && it.day == "${d.day}" }
-    // It was on time, only another one was before it.
-    val hadToWait = old != null && !old.asks && old.told == 0L && d.at.plusMinutes(Timetable.PATIENCE_MINUTES).isAfter(world.now)
-    val needsAnswer = t.careful || t.counted.any { it.step.kind == StepKind.TYPE && it.step.values.askText }
-    return Turn(id, "${d.day}", needsAnswer || asks && !hadToWait, old?.told ?: 0)
+    // It was on time. Only another one was before it, or its countdown was cut off.
+    val wasOnTime = old != null && !old.asks && d.at.plusMinutes(Timetable.PATIENCE_MINUTES).isAfter(world.now)
+    val needsAnswer = t.careful || t.counted.any { it.step.needsText }
+    return Turn(id, "${d.day}", needsAnswer || asks && !wasOnTime, old?.told ?: 0)
 }
 
+private fun Talk.place(taskId: String): Int = tasks.indexOfFirst { it.id == taskId }
+
 internal fun Talk.handled(id: String, day: LocalDate) {
-    plan(id)?.let { setTime(Timetable.handled(it, day)) }
+    // A question or a run from the time when the clock was wrong. By this clock that day is still to come.
+    if (day > today.plusDays(1)) return
+    plan(id)?.let { setTime(Timetable.handled(it, day, world.moment)) }
 }
 
 /** Whoever starts it by hand takes care of a time that is still open. Nobody is asked about it any more. */
@@ -255,11 +267,11 @@ internal fun Talk.dayOf(millis: Long): LocalDate = Instant.ofEpochMilli(millis).
 
 private fun Talk.missed(d: Due) {
     val t = task(d.plan.taskId) ?: return removeTime(d.plan.taskId)
-    // It wasn't because of a locked phone when somebody was asked, or when the app or the whole phone was off.
+    // Mostly the phone was locked or off. But not when somebody was asked, or when only the app was off.
     val at = d.at.toInstant().toEpochMilli()
     val wasTold = memory.due.any { it.taskId == t.id && it.told > 0 }
-    val wasOff = !canAct || memory.onSince > at || bootedAt > at
-    handled(t.id, d.day)
+    val wasOff = !canAct || memory.onSince > at
+    plan(t.id)?.let { setTime(Timetable.missed(it, d.day, world.moment)) }
     // Whoever turned everything off knows it.
     if (memory.power == Power.PAUSED) return
     val name = Arg.Name(t.name)
@@ -313,7 +325,7 @@ private val Talk.isFree: Boolean get() = !isWorking && !isAskingTexts && !acts
 
 /** A run is about to begin. A question that nobody has answered for a while doesn't keep the others waiting. */
 private val Talk.isAskingTexts: Boolean get() =
-    memory.waiting is Waiting.RunTexts && message(memory.question)?.let { it.isOpen && now - it.at < Talk.PAUSE_MILLIS } == true
+    memory.waiting is Waiting.RunTexts && message(memory.question)?.let { it.isOpen && abs(now - it.at) < Talk.PAUSE_MILLIS } == true
 
 /** What is on time counts down, one after the other. For everything else there is one question. */
 private fun Talk.tellDue(come: Set<String>?) {
@@ -321,17 +333,25 @@ private fun Talk.tellDue(come: Set<String>?) {
     // It's still counting, or the question has just come up.
     if (!canAct || memory.due.any { now - it.told in 0 until TELLING }) return
     val all = memory.due.filter { come == null || it.taskId in come }
-    val first = all.firstOrNull { !it.asks }
+    // Whoever put the phone away in the middle of a countdown may have wanted to stop it. It doesn't come a second time, and
+    // whatever has waited behind it doesn't begin by itself either.
+    val wasCutOff = all.any { !it.asks && it.told > 0 }
+    val first = if (wasCutOff) null else all.firstOrNull { !it.asks }
     val told = if (first != null) listOf(first) else all
     if (told.isEmpty()) return
-    memory = memory.copy(due = memory.due.map { if (it in told) it.copy(told = now) else it })
+    memory = memory.copy(due = memory.due.map { if (it in told) it.copy(asks = first == null, told = now) else it })
     effect(if (first != null) Effect.CountDown(first.taskId) else Effect.AskTime(told.map { it.taskId }))
 }
 
-/** Nobody took care of it, and it isn't too late. After that the timetable calls it missed, and it is only said in the chat. */
+/**
+ * Its time has come, nobody took care of it, and it isn't too late. After that the timetable calls it missed, and it is only
+ * said in the chat.
+ */
 private fun Talk.isOpen(d: Turn): Boolean {
-    val p = plan(d.taskId)?.takeIf { it.on && it.handled.orEmpty() < d.day } ?: return false
-    return !at(LocalDate.parse(d.day), p.minute).plusHours(Timetable.LATE_HOURS).isBefore(world.now)
+    val day = LocalDate.parse(d.day)
+    val p = plan(d.taskId)?.takeIf { it.on && !Timetable.isHandled(it, day, world.now, world.moment) } ?: return false
+    val at = at(day, p.minute)
+    return !at.isAfter(world.now) && !at.plusHours(Timetable.LATE_HOURS).isBefore(world.now)
 }
 
 // ---- What is planned ------------------------------------------------------------------------------------------------
@@ -342,9 +362,9 @@ internal fun Talk.planned(inDays: Int?) {
     val from = if (day == null || day == today) world.now else day.atStartOfDay(world.now.zone).minusNanos(1)
     val all = plans.mapNotNull { p ->
         val t = task(p.taskId)
-        val at = Timetable.next(p, from)
+        val at = Timetable.next(p, from, world.moment)
         if (t == null || at == null || day != null && at.toLocalDate() != day) null else t to at
-    }.sortedBy { it.second }.map { it.first }
+    }.sortedWith(compareBy({ it.second }, { place(it.first.id) })).map { it.first }
     val on = day?.let { Arg.Day("$it") }
     when {
         all.isEmpty() && on == null -> say(Text.NOTHING_PLANNED)

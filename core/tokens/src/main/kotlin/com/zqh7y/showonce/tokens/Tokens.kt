@@ -10,7 +10,11 @@ import kotlin.math.abs
 enum class Tier(val tokens: Int?) { FREE(100), PLUS(1_000), FOREVER(null) }
 
 /** A moment as the phone tells it: its clock, the time since it was started, and the how-manieth start this is. */
-data class Moment(val clock: Long, val sinceBoot: Long, val boot: Int)
+@Serializable
+data class Moment(val clock: Long, val sinceBoot: Long, val boot: Int) {
+    /** When the phone was started, by its clock. If that changes, somebody has turned the clock. */
+    val started: Long get() = clock - sinceBoot
+}
 
 /** A place where the phone's own time was tied to ours. */
 @Serializable
@@ -19,8 +23,11 @@ data class Anchor(val time: Long, val sinceBoot: Long, val boot: Int)
 /** What Google Play said last. @property at by the phone's clock. */
 @Serializable
 data class KnownPlan(val tier: Tier, val at: Long) {
-    /** Somebody without a connection doesn't lose what he paid for. */
-    fun tier(now: Long): Tier = if (abs(now - at) <= TRUST) tier else Tier.FREE
+    /**
+     * Somebody without a connection doesn't lose what he paid for. A subscription may have ended in the
+     * meantime, so it counts for 14 days. What was paid once and for ever counts until Google Play says otherwise.
+     */
+    fun tier(now: Long): Tier = if (tier == Tier.FOREVER || abs(now - at) <= TRUST) tier else Tier.FREE
 
     private companion object {
         const val TRUST = 14 * 24 * 60 * 60 * 1000L

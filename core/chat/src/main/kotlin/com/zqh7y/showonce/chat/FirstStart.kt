@@ -78,6 +78,9 @@ internal fun Talk.acceptTerms() {
 internal fun Talk.practised() {
     once(Text.PRACTICE_DONE)
     val practice = Act.Open(Page.PRACTICE)
+    // Whoever leaves that page too early presses the word once more, so it is an answer only now.
+    val led = message(memory.practice)?.takeIf { it.asks }
+    if (led != null) change(led.id) { m -> m.copy(chosen = m.choices.indexOfFirst { it.act == practice }) }
     close { m -> m.choices.any { it.act == practice } }
     say(
         Text.PRACTICE_DONE,
@@ -140,10 +143,11 @@ internal fun Talk.whyOff() {
 private fun isAboutSwitch(m: Message): Boolean = m.choices.any { it.act == Act.TurnOn || it.act == Act.WontTurnOn }
 
 internal fun Talk.switchedOn() {
-    val cut = memory.errand
     val waited = memory.queue
-    // Whatever was planned before this moment may have passed because nobody was there to do it.
-    memory = memory.copy(errand = null, queue = emptyList(), onSince = now)
+    // Android connects it again after every start of the phone. That doesn't mean that it was missing before.
+    val phoneWasOff = memory.power == Power.ON && memory.onBoot.let { it != null && it != world.moment.boot }
+    // Else whatever was planned before this moment may have passed because nobody was there to do it.
+    memory = memory.copy(queue = emptyList(), onSince = if (phoneWasOff) memory.onSince else now, onBoot = world.moment.boot)
     if (settings.agreedAt == 0L) {
         // Switched on in the settings of the phone, without having read what for. It does nothing before that.
         open(Page.DISCLOSURE)
@@ -151,8 +155,6 @@ internal fun Talk.switchedOn() {
         return
     }
     val searched = memory.power == Power.WAITING
-    // Nothing goes on longer than the service that does it.
-    if (cut != null) cutShort(cut)
     // The user said yes to them, but that was before the app was ended. Now they would come out of the blue.
     waited.mapNotNull(::task).forEach { say(Text.MISSED, Arg.Name(it.name), choices = listOf(choice(Text.RUN, Act.Run(it.id)))) }
     if (memory.power != Power.ON) isOnNow()
@@ -160,7 +162,7 @@ internal fun Talk.switchedOn() {
 }
 
 private fun Talk.isOnNow() {
-    memory = memory.copy(power = Power.ON, onSince = now)
+    memory = memory.copy(power = Power.ON, onSince = now, onBoot = world.moment.boot)
     close(::isAboutSwitch)
     if (tasks.isEmpty()) {
         val ideas = listOf(Text.IDEA_ALARM, Text.IDEA_MESSAGE, Text.IDEA_HOTSPOT, Text.SHOW_NEW)

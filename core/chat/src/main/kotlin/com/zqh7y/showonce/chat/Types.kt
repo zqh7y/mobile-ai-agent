@@ -5,6 +5,7 @@ import com.zqh7y.showonce.brain.TaskLine
 import com.zqh7y.showonce.model.Language
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Settings
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.tokens.Moment
 import com.zqh7y.showonce.tokens.Repeat
@@ -445,12 +446,19 @@ data class World(
     val tasks: List<Task> = emptyList(),
     val plans: List<TimePlan> = emptyList(),
     val runs: List<RunRecord> = emptyList(),
+    /** What was written down about a run that is still going on, or that never told how it ended because the phone died. */
+    val far: SoFar? = null,
     val tokens: TokenState = TokenState(),
     val tier: Tier = Tier.FREE,
     /** Null when Google Play has no products. Then nothing is ever said about plans, prices or Plus. */
     val offers: Offers? = null,
     /** The service is switched on. */
     val on: Boolean = false,
+    /**
+     * When the service was connected the last time, counted like [Moment.sinceBoot]. A show or a run that began before that
+     * is over, and one that began after that isn't, no matter when [Event.SwitchedOn] comes. Null when nobody knows.
+     */
+    val connected: Long? = null,
     /** As far as the app can know. */
     val blocked: Blocked? = null,
     val brand: Brand = Brand.OTHER,
