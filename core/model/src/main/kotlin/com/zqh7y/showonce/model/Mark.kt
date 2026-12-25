@@ -1,0 +1,115 @@
+package com.zqh7y.showonce.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class Direction { LEFT, RIGHT, ABOVE, BELOW }
+
+/** A text near a button. Only salted hashes of its words are kept, so it can be compared but never read back. */
+@Serializable
+data class Neighbour(val direction: Direction, val words: List<Long>)
+
+/** One level on the way up the tree: what it is, and the how-manieth of its kind. */
+@Serializable
+data class PathStep(val role: Role, val number: Int)
+
+/** The row of a list a button was in. */
+@Serializable
+data class RowMark(
+    val name: String?,
+    /** First real row is 0. Ads, headers and "new" banners don't count. */
+    val position: Int,
+    val count: Int,
+    /** View id of the list, if it has one. */
+    val listId: String? = null,
+    /** True when the whole row was pressed, false for a button inside the row. */
+    val whole: Boolean = true,
+    /** A text in front of the name, like the number of a bus line, as a hash. */
+    val lead: Long? = null,
+    /** Another row had nearly the same name, "Photo (1)" and "Photo (2)". Then only the exact name counts. */
+    val exact: Boolean = false,
+    /** Another row had exactly the same name. Then the name alone never says which one it is. */
+    val isTwin: Boolean = false,
+)
+
+/** A place relative to the window, 0 to 1, plus the edges it sticks to. */
+@Serializable
+data class Place(val left: Float, val top: Float, val right: Float, val bottom: Float, val sticksTo: Set<Direction> = emptySet()) {
+    val centerX: Float get() = (left + right) / 2
+    val centerY: Float get() = (top + bottom) / 2
+}
+
+/** What the button said after the press: "Go online" became "Go offline". */
+@Serializable
+data class AfterPress(val text: String? = null, val description: String? = null, val state: String? = null, val checked: Boolean? = null)
+
+/** The fixed texts and ids of a screen, as hashes. Enough to say "I know this screen", useless to read. */
+@Serializable
+data class ScreenPrint(val ids: Set<Long> = emptySet(), val texts: Set<Long> = emptySet()) {
+    val isEmpty: Boolean get() = ids.isEmpty() && texts.isEmpty()
+}
+
+/** Everything the app remembers about one pressed button so that it can find it again. */
+@Serializable
+data class Mark(
+    val packageName: String,
+    /** Fingerprint of the certificate the app was signed with. A fake app with the same name has another one. */
+    val signer: String? = null,
+    val windowTitle: Long? = null,
+    val screen: ScreenPrint = ScreenPrint(),
+    val role: Role,
+    /** False when the app never said that this can be pressed. Then other silent things are candidates too. */
+    val pressable: Boolean = true,
+    val viewId: String? = null,
+    /** Was this id only once on the screen, or at least only once in its row or card? */
+    val idIsUnique: Boolean = false,
+    val text: String? = null,
+    val description: String? = null,
+    val hint: String? = null,
+    /** The first line of a thing that has several, like "Wi-Fi" with "Off" below it. That is what a person calls it. */
+    val title: String? = null,
+    /** Words of the other lines that change whom it is about: "for everyone". Never the other lines themselves. */
+    val scopes: List<String> = emptyList(),
+    /** Several buttons on the page have the same name. These words stand next to this one and tell it apart. Only as a hash. */
+    val line: Long? = null,
+    /** How many other texts lay between the button and [line]. */
+    val lineAway: Int = 0,
+    /**
+     * So many other things on the page could have been taken for this one if it had been missing. With words like [line] there
+     * are none. Otherwise the app has to be surer than usual before it presses.
+     */
+    val doubles: Int = 0,
+    /** How well the best of the [doubles] fits by its name, id and kind alone, 0 to 1. */
+    val doublesFit: Float = 0f,
+    /** "Room 12" stood next to "Room 14". Usually a number only counts something: "Chats 12" is "Chats 5" tomorrow. */
+    val numberIsName: Boolean = false,
+    /**
+     * Things that differ in nothing but a number, a date or an hour stood next to it: the days of a calendar, the hours of a
+     * doctor. Then only the very same text is this button.
+     */
+    val exact: Boolean = false,
+    /** Look-alikes stood on the page. What was written next to this one, numbers and dates too, as a hash. */
+    val beside: Long? = null,
+    /** How many other texts lay between the button and the name of its row. */
+    val away: Int = 0,
+    /** The label next to an icon or a switch. Kept readable only when the button has no name of its own. */
+    val label: String? = null,
+    val labelWords: List<Long> = emptyList(),
+    val neighbours: List<Neighbour> = emptyList(),
+    val path: List<PathStep> = emptyList(),
+    val row: RowMark? = null,
+    val place: Place,
+    val after: AfterPress? = null,
+    val rtl: Boolean = false,
+    /** How many windows of apps lay above this button's window. One more than that is a pop-up. */
+    val windowsAbove: Int = 0,
+    /** The tab that was open, as a hash. "Add" on the page of alarms isn't "Add" on the page of cities. */
+    val tab: Long? = null,
+    /** What a dialog asked, line by line, as hashes. Empty for whole pages. "OK" means something else under every question. */
+    val question: List<Long> = emptyList(),
+    /** Learned: the same button carries another text each time, so its text says nothing. */
+    val textVaries: Boolean = false,
+) {
+    /** How a person would call this button, if it has any name at all. */
+    val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name
+}
