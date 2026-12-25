@@ -4,9 +4,11 @@ import android.os.SystemClock
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.service.R
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** When the app asks, somebody answers with a real finger. It goes on, and the next day it doesn't ask again. */
@@ -149,6 +151,26 @@ class AnswerTest {
         }
         assertThat(r.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(r.asked).containsExactly("YourTurn")
+    }
+
+    /** The app asked "What did you press?", and somebody presses "Done" instead of answering. The press may not get lost. */
+    @Test
+    fun doneWithAnOpenQuestion() {
+        val user = User("en")
+        Gym.open("sends", "views")
+        val button = checkNotNull(Gym.quietPage().target)
+        Rerun.show()
+        val box = Hand.reach(button).box
+        Phone.tap(box.centerX(), box.centerY())
+        // Some phones are quick enough to know it without asking.
+        assumeTrue(Phone.until(8_000) { Rerun.ordered { it is Order.Which } })
+        val name = Rerun.word(R.string.choice_other)
+        Rerun.where(name)
+        user.presses(user.many("dot_label", 1, 1))
+        user.presses(user.text("choice_done"))
+        Rerun.where(name)
+        assertThat(Rerun.answer(0, box.centerX(), box.centerY())).isTrue()
+        assertThat(Rerun.shownByHand()).hasSize(2)
     }
 
     private companion object {

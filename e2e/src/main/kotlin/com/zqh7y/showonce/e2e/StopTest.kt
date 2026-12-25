@@ -136,14 +136,16 @@ class StopTest {
             goesOn += SystemClock.uptimeMillis() - from
             SystemClock.sleep(dice.nextLong(0, 5_000))
             val watch = Watch(s)
-            val up = Phone.tap(Phone.size.x / 2, menu.centerY())
+            // A quick phone tells about the finger while it is still down.
+            val down = SystemClock.uptimeMillis()
+            Phone.tap(Phone.size.x / 2, menu.centerY())
             SystemClock.sleep(3_000)
             watch.end()
             val heard = Rerun.touchedAt
-            check(heard >= up) { "it didn't hear the finger" }
-            phone += heard - up
+            check(heard >= down) { "it didn't hear the finger, the run ${if (Rerun.isBusy) "goes on" else "is over"}" }
+            phone += heard - down
             // Nothing can be done about a press that happens before the phone has told us about the finger. But it is told.
-            early += watch.presses.count { it in up..heard }
+            early += watch.presses.count { it in down..heard }
             after += watch.presses.count { it > heard }
             paused++
             Rerun.choose(Rerun.word(R.string.choice_go_on))

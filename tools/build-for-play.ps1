@@ -45,6 +45,10 @@ $gradle = if ($env:OS -eq "Windows_NT") { ".\gradlew.bat" } else { "./gradlew" }
 $start = New-Object DateTime 2026, 1, 1, 0, 0, 0, ([DateTimeKind]::Utc)
 $number = [int][Math]::Floor(([DateTime]::UtcNow - $start).TotalMinutes)
 
+Write-Host "Looking for passwords and keys in the history."
+& (Join-Path $PSScriptRoot "find-secrets.ps1")
+if ($LASTEXITCODE -ne 0) { Write-Host "So there is no file yet. The lines above say why."; exit 1 }
+
 Write-Host "Building and checking. This takes a while."
 & $gradle -PforStore "-PversionCode=$number" verify :app:bundleRelease
 if ($LASTEXITCODE -ne 0) { Write-Host "Something is red, so there is no file. The lines above say what it is."; exit 1 }

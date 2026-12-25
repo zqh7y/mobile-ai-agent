@@ -66,6 +66,16 @@ object Gym {
         all().firstOrNull { it.kind == "error" }?.let { error(it.toString()) }
     }
 
+    /** The film that turns with the phone and can take the whole screen. */
+    fun openFilm() {
+        listen()
+        forget()
+        val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.VideoActivity"))
+        Phone.context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        check(Phone.until(60_000) { all().any { it.kind == "open" } }) { "the gym didn't open the film" }
+        SystemClock.sleep(1_000)
+    }
+
     /** Like the icon on the home screen. */
     fun openByIcon() {
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName(PACKAGE, "$PACKAGE.GymActivity"))

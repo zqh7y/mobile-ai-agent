@@ -3,6 +3,7 @@ package com.zqh7y.showonce.e2e
 import android.app.NotificationManager
 import android.media.AudioManager
 import android.os.SystemClock
+import android.text.format.DateFormat
 import android.view.accessibility.AccessibilityWindowInfo
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.App
@@ -27,6 +28,8 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -57,6 +60,7 @@ class TimeTest {
 
     @After
     fun turnBack() {
+        Phone.clearPin()
         forgetRuns()
         zone(here)
         Phone.shell("date @${(realTime + SystemClock.elapsedRealtime()) / 1000}")
@@ -286,7 +290,7 @@ class TimeTest {
             clock(at(11, 5))
             light()
             nothingFor(15)
-            says(user.text("missed_time", task.name, "8:00"))
+            says(user.text("missed_time", task.name, shown(8)))
         },
         Situation("two while it was dark are one question") {
             val second = second()
@@ -309,7 +313,7 @@ class TimeTest {
             light()
             nothingFor(15)
             user.opensTheApp()
-            val line = user.text("missed_time", task.name, "8:00")
+            val line = user.text("missed_time", task.name, shown(8))
             user.sees(line)
             assertWithMessage("lines about it").that(user.count(user.text("missed_time", task.name, "").trim())).isEqualTo(1)
             // And today's evening is still to come.
@@ -390,7 +394,7 @@ class TimeTest {
             clock(at(7, 50))
             user.opensTheApp()
             user.writes("every day at 8 am")
-            user.sees(user.text("time_set_daily", task.name, "8:00").substringBefore("8:00"))
+            user.sees(user.text("time_set_daily", task.name, shown(8)))
             Phone.home()
             clock(at(7, 59, 55))
             countsDown()
@@ -460,6 +464,26 @@ class TimeTest {
             asks()
             Rerun.choose(notToday)
             nothingFor(5)
+        },
+        Situation("locked with a PIN: nothing before it is typed, and then the question") {
+            plan(at(8))
+            Phone.setPin()
+            try {
+                dark()
+                check(Phone.until(30_000) { Phone.isLocked }) { "the phone doesn't lock itself" }
+                clock(at(7, 59, 55))
+                nothingFor(15)
+                clock(at(8, 5))
+                Phone.shell("input keyevent KEYCODE_WAKEUP")
+                nothingFor(15)
+                check(Phone.isLocked) { "the phone opened itself without the PIN" }
+                Phone.typePin()
+                asks()
+                Rerun.choose(runIt)
+                runs()
+            } finally {
+                Phone.clearPin()
+            }
         },
         // The last one, because it leaves a run a month from now.
         Situation("the clock was a month ahead for a while, and is right again") {
@@ -564,6 +588,13 @@ class TimeTest {
     private fun dark() {
         Phone.shell("input keyevent KEYCODE_SLEEP")
         SystemClock.sleep(1_500)
+    }
+
+    /** A full hour the way the app writes it on this phone: "8:00" or "8:00 AM". */
+    private fun shown(hour: Int): String {
+        val english = Locale.ENGLISH
+        val how = if (DateFormat.is24HourFormat(Phone.context)) "H:mm" else DateFormat.getBestDateTimePattern(english, "hma")
+        return LocalTime.of(hour, 0).format(DateTimeFormatter.ofPattern(how, english))
     }
 
     private fun light() {

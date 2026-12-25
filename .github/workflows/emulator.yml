@@ -7,23 +7,58 @@ on:
       what:
         description: Which tests
         type: choice
-        options: [e2eShort, e2eFull, lab, phoneTest, killed]
+        options: [e2eShort, e2eFull, lab, phoneTest, killed, away]
         default: e2eShort
       tests:
-        description: "For phoneTest, for example: StopTest n=50; SleepTest. For killed, for example: --times 5"
+        description: "For phoneTest, for example: StopTest n=50; SleepTest. For killed: --times 5. For away: --only restart-late-pin,crash"
         type: string
         default: ""
       api:
-        description: Android version (API level)
+        description: Android version (API level). 37.2 is the newest finished one
         type: choice
-        options: ["36", "33", "30", "26"]
+        options: ["36", "37.2", "33", "30", "26"]
         default: "36"
+      profile:
+        description: Which phone. medium_tablet is a tablet
+        type: choice
+        options: [pixel_6, pixel_8a, medium_tablet]
+        default: pixel_6
+      size:
+        description: Another screen on the same phone. small is 320 dp wide
+        type: choice
+        options: [usual, small, tablet]
+        default: usual
+      memory:
+        description: Memory of the phone in MB. 2048 is a cheap one
+        type: choice
+        options: ["usual", "2048", "4096"]
+        default: usual
+      navigation:
+        description: Buttons at the bottom, or swipes (since Android 10)
+        type: choice
+        options: [usual, buttons, gestures]
+        default: usual
+      language:
+        description: Of the whole phone. he-IL is written from right to left
+        type: choice
+        options: [usual, he-IL, ru-RU]
+        default: usual
+      letters:
+        description: How big texts are. 2.0 is 200%
+        type: choice
+        options: ["usual", "1.3", "2.0"]
+        default: usual
+      animations:
+        description: Animations of the phone
+        type: choice
+        options: ["usual", "off"]
+        default: usual
 
 permissions:
   contents: read
 
 concurrency:
-  group: emulator-${{ inputs.what }}-${{ inputs.api }}-${{ inputs.tests }}
+  group: emulator-${{ join(inputs.*, '-') }}
   cancel-in-progress: false
 
 jobs:
@@ -34,6 +69,12 @@ jobs:
     env:
       WHAT: ${{ inputs.what }}
       TESTS: ${{ inputs.tests }}
+      # Empty is "as the phone is".
+      DRESS_SIZE: ${{ inputs.size != 'usual' && inputs.size || '' }}
+      DRESS_NAVIGATION: ${{ inputs.navigation != 'usual' && inputs.navigation || '' }}
+      DRESS_LANGUAGE: ${{ inputs.language != 'usual' && inputs.language || '' }}
+      DRESS_LETTERS: ${{ inputs.letters != 'usual' && inputs.letters || '' }}
+      DRESS_ANIMATIONS: ${{ inputs.animations != 'usual' && inputs.animations || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,11 +94,16 @@ jobs:
         with:
           api-level: ${{ inputs.api }}
           arch: x86_64
+          # Not the one with Google Play: there the tests may not read what they wrote down.
           target: google_apis
-          profile: pixel_6
+          profile: ${{ inputs.profile }}
+          ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || '' }}
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: if [ "$WHAT" = killed ]; then python3 tools/killed-test.py --install --patience 1 $TESTS; else ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain; fi
+          # Every line is a program of its own. When one fails, the ones after it aren't started.
+          script: |
+            python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS"
+            case "$WHAT" in killed|away) python3 "tools/$WHAT-test.py" --install --patience 1 $TESTS;; *) ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain;; esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -66,4 +112,5 @@ jobs:
             docs/bench/
             build/phone/
             build/killed/
+            build/away/
           retention-days: 14

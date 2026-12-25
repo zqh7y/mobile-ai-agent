@@ -2,6 +2,7 @@ package com.zqh7y.showonce.e2e
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.app.UiAutomation
 import android.content.Context
 import android.graphics.Point
@@ -56,9 +57,9 @@ object Phone {
     val context: Context get() = instrumentation.targetContext
     val args = InstrumentationRegistry.getArguments()
 
-    /** The whole screen, bars included. */
+    /** The whole screen as it is held right now, bars included. */
     @Suppress("DEPRECATION")
-    val size: Point by lazy { Point().also { context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it) } }
+    val size: Point get() = Point().also { context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it) }
 
     fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
@@ -223,6 +224,52 @@ object Phone {
 
     /** Turns the phone by so many quarters and holds it like this. */
     fun turn(quarters: Int) = ui.setRotation(quarters)
+
+    /** Turns it and waits until the screen has the new shape. */
+    fun isTurned(quarters: Int): Boolean {
+        val lies = quarters % 2 == 1
+        val before = size
+        val wasLying = lastTurn % 2 == 1
+        turn(quarters)
+        lastTurn = quarters
+        return until(20_000) { if (lies == wasLying) size == before else size.x == before.y && size.y == before.x }
+    }
+
+    private var lastTurn = 0
+
+    /** By buttons or by swipes. @return false when this Android doesn't have it. */
+    fun navigate(byButtons: Boolean): Boolean {
+        val all = shell("cmd overlay list").lines()
+        val want = if (byButtons) "com.android.internal.systemui.navbar.threebutton" else "com.android.internal.systemui.navbar.gestural"
+        if (all.none { it.trim().endsWith(want) }) return false
+        shell("cmd overlay enable-exclusive --category $want")
+        return until(20_000) { shell("cmd overlay list").lines().any { it.trim() == "[x] $want" } }
+    }
+
+    // ---- The lock ---------------------------------------------------------------------------------------------------
+
+    private const val PIN = "2580"
+
+    val isLocked: Boolean get() = context.getSystemService(KeyguardManager::class.java).isDeviceLocked
+
+    fun setPin() {
+        val said = shell("locksettings set-pin $PIN")
+        check(context.getSystemService(KeyguardManager::class.java).isDeviceSecure) { "this phone takes no PIN: ${said.take(200)}" }
+    }
+
+    fun clearPin() {
+        if (context.getSystemService(KeyguardManager::class.java).isDeviceSecure) shell("locksettings clear --old $PIN")
+    }
+
+    /** With the keys, like somebody does it. So Android tells everybody that the phone is in use again. */
+    fun typePin() {
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
+        SystemClock.sleep(2_000)
+        shell("input text $PIN")
+        shell("input keyevent KEYCODE_ENTER")
+        check(until(20_000) { !isLocked }) { "the PIN doesn't open the phone" }
+    }
 
     /** Two apps next to each other, or one again. */
     fun split() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)

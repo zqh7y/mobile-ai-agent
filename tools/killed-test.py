@@ -249,6 +249,8 @@ class Phone:
         steps = self.until(40, lambda: self.note("steps.txt"))
         if not steps or not steps.startswith("DONE"):
             raise Trouble(f"{name} can't be shown: {steps}")
+        if len(steps.splitlines()) < 3:
+            sys.exit(f"What was pressed for {name} isn't in the task: {steps}")
         self.sh(f"run-as {APP} cp {DOOR}/task.json {DOOR}/task-{name}.json")
         print(f"  {name}: {'; '.join(steps.splitlines()[1:])}")
 
@@ -615,9 +617,12 @@ class Try:
         new = self.new_messages(now)
         words = [said(m) for m in new]
         self.facts["says"] = words
-        if self.state != "counting" and {"FINISHED", "FINISHED_MINUTES"} & set(words):
+        finished = bool({"FINISHED", "FINISHED_MINUTES"} & set(words))
+        # Killed a moment after the last press: when both friends have it once, "finished" is the truth.
+        everybody = self.state == "after" and sorted(e["id"] for e in self.p.gym("sent")) == ["people.row.anna", "people.row.ben"]
+        if finished and self.state != "counting" and not everybody:
             self.fault("the chat says that it is finished")
-        if self.expects and not any(self.tells(m) for m in new):
+        if self.expects and not finished and not any(self.tells(m) for m in new):
             self.fault(f"the chat says nothing about it, only {words}" if words else "the chat says nothing about it")
 
     def last_look(self, pressed, began):

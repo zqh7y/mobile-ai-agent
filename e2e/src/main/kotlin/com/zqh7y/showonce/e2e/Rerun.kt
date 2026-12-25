@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.inspector.WindowInspector
 import android.widget.TextView
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.Sentences
@@ -105,7 +104,7 @@ object Rerun : Host {
             return checkNotNull(Link.service.value)
         }
 
-    private fun onMain(block: () -> Unit) = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+    fun onMain(block: () -> Unit) = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
 
     fun show(way: Way = Way.BOTH, fromHome: Boolean = false) {
         val s = service
@@ -155,7 +154,7 @@ object Rerun : Host {
     /** Do we show this word over other apps right now? */
     fun shows(word: String): Boolean {
         var found = false
-        onMain { found = WindowInspector.getGlobalWindowViews().any { find(it, word) != null } }
+        onMain { found = Ours.views().any { find(it, word) != null } }
         return found
     }
 
@@ -166,7 +165,7 @@ object Rerun : Host {
             if (v is TextView && v.isShown) all += v.text.toString()
             if (v is ViewGroup) for (i in 0 until v.childCount) read(v.getChildAt(i))
         }
-        onMain { WindowInspector.getGlobalWindowViews().forEach(::read) }
+        onMain { Ours.views().forEach(::read) }
         return all
     }
 
@@ -175,7 +174,7 @@ object Rerun : Host {
         var at: Pair<Int, Int>? = null
         val there = Phone.until(20_000) {
             onMain {
-                val sheet = WindowInspector.getGlobalWindowViews().firstOrNull { it.javaClass.simpleName == "SheetView" }
+                val sheet = Ours.views().firstOrNull { it.javaClass.simpleName == "SheetView" }
                 at = sheet?.takeIf { it.isLaidOut && it.width > 0 }?.let(::middle)
             }
             at?.let { (x, y) -> Phone.isOursAt(x, y) } == true
@@ -211,7 +210,7 @@ object Rerun : Host {
     private fun <T : Any> find(word: String, millis: Long, what: (View) -> T): T {
         var found: T? = null
         Phone.until(millis) {
-            onMain { found = WindowInspector.getGlobalWindowViews().firstNotNullOfOrNull { find(it, word) }?.let(what) }
+            onMain { found = Ours.views().firstNotNullOfOrNull { find(it, word) }?.let(what) }
             found != null
         }
         return checkNotNull(found) { "we don't show \"$word\"" }
@@ -327,6 +326,9 @@ object Rerun : Host {
 
     /** For looking at it afterwards on the PC. */
     fun keep(what: String, text: String) = java.io.File(Phone.results, "${++kept}-$what.txt").writeText(text)
+
+    /** What the run that is going on has done until now. */
+    fun keepLog() = keep("broken", synchronized(log) { log.joinToString("\n") })
 
     val isBusy: Boolean get() = Link.doing.value != Doing.NOTHING
 

@@ -35,7 +35,7 @@ class ManyRunsTest {
     private class Known(val screen: String, val task: Task, val did: List<String>)
 
     /** What our process holds after so many runs. */
-    private class Count(val run: Int, val memory: Phone.Memory, val threads: List<String>, val files: List<String>, val onTop: List<String>)
+    private class Count(val run: Int, val memory: Phone.Memory, val threads: List<String>, val files: List<String>, val onTop: List<String>, val driver: Int)
 
     @Test
     fun inARow() {
@@ -111,16 +111,37 @@ class ManyRunsTest {
         val threads = File("/proc/self/task").listFiles().orEmpty().mapNotNull { t -> runCatching { File(t, "comm").readText().trim() }.getOrNull() }
         val files = File("/proc/self/fd").listFiles().orEmpty()
             .mapNotNull { f -> runCatching { Files.readSymbolicLink(f.toPath()).toString().replace(Regex("\\d+"), "#") }.getOrNull() }
-        val c = Count(run, Phone.memory(), threads, files, Phone.oursOnTop())
+        val memory = Phone.memory()
+        val c = Count(run, memory, threads, files, Phone.oursOnTop(), if (tracks) driverKb(run) else 0)
         say(
             JSONObject().put("after", run).put("pssKb", c.memory.all).put("javaKb", c.memory.java).put("nativeKb", c.memory.native)
-                .put("ourWindows", c.onTop.size).put("viewRoots", c.memory.windows).put("threads", threads.size).put("files", files.size),
+                .put("ourWindows", c.onTop.size).put("viewRoots", c.memory.windows).put("threads", threads.size)
+                .put("files", files.size).put("driverKb", c.driver),
         )
-        if (tracks) {
-            Phone.shell("am dumpheap -n ${Process.myPid()} $HEAP")
-            Phone.shell("cp $HEAP ${Phone.results.path}/native-$run.txt")
-        }
         return c
+    }
+
+    /**
+     * How much of our memory the graphics driver of the emulator has taken and never gives back: some bytes with every picture of
+     * every window, in every app. No real phone has this driver, so it says nothing about us.
+     */
+    private fun driverKb(run: Int): Int {
+        val name = "native-$run.txt"
+        Phone.shell("am dumpheap -n ${Process.myPid()} $HEAP")
+        Phone.shell("cp $HEAP ${Phone.results.path}/$name")
+        val file = File(Phone.results, name)
+        val places = file.useLines { all ->
+            all.filter { DRIVER in it }.map { l -> l.substringBefore(' ').split('-').map { it.toULong(HEX) } }.map { it[0]..<it[1] }.toList()
+        }
+        var bytes = 0L
+        file.useLines { all ->
+            for (line in all) {
+                val (size, number, way) = RECORD.matchEntire(line)?.destructured ?: continue
+                val isDriver = way.split(' ').any { step -> step.toULongOrNull(HEX)?.let { at -> places.any { at in it } } == true }
+                if (isDriver) bytes += size.toLong() * number.toLong()
+            }
+        }
+        return (bytes / BYTES).toInt()
     }
 
     private fun judge(counts: List<Count>, wrong: List<String>, pid: Int) {
@@ -130,13 +151,15 @@ class ManyRunsTest {
         val early = warm.take(part)
         val late = warm.takeLast(part)
         fun grew(what: (Count) -> Int) = middle(late.map(what)) - middle(early.map(what))
-        val memory = grew { it.memory.all }
+        val driver = grew { it.driver }
+        val memory = grew { it.memory.all - it.driver }
         val threads = grew { it.threads.size }
         val files = grew { it.files.size }
         val roots = grew { it.memory.windows }
         val crashes = Phone.crashes(began)
         val left = counts.filter { it.onTop.isNotEmpty() }.map { "after ${it.run}: ${it.onTop}" }
-        val sum = JSONObject().put("runs", times).put("right", times - wrong.size).put("pssGrewKb", memory).put("threadsGrew", threads)
+        val sum = JSONObject().put("runs", times).put("right", times - wrong.size)
+            .put("pssGrewKb", grew { it.memory.all }).put("driverGrewKb", driver).put("oursGrewKb", memory).put("threadsGrew", threads)
             .put("filesGrew", files).put("viewRootsGrew", roots).put("windowsLeft", "$left").put("crashes", "$crashes")
             .put("pssKb", "${counts.map { it.memory.all }}")
         // Names of what there is more of now, so that somebody can look for it.
@@ -167,6 +190,12 @@ class ManyRunsTest {
 
     private companion object {
         const val HEAP = "/data/local/tmp/native.txt"
+        const val DRIVER = "libEGL_emulation.so"
+        const val HEX = 16
+        const val BYTES = 1024
+
+        /** One line of such a list: how large, how many, and who asked for it. */
+        val RECORD = Regex("z \\d\\s+sz\\s+(\\d+)\\s+num\\s+(\\d+)\\s+bt (.*)")
 
         /** So many runs warm it up. */
         const val WARM = 20

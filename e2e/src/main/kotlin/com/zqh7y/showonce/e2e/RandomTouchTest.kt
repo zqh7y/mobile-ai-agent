@@ -310,7 +310,11 @@ class RandomTouchTest {
         val isHeard = heard in touch.from..touch.to && kind != OURS
         val late = if (isHeard) during.count { it > heard } else 0
         early += during.size - late
-        if (late > 0) breaks("$late presses of ours while the finger was down")
+        if (late > 0) {
+            // How long after it, and what the run did in between: a press that was seen a moment too late looks the same.
+            Rerun.keepLog()
+            breaks("$late presses of ours while the finger was down, ${during.filter { it > heard }.map { it - heard }} ms after we heard of it")
+        }
     }
 
     private fun note(what: String, how: () -> Unit) {

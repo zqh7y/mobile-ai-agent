@@ -1,0 +1,252 @@
+package com.zqh7y.showonce.e2e
+
+import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.view.WindowInsets
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityWindowInfo
+import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.service.Link
+import com.zqh7y.showonce.service.R
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+
+/**
+ * Do our windows lie where they belong while the phone changes below them? It is turned, the keyboard opens, a film takes the
+ * whole screen, the buttons at the bottom become swipes. Everything is measured, a finger goes through the glass each time, and
+ * every state leaves a picture `top-...png`.
+ *
+ * All states are played, also after one was wrong. At the end stands what was wrong in which state.
+ */
+class OnTopTest {
+    private val wrong = ArrayList<String>()
+    private val out = File(Phone.results, "on-top.jsonl")
+    private var number = 0
+
+    @After
+    fun tidy() {
+        if (Rerun.isBusy) Rerun.stop()
+        Phone.isTurned(0)
+        Phone.navigate(byButtons = false)
+        Phone.home()
+    }
+
+    @Test
+    fun whileItWatches() {
+        film()
+        Rerun.show(Way.GLASS)
+        for (quarters in listOf(0, 1, 3, 0)) {
+            turns(quarters)
+            watches("turned $quarters")
+        }
+        for (byButtons in listOf(true, false)) {
+            val name = if (byButtons) "buttons" else "swipes"
+            if (!Phone.navigate(byButtons)) {
+                println("TOP $name: this Android can't change it")
+                continue
+            }
+            for (quarters in listOf(1, 0)) {
+                turns(quarters)
+                watches("$name, turned $quarters")
+            }
+        }
+        for (quarters in listOf(0, 1)) {
+            turns(quarters)
+            writes(quarters)
+        }
+        turns(0)
+        press("Full screen")
+        val whole = Phone.until(15_000) { Gym.all().any { it.kind == "open" && it.json.optString("page") == "whole" } }
+        check(whole) { "the film doesn't take the whole screen: ${Gym.all().takeLast(5)}" }
+        for (quarters in listOf(0, 1, 0)) {
+            turns(quarters)
+            watches("film, turned $quarters")
+        }
+        Rerun.onMain { Rerun.service.finishShow() }
+        nothingLeft()
+        assertWithMessage("states that were wrong:\n${wrong.joinToString("\n")}\n").that(wrong).isEmpty()
+    }
+
+    @Test
+    fun whileItWorks() {
+        film()
+        Rerun.show()
+        press("Film")
+        val task = Rerun.done()
+        val steps = task.steps.filter { it.kind != StepKind.OPEN_APP }
+        // Long enough to look at it. Should it ask instead, the question has to lie right as well.
+        val long = task.copy(steps = List(100) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
+        for (quarters in listOf(0, 1, 3, 0)) {
+            turns(quarters)
+            Rerun.start(long)
+            check(Phone.until(60_000) { working() != null }) { "the run shows neither a bar nor a question" }
+            works("works, turned $quarters")
+            // And now below a run that is there already.
+            turns((quarters + 1) % 4)
+            if (Rerun.isBusy) works("works, turned $quarters and then once more")
+            if (Rerun.isBusy) Rerun.stop()
+            Rerun.end(long)
+            nothingLeft()
+            turns(quarters)
+        }
+        assertWithMessage("states that were wrong:\n${wrong.joinToString("\n")}\n").that(wrong).isEmpty()
+    }
+
+    // ---- What has to be true --------------------------------------------------------------------------------------------
+
+    private fun watches(state: String) = look(state) { all, faults ->
+        val screen = screen()
+        val inside = inside()
+        val keys = keyboard()
+        val frame = only(all, "FrameView", faults)
+        if (frame != null && frame != screen) faults += "the frame is $frame, the screen is $screen"
+        val dot = only(all, "DotView", faults)
+        if (dot != null && !inside.contains(dot)) faults += "the dot $dot isn't inside of $inside"
+        if (dot != null && keys != null && Rect.intersects(dot, keys)) faults += "the dot $dot lies on the keyboard $keys"
+        val word = only(all, "TextView", faults)
+        if (word != null && !screen.contains(word)) faults += "the word $word isn't inside of $screen"
+        if (word != null && keys != null && Rect.intersects(word, keys)) faults += "the word $word lies on the keyboard $keys"
+        val glass = only(all, "Glass", faults) ?: return@look
+        val end = keys?.top ?: inside.bottom
+        if (glass.left > inside.left || glass.right < inside.right || glass.top > inside.top) faults += "the glass $glass doesn't cover $inside"
+        if (keys == null && glass.bottom < end) faults += "the glass $glass ends above $end"
+        if (keys != null && abs(glass.bottom - end) > NEAR) faults += "the glass $glass doesn't end where the keyboard begins, at $end"
+    }
+
+    private fun works(state: String) = look(state) { all, faults ->
+        val inside = inside()
+        val at = working(all)
+        if (at == null) {
+            faults += "there is neither a bar nor a question"
+            return@look
+        }
+        val (kind, box) = at.kind to at.box
+        if (box.left > inside.left || box.right < inside.right) faults += "$kind $box isn't as wide as $inside"
+        if (!screen().contains(box)) faults += "$kind $box isn't on the screen"
+        if (abs(box.top - inside.top) > NEAR && abs(box.bottom - inside.bottom) > NEAR) faults += "$kind $box lies at no edge of $inside"
+        val frame = all.firstOrNull { it.kind == "FrameView" }?.box
+        if (kind == "BarView" && frame != screen()) faults += "the frame is $frame, the screen is ${screen()}"
+        if (kind == "BarView") {
+            val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
+            if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y"
+        }
+    }
+
+    private fun working(all: List<Ours.Window> = Ours.windows()) = all.firstOrNull { it.kind == "BarView" } ?: all.firstOrNull { it.kind == "SheetView" }
+
+    private fun only(all: List<Ours.Window>, kind: String, faults: MutableList<String>): Rect? {
+        val these = all.filter { it.kind == kind }
+        if (these.size != 1) faults += "${these.size} windows called $kind"
+        return these.firstOrNull()?.box
+    }
+
+    /** Windows need a moment to follow. What is still wrong after that stays wrong. */
+    private fun look(state: String, check: (List<Ours.Window>, MutableList<String>) -> Unit) {
+        val began = SystemClock.uptimeMillis()
+        var all = emptyList<Ours.Window>()
+        var faults = ArrayList<String>()
+        Phone.until(SETTLES) {
+            all = Ours.windows()
+            faults = ArrayList<String>().also { check(all, it) }
+            faults.isEmpty()
+        }
+        val took = SystemClock.uptimeMillis() - began
+        if (Rerun.isShown) passesOn(faults)
+        Phone.picture("top-%02d-%s".format(++number, state.replace(Regex("\\W+"), "-")))
+        val line = JSONObject().put("state", state).put("screen", screen().toShortString()).put("inside", inside().toShortString())
+            .put("keyboard", keyboard()?.toShortString() ?: JSONObject.NULL).put("windows", "$all").put("millis", took).put("faults", "$faults")
+        println("TOP $line")
+        out.appendText("$line\n")
+        wrong += faults.map { "$state: $it" }
+    }
+
+    /** One finger on the film has to be one press for the app, not none and not two. */
+    private fun passesOn(faults: MutableList<String>) {
+        val before = filmed()
+        press("Film")
+        if (!Phone.until(10_000) { filmed() > before }) faults += "a finger on the film doesn't reach the app"
+        SystemClock.sleep(600)
+        if (filmed() > before + 1) faults += "one finger on the film was ${filmed() - before} presses"
+    }
+
+    private fun filmed() = Gym.all().count { it.kind == "press" && it.id == "video.film" }
+
+    private fun nothingLeft() {
+        val gone = Phone.until(15_000) { Phone.oursOnTop().isEmpty() }
+        if (!gone) wrong += "afterwards these windows are left: ${Phone.oursOnTop()}"
+    }
+
+    // ---- What happens to the phone --------------------------------------------------------------------------------------
+
+    private fun film() {
+        Rerun.service
+        Phone.isTurned(0)
+        Gym.openFilm()
+    }
+
+    private fun turns(quarters: Int) {
+        check(Phone.isTurned(quarters)) { "the phone doesn't turn to $quarters, its screen is ${Phone.size}" }
+        SystemClock.sleep(1_000)
+    }
+
+    private fun writes(quarters: Int) {
+        val field = word { it.editable }
+        Phone.tap(field.box.centerX(), field.box.centerY())
+        check(Phone.until(30_000) { keyboard() != null }) { "the keyboard doesn't open" }
+        watches("keyboard, turned $quarters")
+        Phone.back()
+        check(Phone.until(20_000) { keyboard() == null }) { "the keyboard doesn't close" }
+        watches("keyboard gone again, turned $quarters")
+    }
+
+    private fun press(text: String) = word { it.pressable && it.text.equals(text, ignoreCase = true) }.box.let { box ->
+        // The dot may lie on the film. A finger next to it is meant for the app.
+        val dot = Ours.windows().firstOrNull { it.kind == "DotView" }?.box
+        val x = if (dot != null && dot.contains(box.centerX(), box.centerY())) (box.left + dot.left) / 2 else box.centerX()
+        Phone.tap(x, box.centerY())
+        if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime())
+    }
+
+    private fun word(which: (Phone.Word) -> Boolean): Phone.Word {
+        var w: Phone.Word? = null
+        Phone.until(20_000) {
+            w = Phone.words().flatten().firstOrNull { it.app == GYM && which(it) }
+            w != null
+        }
+        return checkNotNull(w) { "that isn't on the page of the film, only ${Phone.words().flatten().map { it.text }}" }
+    }
+
+    private fun screen() = Phone.size.let { Rect(0, 0, it.x, it.y) }
+
+    /** The screen without the bars of the phone and the hole for the camera, whether they show right now or not. */
+    private fun inside(): Rect {
+        val screen = screen()
+        val service = checkNotNull(Link.service.value) { "the service is gone" }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val kinds = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            val i = service.getSystemService(WindowManager::class.java).maximumWindowMetrics.windowInsets.getInsetsIgnoringVisibility(kinds)
+            return Rect(screen.left + i.left, screen.top + i.top, screen.right - i.right, screen.bottom - i.bottom)
+        }
+        // Older ones only tell how big a page of an app is. The buttons are below it, or beside it when the phone lies.
+        val page = service.resources.displayMetrics
+        val top = word { it.id == "video_film" }.box.top.coerceAtMost(screen.height() / 8)
+        return Rect(0, top, minOf(screen.right, page.widthPixels), minOf(screen.bottom, top + page.heightPixels))
+    }
+
+    private fun keyboard(): Rect? = Link.service.value?.windows.orEmpty().firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        ?.let { w -> Rect().also(w::getBoundsInScreen) }?.takeIf { it.height() > screen().height() / 10 }
+
+    private companion object {
+        const val GYM = "com.zqh7y.showonce.gym"
+        const val SETTLES = 8_000L
+
+        /** Half pixels are rounded here and there. */
+        const val NEAR = 2
+    }
+}
