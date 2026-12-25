@@ -1,7 +1,9 @@
 # Pictures for Google Play
 
-Made by `tools/store-pictures.py` from the real app on the virtual phone, nothing in them is painted afterwards. They lie in
-`docs/play/pictures/`, one folder per language.
+Seven per language, in `docs/play/pictures/`, one folder per language. `tools/store-pictures.py` makes them from the real app on
+the virtual phone, nothing in them is painted afterwards.
+
+**Ready so far: the icon and `wide` in both languages.** The other six per language are still missing.
 
 | Picture | English | Russian |
 |---|---|---|

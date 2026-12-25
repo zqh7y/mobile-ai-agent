@@ -15,11 +15,17 @@ Version 1.0, {date}
 
 **2. What {app} uses on your phone**
 
-*While you show a task,* {app} sees which app is open, reads the text on the screen, and sees which buttons you press and what you type. It saves the names of the apps, the names of the buttons you pressed, the text you typed and the order of the steps. To find a button again, it also keeps a scrambled print of the words around it. This print can't be turned back into text.
+*While you show a task,* {app} sees which app is open, reads the text on the screen, and sees which buttons you press and what you type. It saves the names of the apps, the names of the buttons, rows and chats you pressed, the text you typed and the order of the steps. To find a button again, it also keeps the words around it, but only as numbers, encrypted together with the task. Nobody can simply read these numbers. But somebody who can open the task, for example with your file and its password, could try out many words and find some of them.
 
-*While it repeats a task,* {app} reads the screen to find the same buttons and presses them for you. What it reads is used in that moment and not saved. It saves only the result: when the task ran, whether it finished, and how many tokens it used. If you help it find a button, it saves that answer.
+Some apps hide presses from {app}. There a clear layer lies over the page while you show a task. It notices your finger and passes the press on to the app.
+
+*While it repeats a task,* {app} reads the screen to find the same buttons, presses them and types for you. It does this when you start the task or at a time you set. What it reads is used in that moment and not saved. It saves only the result: when the task ran and for how long, how many steps it did, whether it finished or why it stopped, and how many tokens it used. If you help it find a button, it saves that answer.
+
+*At a time you set,* and when you unlock the phone after it, {app} looks which app is open and whether somebody is typing, so that it doesn't interrupt you. It does this only when a task is due, and saves nothing of it.
 
 *The rest of the time* {app} doesn't read the screen.
+
+*What else it keeps on your phone:* your settings, the times you set, the last 30 days of the chat and what it needs to go on with it, the apps you told it never to touch, and which apps hide presses. When you choose the apps it must never touch, it shows a list of all apps on your phone that can be opened. That list is only read for this page. Only the apps you choose are saved.
 
 *It never saves* passwords and one-time codes, and it takes no pictures of your screen. It doesn't work in banking, wallet, password and authenticator apps when it recognizes them. It doesn't use your location, contacts, microphone or camera.
 
@@ -31,7 +37,7 @@ Version 1.0, {date}
 
 Your tasks are only in the private storage of {app} on your phone. The names of buttons and the text you typed are encrypted there. They are not part of Android's cloud backup. We can't see them. We don't sell or share them, because we never have them.
 
-If you save your tasks to a file, the file is encrypted with a password you choose. Where you keep it is up to you. We can't recover the password.
+If you save your tasks to a file, the file is encrypted with a password you choose. Whoever has the file and the password can read your tasks. Where you keep it is up to you, and "Delete everything" doesn't delete it. We can't recover the password.
 
 **5. How long**
 
@@ -39,7 +45,7 @@ Tasks stay until you delete them. Results of runs are deleted after 90 days, cha
 
 **6. What we can receive**
 
-*Purchases.* Google Play handles the payment. We never see your card. Google shows us the order: product, price, country, date and order number. We need this for refunds and for tax, and keep it as long as the tax law says. On your phone, {app} remembers which plan Google Play confirmed last, so that it also counts without a connection.
+*Purchases.* Google Play handles the payment. We never see your card. Google shows us the order: product, price, country, date and order number. We need this for refunds and for tax, and keep it as long as the tax law says. On your phone, {app} remembers which plan Google Play confirmed last, so that it also counts without a connection. Plus counts like this for up to 14 days.
 
 *Numbers from Google.* Google shows us how many people installed the app and, if you allowed your phone to share such data, technical reports about crashes. They don't tell us who you are.
 

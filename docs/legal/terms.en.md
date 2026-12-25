@@ -11,7 +11,7 @@ Version 1.0, {date}
 
 **1. The agreement**
 
-These terms are between you and {legal_name}, Israel ("we"). By using {app} you accept them. If you don't agree, please don't use the app. If you are under 18, you need the permission of a parent.
+These terms are between you and {legal_name}, Israel ("we"). By using {app} you accept them. If you don't agree, please don't use the app. {app} is made for adults. If you are under 18, you need the permission of a parent.
 
 **2. What {app} does**
 
@@ -35,7 +35,9 @@ Don't use {app} for medical devices, vehicles, machines, emergency calls, or any
 
 **6. Tokens and plans**
 
-One step that {app} does costs one token. The free version has 100 tokens every 5 hours, Plus has 1,000 every 5 hours. Forever has no token limit, for as long as {app} exists, for one single payment. Unused tokens are not saved up. Tokens are not money and can't be sold, exchanged or transferred.
+Plus and Forever count only when {app} offers them. As long as it doesn't, there is nothing to buy, and what these terms say about plans and payments doesn't apply yet.
+
+One step that {app} does costs one token. The free version has 100 tokens every 5 hours, Plus has 1,000 every 5 hours. If {app} can't reach Google Play for more than 14 days, Plus pauses until it can. Forever has no token limit, for as long as {app} exists, for one single payment. Unused tokens are not saved up. Tokens are not money and can't be sold, exchanged or transferred.
 
 If we ever change the free version, we tell you in the app 30 days before. We don't make a paid plan worse for people who already paid for it.
 

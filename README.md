@@ -21,9 +21,9 @@ All of this is done by fixed rules on the phone. There is no server and no langu
 
 Some limits are built in and can't be switched off:
 
-- The app has no internet permission, so nothing leaves the phone.
+- The app has no internet permission, so it can't send your data to anyone.
 - When it recognizes a button that pays or buys something, it stops and leaves the press to you.
-- Passwords and one-time codes don't belong in a task. This still has gaps, see below.
+- Passwords and one-time codes don't belong in a task. The app leaves them out when it recognizes them.
 - It stays out of banking, wallet and password apps when it recognizes them.
 - A message goes to each person once per run, never twice.
 
@@ -32,17 +32,19 @@ Some limits are built in and can't be switched off:
 In development, not released yet. It needs Android 8 or newer and speaks English and Russian.
 
 The benchmark changes pages the way app updates do: buttons move, texts change, pop-ups appear. Out of 1,728 cases the app
-found the right button in 95.4% and asked in the other 4.6%. It never pressed a wrong one. These pages were also used to
-find and fix mistakes, so don't read that as a promise: on a set it had never seen, the first run still had 2% wrong
-presses. All tables are in [docs/bench](docs/bench).
+found the right button in 95.4% and asked in the other 4.6%. It never pressed a wrong one. But it has learned from these
+pages, so don't read that as a promise. On pages it had never seen it pressed the wrong button in 19 of 1,728 cases, and with
+new kinds of pages in 43 of 2,160. Both are repaired. A third set stays unseen until the end. All tables are in
+[docs/bench](docs/bench).
 
-So far it has only been tested on an Android 11 emulator, not on real phones.
+So far it has only been tested on emulators with Android 11, 13 and 16, not on real phones. After "Stop" nothing was pressed
+any more in 150 tries.
 
 Known problems, being worked on:
 
-- A password typed while it is made visible, and some one-time codes, are still saved with the task.
-- Taking away the time of a task during its countdown doesn't stop it.
-- With some layouts a press is remembered as the wrong step.
+- In about a quarter of the test days on Android 13 the app stopped and asked where it could have gone on.
+- If the last press of a task isn't understood, the app doesn't say so yet. Look at the steps before you save it.
+- A touch right after a task has started may not pause it.
 
 So please don't use it for anything important yet.
 

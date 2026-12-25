@@ -11,7 +11,7 @@ We want everyone to be able to use {app}. If something doesn't work for you, ple
 - Screen readers such as TalkBack: every line, task and choice has a name and says what it does.
 - Big text: up to 200 percent, without cut words.
 - One hand: everything can be reached with the thumb, and every target is at least 48 dp big.
-- No colour alone: the words "Watching" and "Working" are always there too.
+- No colour alone: while {app} watches, there is a round dot with the number of steps. While it works, there is a bar that says how far it is, with the word "Stop". Screen readers also say "Watching" and "Working".
 - Less movement: when your phone says "remove animations", nothing moves.
 - Light and dark.
 

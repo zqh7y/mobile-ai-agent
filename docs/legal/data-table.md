@@ -5,13 +5,16 @@ If a feature needs new data: first change this table and the texts in `privacy.*
 | Data | Where | Why | How long | Who can see it |
 |---|---|---|---|---|
 | Tasks: app, names of pressed buttons, typed texts, times | on the phone, encrypted | to repeat the task | until the user deletes it | the user |
-| Words around a button, print of the screen | on the phone, only as salted hashes, and encrypted with the task | to find the button again | with the task | nobody, it can't be read back |
+| Words around a button, print of the screen | on the phone, only as salted hashes, and encrypted with the task | to find the button again | with the task | nobody can simply read them. Whoever can open the task (or has the saved file and its password) also has the salt, can try out words and find some |
+| Whether an app hides its presses | on the phone, encrypted | to lay the clear layer over it while watching | until everything is deleted | nobody |
+| Names of all apps that can be opened | in memory only, while the page "Apps I never touch" is open | so that the user can choose | until the page is closed. Only the chosen apps are saved, with the settings | the user |
+| Which app is open and whether somebody types, when a planned task is due | in memory only | so that nobody is interrupted | a moment | nobody |
 | Screen content while watching or working | in memory only | to find the button | seconds, gone when the show or the run ends | nobody |
-| Results of runs | on the phone, encrypted | to show what happened | 90 days | the user |
+| Results of runs: when, how long, how many steps and tokens, how it ended and why | on the phone, encrypted | to show what happened | 90 days | the user |
 | How far the task has come that runs right now, and which of its messages went out (only numbers of steps and people, no names, no texts) | on the phone, encrypted | so that nobody gets a message twice when the phone dies in the middle | until the run ends | nobody, the chat only tells what it means |
 | Chat, what the chat remembers besides its lines (the open question, what was agreed to), settings, planned times, tokens | on the phone, encrypted | to work | lines of the chat 30 days, the rest until deleted | the user |
 | A file with the tasks and their times (no runs, no chat, no settings), only when the user saves one | wherever the user puts it, encrypted with the password of the user | to keep the tasks or to take them to another phone | until the user deletes it. The app can't: it doesn't remember where it is | whoever has the file and the password |
-| Which plan Google Play said last (Plus or Forever), and when. Nothing for somebody who never bought anything | on the phone, encrypted | to give the plan, for up to 14 days without an answer from Google Play | until the next answer, or until the data is deleted | the user |
+| Which plan Google Play said last (Plus or Forever), and when. Nothing for somebody who never bought anything | on the phone, encrypted | to give the plan: Plus for up to 14 days without an answer from Google Play, Forever until Google Play says otherwise | until the next answer, or until the data is deleted | the user |
 | Orders in the Play Console | at Google | contract, refunds, tax | as long as tax law says | the developer |
 | Crash and install numbers | at Google | to fix problems | as Google keeps them | the developer, without names |
 | E-mails to the developer | the app's mailbox | to answer | at most 12 months after the last message | the developer |

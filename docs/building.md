@@ -1,6 +1,7 @@
 # Building
 
-You need JDK 21 and the Android SDK with platform 37.2 and build tools 36. Android Studio brings both.
+You need JDK 21 and the Android SDK with platform 37.2 and build tools 36. Android Studio brings the SDK. Java has to be in
+the `PATH` or in `JAVA_HOME`, and `local.properties` has to say where the SDK is (Android Studio writes it when you open the project).
 On Windows, clone into a short path without spaces, for example `C:\dev\show-once`.
 
 | Command | What it does |
@@ -34,7 +35,7 @@ stops. After adding or updating a library:
 
 ## Release
 
-1. Fill in `config/owner.properties`. The release build stops while something is missing there.
+1. Fill in `config/owner.properties`, but don't commit it. The release build stops while something is missing there.
 2. Run `tools/make-upload-key.ps1` once. It creates the upload key outside of the project.
 3. Run `tools/build-for-play.ps1`. It runs all checks and builds the signed bundle for Google Play.
 
