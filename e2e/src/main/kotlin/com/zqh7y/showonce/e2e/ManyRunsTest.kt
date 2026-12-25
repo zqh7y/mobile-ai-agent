@@ -20,6 +20,9 @@ import java.nio.file.Files
 class ManyRunsTest {
     private val times = Phone.args.getString("times", "200").toInt()
     private val every = Phone.args.getString("every", "10").toInt()
+
+    /** Writes down who holds which piece of memory (`native=1`, only through phoneTest). */
+    private val tracks = Phone.args.getString("native") == "1"
     private val out = File(Phone.results, "many-runs.jsonl")
     private val began = System.currentTimeMillis()
 
@@ -113,6 +116,10 @@ class ManyRunsTest {
             JSONObject().put("after", run).put("pssKb", c.memory.all).put("javaKb", c.memory.java).put("nativeKb", c.memory.native)
                 .put("ourWindows", c.onTop.size).put("viewRoots", c.memory.windows).put("threads", threads.size).put("files", files.size),
         )
+        if (tracks) {
+            Phone.shell("am dumpheap -n ${Process.myPid()} $HEAP")
+            Phone.shell("cp $HEAP ${Phone.results.path}/native-$run.txt")
+        }
         return c
     }
 
@@ -159,6 +166,8 @@ class ManyRunsTest {
     }
 
     private companion object {
+        const val HEAP = "/data/local/tmp/native.txt"
+
         /** So many runs warm it up. */
         const val WARM = 20
 

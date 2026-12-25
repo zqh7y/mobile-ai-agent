@@ -28,6 +28,10 @@ abstract class PhoneTests : OnVirtualPhone() {
             val words = one.split(' ').filter(String::isNotEmpty)
             val name = words.joinToString("-") { it.replace(Regex("[^A-Za-z0-9=]"), "-") }
             val settings = words.drop(1).map { it.substringBefore('=') to it.substringAfter('=') }
+            // Then Android remembers who asked for every piece of memory. It makes the app slow, and is only for finding a leak.
+            val isTracked = "native=1" in words
+            if (isTracked) adb("shell", "setprop wrap.$APP 'LIBC_DEBUG_MALLOC_OPTIONS=backtrace=12'")
+            adb("shell", "rm -rf /data/anr/*")
             adb("logcat", "-c")
             val said = instrument(words.first(), *settings.toTypedArray(), minutes = LONGEST)
             // What the tests print for people to read.
@@ -36,6 +40,9 @@ abstract class PhoneTests : OnVirtualPhone() {
             File(folder, "$name.log").writeText(adb("logcat", "-d", "-v", "threadtime"))
             File(folder, "$name.txt").writeText("$one\n\n$printed\n\n${said.trim()}\n")
             logger.lifecycle("$one\n${printed.takeLast(SHOWN)}\n${said.trim().takeLast(SHOWN)}")
+            if (isTracked) adb("shell", "setprop wrap.$APP ''")
+            // What every thread did when Android said that an app hangs.
+            if (adb("shell", "ls /data/anr").isNotBlank()) adb("pull", "/data/anr", File(folder, "$name-hangs").path, seconds = 120)
             if ("OK (" !in said) problems.add("$one: ${said.trim().take(SHOWN)}")
         }
         fetchNotes(folder)
@@ -43,6 +50,7 @@ abstract class PhoneTests : OnVirtualPhone() {
     }
 
     private companion object {
+        const val APP = "com.zqh7y.showonce"
         const val LONGEST = 200L
         const val SHOWN = 6000
     }
