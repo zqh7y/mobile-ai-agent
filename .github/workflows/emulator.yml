@@ -7,10 +7,10 @@ on:
       what:
         description: Which tests
         type: choice
-        options: [e2eShort, e2eFull, lab, phoneTest]
+        options: [e2eShort, e2eFull, lab, phoneTest, killed]
         default: e2eShort
       tests:
-        description: "Only for phoneTest, for example: StopTest n=50; SleepTest"
+        description: "For phoneTest, for example: StopTest n=50; SleepTest. For killed, for example: --times 5"
         type: string
         default: ""
       api:
@@ -57,7 +57,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
-          script: ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain
+          script: if [ "$WHAT" = killed ]; then python3 tools/killed-test.py --install --patience 1 $TESTS; else ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -65,4 +65,5 @@ jobs:
           path: |
             docs/bench/
             build/phone/
+            build/killed/
           retention-days: 14
