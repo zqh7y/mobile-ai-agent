@@ -11,7 +11,7 @@ import org.gradle.api.tasks.TaskAction
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Reads the merged manifest of the finished app: only the known permissions, only the known open doors. */
+/** Reads the merged manifest of the finished app: only the known permissions, only the known open doors (spec 9.4). */
 @CacheableTask
 abstract class CheckManifest : DefaultTask() {
     @get:InputFile
@@ -99,6 +99,9 @@ abstract class CheckManifest : DefaultTask() {
             "action android.intent.action.VIEW",
             "data geo",
             "data google.navigation",
+            // Google's library for purchases looks for Google Play, and for Google's own app that tests purchases.
+            "action com.android.vending.billing.InAppBillingService.BIND",
+            "action com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND",
         )
 
         /** The only parts other apps can reach, and the permission they need for it. */
