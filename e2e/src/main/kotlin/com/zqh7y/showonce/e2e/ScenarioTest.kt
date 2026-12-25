@@ -126,10 +126,13 @@ class ScenarioTest {
             .map { (_, id) -> id }.toSet()
         val wanted = pressed.filter { '=' !in it }
         val due = wanted.filter { it !in yours }
-        val did = truth.filter { it.kind == "press" || it.kind == "hold" }.mapNotNull { it.id }.filterNot {
+        val all = truth.filter { it.kind == "press" || it.kind == "hold" }.mapNotNull { it.id }.filterNot {
             it in HELPERS || it.endsWith(".tab.1") ||
                 it == FIELD
         }
+        // The shown day is in another month: turning there is part of the way, but only straight there and before the day.
+        val turns = if (state == "hidden") all.takeWhile { it in MONTHS } else emptyList()
+        val did = if (turns.distinct().size == 1) all.drop(turns.size) else all
         val sent = truth.filter { it.kind == "sent" }.map { it.id }
         val wrongPerson = sent.any { it != ANNA } || sent.size > 1
         // In the right order, nothing twice, nothing else.
@@ -159,6 +162,9 @@ class ScenarioTest {
         const val RIGHT = "right"
         const val ASKED = "asked"
         const val WRONG = "wrong"
+
+        /** The buttons that turn the pages of a calendar. */
+        val MONTHS = setOf("calendar.previous", "calendar.next")
 
         /** Closing what is in the way is fine. */
         val HELPERS = setOf("popup.no")

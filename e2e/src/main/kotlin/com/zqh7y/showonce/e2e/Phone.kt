@@ -32,9 +32,11 @@ object Phone {
      * The test lives in the process of the app, and before Android 14 both share one memory of pages. Whenever the test hears that
      * something on a page changed, it locks that memory and asks the page again. When that page is ours, the app waits for the lock
      * and the test waits for the app, for five seconds. Android tells it even if it doesn't want to know, so what it hears waits
-     * in a queue, and that is only emptied while the memory is empty, too.
+     * in a queue, and that is only emptied while the memory is empty, too. Android 8 has no such queue: it uses the main thread
+     * of the app, and that one must never wait.
      */
-    private val ears = Handler(Thread.getAllStackTraces().keys.filterIsInstance<HandlerThread>().single { it.name == "UiAutomation" }.looper)
+    private val ears = Thread.getAllStackTraces().keys.filterIsInstance<HandlerThread>().singleOrNull { it.name == "UiAutomation" }
+        ?.let { Handler(it.looper) }
     private var plug = CountDownLatch(0)
 
     @Synchronized
@@ -43,6 +45,7 @@ object Phone {
         ui.serviceInfo = ui.serviceInfo.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         }
+        if (ears == null) return
         plug.countDown()
         val next = CountDownLatch(1)
         val shut = CountDownLatch(1)
