@@ -1,0 +1,233 @@
+package com.zqh7y.showonce.chat
+
+import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.tokens.Tier
+
+// The first minute, and everything about the switch of the service.
+
+/** The app came to the front. */
+internal fun Talk.opened() {
+    val before = memory.power
+    if (isNewVisit) forgetOldQuestions()
+    if (canAct && before != Power.ON) return isOnNow()
+    // Whoever only has to find the switch doesn't need anything else.
+    if (isNewVisit && (tasks.isNotEmpty() || canAct || settings.agreedAt == 0L)) home()
+    // Next to the thumb stands what matters most.
+    when {
+        world.on || settings.agreedAt == 0L -> Unit
+
+        before == Power.WAITING -> stillOff()
+
+        before == Power.ON -> lost()
+
+        isNewVisit -> {
+            close(::isAboutSwitch)
+            isOff()
+        }
+    }
+    if (memory.terms in 1 until world.terms && once(Text.TERMS_CHANGED)) say(Text.TERMS_CHANGED, Arg.Link(Text.TERMS, Page.TERMS), small = true)
+}
+
+/** Nobody answers questions of yesterday. What came in while nobody was here stays open. */
+private fun Talk.forgetOldQuestions() {
+    val seen = memory.seen
+    if (memory.question <= seen) {
+        stopWaiting()
+        memory = memory.copy(queue = emptyList())
+    }
+    close { it.id <= seen }
+    val setup = memory.setup?.takeIf { s -> messages.any { m -> m.asks && m.choices.any { it.act.task == s.taskId } } }
+    memory = memory.copy(setup = setup, topic = setup?.taskId)
+}
+
+/** "What should I do?" */
+internal fun Talk.home() {
+    when {
+        tasks.isNotEmpty() -> {
+            say(Text.HOME)
+            stripes(Likely.now(tasks, runs, world.now), listOf(choice(Text.SHOW_NEW, Act.Show), choice(Text.ALL_TASKS, Act.Open(Page.TASKS))))
+        }
+
+        canAct -> say(Text.HOME_EMPTY, choices = listOf(choice(Text.SHOW_NEW, Act.Show)))
+
+        settings.agreedAt == 0L -> hello()
+
+        else -> isOff()
+    }
+}
+
+internal fun Talk.stripes(all: List<Task>, choices: List<Choice> = emptyList()) =
+    add(Who.APP, Body.Stripes(all.map { TaskName(it.id, it.name) }), choices)
+
+private fun Talk.hello() {
+    val practice = Act.Open(Page.PRACTICE)
+    val knowsIt = Text.PRACTICE_DONE in memory.told
+    say(
+        Text.HELLO,
+        choices = if (knowsIt) listOf(choice(Text.IN_MY_APPS, Act.GoReal), choice(Text.PRACTISE, practice)) else listOf(choice(Text.TRY_IT, practice)),
+    )
+    if (memory.terms == 0) say(Text.ACCEPT, Arg.Link(Text.TERMS, Page.TERMS), Arg.Link(Text.PRIVACY_POLICY, Page.PRIVACY), small = true)
+}
+
+/** Whoever goes on accepts the terms that were shown. Only reading them isn't going on. */
+internal fun Talk.acceptTerms() {
+    if (memory.terms == 0 || Text.TERMS_CHANGED in memory.told) memory = memory.copy(terms = world.terms, told = memory.told - Text.TERMS_CHANGED)
+}
+
+/** The page of the three dots says the same. Here it stays for those who leave that page. */
+internal fun Talk.practised() {
+    once(Text.PRACTICE_DONE)
+    val practice = Act.Open(Page.PRACTICE)
+    close { m -> m.choices.any { it.act == practice } }
+    say(
+        Text.PRACTICE_DONE,
+        choices = listOf(if (canAct) choice(Text.SHOW_NEW, Act.Show) else choice(Text.IN_MY_APPS, Act.GoReal), choice(Text.AGAIN, practice)),
+    )
+}
+
+internal fun Talk.goReal() = if (canAct) startShow() else turnOn()
+
+/** On the disclosure page. */
+internal fun Talk.decided(agreed: Boolean) {
+    open(Page.CHAT)
+    if (agreed) {
+        settings = settings.copy(agreedAt = now)
+        turnOn()
+    } else if (settings.agreedAt == 0L) {
+        say(Text.DECLINED, choices = listOf(choice(Text.TURN_ON, Act.TurnOn), choice(Text.PRACTISE, Act.Open(Page.PRACTICE))))
+    }
+}
+
+/** Nobody gets to the switch without having read what it is for. */
+internal fun Talk.turnOn() {
+    when {
+        settings.agreedAt == 0L -> open(Page.DISCLOSURE)
+
+        world.on -> if (memory.power == Power.ON) home() else isOnNow()
+
+        // The phone doesn't let us in, so there is nothing to look for.
+        world.blocked == Blocked.PROTECTED || world.blocked == Blocked.WORK -> whyOff()
+
+        else -> {
+            memory = memory.copy(power = Power.WAITING)
+            say(Text.WAIT_FOR_SWITCH, Arg.App, choices = listOf(choice(Text.IT_WONT_TURN_ON, Act.WontTurnOn)))
+            effect(Effect.OpenAccessibility)
+        }
+    }
+}
+
+/** The user looked for the switch and came back without it. */
+private fun Talk.stillOff() {
+    if (world.blocked != null) return whyOff()
+    close(::isAboutSwitch)
+    say(Text.STILL_OFF, choices = listOf(choice(Text.TURN_ON, Act.TurnOn), choice(Text.IT_WONT_TURN_ON, Act.WontTurnOn)))
+}
+
+/** What stops it, as far as an app can know, and what the user can do about it. */
+internal fun Talk.whyOff() {
+    close(::isAboutSwitch)
+    val both = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo), choice(Text.TURN_ON, Act.TurnOn))
+    // The three dots work on every phone.
+    val practice = listOf(choice(Text.PRACTISE, Act.Open(Page.PRACTICE)))
+    when (world.blocked) {
+        Blocked.RESTRICTED -> say(Text.RESTRICTED, choices = both)
+        Blocked.PROTECTED -> say(Text.PROTECTED, choices = practice)
+        Blocked.WORK -> say(Text.WORK_PHONE, choices = practice)
+        null -> say(Text.WONT_TURN_ON_HELP, choices = both)
+    }
+}
+
+private fun isAboutSwitch(m: Message): Boolean = m.choices.any { it.act == Act.TurnOn || it.act == Act.WontTurnOn }
+
+internal fun Talk.switchedOn() {
+    val cut = memory.errand
+    val waited = memory.queue
+    // Whatever was planned before this moment may have passed because nobody was there to do it.
+    memory = memory.copy(errand = null, queue = emptyList(), onSince = now)
+    if (settings.agreedAt == 0L) {
+        // Switched on in the settings of the phone, without having read what for. It does nothing before that.
+        open(Page.DISCLOSURE)
+        effect(Effect.ComeBack)
+        return
+    }
+    val searched = memory.power == Power.WAITING
+    // Nothing goes on longer than the service that does it.
+    if (cut != null) cutShort(cut)
+    // The user said yes to them, but that was before the app was ended. Now they would come out of the blue.
+    waited.mapNotNull(::task).forEach { say(Text.MISSED, Arg.Name(it.name), choices = listOf(choice(Text.RUN, Act.Run(it.id)))) }
+    if (memory.power != Power.ON) isOnNow()
+    if (searched) mustBeSeen = true
+}
+
+private fun Talk.isOnNow() {
+    memory = memory.copy(power = Power.ON, onSince = now)
+    close(::isAboutSwitch)
+    if (tasks.isEmpty()) {
+        val ideas = listOf(Text.IDEA_ALARM, Text.IDEA_MESSAGE, Text.IDEA_HOTSPOT, Text.SHOW_NEW)
+        say(Text.ON_FIRST, choices = ideas.map { choice(it, Act.Show) })
+    } else {
+        say(Text.ON_AGAIN)
+        home()
+    }
+}
+
+internal fun Talk.switchedOff() {
+    if (memory.power == Power.ON) lost()
+}
+
+/** It wasn't asked for, so the phone did it. */
+private fun Talk.lost() {
+    memory = memory.copy(power = Power.LOST)
+    isOff()
+    when (world.brand) {
+        Brand.XIAOMI -> say(Text.KEEP_ON_XIAOMI, choices = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo)), small = true)
+        Brand.SAMSUNG -> say(Text.KEEP_ON_SAMSUNG, small = true)
+        Brand.OTHER -> say(Text.KEEP_ON, choices = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo)), small = true)
+    }
+}
+
+internal fun Talk.isOff() {
+    val phoneDidIt = memory.power == Power.LOST || memory.power == Power.ON
+    say(if (phoneDidIt) Text.SWITCHED_OFF else Text.PAUSED_ALL, choices = listOf(choice(Text.TURN_ON, Act.TurnOn)))
+}
+
+/** Nothing can be shown or done like this. */
+internal fun Talk.needsSwitch() = say(Text.NEEDS_SWITCH, choices = listOf(choice(Text.TURN_ON, Act.TurnOn)))
+
+internal fun Talk.askPauseAll() {
+    if (world.on) say(Text.PAUSE_ALL_Q, choices = listOf(choice(Text.TURN_OFF, Act.PauseAll), choice(Text.CANCEL, Act.Nothing))) else isOff()
+}
+
+internal fun Talk.pauseAll() {
+    memory = memory.copy(power = Power.PAUSED, queue = emptyList(), due = emptyList())
+    isOff()
+    effect(Effect.SwitchOff)
+}
+
+// ---- Tokens and plans -------------------------------------------------------------------------------------
+
+internal fun Talk.bought(e: Event.Bought) {
+    when (e.tier) {
+        Tier.FREE -> Unit
+
+        Tier.PLUS -> {
+            say(Text.BOUGHT_PLUS, Arg.Number(e.tier.tokens ?: 0))
+            memory = memory.copy(hasPlus = true)
+        }
+
+        Tier.FOREVER -> {
+            say(Text.BOUGHT_FOREVER)
+            // Google Play would go on taking money for it.
+            if (e.plusRenews || memory.hasPlus ||
+                world.tier == Tier.PLUS
+            ) {
+                say(Text.PLUS_GOES_ON, choices = listOf(choice(Text.CANCEL_PLUS, Act.OpenSubscriptions)))
+            }
+        }
+    }
+}
+
+internal fun Talk.planEnded() {
+    memory = memory.copy(hasPlus = false)
+    say(Text.PLAN_ENDED, Arg.Number(Tier.FREE.tokens ?: 0))
+}
