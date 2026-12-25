@@ -2,7 +2,7 @@
 <!-- Русские тексты поверх других приложений и названия шагов. Коротко, спокойно, без восклицательных знаков. -->
 <resources>
     <string name="service_summary">Повторяет то, что вы показали один раз</string>
-    <string name="disclosure_service">Пока вы показываете задачу, я вижу, какое приложение открыто, читаю экран и запоминаю, какие кнопки вы нажимаете и что вводите.\n\nПока я повторяю задачу, я читаю экран, нахожу те же кнопки и нажимаю их за вас.\n\nВ остальное время я не смотрю. Пароли я никогда не сохраняю. Всё остаётся на этом телефоне, доступа в интернет нет.</string>
+    <string name="disclosure_service">Пока вы показываете задачу, я вижу, какое приложение открыто, читаю экран и запоминаю, какие кнопки вы нажимаете и что вводите.\n\nПока я повторяю задачу, я читаю экран, нахожу те же кнопки и нажимаю их за вас.\n\nВ остальное время я не смотрю. Только когда пора запускать задачу, я проверяю, какое приложение открыто и не вводите ли вы текст.\n\nПароли я никогда не сохраняю. Всё остаётся на этом телефоне, доступа в интернет нет.</string>
 
     <string name="watching">Смотрю</string>
     <string name="working">Работаю</string>
@@ -13,6 +13,13 @@
         <item quantity="other">%1$d шага. Нажмите, чтобы закончить.</item>
     </plurals>
 
+    <plurals name="dot_paused">
+        <item quantity="one">Пауза. Пока %1$d шаг. Нажмите, чтобы выбрать.</item>
+        <item quantity="few">Пауза. Пока %1$d шага. Нажмите, чтобы выбрать.</item>
+        <item quantity="many">Пауза. Пока %1$d шагов. Нажмите, чтобы выбрать.</item>
+        <item quantity="other">Пауза. Пока %1$d шага. Нажмите, чтобы выбрать.</item>
+    </plurals>
+
     <string name="go">Показывайте, я смотрю. В конце нажмите красную точку.</string>
     <plurals name="so_far">
         <item quantity="one">Пока %1$d шаг.</item>
@@ -20,6 +27,7 @@
         <item quantity="many">Пока %1$d шагов.</item>
         <item quantity="other">Пока %1$d шага.</item>
     </plurals>
+    <string name="paused">Пауза</string>
     <string name="paused_watching">Пауза. Сейчас я ничего не вижу.</string>
     <string name="choice_done">Готово</string>
     <string name="choice_undo">Убрать последнее</string>
@@ -34,13 +42,13 @@
     <string name="password_seen">Это пароль. Я его не сохраняю. Каждый раз вы вводите его сами.</string>
     <string name="only_place">В этом приложении у кнопок нет имён. Я нажму в то же место и могу промахнуться.</string>
 
-    <string name="step_of">%1$d из %2$d</string>
+    <string name="step_of">Работаю: %1$d\u00A0из\u00A0%2$d</string>
     <string name="starts_in">«%1$s»: начало через %2$d</string>
     <string name="slow">Ещё загружается. Жду.</string>
     <string name="touched">Вы коснулись экрана. Пауза.</string>
     <string name="where">Где «%1$s»? Одна из этих кнопок?</string>
     <string name="where_nameless">Где нужная кнопка? Одна из этих?</string>
-    <string name="show_me">Нажмите «%1$s» сами. Я запомню.</string>
+    <string name="show_me">Нажмите сами нужную кнопку вместо «%1$s». Я запомню.</string>
     <string name="show_me_nameless">Нажмите нужную кнопку сами. Я запомню.</string>
     <string name="show_field">Нажмите поле для этого текста. Я запомню его и напишу.</string>
     <string name="popup">Появилось окно. Нажмите то, что обычно нажимаете. Я запомню.</string>
@@ -69,7 +77,7 @@
     <!-- Between the names when it is time for more than one: "Morning", "Plants" -->
     <string name="between_names">», «</string>
 
-    <string name="step_open">Открыть %1$s</string>
+    <string name="step_open">Открыть «%1$s»</string>
     <string name="step_press">Нажать «%1$s»</string>
     <string name="step_press_at">Нажать кнопку %1$s</string>
     <string name="step_press_next">Нажать кнопку рядом с «%1$s»</string>
@@ -104,7 +112,7 @@
     <string name="step_you_type">Вы пишете сами</string>
     <string name="step_popup">Если появится окно, нажать «%1$s»</string>
     <string name="step_popup_at">Если появится окно, нажать кнопку %1$s</string>
-    <string name="step_group">Для %1$s: %2$s</string>
+    <string name="step_group">%1$s: %2$s</string>
 
     <string name="at_top_left">слева вверху</string>
     <string name="at_top">вверху</string>

@@ -13,6 +13,7 @@ import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.service.read.Snapshot
 import java.util.concurrent.CountDownLatch
@@ -105,7 +106,7 @@ class Press(
             is Target.EnterKey -> enter(target, reason)
             is Target.Scroller -> scroll(target, reason)
             is Target.Place -> place(target, reason)
-            is Target.Fingers -> fingers(target.tracks, reason)
+            is Target.Fingers -> if (reason == Reason.RUN && !mayMove(target)) Outcome.CHANGED else fingers(target.tracks, reason)
             Target.Back -> global(AccessibilityService.GLOBAL_ACTION_BACK, reason)
             Target.Home -> global(AccessibilityService.GLOBAL_ACTION_HOME, reason)
         }
@@ -128,8 +129,8 @@ class Press(
     }
 
     /** Android's own thing for this node, if it is still the one we looked at and no rule forbids it. */
-    private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason): AccessibilityNodeInfo? {
-        if (reason == Reason.RUN && Guard.press(look, node) != null) return null
+    private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason, enter: Boolean = false): AccessibilityNodeInfo? {
+        if (reason == Reason.RUN && Guard.press(look, node, enter) != null) return null
         val live = at.live(node) ?: return null
         val old = look.screen.nodes[node]
         val still = try {
@@ -192,9 +193,20 @@ class Press(
             val y = seen.top + (seen.height * fy).toInt()
             val hit = look.at(x, y) ?: continue
             val covered = s.windows.any { w -> w.kind == com.zqh7y.showonce.model.WindowKind.KEYBOARD && w.box.contains(x, y) }
-            if (!covered && (hit == node || s.isAbove(node, hit) || s.isAbove(hit, node))) return x.toFloat() to y.toFloat()
+            if (!covered && takesPress(look, node, hit)) return x.toFloat() to y.toFloat()
         }
         return null
+    }
+
+    /** Is it the button itself that is pressed here, and not a "Call" that lies in it? */
+    private fun takesPress(look: Look, node: Int, hit: Int): Boolean {
+        val s = look.screen
+        if (hit == node || s.isAbove(hit, node)) return true
+        if (!s.isAbove(node, hit)) return false
+        return s.upwards(hit).takeWhile { it != node }.filter { s.nodes[it].clickable || s.nodes[it].role == Role.SLIDER }.none { inside ->
+            // A frame inside that is nearly as big is the same button.
+            s.nodes[inside].box.area * 10 < s.nodes[node].box.area * 7 || Guard.press(look, inside) != null
+        }
     }
 
     // ---- Typing -----------------------------------------------------------------------------------------------------
@@ -228,7 +240,7 @@ class Press(
 
     private fun enter(t: Target.EnterKey, reason: Reason): Outcome {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Outcome.REFUSED
-        val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        val live = allowed(t.at, t.look, t.node, reason, enter = true) ?: return Outcome.CHANGED
         return act(live, AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id, null, reason)
     }
 
@@ -240,10 +252,11 @@ class Press(
         val how = act(live, action, null, reason)
         if (how != Outcome.REFUSED) return how
         val b = t.look.screen.nodes[t.node].box.intersect(t.look.area) ?: return Outcome.REFUSED
-        val x = b.centerX.toFloat()
         val low = b.top + b.height * 0.75f
         val high = b.top + b.height * 0.3f
-        return fingers(listOf(Track(if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low), 0, SCROLL_MILLIS)), reason)
+        val ways = columns.map { b.left + b.width * it }.map { x -> if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low) }
+        val way = ways.firstOrNull { reason != Reason.RUN || Guard.finger(t.look, it, list = t.node) == null } ?: return Outcome.CHANGED
+        return fingers(listOf(Track(way, 0, SCROLL_MILLIS)), reason)
     }
 
     private fun global(action: Int, reason: Reason): Outcome {
@@ -256,13 +269,13 @@ class Press(
 
     /** The rules also count for a place: today there may be a "Buy" where yesterday was nothing. */
     private fun place(t: Target.Place, reason: Reason): Outcome {
-        val x = t.x.toInt()
-        val y = t.y.toInt()
-        val under = generateSequence(t.look.at(x, y)) { t.look.screen.parentOf(it).takeIf { p -> p >= 0 } }
-        val forbidden = under.any { n -> (t.look.screen.nodes[n].clickable || t.look.screen.children(n).isEmpty()) && Guard.press(t.look, n) != null }
-        if (forbidden) return Outcome.CHANGED
-        return fingers(listOf(Track(listOf(t.x to t.y), 0, TAP_MILLIS)), reason)
+        val here = listOf(t.x to t.y)
+        if (Guard.finger(t.look, here) != null) return Outcome.CHANGED
+        return fingers(listOf(Track(here, 0, TAP_MILLIS)), reason)
     }
+
+    /** And for a finger that moves, all along its way: "Slide to pay" isn't pressed, but it pays. */
+    private fun mayMove(t: Target.Fingers): Boolean = t.look?.let { look -> t.tracks.all { Guard.finger(look, it.points) == null } } == true
 
     private fun fingers(tracks: List<Track>, reason: Reason): Outcome {
         if (reason == Reason.RUN) {
@@ -332,6 +345,9 @@ class Press(
         private const val AFTER_FOCUS = 250L
         private const val TEXT_LOOKS = 6
         private const val TEXT_PAUSE = 60L
+
+        /** Where a finger goes through a list, best first. */
+        private val columns = listOf(0.5f, 0.3f, 0.7f, 0.1f, 0.9f)
         private val places = listOf(0.5f, 0.25f, 0.75f, 0.1f, 0.9f).let { l -> l.flatMap { y -> l.map { x -> x to y } } }.sortedBy { (x, y) ->
             (x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f)
         }

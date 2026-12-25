@@ -256,7 +256,17 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         } else if (!isKeyboard(pkg)) {
             // What the press itself changed comes later than any finger can be.
             val changed = changedAt != NEVER && changedAt < downAt + STILL_DOWN
-            give(Sign.Clicked(at, pkg, snapshot?.pressed(e, source, changed), e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED))
+            val node = snapshot?.pressed(e, source, changed)
+            val hold = e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
+            // An app does its own work first. Then "Send" says "Sent" before we hear of the press, and the next look has to tell.
+            val same = source?.let { snapshot?.same(it) }?.takeIf { it != node }
+            val isSecret = e.isPassword || same?.let { i -> snapshot?.screen?.nodes?.get(i)?.let { it.password || it.editable } } == true
+            if (same == null || isSecret) {
+                give(Sign.Clicked(at, pkg, node, hold))
+            } else {
+                val said = e.text.mapNotNull { it?.toString() }.filter { it.isNotBlank() }
+                give(Sign.Clicked(at, pkg, node, hold, same, said, e.contentDescription?.toString()))
+            }
         }
     }
 
@@ -308,6 +318,11 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             body.main.post {
                 body.overlays.keepAbove(top)
                 glass?.let(::fit)
+                // From now on a finger beside the glass was on the keyboard.
+                body.worker.later(UNTIL_CLEAR, FITTED) {
+                    val at = clock.running()
+                    if (covered && !passing) tellInOrder(at) { give(Sign.Covered(at)) }
+                }
             }
         }
         val hides = s.hides || pkg !in body.phone.launchers && pkg != body.words.context.packageName && body.kinds.hides(pkg)
@@ -414,7 +429,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
      */
     private fun byName(t: Touch): Boolean {
         val s = snapshot ?: return false
-        val l = mind.page?.takeIf { it.screen === s.screen } ?: return false
+        val l = mind.page?.takeIf { it.isOf(s.screen) } ?: return false
         val i = l.pressedAt(t.x.toInt(), t.y.toInt()) ?: return false
         val n = s.screen.nodes[i]
         if (!n.clickable || !n.enabled || n.editable || n.role in needFinger) return false
@@ -504,6 +519,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     private companion object {
         const val SYSTEM_UI = "com.android.systemui"
         const val LOOK = "look"
+        const val FITTED = "fitted"
         const val TELL = "tell"
         const val QUIET = 120L
         const val MOST = 600L

@@ -3,14 +3,19 @@
 <resources>
     <!-- The page in the phone's settings where the service is switched on. -->
     <string name="service_summary">Repeats what you showed it once</string>
-    <string name="disclosure_service">While you show me a task, I see which app is open, I read the screen, and I remember which buttons you press and what you type.\n\nWhile I repeat a task, I read the screen to find the same buttons, and I press them for you.\n\nThe rest of the time I don’t look. I never save passwords. Everything stays on this phone, and there is no internet access.</string>
+    <string name="disclosure_service">While you show me a task, I see which app is open, I read the screen, and I remember which buttons you press and what you type.\n\nWhile I repeat a task, I read the screen to find the same buttons, and I press them for you.\n\nThe rest of the time I don’t look. Only when a planned task is due, I check which app is open and whether you are typing.\n\nI never save passwords. Everything stays on this phone, and there is no internet access.</string>
 
-    <!-- For people who can't see the frame. -->
+    <!-- For people who can't see the frame, or its colour. -->
     <string name="watching">Watching</string>
     <string name="working">Working</string>
     <plurals name="dot_label">
         <item quantity="one">%1$d step. Press to finish.</item>
         <item quantity="other">%1$d steps. Press to finish.</item>
+    </plurals>
+
+    <plurals name="dot_paused">
+        <item quantity="one">Paused. %1$d step so far. Press to choose.</item>
+        <item quantity="other">Paused. %1$d steps so far. Press to choose.</item>
     </plurals>
 
     <!-- Watching -->
@@ -19,6 +24,7 @@
         <item quantity="one">%1$d step so far.</item>
         <item quantity="other">%1$d steps so far.</item>
     </plurals>
+    <string name="paused">Paused</string>
     <string name="paused_watching">Paused. I don’t see anything now.</string>
     <string name="choice_done">Done</string>
     <string name="choice_undo">Undo last</string>
@@ -34,13 +40,13 @@
     <string name="only_place">This app has no button names. I’ll press the same place, so I can miss.</string>
 
     <!-- Working -->
-    <string name="step_of">%1$d of %2$d</string>
+    <string name="step_of">Working: %1$d\u00A0of\u00A0%2$d</string>
     <string name="starts_in">“%1$s” starts in %2$d</string>
     <string name="slow">Still loading. I’m waiting.</string>
     <string name="touched">You touched the screen, so I paused.</string>
     <string name="where">Where is “%1$s”? Is it one of these?</string>
     <string name="where_nameless">Which one is it? Is it one of these?</string>
-    <string name="show_me">Press “%1$s” yourself. I’ll remember.</string>
+    <string name="show_me">Press the right button for “%1$s” yourself. I’ll remember.</string>
     <string name="show_me_nameless">Press the right one yourself. I’ll remember.</string>
     <string name="show_field">Press the field for this text. I’ll remember it and type.</string>
     <string name="popup">Something popped up. Press what you’d normally press. I’ll remember.</string>

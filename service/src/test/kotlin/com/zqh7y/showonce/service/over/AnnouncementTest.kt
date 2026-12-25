@@ -24,9 +24,10 @@ import java.util.concurrent.TimeUnit
 class AnnouncementTest {
     private val service = Robolectric.buildService(TestService::class.java).create().get()
     private val overlays = Overlays(service, Paper(service, Ink.LIGHT))
-    private val answers = ArrayList<Boolean?>()
+    private val answers = ArrayList<TimeAnswer?>()
     private var dark = false
-    private val it = Announcement(overlays, service, Handler(Looper.getMainLooper()), { dark }) { answers += it }
+    private var busy = false
+    private val it = Announcement(overlays, service, Handler(Looper.getMainLooper()), { dark }, { then -> then(busy) }) { answers += it }
 
     private val windows: List<View>
         get() = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java)).views
@@ -46,7 +47,7 @@ class AnnouncementTest {
         assertThat(words()).contains("“Morning” starts in 6")
         assertThat(answers).isEmpty()
         later(6)
-        assertThat(answers).containsExactly(true)
+        assertThat(answers).containsExactly(TimeAnswer.RAN_OUT)
         assertThat(windows).isEmpty()
         later(20)
         assertThat(answers).hasSize(1)
@@ -58,7 +59,7 @@ class AnnouncementTest {
         later(3)
         press("Not today")
         later(30)
-        assertThat(answers).containsExactly(false)
+        assertThat(answers).containsExactly(TimeAnswer.NOT_TODAY)
         assertThat(windows).isEmpty()
     }
 
@@ -67,7 +68,7 @@ class AnnouncementTest {
         it.countDown("Morning")
         press("Now")
         later(30)
-        assertThat(answers).containsExactly(true)
+        assertThat(answers).containsExactly(TimeAnswer.RUN)
     }
 
     @Test
@@ -77,7 +78,7 @@ class AnnouncementTest {
         later(600)
         assertThat(answers).isEmpty()
         press("Run it")
-        assertThat(answers).containsExactly(true)
+        assertThat(answers).containsExactly(TimeAnswer.RUN)
         assertThat(windows).isEmpty()
     }
 
@@ -92,6 +93,26 @@ class AnnouncementTest {
         dark = false
         later(30)
         assertThat(answers).hasSize(1)
+    }
+
+    /** A call, a keyboard, a map: what that is, the service knows. */
+    @Test
+    fun `whoever begins to do something else isn't disturbed, also in the last second`() {
+        for (second in listOf(3L, 10L)) {
+            answers.clear()
+            busy = false
+            val bar = Announcement(overlays, service, Handler(Looper.getMainLooper()), { dark }, { then -> then(busy) }) { answers += it }
+            bar.countDown("Morning")
+            later(second - 1)
+            assertThat(answers).isEmpty()
+            busy = true
+            later(1)
+            assertThat(answers).containsExactly(null)
+            assertThat(windows).isEmpty()
+            busy = false
+            later(30)
+            assertThat(answers).hasSize(1)
+        }
     }
 
     @Test

@@ -117,9 +117,27 @@ class Phone(private val context: Context) {
         if (split) return StartProblem.SPLIT_SCREEN
         val apps = t.steps.filter { it.kind == StepKind.OPEN_APP }.mapNotNull { it.values.appPackage }.distinct()
         if (apps.any { !isThere(it) }) return StartProblem.NOT_INSTALLED
-        val signers = t.steps.mapNotNull { it.mark }.distinctBy { it.packageName }.filter { it.signer != null }
-        if (signers.any { m -> signer(m.packageName)?.let { it != m.signer } == true }) return StartProblem.CHANGED_APP
+        val known = signers(t)
+        if (known.any { (app, by) -> signer(app)?.let { it != by } == true }) return StartProblem.CHANGED_APP
         return null
+    }
+
+    /** Every certificate that the task knows, from its first opening of an app to its last button. */
+    private fun signers(t: Task): Set<Pair<String, String>> {
+        val opened = t.steps.map { it.values.appPackage to it.values.signer }
+        val marks = t.steps.flatMap { s -> listOfNotNull(s.mark) + s.learned.map { it.mark } }.map { it.packageName to it.signer }
+        return (opened + marks).mapNotNull { (app, by) -> if (app != null && by != null) app to by else null }.toSet()
+    }
+
+    /**
+     * A task from an earlier version or out of a file may not know the certificates of its apps. From its first run on, it
+     * does: then a fake that comes later is noticed.
+     */
+    fun signed(t: Task): Task {
+        val steps = t.steps.map { s ->
+            if (s.kind != StepKind.OPEN_APP || s.values.signer != null) s else s.copy(values = s.values.copy(signer = s.values.appPackage?.let(::signer)))
+        }
+        return if (steps == t.steps) t else t.copy(steps = steps)
     }
 }
 

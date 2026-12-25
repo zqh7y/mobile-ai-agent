@@ -7,6 +7,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.zqh7y.showonce.brain.Roles
+import com.zqh7y.showonce.brain.watch.Spoken
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
@@ -62,22 +63,10 @@ class Snapshot(
         return same.singleOrNull() ?: same.filter { nodes[it].role == role }.singleOrNull()
     }
 
-    /** Does all of this stand on the node, and nothing else? Of a picture an event may or may not tell the description. */
-    private fun says(node: Int, said: List<String>): Boolean {
-        var next = 0
-        for (i in inside(node)) {
-            val n = screen.nodes[i]
-            val text = n.text?.takeIf { it.isNotBlank() }
-            when {
-                text != null -> if (said.getOrNull(next++) != text) return false
-                n.description != null && n.description == said.getOrNull(next) -> next++
-            }
-        }
-        return next == said.size
-    }
+    /** The very same thing as in this look, whatever stands on it now. */
+    fun same(source: AccessibilityNodeInfo): Int? = live.indexOf(source).takeIf { it >= 0 }
 
-    /** The node and what is visible inside of it, in the order it is drawn. */
-    private fun inside(node: Int): List<Int> = listOf(node) + screen.children(node).filter { screen.nodes[it].visible }.flatMap(::inside)
+    private fun says(node: Int, said: List<String>): Boolean = Spoken.says(screen, node, said)
 }
 
 /**

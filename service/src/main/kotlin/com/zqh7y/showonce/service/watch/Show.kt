@@ -38,6 +38,9 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
 
     /** Not answered yet. */
     private var question: Order.Which? = null
+
+    /** "Done" was pressed while a question was still open. It is asked first, else a press would be missing in the task. */
+    private var ending = false
     private var pausedAt = 0L
     private val told = HashSet<Int>()
 
@@ -130,9 +133,10 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
             return
         }
         menu = true
+        ending = false
         body.overlays.unnote()
         val answers = listOfNotNull(
-            Answer(words.getString(R.string.choice_done), acts = true) { finish(ShowEnd.DONE) },
+            Answer(words.getString(R.string.choice_done), pressed = ::done),
             if (paused) Answer(words.getString(R.string.choice_go_on), pressed = ::goOn) else null,
             if (count > 0) Answer(words.getString(R.string.choice_undo), pressed = ::undo) else null,
             if (paused) null else Answer(words.getString(R.string.choice_pause), pressed = ::pause),
@@ -142,10 +146,21 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
         body.overlays.ask(text, answers, watches = !paused, quiet = paused)
     }
 
+    private fun done() {
+        val open = question ?: return finish(ShowEnd.DONE)
+        ending = true
+        menu = false
+        which(open)
+    }
+
     private fun close() {
         menu = false
         body.overlays.unask()
-        if (paused) body.overlays.paused(count) else body.overlays.watching(count, ::dot)
+        if (paused) {
+            body.overlays.paused(count, words.getString(R.string.paused), Answer(words.getString(R.string.choice_go_on), pressed = ::goOn))
+        } else {
+            body.overlays.watching(count, ::dot)
+        }
         if (!paused) question?.let(::which)
     }
 
@@ -161,7 +176,10 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
         question = null
         body.overlays.unask()
         body.overlays.watching(count, ::dot)
-        body.worker.now { if (!ended) mind.answer(node).forEach(::told) }
+        body.worker.now {
+            if (!ended) mind.answer(node).forEach(::told)
+            body.main.post { if (ending) done() }
+        }
     }
 
     private fun short(name: String) = if (name.length <= LONGEST_NAME) name else name.take(LONGEST_NAME - 1).trimEnd() + "…"
@@ -171,8 +189,8 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
         close()
         body.worker.now {
             if (ended) return@now
-            val gone = mind.steps.lastOrNull() ?: return@now
             mind.undo().forEach(::told)
+            val gone = mind.undone ?: return@now
             val name = body.words.of(Sentences.of(gone))
             body.main.post { note(words.getString(R.string.undone, name), SHORT) }
         }
@@ -193,6 +211,7 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
         paused = false
         menu = false
         body.overlays.unask()
+        body.overlays.unpause()
         body.worker.now { watch() }
     }
 

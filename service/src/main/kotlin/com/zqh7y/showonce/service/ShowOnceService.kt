@@ -26,8 +26,10 @@ import com.zqh7y.showonce.service.over.Announcement
 import com.zqh7y.showonce.service.over.Notice
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
+import com.zqh7y.showonce.service.over.TimeAnswer
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
+import com.zqh7y.showonce.service.read.FrontApp
 import com.zqh7y.showonce.service.read.ScreenReader
 import com.zqh7y.showonce.service.run.Runner
 import com.zqh7y.showonce.service.watch.Sensor
@@ -149,18 +151,23 @@ class ShowOnceService : AccessibilityService() {
     }
 
     /**
-     * A planned time has come and the phone is free: counts down from ten. [answer] comes once: true to run, false for
-     * "Not today", null when something came in between. Returns false when it can't be shown.
+     * A planned time has come and the phone is free: counts down from ten. [answer] comes once,
+     * null when something came in between. Returns false when it can't be shown.
      */
-    fun countDown(name: String, answer: (Boolean?) -> Unit): Boolean = announce(answer) { it.countDown(name) }
+    fun countDown(name: String, answer: (TimeAnswer?) -> Unit): Boolean = announce(answer) { it.countDown(name) }
 
     /** A planned time was a while ago: one question for all these tasks. */
-    fun askToRun(names: List<String>, answer: (Boolean?) -> Unit): Boolean = announce(answer) { it.ask(names) }
+    fun askToRun(names: List<String>, answer: (TimeAnswer?) -> Unit): Boolean = announce(answer) { it.ask(names) }
 
-    private fun announce(answer: (Boolean?) -> Unit, how: (Announcement) -> Unit): Boolean {
+    /** What was announced isn't due any more. Nobody has to answer it. */
+    fun announceNoMore() {
+        announcement?.end(null)
+    }
+
+    private fun announce(answer: (TimeAnswer?) -> Unit, how: (Announcement) -> Unit): Boolean {
         if (!awake || doing != Doing.NOTHING || announcement != null) return false
         val o = body(null).overlays
-        Announcement(o, Link.host?.texts() ?: this, main, phone::isDark) { a ->
+        Announcement(o, Link.host?.texts() ?: this, main, phone::isDark, ::isBusy) { a ->
             announcement = null
             if (overlays === o) overlays = null
             answer(a)
@@ -177,22 +184,31 @@ class ShowOnceService : AccessibilityService() {
      */
     fun phoneNow(then: (PhoneNow) -> Unit) {
         if (!awake || phone.isLocked()) return then(PhoneNow.LOCKED)
-        if (doing != Doing.NOTHING || announcement != null || phone.inCall()) return then(PhoneNow.BUSY)
+        if (doing != Doing.NOTHING || announcement != null) return then(PhoneNow.BUSY)
+        isBusy { busy ->
+            then(
+                if (phone.isLocked()) {
+                    PhoneNow.LOCKED
+                } else if (busy) {
+                    PhoneNow.BUSY
+                } else {
+                    PhoneNow.FREE
+                },
+            )
+        }
+    }
+
+    /** A call, an open keyboard, or the camera or a map in front. [then] comes on the main thread. */
+    private fun isBusy(then: (Boolean) -> Unit) {
+        if (phone.inCall()) return then(true)
         worker.now {
-            val keyboard = windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-            val front = rootInActiveWindow?.packageName?.toString()
-            val busy = keyboard || front != null && phone.keepsBusy(front)
-            main.post {
-                then(
-                    if (phone.isLocked()) {
-                        PhoneNow.LOCKED
-                    } else if (busy) {
-                        PhoneNow.BUSY
-                    } else {
-                        PhoneNow.FREE
-                    },
-                )
+            val busy = try {
+                val all = windows
+                all.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } || FrontApp.of(all, ::forgetPages)?.let(phone::keepsBusy) == true
+            } catch (_: RuntimeException) {
+                true
             }
+            main.post { then(busy) }
         }
     }
 
@@ -277,7 +293,7 @@ class ShowOnceService : AccessibilityService() {
     /** A finger on the screen makes the run pause. So the run begins only when fingers are noticed. */
     private fun feel(b: Body, r: Runner) {
         val s = Sensor(this, ready = { if (r === runner) r.start() }) { time, finger ->
-            if (!press.isOwnTouch(clock.ofEvent(time), finger)) r.touched()
+            clock.ofEvent(time).let { if (!press.isOwnTouch(it, finger)) r.touched(it) }
         }
         val p = b.overlays.window(1, 1, LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or LayoutParams.FLAG_NOT_TOUCH_MODAL)
         p.gravity = Gravity.TOP or Gravity.START

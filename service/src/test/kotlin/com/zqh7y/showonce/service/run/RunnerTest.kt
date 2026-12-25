@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Rect
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -17,7 +18,10 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.MarkMaker
 import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.run.FailReason
+import com.zqh7y.showonce.brain.run.Question
 import com.zqh7y.showonce.brain.run.RunEffect
+import com.zqh7y.showonce.brain.run.RunEvent
 import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StopReason
@@ -25,6 +29,7 @@ import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
@@ -41,6 +46,7 @@ import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
 import com.zqh7y.showonce.service.Worker
 import com.zqh7y.showonce.service.over.BarView
+import com.zqh7y.showonce.service.over.FrameView
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
 import com.zqh7y.showonce.service.over.SheetView
@@ -59,6 +65,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -85,7 +94,11 @@ class RunnerTest {
     fun tidy() = works.forEach { it.worker.quit() }
 
     /** An app with one button on every page. Pressing it leads to the next page. A page with [BACK] has none, there it goes back. */
-    private inner class Taxi(vararg val buttons: String) {
+    private inner class Taxi(
+        vararg val buttons: String,
+        /** Then the button stands in a list, in the row of this person. */
+        @Volatile var owner: String? = null,
+    ) {
         private val done = ArrayList<String>()
 
         /** What was really done to this app, in its order. */
@@ -104,6 +117,9 @@ class RunnerTest {
         /** Since the show this button has another name and another id. */
         var renamed: Int? = null
 
+        /** On this page there are two buttons with the right name today, and both have a new id. */
+        var doubled: Int? = null
+
         /** Happens while the worker is reading the page for the how-manieth time. */
         var whenRead: (Int) -> Unit = {}
         private val old = ArrayList<AccessibilityNodeInfo>()
@@ -116,17 +132,34 @@ class RunnerTest {
             old.forEach { shadowOf(it).setRefreshReturnValue(false) }
         }
 
-        private fun page(k: Int, other: Boolean = false): Screen = screen(APP, title = "Page $k", width = 720, height = 1280) {
+        private fun page(k: Int, other: Boolean = false, twice: Boolean = false): Screen = screen(APP, title = "Page $k", width = 720, height = 1280) {
             text("Page $k")
             text("Something to read")
-            if (k < buttons.size && buttons[k] != BACK) button(if (other) OTHER else buttons[k], id = if (other) "x" else "button$k")
+            if (k == buttons.size || buttons[k] == BACK) return@screen
+            val put = { b: ScreenBuilder -> b.button(if (other) OTHER else buttons[k], id = if (other) "x" else "button$k") }
+            if (twice) {
+                button(buttons[k], id = "one")
+                button(buttons[k], id = "two")
+                return@screen
+            }
+            val name = owner
+            if (name == null) {
+                put(this)
+            } else {
+                list(id = "people") {
+                    row(id = "row") {
+                        text(name, id = "name")
+                        put(this)
+                    }
+                }
+            }
         }
 
         /** Where the only button of the page is. */
         fun place(k: Int): Box = page(k).nodes.first { it.clickable }.box
 
         fun read(): Snapshot {
-            val s = pressed.size.let { k -> page(k, other = k == renamed) }
+            val s = pressed.size.let { k -> page(k, other = k == renamed, twice = k == doubled) }
             val live = s.nodes.map(::live)
             whenRead(++reads)
             val at = SystemClock.uptimeMillis()
@@ -160,7 +193,7 @@ class RunnerTest {
                     Step("s$k", StepKind.BACK, expected = changes)
                 } else {
                     val mark = MarkMaker.mark(s, s.nodes.indexOfFirst { it.text == name }, hash, after = page(k + 1))
-                    Step("s$k", StepKind.PRESS, mark, expected = changes, once = name.startsWith("Send"))
+                    Step("s$k", StepKind.PRESS, mark, expected = changes, once = name.startsWith("Send") || name.startsWith("Call"))
                 }
             },
             salt = "s",
@@ -168,9 +201,17 @@ class RunnerTest {
         )
     }
 
-    private inner class Work(val app: Taxi, speed: Speed = Speed.FAST, val goesOut: (SoFar, () -> Unit) -> Unit = { _, saved -> saved() }) {
+    private inner class Work(
+        val app: Taxi,
+        speed: Speed = Speed.FAST,
+        private val here: ZonedDateTime = TestClock().here(),
+        counted: Boolean = true,
+        beforeStart: (Runner) -> Unit = {},
+        val goesOut: (SoFar, () -> Unit) -> Unit = { _, saved -> saved() },
+    ) {
         private val clock = object : Clock by TestClock() {
             override fun running() = SystemClock.uptimeMillis()
+            override fun here() = this@Work.here
         }
         val overlays = Overlays(service, Paper(service, Ink.LIGHT))
         val worker = Worker(main) { e -> main.post { throw e } }
@@ -181,10 +222,11 @@ class RunnerTest {
             main, worker, clock, Phone(service), AppKinds(service.packageManager), app::read, press, overlays, StepWords(service),
             Buzz(service, false), ServiceSettings(speed = speed), {}, { synchronized(heard) { heard += it } },
         )
-        val runner: Runner = Runner(body, RunRequest(app.task, counted = true), {}, {}, { far, saved -> goesOut(far, saved) }) { result = it }
+        val runner: Runner = Runner(body, RunRequest(app.task, counted = counted), {}, {}, { far, saved -> goesOut(far, saved) }) { result = it }
 
         init {
             works += this
+            beforeStart(runner)
             runner.start()
         }
 
@@ -267,6 +309,35 @@ class RunnerTest {
             assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
         }
         assertThat(pauses).isAtLeast(5)
+    }
+
+    /** The window that feels fingers is there a moment before the run begins, and the check of the phone takes its time. */
+    @Test
+    fun `a finger right at the start pauses the run before its first press`() {
+        for (soon in listOf(true, false)) {
+            val app = Taxi("Open", BACK, "Next", BACK, "Save")
+            val w = if (soon) Work(app, beforeStart = { it.touched() }) else Work(app).also { it.runner.touched() }
+            w.pass(5_000)
+            assertThat(w.heard { it == RunEffect.Paused }).isEqualTo(1)
+            assertThat(app.pressed).isEmpty()
+            w.goOn()
+            w.pass(60_000)
+            assertThat(app.pressed).containsExactly("Open", BACK, "Next", BACK, "Save").inOrder()
+            assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
+        }
+    }
+
+    /** Android tells late about the finger that pressed "Do it" in our own app. */
+    @Test
+    fun `a finger from before the start doesn't pause the run`() {
+        for (soon in listOf(true, false)) {
+            val app = Taxi("Open", BACK, "Next", BACK, "Save")
+            val before = SystemClock.uptimeMillis() - 1
+            val w = if (soon) Work(app, beforeStart = { it.touched(before) }) else Work(app).also { it.runner.touched(before) }
+            w.pass(60_000)
+            assertThat(w.heard { it == RunEffect.Paused }).isEqualTo(0)
+            assertThat(app.pressed).containsExactly("Open", BACK, "Next", BACK, "Save").inOrder()
+        }
     }
 
     @Test
@@ -405,6 +476,14 @@ class RunnerTest {
         assertThat(x.result).isInstanceOf(RunResult.Done::class.java)
     }
 
+    /** Half an hour after midnight in New Zealand it is still yesterday in most of the world. */
+    @Test
+    fun `today is the day where the phone is`() {
+        val w = Work(Taxi("Open"), here = ZonedDateTime.of(2027, 1, 1, 0, 30, 0, 0, ZoneId.of("Pacific/Auckland"))).pass(60_000)
+        val start = synchronized(w.heard) { w.heard.filterIsInstance<RunEvent.Start>().single() }
+        assertThat(start.today).isEqualTo(LocalDate.of(2027, 1, 1))
+    }
+
     /** The red frame and the question are a promise: whoever presses now is heard. */
     @Test
     fun `a question comes when the app can hear the answer, and not before`() {
@@ -429,6 +508,104 @@ class RunnerTest {
         assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(w.heard { it is RunEffect.Ask }).isEqualTo(1)
         assertThat(w.overlays.count).isEqualTo(0)
+    }
+
+    /** Red means: what you press now is heard. Yellow means: the phone presses. */
+    @Test
+    fun `is it one of these is asked under the red frame, and the screen stays on`() {
+        val app = Taxi("Open", "Next", "Save").apply { doubled = 1 }
+        val w = Work(app).pass(60_000) { false }
+        assertThat(w.heard { it is RunEffect.Ask && it.question is Question.Which }).isAtLeast(1)
+        assertThat(w.sheet()).isNotNull()
+        val frame = w.overlays.views.filterIsInstance<FrameView>().single()
+        assertThat(frame.kind).isEqualTo(FrameView.Kind.WATCHES)
+        assertThat((frame.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON).isNotEqualTo(0)
+        w.overlays.views.flatMap { it.all() }.filterIsInstance<TextView>().first { it.text.toString() == "1" }.performClick()
+        w.pass(60_000) { app.pressed.size == 2 }
+        assertThat(app.pressed).containsExactly("Open", "Next").inOrder()
+        assertThat(frame.kind).isEqualTo(FrameView.Kind.WORKS)
+    }
+
+    private fun phone(mode: Int) {
+        service.getSystemService(AudioManager::class.java).mode = mode
+    }
+
+    @Test
+    fun `a call ends the run, also right after a message`() {
+        val app = Taxi("Send 1", BACK, "Send 2", BACK, "Send 3")
+        val w = Work(app).pass(60_000) { app.pressed.size == 1 }
+        phone(AudioManager.MODE_RINGTONE)
+        w.pass(60_000)
+        assertThat(app.pressed).containsExactly("Send 1")
+        assertThat((w.result as RunResult.Stopped).reason).isEqualTo(StopReason.CALL)
+    }
+
+    @Test
+    fun `nothing is pressed when a call begins while the ring is on the screen`() {
+        var times = 0
+        for (k in 1..30) {
+            val app = Taxi("Open", BACK, "Send")
+            var before = -1
+            app.whenRead = { n ->
+                if (n == k) {
+                    before = app.pressed.size
+                    phone(AudioManager.MODE_IN_CALL)
+                }
+            }
+            val w = Work(app).pass(60_000)
+            phone(AudioManager.MODE_NORMAL)
+            if (before < 0 || before == app.buttons.size) break
+            assertWithMessage("a call at look $k").that(app.pressed).hasSize(before)
+            // The first look only asks whether it can start at all.
+            when (val r = w.result) {
+                is RunResult.Failed -> assertThat(r.reason).isEqualTo(FailReason.CANT_START)
+                else -> assertThat((r as RunResult.Stopped).reason).isEqualTo(StopReason.CALL)
+            }
+            if (k > 1) times++
+        }
+        assertThat(times).isAtLeast(3)
+    }
+
+    @Test
+    fun `a call that the task itself began doesn't end it`() {
+        val app = Taxi("Call", BACK, "Next")
+        val w = Work(app).pass(60_000) { app.pressed.size == 1 }
+        phone(AudioManager.MODE_IN_CALL)
+        w.pass(60_000)
+        phone(AudioManager.MODE_NORMAL)
+        assertThat(app.pressed).containsExactly("Call", BACK, "Next").inOrder()
+        assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
+    }
+
+    @Test
+    fun `it doesn't count on while a finger lies on the bar, and waits when that finger missed Stop`() {
+        val app = Taxi("Send")
+        val w = Work(app, counted = false).pass(1_200)
+        val bar = checkNotNull(w.bar())
+        bar.finger(MotionEvent.ACTION_DOWN, onStop = false)
+        w.pass(8_000)
+        assertThat(app.pressed).isEmpty()
+        assertThat(w.result).isNull()
+        bar.finger(MotionEvent.ACTION_UP, onStop = false)
+        w.pass(8_000)
+        assertThat(app.pressed).isEmpty()
+        w.goOn()
+        w.pass(60_000)
+        assertThat(app.pressed).containsExactly("Send")
+    }
+
+    /** The button itself says the same for everybody, so Android's own last look at it finds nothing wrong. */
+    @Test
+    fun `the row belongs to somebody else when the ring is over, so nothing is pressed`() {
+        for (moves in listOf(false, true)) {
+            val app = Taxi("Call", owner = "Anna")
+            val w = Work(app)
+            w.pass(60_000) { w.heard { it is RunEffect.Act } > 0 }
+            assertThat(app.pressed).isEmpty()
+            if (moves) app.owner = "Boris"
+            w.pass(30_000)
+            assertThat(app.pressed).isEqualTo(if (moves) emptyList<String>() else listOf("Call"))
+        }
     }
 
     private fun Work.sheet(): SheetView? = overlays.views.filterIsInstance<SheetView>().singleOrNull()

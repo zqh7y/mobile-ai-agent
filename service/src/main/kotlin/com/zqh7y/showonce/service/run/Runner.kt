@@ -1,16 +1,21 @@
 package com.zqh7y.showonce.service.run
 
+import android.view.accessibility.AccessibilityEvent
+import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.Outcome
+import com.zqh7y.showonce.brain.run.OwnCall
 import com.zqh7y.showonce.brain.run.Question
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunEvent
 import com.zqh7y.showonce.brain.run.RunMachine
 import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.run.RunState
 import com.zqh7y.showonce.brain.run.StopReason
+import com.zqh7y.showonce.brain.run.isAimed
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.WatchMind
 import com.zqh7y.showonce.brain.watch.Way
@@ -18,7 +23,6 @@ import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
-import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
 import com.zqh7y.showonce.pen.TaskPicture
@@ -50,6 +54,7 @@ internal class Runner(
 ) {
     private val words = body.words.context
     private val machine = RunMachine()
+    private val task by lazy { body.phone.signed(request.task) }
     private val picture = TaskPicture.of(request.task)
     private val todo = ArrayDeque<RunEffect>()
     private var busy = false
@@ -58,9 +63,24 @@ internal class Runner(
     private var progress = ""
     private var share = 0f
 
-    /** When we pressed something that sends or calls. A call that begins now is ours. */
-    private var onceAt = Long.MIN_VALUE / 2
+    /** Whatever finger came down before this, like the one on "Do it" in our own app, isn't about this run. */
+    private val begunAt = body.clock.running()
+
+    /** The machine is awake. Only the worker knows this. */
+    private var isBegun = false
+
+    /** A finger came down before that, on the page or on our bar. It is told as soon as the machine can hear it. */
+    private var early: Boolean? = null
+
+    /** When a button was pressed that calls somebody. The call that begins now is ours. */
+    @Volatile
+    private var calledAt = Long.MIN_VALUE / 2
+
+    @Volatile
     private var wasInCall = false
+
+    /** Somebody else calls. Nothing is pressed any more, and the next look ends the run. */
+    private val isCalled: Boolean get() = !wasInCall && now() - calledAt > OUR_CALL && body.phone.inCall()
 
     /** So much of what went out is written down. */
     private var written = request.sent.size
@@ -74,12 +94,16 @@ internal class Runner(
     @Volatile
     private var felt = false
 
+    /** When the user touched the page the last time. */
+    @Volatile
+    private var fingerAt = Long.MAX_VALUE
+
     /** A finger lies on our own bar. Perhaps it is about to press "Stop". */
     @Volatile
     private var held = false
 
     /** [com.zqh7y.showonce.service.press.Press] asks this right before every press. The user always wins. */
-    val mayPress: Boolean get() = going && !felt && !held
+    val mayPress: Boolean get() = going && !felt && !held && !isCalled
 
     /** Comes on the main thread. */
     fun start() {
@@ -90,14 +114,17 @@ internal class Runner(
 
             override fun up(chose: Boolean) {
                 // Next to "Stop": most likely he wanted to press it.
-                if (!chose) touched()
+                if (!chose) touched(onPage = false)
                 held = false
             }
         }
-        body.listen(Events.PAGE)
+        body.listen(Events.ALL)
         body.worker.now {
             val s = body.settings
-            give(RunEvent.Start(request.task, now(), s.speed, request.from, request.until, request.sent, s.noTouch))
+            val today = body.clock.here().toLocalDate()
+            give(RunEvent.Start(task, now(), s.speed, request.from, request.until, request.sent, s.noTouch, today))
+            isBegun = true
+            early?.let { give(RunEvent.Touched(now(), onPage = it)) }
         }
     }
 
@@ -110,18 +137,55 @@ internal class Runner(
         body.worker.now { give(RunEvent.Stop(now(), why)) }
     }
 
-    /** A finger on the screen that isn't ours. Comes on the main thread. */
-    fun touched() {
-        if (!going) return
+    /**
+     * A finger on the screen that isn't ours. Comes on the main thread.
+     * @param at when it came down. On a busy phone we hear of it later.
+     */
+    fun touched(at: Long = now(), onPage: Boolean = true) {
+        if (!going || at < begunAt) return
         felt = true
+        if (onPage) fingerAt = at
         body.worker.now {
             felt = false
-            give(RunEvent.Touched(now()))
+            if (!isBegun) {
+                early = early == true || onPage
+                return@now
+            }
+            give(RunEvent.Touched(now(), onPage))
+            // This page never tells what was pressed. Perhaps it was the button that sends.
+            if (onPage && isSilent()) give(RunEvent.Missed(now()))
         }
     }
 
-    fun event(e: android.view.accessibility.AccessibilityEvent) {
-        helper?.event(e)
+    private fun isSilent(): Boolean {
+        val s = seen?.first ?: return false
+        val pkg = s.screen.packageName
+        return s.hides || pkg !in body.phone.launchers && body.kinds.hides(pkg)
+    }
+
+    /** Comes on the main thread. */
+    fun event(e: AccessibilityEvent) {
+        helper?.event(e) ?: hisPress(e)
+    }
+
+    /**
+     * The run stands still because of his finger. What did it press? If it was the button that sends, the app must not press
+     * it as well.
+     */
+    private fun hisPress(e: AccessibilityEvent) {
+        if (e.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED && e.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) return
+        if (body.clock.ofEvent(e.eventTime) < fingerAt) return
+        val pkg = e.packageName?.toString()
+
+        // It is only valid during this call.
+        @Suppress("DEPRECATION")
+        val copy = AccessibilityEvent.obtain(e)
+        body.worker.now {
+            val (snapshot, look) = seen ?: return@now
+            if (machine.state !is RunState.Paused || pkg != look.screen.packageName) return@now
+            val node = snapshot.pressed(copy, copy.source, changed = true)
+            give(if (node != null) RunEvent.UserPressed(look, node, now()) else RunEvent.Missed(now()))
+        }
     }
 
     private fun now() = body.clock.running()
@@ -192,7 +256,9 @@ internal class Runner(
     private fun check() {
         wasInCall = body.phone.inCall()
         val split = body.read().split
-        give(RunEvent.Checked(body.phone.problem(request.task, split)))
+        val problem = body.phone.problem(task, split)
+        if (problem == null && task !== request.task) body.main.post { learned(task) }
+        give(RunEvent.Checked(problem))
     }
 
     private fun count(left: Int) {
@@ -202,7 +268,12 @@ internal class Runner(
         }
         val text = words.getString(R.string.starts_in, request.task.name, left)
         main { body.overlays.working(picture, text, 0f, listOf(stop())) }
-        body.worker.later(SECOND, TICK) { give(RunEvent.Tick) }
+        body.worker.later(SECOND, TICK, ::tick)
+    }
+
+    /** Whoever has a finger on the bar aims at "Stop", so the time stands still. */
+    private fun tick() {
+        if (held) body.worker.later(AGAIN, TICK, ::tick) else give(RunEvent.Tick)
     }
 
     // ---- Looking ----------------------------------------------------------------------------------------------------
@@ -214,12 +285,11 @@ internal class Runner(
             body.worker.later(AGAIN, LOOK, ::look)
             return
         }
-        val calls = body.phone.inCall()
-        if (calls && !wasInCall && now() - onceAt > OUR_CALL) {
+        if (isCalled) {
             body.main.post { stop(StopReason.CALL) }
             return
         }
-        wasInCall = calls
+        wasInCall = body.phone.inCall()
         val s = body.eyes.look()
         if (s == null) {
             body.worker.later(AGAIN, LOOK, ::look)
@@ -264,8 +334,9 @@ internal class Runner(
 
     private fun perform(e: RunEffect.Act) {
         if (e.step?.once == true && mayPress) writeDown(ahead = true)
-        val how = doIt(e.action, e.look)
-        if (how != Outcome.CHANGED && e.step?.once == true) onceAt = now()
+        val isCall = (e.action as? Action.Press)?.let { a -> e.look?.let { OwnCall.begins(it, a.node) } } == true
+        val how = doIt(e)
+        if (isCall && how != Outcome.CHANGED) calledAt = now()
         main { body.overlays.clean() }
         give(RunEvent.Acted(how, now()))
     }
@@ -286,11 +357,13 @@ internal class Runner(
         }
     }
 
-    private fun doIt(a: Action, look: Look?): Outcome {
+    private fun doIt(e: RunEffect.Act): Outcome {
         if (!mayPress) return Outcome.CHANGED
-        val (snapshot, last) = seen ?: return Outcome.CHANGED
+        val old = seen ?: return Outcome.CHANGED
         // Only what we saw last can be pressed.
-        if (look != null && look !== last) return Outcome.CHANGED
+        if (e.look != null && e.look !== old.second) return Outcome.CHANGED
+        val (snapshot, last) = if (e.action.isAimed) lookAgain() ?: return Outcome.CHANGED else old
+        val a = if (e.action.isAimed) machine.again(e, last) ?: return Outcome.CHANGED else e.action
         val s = last.screen
         return when (a) {
             is Action.Open -> if (body.phone.open(a.packageName, a.atStart)) Outcome.DONE else Outcome.REFUSED
@@ -301,9 +374,9 @@ internal class Runner(
 
             is Action.Enter -> press(Target.EnterKey(snapshot, last, a.node))
 
-            is Action.PressPlace -> press(Target.Place(last, a.x * s.width, a.y * s.height))
+            is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y)) }
 
-            is Action.SwipeOver -> press(Target.Fingers(listOf(swipe(a, s.width, s.height)), last))
+            is Action.SwipeOver -> press(Target.Fingers(listOf(Track(a.way(s.width, s.height), 0, SWIPE_MILLIS)), last))
 
             is Action.Scroll -> press(Target.Scroller(snapshot, last, a.node, a.forward))
 
@@ -318,28 +391,10 @@ internal class Runner(
         }
     }
 
-    private fun press(t: Target): Outcome = body.press.press(t, Reason.RUN)
+    /** The ring was on the screen, and perhaps something was written down. Meanwhile the page can be another one. */
+    private fun lookAgain(): Pair<Snapshot, Look>? = body.eyes.look()?.let { it to Look(it.screen) }?.also { seen = it }
 
-    /** Fast enough to throw the page, from where the finger started during the show. */
-    private fun swipe(a: Action.SwipeOver, width: Int, height: Int): Track {
-        val x = (a.x * width).coerceIn(width * 0.1f, width * 0.9f)
-        val y = (a.y * height).coerceIn(height * 0.2f, height * 0.8f)
-        val far = when (a.swipe) {
-            Swipe.UP, Swipe.DOWN -> height * 0.45f
-            Swipe.LEFT, Swipe.RIGHT -> width * 0.6f
-        }
-        val (fromX, toX) = when (a.swipe) {
-            Swipe.LEFT -> maxOf(x, width * 0.8f).let { it to it - far }
-            Swipe.RIGHT -> minOf(x, width * 0.2f).let { it to it + far }
-            else -> x to x
-        }
-        val (fromY, toY) = when (a.swipe) {
-            Swipe.UP -> maxOf(y, height * 0.7f).let { it to it - far }
-            Swipe.DOWN -> minOf(y, height * 0.3f).let { it to it + far }
-            else -> y to y
-        }
-        return Track(listOf(fromX to fromY, toX to toY), 0, SWIPE_MILLIS)
-    }
+    private fun press(t: Target): Outcome = body.press.press(t, Reason.RUN)
 
     // ---- The user's part --------------------------------------------------------------------------------------------
 
@@ -354,7 +409,7 @@ internal class Runner(
                 val numbers = q.nodes.indices.map { i -> Answer("${i + 1}", acts = true) { answer(RunEvent.Chosen(i, now())) } }
                 val none = Answer(words.getString(R.string.choice_none)) { answer(RunEvent.Chosen(null, now())) }
                 // "Is it one of these?" can also be answered by pressing it.
-                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none + stop(), boxes) }
+                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none + stop(), boxes, watches = true) }
             }
 
             is Question.Show -> {
@@ -424,8 +479,9 @@ internal class Runner(
             else -> if (name != null) words.getString(R.string.your_turn, name) else words.getString(R.string.your_turn_nameless)
         }
         val typing = e.reason == YourTurnReason.PASSWORD || e.reason == YourTurnReason.CODE || e.reason == YourTurnReason.KEYBOARD
-        // What the user typed can't be seen, and must not be. So he says when it is done.
-        val goOn = if (typing || box == null) Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) } else null
+        // What the user typed can't be seen, and must not be, and a slide isn't heard like a press. So he says when it is done.
+        val isSlid = e.look?.let { l -> e.node?.let { Guard.isSlider(l, it) } } == true
+        val goOn = if (typing || isSlid || box == null) Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) } else null
         main {
             keyboard(false)
             body.overlays.unask()
@@ -436,6 +492,7 @@ internal class Runner(
     }
 
     private fun paused() {
+        body.worker.forget(TICK)
         body.worker.forget(LOOK)
         body.worker.forget(ACT)
         val text = words.getString(R.string.touched)
@@ -479,7 +536,11 @@ internal class Runner(
             when (o) {
                 is Order.Pressed -> {
                     stopWatching()
+                    // The step calls somebody, only with his finger.
+                    if (OwnCall.begins(o.look, o.node)) calledAt = now()
                     give(RunEvent.UserPressed(o.look, o.node, now()))
+                    // That was another button. He is still to press the right one.
+                    if (machine.state is RunState.YourTurn && helper == null) watchOnePress(Way.EVENTS) {}
                 }
 
                 Order.Missed -> give(RunEvent.Missed(now()))
@@ -503,7 +564,7 @@ internal class Runner(
         helper = null
         body.worker.forget(ASK)
         h.end()
-        body.listen(Events.PAGE)
+        body.listen(Events.ALL)
         body.main.post { body.overlays.unnote() }
     }
 

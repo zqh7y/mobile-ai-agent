@@ -15,17 +15,18 @@ import java.time.format.FormatStyle
 
 /** Steps in plain words, in the language of the app. Used in the chat and on top of other apps. */
 class StepWords(val context: Context) {
-    fun of(line: TaskLine): String = when (line) {
-        is TaskLine.One -> of(line.step)
+    /** @param whole also long texts are written out to the end */
+    fun of(line: TaskLine, whole: Boolean = false): String = when (line) {
+        is TaskLine.One -> of(line.step, whole)
 
         is TaskLine.Group -> context.getString(
             R.string.step_group,
             names(line.names),
-            line.steps.joinToString(", ") { of(it).replaceFirstChar(Char::lowercaseChar) },
+            line.steps.joinToString(", ") { of(it, whole).replaceFirstChar(Char::lowercaseChar) },
         )
     }
 
-    fun of(l: StepLine): String {
+    fun of(l: StepLine, whole: Boolean = false): String {
         val x = l.x
         return when (l.say) {
             Say.OPEN -> say(R.string.step_open, x)
@@ -38,7 +39,7 @@ class StepWords(val context: Context) {
             Say.TURN_ON -> named(x, R.string.step_on, R.string.step_on_at, l.corner)
             Say.TURN_OFF -> named(x, R.string.step_off, R.string.step_off_at, l.corner)
             Say.FLIP -> named(x, R.string.step_flip, R.string.step_flip_at, l.corner)
-            Say.TYPE -> say(R.string.step_type, x?.let { Sentences.short(it, MAX_TYPED) })
+            Say.TYPE -> say(R.string.step_type, if (whole) x else x?.let { Sentences.short(it, MAX_TYPED) })
             Say.TYPE_ASKED -> context.getString(R.string.step_type_ask)
             Say.TYPE_EACH -> context.getString(R.string.step_type_each)
             Say.PICK -> say(R.string.step_pick, x)
@@ -63,7 +64,20 @@ class StepWords(val context: Context) {
     }
 
     /** What a person would call the button of this step. */
-    fun name(s: Step): String? = Sentences.of(s).let { if (it.say == Say.OPEN) it.x else it.x ?: s.mark?.name }?.let { Sentences.short(it, MAX_NAME) }
+    fun name(s: Step): String? {
+        val line = Sentences.of(s)
+        val name = when (line.say) {
+            Say.OPEN -> line.x
+
+            Say.DATE -> line.x?.let(::date)
+
+            // The button knows only the day of the show.
+            Say.DATE_TODAY -> null
+
+            else -> line.x ?: s.mark?.name
+        }
+        return name?.let { Sentences.short(it, MAX_NAME) }
+    }
 
     /** "Anna, Ben and Mia" */
     fun names(all: List<String>): String = when (all.size) {

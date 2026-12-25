@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.service.press
 
+import android.graphics.Path
+import android.graphics.PathMeasure
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
@@ -7,7 +9,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.run.Outcome
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.screen
@@ -138,6 +142,102 @@ class PressTest {
         assertThat(press.press(Target.Fingers(up), Reason.RUN)).isEqualTo(Outcome.CHANGED)
         assertThat(done).isEmpty()
         assertThat(press.count).isEqualTo(0)
+    }
+
+    /** Where our fingers came down and went up, one after the other. Android's stand-in only writes them down. */
+    private val fingers: List<List<Int>>
+        get() = shadowOf(service).gesturesDispatched.map { g ->
+            val path = g.description().getStroke(0).path
+            val length = PathMeasure(path, false).length
+            // A touch has no length, and then Android can't tell where it is.
+            val line = PathMeasure(if (length > 0) path else Path(path).apply { lineTo(-1f, -1f) }, false)
+            val at = FloatArray(2)
+            listOf(0f, length).flatMap {
+                line.getPosTan(it, at, null)
+                at.map(Float::toInt)
+            }
+        }
+
+    @Test
+    fun `what must not be pressed isn't swiped over either, but the user's own finger is passed on`() {
+        val up = Track(listOf(500f to 1_700f, 500f to 700f), 0, 180)
+        val across = Track(listOf(120f to 1_980f, 800f to 1_980f), 0, 180)
+        val beside = Track(listOf(900f to 1_700f, 900f to 700f), 0, 180)
+        val slider = Page { button("Slide to pay 45 ₪", id = "slider", box = Box(40, 1_900, 1_040, 2_060)) }
+        val words = Page { text("Проведите, чтобы разблокировать", box = Box(260, 1_950, 820, 2_010)) }
+        val buy = Page { button("Buy now", box = Box(300, 1_640, 760, 1_760)) }
+        val onTheWay = Page { button("Оплатить", box = Box(300, 1_000, 760, 1_120)) }
+        val help = Page { button("SOS", box = Box(300, 1_000, 760, 1_120)) }
+        for ((page, track) in listOf(slider to across, words to across, buy to up, onTheWay to up, help to up)) {
+            assertThat(press.press(Target.Fingers(listOf(track), page.look), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+            assertThat(press.press(Target.Fingers(listOf(beside, track), page.look), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        }
+        assertThat(fingers).isEmpty()
+        assertThat(press.count).isEqualTo(0)
+        press.press(Target.Fingers(listOf(beside), buy.look), Reason.RUN)
+        // The same swipe, but it was the user, and the glass only gives it on.
+        press.press(Target.Fingers(listOf(across)), Reason.PASSED_ON)
+        press.press(Target.Fingers(listOf(across), slider.look), Reason.PASSED_ON)
+        assertThat(fingers).containsExactly(listOf(900, 1_700, 900, 700), listOf(120, 1_980, 800, 1_980), listOf(120, 1_980, 800, 1_980)).inOrder()
+    }
+
+    @Test
+    fun `a place on a slider that pays isn't touched`() {
+        val page = Page {
+            group(box = Box(0, 1_800, 1_080, 2_100)) {
+                text("Slide to pay", box = Box(300, 1_820, 780, 1_880))
+                node(Node(role = Role.SLIDER, box = Box(40, 1_900, 1_040, 2_060)))
+            }
+        }
+        assertThat(press.press(Target.Place(page.look, 1_000f, 1_980f), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        assertThat(fingers).isEmpty()
+    }
+
+    @Test
+    fun `a finger that presses a row doesn't press the button in the middle of it`() {
+        var row = 0
+        val list = Page {
+            row = group(clickable = true, box = Box(0, 300, 1_080, 500)) {
+                text("Anna", box = Box(40, 320, 300, 380))
+                button("Call", id = "call", box = Box(400, 310, 700, 490))
+            }
+        }
+        press.press(Target.Thing(list.snapshot, list.look, row, byFinger = true), Reason.RUN)
+        val (x, y) = fingers.single()
+        assertThat(x in 400 until 700).isFalse()
+        assertThat(y in 300 until 500).isTrue()
+        // Nothing of the row is free: better ask than call.
+        val full = Page {
+            row = group(clickable = true, box = Box(0, 300, 1_080, 500)) {
+                button("Anna", box = Box(0, 300, 540, 500))
+                button("Call", box = Box(540, 300, 1_080, 500))
+            }
+        }
+        assertThat(press.press(Target.Thing(full.snapshot, full.look, row, byFinger = true), Reason.RUN)).isEqualTo(Outcome.REFUSED)
+        assertThat(fingers).hasSize(1)
+    }
+
+    @Test
+    fun `a finger that scrolls goes around what must not be pressed`() {
+        var list = 0
+        fun shop(from: Int, until: Int) = Page {
+            list = list(id = "shop", box = Box(0, 200, 1_080, 2_200)) {
+                for (n in 0 until 5) {
+                    row(box = Box(0, 200 + n * 400, 1_080, 600 + n * 400)) {
+                        text("Pizza $n", box = Box(40, 220 + n * 400, 280, 280 + n * 400))
+                        button("Buy 9 €", box = Box(from, 240 + n * 400, until, 560 + n * 400))
+                    }
+                }
+            }
+        }.also { p -> shadowOf(p.live[list]).setOnPerformActionListener { _, _ -> false } }
+        val shop = shop(300, 1_080)
+        press.press(Target.Scroller(shop.snapshot, shop.look, list, forward = true), Reason.RUN)
+        val (x, from, _, to) = fingers.single()
+        assertThat(x).isLessThan(300)
+        assertThat(from).isGreaterThan(to)
+        val full = shop(0, 1_080)
+        assertThat(press.press(Target.Scroller(full.snapshot, full.look, list, forward = true), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        assertThat(fingers).hasSize(1)
     }
 
     @Test

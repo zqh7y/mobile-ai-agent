@@ -16,15 +16,19 @@ internal class DotView(private val paper: Paper, private val pressed: () -> Unit
     var count: Int = 0
         set(value) {
             field = value
-            contentDescription = resources.getQuantityString(R.plurals.dot_label, value, value)
-            invalidate()
+            name()
         }
 
     var paused: Boolean = false
         set(value) {
             field = value
-            invalidate()
+            name()
         }
+
+    private fun name() {
+        contentDescription = resources.getQuantityString(if (paused) R.plurals.dot_paused else R.plurals.dot_label, count, count)
+        invalidate()
+    }
 
     private val dot = paper.fill(paper.ink.watches)
     private val still = paper.fill(paper.ink.page)

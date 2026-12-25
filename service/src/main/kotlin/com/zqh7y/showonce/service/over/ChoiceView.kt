@@ -19,6 +19,7 @@ import com.zqh7y.showonce.pen.PenCircle
 @SuppressLint("ViewConstructor", "AppCompatCustomView")
 internal class ChoiceView(private val paper: Paper, word: String, private val acts: Boolean, color: Int = paper.ink.ink, private val pressed: () -> Unit) :
     TextView(paper.context) {
+    private val size = paper.text(20f, 26f, bold = true, color).textSize
     private val line = paper.pen(if (acts) paper.ink.onWorks else color, LINE)
     private val inside = paper.fill(paper.ink.works)
     private val path = Path()
@@ -36,7 +37,7 @@ internal class ChoiceView(private val paper: Paper, word: String, private val ac
         text = word
         minHeight = paper.px(HEIGHT)
         minWidth = paper.px(HEIGHT + 12f)
-        setPadding(paper.px(20f), paper.px(9f), paper.px(20f), paper.px(9f))
+        setPadding(paper.px(BESIDE), paper.px(ABOVE), paper.px(BESIDE), paper.px(ABOVE))
         isClickable = true
         isFocusable = true
         setOnClickListener {
@@ -45,10 +46,15 @@ internal class ChoiceView(private val paper: Paper, word: String, private val ac
         }
     }
 
+    /** 1 is what the phone asks for. */
+    fun scale(part: Float) {
+        if (textSize != size * part) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * part)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         val air = paper.dp(LINE)
-        circle = PenCircle.around(text.toString(), w - 2 * air, h - 2 * air)
+        circle = PenCircle.around(text.toString(), w - 2 * air, h - 2 * air, paper.dp(BESIDE - 2 * LINE), paper.dp(ABOVE - 2 * LINE))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -106,6 +112,8 @@ internal class ChoiceView(private val paper: Paper, word: String, private val ac
     private companion object {
         const val LINE = 2f
         const val HEIGHT = 48f
+        const val BESIDE = 20f
+        const val ABOVE = 9f
     }
 }
 
