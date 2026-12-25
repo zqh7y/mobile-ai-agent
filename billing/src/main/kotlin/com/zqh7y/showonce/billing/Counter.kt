@@ -11,7 +11,7 @@ data class Offer(val tier: Tier, val price: String)
  * @property isPaid false while the money isn't there yet, for example when somebody pays in cash at a kiosk.
  * @property isConfirmed Google gives the money back when the app doesn't say within three days that it knows about it.
  */
-data class Owned(val tier: Tier, val isPaid: Boolean, val isConfirmed: Boolean, val token: String)
+data class Owned(val tier: Tier, val isPaid: Boolean, val isConfirmed: Boolean, val token: String, val renews: Boolean = false)
 
 /** How the window of Google Play was left. */
 enum class Sale { DONE, CANCELLED, ALREADY_OWNED, OFF }

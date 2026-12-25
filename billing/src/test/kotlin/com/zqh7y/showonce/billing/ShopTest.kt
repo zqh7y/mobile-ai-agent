@@ -208,4 +208,29 @@ class ShopTest {
         rest()
         assertThat(google.rests).isEqualTo(1)
     }
+
+    @Test
+    fun `somebody with Plus pays for Forever in cash, and hears that it isn't there yet`() = shop {
+        google.has(PLUS)
+        look()
+        news.clear()
+        google.ends = Sale.ALREADY_OWNED
+        google.owned = google.owned.orEmpty() + Owned(FOREVER, isPaid = false, isConfirmed = false, token = "cash")
+        buy(page, FOREVER)
+        assertThat(news).containsExactly(ShopNews.Pending)
+        look()
+        assertThat(news).hasSize(1)
+        google.has(PLUS, FOREVER)
+        look()
+        assertThat(news.last()).isEqualTo(ShopNews.Bought(FOREVER, plusRenews = true))
+    }
+
+    @Test
+    fun `whoever has cancelled Plus hears nothing about cancelling it`() = shop {
+        google.owned = listOf(PLUS, FOREVER).map { Owned(it, isPaid = true, isConfirmed = true, token = "token of $it", renews = false) }
+        look()
+        assertThat(news).containsExactly(ShopNews.Bought(FOREVER))
+        // Until it runs out he has it.
+        assertThat(shelf.value.hasPlus).isTrue()
+    }
 }

@@ -121,9 +121,21 @@ class Shop(
         if (now != Tier.FREE || known() != null || heard != null) keep(KnownPlan(now, clock()).also { heard = it })
         val pending = _shelf.value.isPending
         when {
-            now > before || now != Tier.FREE && why != Why.LOOK -> tell(ShopNews.Bought(now, plusRenews = now == Tier.FOREVER && Tier.PLUS in paid))
+            // What he has already is nothing to thank for while he waits for something better.
+            pending && now == before && why != Why.LOOK -> tell(ShopNews.Pending)
+
+            now > before || now != Tier.FREE && why != Why.LOOK -> tell(
+                ShopNews.Bought(
+                    now,
+                    plusRenews =
+                    now == Tier.FOREVER && owned.any { it.tier == Tier.PLUS && it.isPaid && it.renews },
+                ),
+            )
+
             now < before -> tell(ShopNews.Ended)
+
             pending && (!wasPending || why != Why.LOOK) -> tell(ShopNews.Pending)
+
             why == Why.RESTORE -> tell(ShopNews.Nothing)
         }
     }

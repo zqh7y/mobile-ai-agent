@@ -16,7 +16,7 @@ class FakeCounter(var offers: List<Offer>? = listOf(Offer(Tier.PLUS, "$2.99"), O
 
     /** What the user has from now on. */
     fun has(vararg tiers: Tier, paid: Boolean = true) {
-        owned = tiers.map { Owned(it, paid, isConfirmed = false, token = "token of $it") }
+        owned = tiers.map { Owned(it, paid, isConfirmed = false, token = "token of $it", renews = it == Tier.PLUS) }
     }
 
     override suspend fun offers(): List<Offer>? = offers
@@ -32,7 +32,7 @@ class FakeCounter(var offers: List<Offer>? = listOf(Offer(Tier.PLUS, "$2.99"), O
         if (ends == Sale.DONE &&
             owned.orEmpty().none { it.tier == tier }
         ) {
-            owned = owned.orEmpty() + Owned(tier, isPaid = true, isConfirmed = false, token = "token of $tier")
+            owned = owned.orEmpty() + Owned(tier, isPaid = true, isConfirmed = false, token = "token of $tier", renews = tier == Tier.PLUS)
         }
         left(ends)
     }

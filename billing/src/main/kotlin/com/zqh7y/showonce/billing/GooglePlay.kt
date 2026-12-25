@@ -52,8 +52,14 @@ class GooglePlay(private val context: Context) : Counter {
             answer<List<Purchase>> { done ->
                 client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build()) { r, all -> done(all.takeIf { r.isFine }) }
             } ?: return null
-        }.flatten().flatMap { p -> tiers(p).map { Owned(it, p.purchaseState == Purchase.PurchaseState.PURCHASED, p.isAcknowledged, p.purchaseToken) } }
+        }.flatten().flatMap { p ->
+            tiers(p).map { Owned(it, p.purchaseState == Purchase.PurchaseState.PURCHASED, p.isAcknowledged, p.purchaseToken, renews(p)) }
+        }
     }
+
+    /** Cancelled, it still counts until its end. The library calls this old, but nothing else in a purchase says it. */
+    @Suppress("DEPRECATION")
+    private fun renews(p: Purchase): Boolean = p.isAutoRenewing
 
     override suspend fun confirm(token: String): Boolean {
         val client = open() ?: return false
