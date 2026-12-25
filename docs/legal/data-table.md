@@ -1,0 +1,21 @@
+# What data there is
+
+If a feature needs new data: first change this table and the texts in `privacy.*.md`, then write the code.
+
+| Data | Where | Why | How long | Who can see it |
+|---|---|---|---|---|
+| Tasks: app, names of pressed buttons, typed texts, times | on the phone, encrypted | to repeat the task | until the user deletes it | the user |
+| Words around a button, print of the screen | on the phone, only as salted hashes, and encrypted with the task | to find the button again | with the task | nobody, it can't be read back |
+| Screen content while watching or working | in memory only | to find the button | seconds, gone when the show or the run ends | nobody |
+| Results of runs | on the phone, encrypted | to show what happened | 90 days | the user |
+| How far the task has come that runs right now, and which of its messages went out (only numbers of steps and people, no names, no texts) | on the phone, encrypted | so that nobody gets a message twice when the phone dies in the middle | until the run ends | nobody, the chat only tells what it means |
+| Chat, what the chat remembers besides its lines (the open question, what was agreed to), settings, planned times, tokens | on the phone, encrypted | to work | lines of the chat 30 days, the rest until deleted | the user |
+| A file with the tasks and their times (no runs, no chat, no settings), only when the user saves one | wherever the user puts it, encrypted with the password of the user | to keep the tasks or to take them to another phone | until the user deletes it. The app can't: it doesn't remember where it is | whoever has the file and the password |
+| Which plan Google Play said last (Plus or Forever), and when. Nothing for somebody who never bought anything | on the phone, encrypted | to give the plan, for up to 14 days without an answer from Google Play | until the next answer, or until the data is deleted | the user |
+| Orders in the Play Console | at Google | contract, refunds, tax | as long as tax law says | the developer |
+| Crash and install numbers | at Google | to fix problems | as Google keeps them | the developer, without names |
+| E-mails to the developer | the app's mailbox | to answer | at most 12 months after the last message | the developer |
+
+Collect nothing else.
+
+"Encrypted" means everything except what is needed to sort and to delete in time: random ids, how many steps, people and learned buttons a task has and in which order, when a run started and whether it came to its end, and when a line of the chat was written.

@@ -1,0 +1,72 @@
+# Privacy policy of {app}
+
+Version 1.0, {date}
+
+**In short**
+
+- Everything you show {app} stays on your phone.
+- {app} has no internet access. It can't send your data to us or to anyone else.
+- No ads, no tracking, no account.
+- We only receive something if you write to us, or when Google tells us about a purchase.
+
+**1. Who is responsible**
+
+{legal_name}, Israel. E-mail: {contact_email}. In this text "we" means the developer of {app}.
+
+**2. What {app} uses on your phone**
+
+*While you show a task,* {app} sees which app is open, reads the text on the screen, and sees which buttons you press and what you type. It saves the names of the apps, the names of the buttons you pressed, the text you typed and the order of the steps. To find a button again, it also keeps a scrambled print of the words around it. This print can't be turned back into text.
+
+*While it repeats a task,* {app} reads the screen to find the same buttons and presses them for you. What it reads is used in that moment and not saved. It saves only the result: when the task ran, whether it finished, and how many tokens it used. If you help it find a button, it saves that answer.
+
+*The rest of the time* {app} doesn't read the screen.
+
+*It never saves* passwords and one-time codes, and it takes no pictures of your screen. It doesn't work in banking, wallet, password and authenticator apps when it recognizes them. It doesn't use your location, contacts, microphone or camera.
+
+**3. The accessibility permission**
+
+{app} uses Android's AccessibilityService API only for what is described in point 2: to learn the tasks you show and to repeat them. You turn it on yourself, and you can turn it off at any time in {app} or in the settings of your phone. Without it, {app} can't work in other apps.
+
+**4. Where your data is and who can see it**
+
+Your tasks are only in the private storage of {app} on your phone. The names of buttons and the text you typed are encrypted there. They are not part of Android's cloud backup. We can't see them. We don't sell or share them, because we never have them.
+
+If you save your tasks to a file, the file is encrypted with a password you choose. Where you keep it is up to you. We can't recover the password.
+
+**5. How long**
+
+Tasks stay until you delete them. Results of runs are deleted after 90 days, chat messages after 30 days. While a task runs that sends something, {app} notes how far it has come, so that nobody gets a message twice if your phone switches off. The note goes away when the task ends, or with the next start. "Delete everything" in the settings, or removing the app, deletes all of it.
+
+**6. What we can receive**
+
+*Purchases.* Google Play handles the payment. We never see your card. Google shows us the order: product, price, country, date and order number. We need this for refunds and for tax, and keep it as long as the tax law says. On your phone, {app} remembers which plan Google Play confirmed last, so that it also counts without a connection.
+
+*Numbers from Google.* Google shows us how many people installed the app and, if you allowed your phone to share such data, technical reports about crashes. They don't tell us who you are.
+
+*When you write to us.* We receive your e-mail address and what you write, including a problem report if you attach one. You see the whole report before you send it. We use it only to answer you and to fix problems, and delete it at the latest 12 months after the last message, unless a law makes us keep it longer. Our mailbox is run by Google.
+
+*This web page.* It is hosted by GitHub, which may keep technical data such as IP addresses for security. We use no cookies and no tracking here.
+
+**7. Why we may use this data**
+
+Purchases: to fulfil our contract with you and our duties under tax law. Your messages and technical reports: because you asked us for something, and because we have a legitimate interest in an app that works.
+
+**8. Your rights**
+
+On your phone you control everything yourself. For the data in point 6 you can ask us for a copy, a correction or deletion, you can object, or ask us to limit its use. Write to {contact_email}. We answer within 30 days. You can also complain to the data protection authority of your country, in Israel the Privacy Protection Authority.
+
+**9. Children**
+
+{app} is made for adults. It is not directed at children, and we don't knowingly receive data from them.
+
+**10. Other countries**
+
+We work from Israel. Google and GitHub may process the data in point 6 in other countries, for example in the USA, under their own rules.
+
+**11. Changes**
+
+If this text changes, you will find the new version here and in the app, with a new date. If {app} ever needs to use your data in a new way, it asks you first.
+
+**12. Contact**
+
+{legal_name}, {contact_email}
