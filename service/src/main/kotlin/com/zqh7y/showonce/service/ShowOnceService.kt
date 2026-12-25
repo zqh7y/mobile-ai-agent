@@ -103,7 +103,7 @@ class ShowOnceService : AccessibilityService() {
         notice = Notice(this, ::stop)
         listen(Events.NONE)
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
-        Link.on(this)
+        Link.on(this, clock.running())
     }
 
     // ---- What the app asks for --------------------------------------------------------------------------------------

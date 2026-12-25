@@ -72,7 +72,7 @@ class StoreTest {
         assertThat(bench.store.tasks.value).isEmpty()
         assertThat(bench.runs()).isEmpty()
         assertThat(bench.messages()).isEmpty()
-        assertThat(bench.store.lastRuns()).isEmpty()
+        assertThat(bench.store.doneSince(0)).isEmpty()
         assertThat(bench.store.memory()).isNull()
         assertThat(bench.store.clean(now = 1)).isTrue()
         assertThat(bench.file.exists()).isFalse()
@@ -209,7 +209,6 @@ class StoreTest {
         assertThat(bench.runs().map { it.start }).isEqualTo(listOf(40L, 30L, 20L, 10L, 5L))
         assertThat(bench.runs("a", newest = 2)).isEqualTo(listOf(runs[3], runs[2]))
         assertThat(bench.runs("nobody")).isEmpty()
-        assertThat(bench.store.lastRuns()).containsExactly("a", LastRun(at = 40, done = 20), "b", LastRun(at = 30, done = 30))
         assertThat(bench.store.doneSince(0)).containsExactly("a", listOf(10L, 20L), "b", listOf(30L))
         assertThat(bench.store.doneSince(21)).containsExactly("b", listOf(30L))
         bench.store.change { forget("b") }
@@ -217,7 +216,6 @@ class StoreTest {
             keep(simple("b"))
             add(run("b", 5, RunEnd.STOPPED))
         }
-        assertThat(bench.store.lastRuns()).containsEntry("b", LastRun(at = 5, done = null))
         assertThat(bench.store.runsSince("a", from = 20)).isEqualTo(2)
         assertThat(bench.store.runsSince("a", from = 21)).isEqualTo(1)
         assertThat(bench.store.runsSince("nobody", from = 0)).isEqualTo(0)

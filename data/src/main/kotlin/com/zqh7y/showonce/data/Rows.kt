@@ -5,9 +5,6 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Upsert
 
-/** When a task ran the last time, and when it last came to its end. */
-internal class LastRunRow(val task: String, val latest: Long, val finished: Long?)
-
 /** When a run began that came to its end. */
 internal class DoneRow(val task: String, val start: Long)
 
@@ -80,9 +77,6 @@ internal interface Rows {
 
     @Query("SELECT * FROM Run WHERE :task IS NULL OR task = :task ORDER BY start DESC, number DESC LIMIT :newest")
     fun runs(task: String?, newest: Int): List<RunRow>
-
-    @Query("SELECT task, MAX(start) AS latest, MAX(CASE WHEN done = 1 THEN start END) AS finished FROM Run GROUP BY task")
-    fun lastRuns(): List<LastRunRow>
 
     @Query("SELECT task, start FROM Run WHERE done = 1 AND start >= :from ORDER BY start")
     fun doneSince(from: Long): List<DoneRow>

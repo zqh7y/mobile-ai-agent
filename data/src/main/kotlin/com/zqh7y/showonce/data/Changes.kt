@@ -128,6 +128,12 @@ class Changes internal constructor(private val rows: Rows?, private val contents
         if (far == null) rows.deleteValue(name) else rows.put(ValueRow(name, contents.close(far, SoFar.serializer(), ValueRow.spot(name))))
     }
 
+    /** Now it is known how that run ended. The note of a run that has begun since stays. */
+    fun isOver(far: SoFar) = inFile { rows, contents ->
+        val row = rows.value(ValueRow.RUNNING) ?: return@inFile
+        if (contents.open(row, SoFar.serializer(), ValueRow.spot(ValueRow.RUNNING)) == far) rows.deleteValue(ValueRow.RUNNING)
+    }
+
     // ---- Settings and tokens ----------------------------------------------------------------------------------------
 
     fun settings(how: (Settings) -> Settings) {

@@ -53,9 +53,6 @@ data class Opening(
     }
 }
 
-/** When a task ran the last time. @property done when it last came to its end. A failed run may have sent something, too. */
-data class LastRun(val at: Long, val done: Long?)
-
 /**
  * Everything the app remembers, encrypted, in one file that never leaves the phone.
  *
@@ -120,11 +117,6 @@ class Store(context: Context, safe: KeySafe = PhoneKeySafe(), private val backgr
     /** The newest first. */
     fun runs(task: String? = null, newest: Int = Int.MAX_VALUE): Flow<List<RunRecord>> = watch(runsChanged) { base ->
         base.rows.runs(task, newest).mapNotNull { base.read(it.content, RunRecord.serializer(), RunRow.spot(it.task, it.start, it.done)) }
-    }
-
-    /** By task. Whoever never ran isn't in it. */
-    suspend fun lastRuns(): Map<String, LastRun> = inTurn {
-        ask(emptyMap()) { base -> base.rows.lastRuns().associateBy({ it.task }, { LastRun(it.latest, it.finished) }) }
     }
 
     /**

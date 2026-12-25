@@ -54,15 +54,21 @@ object Link {
     /** Null while the user hasn't switched it on, or the phone switched it off. */
     val service: StateFlow<ShowOnceService?> = connected
 
+    /** When it was connected, in the time since the phone was started. A run from before that is over. */
+    @Volatile
+    var since: Long? = null
+        private set
+
     private val busy = MutableStateFlow(Doing.NOTHING)
     val doing: StateFlow<Doing> = busy
 
-    internal fun on(s: ShowOnceService) {
+    internal fun on(s: ShowOnceService, now: Long) {
+        since = now
         connected.value = s
     }
 
     internal fun off(s: ShowOnceService) {
-        connected.compareAndSet(s, null)
+        if (connected.compareAndSet(s, null)) since = null
         busy.value = Doing.NOTHING
     }
 
