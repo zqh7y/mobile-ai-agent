@@ -1,0 +1,218 @@
+package com.zqh7y.showonce.brain
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.WaitProfile
+import com.zqh7y.showonce.model.screen
+import org.junit.Test
+
+/** When the seeker stops scrolling, how long it waits and how often it goes back. */
+class SeekerTest {
+    private val hash = WordHash("seek")
+
+    private val people = listOf("Anna", "Boris", "Carla", "David", "Elena", "Frank", "Gita", "Hanna")
+
+    private fun chats(names: List<String>): Screen = screen("com.chat", title = "Chats") {
+        text("Chats", id = "headline")
+        list(id = "chats") { for (n in names) row(id = "row") { text(n, id = "name") } }
+        button("New chat", id = "new")
+    }
+
+    private fun pick(name: String): Step {
+        val s = chats(people.take(4) + name)
+        val row = s.nodes.indices.first { Look(s).face(it).name == name && s.nodes[it].clickable }
+        return Step("s1", StepKind.PICK_IN_LIST, MarkMaker.mark(s, row, hash))
+    }
+
+    /** Asks the seeker until it presses or gives up. Everything else moves the app or the clock. */
+    private inner class Play(val seeker: Seeker, val page: (Play) -> Screen) {
+        var now = 0L
+        var at = 0
+        var backs = 0
+        var reopened = 0
+        val down get() = moves.count { it is Move.Scroll && it.forward }
+        val up get() = moves.count { it is Move.Scroll && !it.forward }
+        val moves = ArrayList<Move>()
+
+        /** Before the first page, or behind the last one, nothing moves. */
+        var first = Int.MIN_VALUE
+        var last = Int.MAX_VALUE
+
+        fun play(): Move {
+            repeat(5_000) {
+                val m = seeker.next(Look(page(this)), now)
+                if (m !is Move.Wait) moves += m
+                when (m) {
+                    is Move.Wait -> now += m.millis
+
+                    is Move.Scroll -> {
+                        at = (at + if (m.forward) 1 else -1).coerceIn(first, last)
+                        now += 300
+                    }
+
+                    Move.Back -> {
+                        backs++
+                        now += 300
+                    }
+
+                    is Move.Reopen -> {
+                        reopened++
+                        now += 300
+                    }
+
+                    else -> return m
+                }
+            }
+            error("the seeker never gives up")
+        }
+    }
+
+    /** Every page has other people on it. */
+    private fun page(k: Int) = chats(List(6) { "Person ${'A' + Math.floorMod(k, 26)}${'a' + Math.floorDiv(k, 26) + 5}${'a' + it}" })
+
+    @Test
+    fun `a list without an end is left after fifteen pages, and the user is asked`() {
+        val p = Play(Seeker(pick("Zoe"), hash)) { page(it.at) }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.down).isEqualTo(15)
+        // Back through what was seen, and then fifteen pages above the start.
+        assertThat(p.up).isEqualTo(30)
+        assertThat(p.backs + p.reopened).isEqualTo(0)
+    }
+
+    @Test
+    fun `a list that begins again from the start is left`() {
+        val p = Play(Seeker(pick("Zoe"), hash)) { page(Math.floorMod(it.at, 4)) }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.down).isEqualTo(4)
+        assertThat(p.up).isAtMost(5)
+    }
+
+    @Test
+    fun `a list that doesn't move any more is at its end`() {
+        val p = Play(Seeker(pick("Zoe"), hash)) { page(it.at) }.apply {
+            first = 0
+            last = 3
+        }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        // Three pages, and once more to see that nothing moves. The same on the way up.
+        assertThat(p.down).isEqualTo(4)
+        assertThat(p.up).isEqualTo(4)
+    }
+
+    @Test
+    fun `a row above the start is found after turning round`() {
+        val zoe = chats(people.take(3) + "Zoe" + people.drop(4).take(2))
+        val p = Play(Seeker(pick("Zoe"), hash)) { if (it.at == -2) zoe else page(it.at) }.apply {
+            first = -4
+            last = 2
+        }
+        val end = p.play()
+        assertThat(end).isInstanceOf(Move.Press::class.java)
+        val pressed = (end as Move.Press).node
+        assertThat(Look(zoe).face(pressed).name).isEqualTo("Zoe")
+        assertThat(p.at).isEqualTo(-2)
+        assertThat(p.down).isEqualTo(3)
+        assertThat(p.up).isEqualTo(4)
+    }
+
+    @Test
+    fun `one of several people who isn't in the list is skipped and not asked about`() {
+        val p = Play(Seeker(pick("Zoe"), hash, oneOfMany = true)) { page(it.at) }.apply {
+            first = 0
+            last = 2
+        }
+        assertThat(p.play()).isEqualTo(Move.NobodyThere)
+    }
+
+    // ---- Patience -------------------------------------------------------------------------------------------------------
+
+    private fun taxi(isReady: Boolean, extra: String = "Help"): Screen = screen("com.taxi", title = "Shift") {
+        text("Good morning", id = "hello")
+        text("You are free", id = "state")
+        button("Go online", id = "go", enabled = isReady)
+        button(extra, id = "help")
+    }
+
+    private fun go(shownMillis: Long): Step {
+        val s = taxi(isReady = true)
+        val node = s.nodes.indices.first { s.nodes[it].text == "Go online" }
+        return Step("s1", StepKind.PRESS, MarkMaker.mark(s, node, hash), wait = WaitProfile(shownMillis))
+    }
+
+    @Test
+    fun `it gives up after three times the time of the show, but not before 8 and not after 45 seconds`() {
+        // The button is there and stays grey. A look every quarter of a second, so a bit later is fine.
+        for ((shown, limit) in listOf(0L to 8_000L, 1_000L to 8_000L, 4_000L to 12_000L, 10_000L to 30_000L, 60_000L to 45_000L)) {
+            val p = Play(Seeker(go(shown), hash)) { taxi(isReady = false) }
+            assertWithMessage("shown $shown").that(p.play()).isEqualTo(Move.AskShow)
+            assertWithMessage("shown $shown").that(p.now).isAtLeast(limit)
+            assertWithMessage("shown $shown").that(p.now).isAtMost(limit + 250)
+        }
+    }
+
+    @Test
+    fun `a button that is ready just in time is still pressed`() {
+        val p = Play(Seeker(go(4_000), hash)) { taxi(isReady = it.now >= 11_000) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.now).isLessThan(12_000)
+    }
+
+    @Test
+    fun `it looks every tenth of a second at first and every quarter later`() {
+        val seeker = Seeker(go(0), hash)
+        val grey = Look(taxi(isReady = false))
+        fun wait(now: Long) = (seeker.next(grey, now) as Move.Wait).millis
+        assertThat(listOf(wait(0), wait(1_900), wait(2_000), wait(7_000))).containsExactly(100L, 100L, 250L, 250L).inOrder()
+    }
+
+    /** Another page of the same app, one that nobody showed. */
+    private fun news(k: Int) = screen("com.taxi", title = "News") {
+        text("Autumn prices, part $k", id = "news_title")
+        text("Written yesterday", id = "news_date")
+        button("Share", id = "share")
+    }
+
+    @Test
+    fun `it goes back three times at most, then it starts the app anew once, then it asks`() {
+        val p = Play(Seeker(go(0), hash)) { news(it.backs) }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.moves).containsExactly(Move.Back, Move.Back, Move.Back, Move.Reopen("com.taxi"), Move.AskShow).inOrder()
+    }
+
+    private fun letter(text: String?) = screen("com.taxi", title = "Letter") {
+        text("To the office", id = "to")
+        field("Your letter", id = "letter", text = text)
+        button("Attach", id = "attach")
+    }
+
+    @Test
+    fun `it never leaves a page with a text that somebody wrote`() {
+        val p = Play(Seeker(go(0), hash)) { letter("Dear Mrs. Gold, about") }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.moves).containsExactly(Move.AskShow)
+    }
+
+    @Test
+    fun `it leaves the same page when the field is empty, only shows its hint, or has a text the app wrote itself`() {
+        for (text in listOf(null, "", "Your letter", "On my way")) {
+            val p = Play(Seeker(go(0), hash, ownTexts = setOf(Clean.text("On my way")))) { if (it.backs > 0) taxi(isReady = true) else letter(text) }
+            assertWithMessage("text $text").that(p.play()).isInstanceOf(Move.Press::class.java)
+            assertWithMessage("text $text").that(p.backs).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `an app that somebody is writing in isn't left after going back led there`() {
+        // "Back" led out of the taxi app, into a half-written letter of another one.
+        val mail = letter("Dear Mrs. Gold, about").let { s ->
+            s.copy(packageName = "com.mail", windows = s.windows.map { it.copy(packageName = "com.mail") })
+        }
+        val p = Play(Seeker(go(0), hash)) { if (it.backs == 0) news(0) else mail }
+        p.play()
+        assertThat(p.moves).containsExactly(Move.Back, Move.AskShow).inOrder()
+    }
+}

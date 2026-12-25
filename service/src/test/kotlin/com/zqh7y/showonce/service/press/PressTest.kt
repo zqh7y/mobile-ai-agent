@@ -182,6 +182,21 @@ class PressTest {
     }
 
     @Test
+    fun `our own things leave the place before the finger comes`() {
+        val asked = ArrayList<Pair<Box, Int>>()
+        val careful = Press(service, Handler(Looper.getMainLooper()), clock, { running }, { noTouch }, { asked += it to shadowOf(service).gesturesDispatched.size })
+        careful.press(Target.Place(shift.look, 500f, 30f), Reason.RUN)
+        val (place, before) = asked.single()
+        assertThat(place.contains(500, 30)).isTrue()
+        assertThat(before).isEqualTo(0)
+        assertThat(fingers).hasSize(1)
+        // Nothing of ours lies under the user's own finger, for the glass got it first.
+        careful.press(Target.Fingers(listOf(Track(listOf(500f to 30f), 0, 60))), Reason.PASSED_ON)
+        assertThat(asked).hasSize(1)
+        assertThat(fingers).hasSize(2)
+    }
+
+    @Test
     fun `a place on a slider that pays isn't touched`() {
         val page = Page {
             group(box = Box(0, 1_800, 1_080, 2_100)) {
