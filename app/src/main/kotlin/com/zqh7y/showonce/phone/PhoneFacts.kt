@@ -31,6 +31,8 @@ class PhoneFacts(private val app: Context) {
     val brand: Brand get() = when (Build.MANUFACTURER.lowercase(Locale.ROOT)) {
         "xiaomi", "redmi", "poco" -> Brand.XIAOMI
         "samsung" -> Brand.SAMSUNG
+        "huawei", "honor" -> Brand.HUAWEI
+        "oppo", "realme", "oneplus" -> Brand.OPPO
         else -> Brand.OTHER
     }
 

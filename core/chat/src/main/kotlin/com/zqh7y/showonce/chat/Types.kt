@@ -301,6 +301,14 @@ sealed interface Act {
     @SerialName("ask_step")
     data class AskStep(val taskId: String) : Act
 
+    /**
+     * "That was wrong": takes back what the user showed during a run.
+     * @property at when it was learned, so that a second press doesn't take back the one before it too.
+     */
+    @Serializable
+    @SerialName("unlearn")
+    data class Unlearn(val taskId: String, val at: Long) : Act
+
     /** Shows the steps in the chat. */
     @Serializable
     @SerialName("steps")
@@ -431,7 +439,17 @@ enum class Blocked {
 }
 
 /** Phones that switch services off to save battery each have their own page against it. */
-enum class Brand { OTHER, XIAOMI, SAMSUNG }
+enum class Brand {
+    OTHER,
+    XIAOMI,
+    SAMSUNG,
+
+    /** And Honor. */
+    HUAWEI,
+
+    /** And Realme and OnePlus. */
+    OPPO,
+}
 
 /** What Google Play sells at this moment, with its own words for the prices. */
 data class Offers(val plus: String? = null, val forever: String? = null)

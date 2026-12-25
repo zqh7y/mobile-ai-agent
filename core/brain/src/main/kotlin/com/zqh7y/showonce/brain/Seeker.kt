@@ -304,7 +304,10 @@ class Seeker(
         // Another page: wait first, then try to get back to a page we know.
         val app = step.mark?.packageName ?: step.values.appPackage
         // Going back led out of the app, so there is nothing to wait for out here.
-        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll) return reopen(app, now)
+        // But somebody may have been writing there. Then the user is asked, like everywhere else.
+        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll && !look.writtenText(ownTexts)) {
+            return reopen(app, now)
+        }
         val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         val wait = if (look.isLoading) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)

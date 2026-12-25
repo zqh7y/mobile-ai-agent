@@ -52,13 +52,13 @@
     <string name="show_me_nameless">Нажмите нужную кнопку сами. Я запомню.</string>
     <string name="show_field">Нажмите поле для этого текста. Я запомню его и напишу.</string>
     <string name="popup">Появилось окно. Нажмите то, что обычно нажимаете. Я запомню.</string>
-    <string name="did_it_work">Я нажимаю «%1$s», но ничего не меняется. Всё получилось?</string>
-    <string name="did_it_work_nameless">Я нажимаю кнопку, но ничего не меняется. Всё получилось?</string>
+    <string name="did_it_work">Я нажимаю «%1$s», но результата не видно. Всё получилось?</string>
+    <string name="did_it_work_nameless">Я нажимаю кнопку, но результата не видно. Всё получилось?</string>
     <string name="missed_did_it_work">Я не вижу это нажатие. Получилось нажать «%1$s»?</string>
     <string name="missed_did_it_work_nameless">Я не вижу это нажатие. Всё получилось?</string>
-    <string name="field_in_use">В этом поле уже есть текст. Заменить его?</string>
+    <string name="field_in_use">В этом поле уже есть текст. Заменить его? Если нет, здесь я ничего не напишу и не отправлю.</string>
     <string name="your_turn">Ваш ход: нажмите «%1$s». Потом я продолжу.</string>
-    <string name="your_turn_nameless">Ваш ход: нажмите сами. Потом я продолжу.</string>
+    <string name="your_turn_nameless">Ваш ход: нажмите следующую кнопку сами. Потом я продолжу.</string>
     <string name="your_password">Ваш ход: введите пароль.</string>
     <string name="your_code">Ваш ход: введите код.</string>
     <string name="your_text">Ваш ход: напишите «%1$s». Здесь у меня не получается.</string>

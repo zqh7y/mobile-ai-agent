@@ -190,6 +190,8 @@ private val Text.id: Int get() = when (this) {
     Text.KEEP_ON -> R.string.keep_on
     Text.KEEP_ON_XIAOMI -> R.string.keep_on_xiaomi
     Text.KEEP_ON_SAMSUNG -> R.string.keep_on_samsung
+    Text.KEEP_ON_HUAWEI -> R.string.keep_on_huawei
+    Text.KEEP_ON_OPPO -> R.string.keep_on_oppo
     Text.PAUSE_ALL_Q -> R.string.pause_all_q
     Text.TURN_OFF -> R.string.turn_off
     Text.PAUSED_ALL -> R.string.paused_all
@@ -314,6 +316,10 @@ private val Text.id: Int get() = when (this) {
     Text.TRY_AGAIN -> R.string.try_again
     Text.SHOW_STEP_AGAIN -> R.string.show_step_again
     Text.STEP_WAS_WRONG -> R.string.step_was_wrong
+    Text.THAT_WAS_WRONG -> R.string.that_was_wrong
+    Text.THAT_WAS_WRONG_NAMELESS -> R.string.that_was_wrong_nameless
+    Text.UNLEARNED -> R.string.unlearned
+    Text.UNLEARNED_NAMELESS -> R.string.unlearned_nameless
     Text.LOCKED -> R.string.locked
     Text.IN_CALL -> R.string.in_call
     Text.SPLIT -> R.string.split

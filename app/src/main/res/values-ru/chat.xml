@@ -38,15 +38,17 @@
     <string name="declined">Хорошо. Пока можно только тренироваться. Включить можно в любой момент.</string>
     <string name="turn_on">Включить</string>
     <string name="practise">Тренировка</string>
-    <string name="restricted">Android не даёт включить это приложениям, установленным из файла. Откройте сведения о приложении, нажмите три точки вверху и разрешите настройки с ограниченным доступом. Потом попробуйте снова.</string>
+    <string name="restricted">Android не даёт включить это приложениям, установленным из файла. Откройте сведения о приложении, нажмите три точки вверху и выберите «Разрешить доступ к настройкам». Потом попробуйте снова.</string>
     <string name="open_app_info">Открыть сведения</string>
-    <string name="protected_phone">Включена усиленная защита Android, и она блокирует такие приложения. Пока она включена, я здесь не работаю.</string>
+    <string name="protected_phone">Включена «Дополнительная защита» Android, и она блокирует такие приложения. Пока она включена, я здесь не работаю.</string>
     <string name="work_phone">Правила вашей компании не разрешают такие приложения на этом телефоне. Изменить это я не могу.</string>
     <string name="needs_switch">Для этого меня сначала нужно включить.</string>
-    <string name="switched_off">Телефон меня отключил. Включить снова?</string>
-    <string name="keep_on">Чтобы это не повторялось, разрешите мне работать в фоне: сведения о приложении, батарея, без ограничений.</string>
+    <string name="switched_off">Меня отключили. Включить снова?</string>
+    <string name="keep_on">Чтобы это не повторялось, разрешите мне работать в фоне: сведения о приложении, расход заряда, «Без ограничений».</string>
     <string name="keep_on_xiaomi">Чтобы это не повторялось на Xiaomi, откройте сведения о приложении. Включите «Автозапуск», а в «Контроле активности» выберите «Нет ограничений».</string>
-    <string name="keep_on_samsung">Чтобы это не повторялось на Samsung, откройте настройки, батарею и ограничения работы в фоне. Добавьте меня в приложения, которые никогда не засыпают.</string>
+    <string name="keep_on_samsung">Чтобы это не повторялось на Samsung, откройте «Настройки», там «Батарея», там «Ограничения работы в фоне». Добавьте меня в приложения, которые никогда не засыпают.</string>
+    <string name="keep_on_huawei">Чтобы это не повторялось на Huawei или Honor, откройте «Настройки», там «Батарея», там «Запуск приложений». Переведите меня на ручное управление и разрешите все три пункта.</string>
+    <string name="keep_on_oppo">Чтобы это не повторялось на Oppo, Realme или OnePlus, откройте сведения о приложении, там расход заряда. Разрешите работу в фоне и автозапуск.</string>
     <string name="pause_all_q">Выключить меня? Тогда ничего не запустится, даже по времени, пока вы снова меня не включите.</string>
     <string name="turn_off">Выключить</string>
     <string name="paused_all">Всё выключено. Я ничего не вижу и ничего не делаю.</string>
@@ -120,12 +122,12 @@
     <string name="q_list">Вы нажали «%1$s». Всегда «%1$s» или то, что первое в списке?</string>
     <string name="always">Всегда «%1$s»</string>
     <string name="the_first">Первое в списке</string>
-    <string name="q_switch_on">«%1$s»: каждый раз включать или переключать?</string>
-    <string name="q_switch_off">«%1$s»: каждый раз выключать или переключать?</string>
+    <string name="q_switch_on">«%1$s»: всегда включать или каждый раз менять на обратное?</string>
+    <string name="q_switch_off">«%1$s»: всегда выключать или каждый раз менять на обратное?</string>
     <string name="switch_on">Включать</string>
     <string name="switch_off">Выключать</string>
-    <string name="flip">Переключать</string>
-    <string name="q_date">Вы выбрали %1$s. Всегда %2$s или всегда сегодня?</string>
+    <string name="flip">Менять на обратное</string>
+    <string name="q_date">Вы выбрали %1$s. Всегда %2$s или при каждом запуске сегодняшнюю дату?</string>
     <string name="always_day">Всегда %1$s</string>
     <string name="today">Сегодня</string>
     <string name="q_delete">«%1$s» что-то удаляет. Нажимать мне или вам?</string>
@@ -169,7 +171,7 @@
     <string name="already_step">Шаг %1$s уже сделан, пропускаю.</string>
     <string name="skipped">Сегодня в списке нет: %1$s. Пропускаю.</string>
     <string name="skipped_many">Сегодня в списке нет: %1$s. Пропускаю.</string>
-    <string name="wrong_chat">Нужный чат не нашёлся: %1$s. Там ничего не отправлено.</string>
+    <string name="wrong_chat">%1$s: нужный чат не нашёлся, туда ничего не отправлено.</string>
     <string name="occupied">%1$s: в поле сообщения уже что-то было написано. Туда ничего не отправлено.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
@@ -196,6 +198,10 @@
     <string name="try_again">Ещё раз</string>
     <string name="show_step_again">Показать шаг %1$s заново</string>
     <string name="step_was_wrong">Шаг был не тот</string>
+    <string name="that_was_wrong">Это было неверно: «%1$s»</string>
+    <string name="that_was_wrong_nameless">Это было неверно</string>
+    <string name="unlearned">Хорошо, «%1$s» больше не в счёт. Если будет неясно, спрошу снова.</string>
+    <string name="unlearned_nameless">Хорошо, последняя показанная кнопка больше не в счёт. Если будет неясно, спрошу снова.</string>
 
     <!-- Why it doesn’t even start -->
     <string name="locked">Телефон заблокирован. Сначала разблокируйте его.</string>
@@ -205,7 +211,7 @@
     <string name="not_installed_nameless">Приложения для этой задачи больше нет на телефоне.</string>
     <string name="changed_app">Приложение «%1$s» теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
     <string name="changed_app_nameless">Одно из приложений теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
-    <string name="busy">Сейчас выполняется другая задача. Попробуйте чуть позже.</string>
+    <string name="busy">Сейчас я занимаюсь другим. Попробуйте чуть позже.</string>
     <string name="too_many_today">«%1$s»: сегодня уже %2$s запусков. Завтра снова можно.</string>
     <string name="no_steps">В «%1$s» нет шагов, которые я могу сделать.</string>
     <string name="from_file">Эта задача из файла, поэтому в первый раз я иду медленно. Если что-то не так, нажмите «Стоп».</string>
@@ -214,7 +220,7 @@
     <string name="steps_of">«%1$s» по шагам:</string>
     <string name="changed">Хорошо, изменено.</string>
     <string name="go_there">Сначала я дойду до этого места. Потом покажете вы.</string>
-    <string name="only_open">Я только открою нужную страницу и ничего не отправлю по пути.</string>
+    <string name="only_open">Я дойду туда, куда можно дойти, ничего не отправляя. Дальше покажете вы.</string>
     <string name="it_counts">Всё, что вы отправите при показе, действительно уйдёт.</string>
     <string name="there_failed">Дойти не получилось. Остановка на шаге %1$s.</string>
     <string name="added_person">Теперь в задаче есть и %1$s.</string>

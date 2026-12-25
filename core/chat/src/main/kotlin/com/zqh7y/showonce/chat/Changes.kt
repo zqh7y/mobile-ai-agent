@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Compare
+import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.TaskLine
 import com.zqh7y.showonce.brain.run.FailReason
@@ -183,6 +184,18 @@ private fun Talk.nothingNew(t: Task, s: Shown, choices: List<Choice>) {
     val whom = s.steps.lastOrNull { it.kind == StepKind.PICK_IN_LIST }?.mark?.row?.name
     val known = t.people.firstOrNull { Compare.names(it, whom) }
     if (known == null) say(Text.NOTHING_NEW, choices = choices) else say(Text.ALREADY_IN, Arg.Name(known))
+}
+
+// ---- "That was wrong" -----------------------------------------------------------------------------------------------
+
+/** Takes back the last button the user showed during a run. */
+internal fun Talk.unlearn(a: Act.Unlearn) {
+    val t = task(a.taskId) ?: return gone()
+    val last = Learner.last(t)?.takeIf { it.learnedAt == a.at } ?: return outdated()
+    val new = Learner.undoLast(t, now) ?: return outdated()
+    talkAbout(t)
+    changeSteps(t, new)
+    last.called?.let { say(Text.UNLEARNED, Arg.Name(it)) } ?: say(Text.UNLEARNED_NAMELESS)
 }
 
 // ---- Taking something out -------------------------------------------------------------------------------------------

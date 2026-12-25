@@ -89,7 +89,7 @@
     <string name="settings_delete_yes">Удалить</string>
     <string name="settings_version">%1$s %2$s</string>
 
-    <string name="no_touch_what">Выберите приложения, которые меня не касаются. В банки, кошельки и приложения с паролями я и так не захожу, если узнаю их. Для надёжности отметьте и свои.</string>
+    <string name="no_touch_what">Выберите приложения, в которых мне нечего делать. В банки, кошельки и приложения с паролями я и так не захожу, если узнаю их. Для надёжности отметьте и свои.</string>
 
     <string name="save_title">Сохранить задачи в файл</string>
     <string name="save_nothing">Пока нет задач, которые можно сохранить.</string>
@@ -123,10 +123,10 @@
     </plurals>
     <string name="load_note">Берите только знакомые задачи. В первый раз каждая из них идёт медленно, чтобы её можно было остановить.</string>
     <plurals name="load_left_out">
-        <item quantity="one">%1$d задачу не беру: в ней есть то, чего я никогда не записываю.</item>
-        <item quantity="few">%1$d задачи не беру: в них есть то, чего я никогда не записываю.</item>
-        <item quantity="many">%1$d задач не беру: в них есть то, чего я никогда не записываю.</item>
-        <item quantity="other">%1$d задачи не беру: в них есть то, чего я никогда не записываю.</item>
+        <item quantity="one">%1$d задачу не беру: она не похожа на мои.</item>
+        <item quantity="few">%1$d задачи не беру: они не похожи на мои.</item>
+        <item quantity="many">%1$d задач не беру: они не похожи на мои.</item>
+        <item quantity="other">%1$d задачи не беру: они не похожи на мои.</item>
     </plurals>
     <string name="load_take">Взять</string>
 

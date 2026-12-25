@@ -2,6 +2,7 @@ package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.TaskLine
 import com.zqh7y.showonce.brain.run.FailReason
@@ -101,6 +102,56 @@ class ChangeTest {
         assertThat(Notes.count(t)).isEqualTo(13)
         val s = morning().task("Morning").let { m -> m.copy(steps = m.steps.mapIndexed { i, s -> if (i == 1) s.copy(sometimes = true) else s }) }
         assertThat(Sentences.of(s).map { Notes.number(s, it) }).containsExactly(1, null, 2, 3).inOrder()
+    }
+
+    // ---- "That was wrong" -------------------------------------------------------------------------------------------
+
+    private fun Phone.learns(button: String?, now: Long) = apply {
+        val t = task("Morning")
+        val at = t.flat[1]
+        val shown = checkNotNull(at.step.mark).copy(text = button, description = null, title = null, hint = null, viewId = null)
+        tasks = tasks.map { if (it.id == t.id) Learner.learn(t, at, shown, now) else it }
+    }
+
+    private fun Phone.wrong(): Choice? = Notes.choices(task("Morning"), null).singleOrNull { it.act is Act.Unlearn }
+
+    @Test
+    fun `the last button that was learned can be taken back`() {
+        val p = morning()
+        val before = p.task("Morning")
+        assertThat(p.wrong()).isNull()
+        p.learns("Start", 10).learns("Cancel", 20)
+        assertThat(Notes.choices(p.task("Morning"), null).map { it.word.line })
+            .containsExactly("RUN", "WHEN_WORD", "RENAME", "THAT_WAS_WRONG(Cancel)", "DELETE").inOrder()
+
+        val first = checkNotNull(p.wrong())
+        p.quiet().tell(Event.Did(first.act))
+        assertThat(p.heard).containsExactly("UNLEARNED(Cancel)")
+        assertThat(p.page).isEqualTo(Page.CHAT)
+        assertThat(p.did).contains(Effect.Keep(p.task("Morning")))
+        assertThat(p.task("Morning").steps[1].learned.map { it.mark.text }).containsExactly("Start")
+        assertThat(p.wrong()?.word?.line).isEqualTo("THAT_WAS_WRONG(Start)")
+
+        // A finger that presses twice takes back only one.
+        p.quiet().tell(Event.Did(first.act))
+        assertThat(p.heard).containsExactly("OUTDATED")
+        assertThat(p.task("Morning").steps[1].learned).hasSize(1)
+
+        p.quiet().tell(Event.Did(checkNotNull(p.wrong()).act))
+        assertThat(p.heard).containsExactly("UNLEARNED(Start)")
+        assertThat(p.task("Morning").steps).isEqualTo(before.steps)
+        assertThat(p.wrong()).isNull()
+    }
+
+    @Test
+    fun `a learned button without a name can be taken back too`() {
+        val p = morning().learns(null, 10)
+        assertThat(p.wrong()?.word?.line).isEqualTo("THAT_WAS_WRONG_NAMELESS")
+        p.quiet().tell(Event.Did(checkNotNull(p.wrong()).act))
+        assertThat(p.heard).containsExactly("UNLEARNED_NAMELESS")
+        assertThat(p.wrong()).isNull()
+        p.quiet().tell(Event.Did(Act.Unlearn("t99", 10)))
+        assertThat(p.heard).containsExactly("GONE")
     }
 
     // ---- Quiet changes ----------------------------------------------------------------------------------------------

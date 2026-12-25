@@ -37,7 +37,7 @@
     <string name="choice_other">Something else</string>
     <string name="slow_app">This app hides its buttons from me, so it may react a little slower while I watch.</string>
     <string name="password_seen">This is a password. I don’t save it. You’ll type it yourself each time.</string>
-    <string name="only_place">This app has no button names. I’ll press the same place, so I can miss.</string>
+    <string name="only_place">This app has no button names. I’ll press the same place, so I might miss.</string>
 
     <!-- Working -->
     <string name="step_of">Working: %1$d\u00A0of\u00A0%2$d</string>
@@ -45,18 +45,18 @@
     <string name="slow">Still loading. I’m waiting.</string>
     <string name="touched">You touched the screen, so I paused.</string>
     <string name="where">Where is “%1$s”? Is it one of these?</string>
-    <string name="where_nameless">Which one is it? Is it one of these?</string>
+    <string name="where_nameless">Where is the right button? Is it one of these?</string>
     <string name="show_me">Press the right button for “%1$s” yourself. I’ll remember.</string>
     <string name="show_me_nameless">Press the right one yourself. I’ll remember.</string>
     <string name="show_field">Press the field for this text. I’ll remember it and type.</string>
     <string name="popup">Something popped up. Press what you’d normally press. I’ll remember.</string>
-    <string name="did_it_work">I pressed “%1$s”, but nothing changed. Did it work?</string>
-    <string name="did_it_work_nameless">I pressed it, but nothing changed. Did it work?</string>
-    <string name="missed_did_it_work">I missed that one. Did “%1$s” work?</string>
-    <string name="missed_did_it_work_nameless">I missed that one. Did it work?</string>
-    <string name="field_in_use">There is already text in this field. Replace it?</string>
+    <string name="did_it_work">I pressed “%1$s”, but I can’t see that it worked. Did it?</string>
+    <string name="did_it_work_nameless">I pressed it, but I can’t see that it worked. Did it?</string>
+    <string name="missed_did_it_work">I couldn’t see what you pressed. Is “%1$s” done already?</string>
+    <string name="missed_did_it_work_nameless">I couldn’t see what you pressed. Is it done already?</string>
+    <string name="field_in_use">There is already text in this field. Replace it? If not, I’ll write and send nothing here.</string>
     <string name="your_turn">Your turn: press “%1$s”. Then I’ll go on.</string>
-    <string name="your_turn_nameless">Your turn: press it yourself. Then I’ll go on.</string>
+    <string name="your_turn_nameless">Your turn: press the next button yourself. Then I’ll go on.</string>
     <string name="your_password">Your turn: type the password.</string>
     <string name="your_code">Your turn: type the code.</string>
     <string name="your_text">Your turn: type “%1$s”. I can’t do it here.</string>
@@ -80,7 +80,7 @@
     <string name="step_press">Press “%1$s”</string>
     <string name="step_press_at">Press the button %1$s</string>
     <string name="step_press_next">Press the button next to “%1$s”</string>
-    <string name="step_press_row">Press “%1$s” at “%2$s”</string>
+    <string name="step_press_row">Press “%1$s” in the row “%2$s”</string>
     <string name="step_hold">Hold “%1$s”</string>
     <string name="step_hold_at">Hold the button %1$s</string>
     <string name="step_on">Turn on “%1$s”</string>
@@ -91,7 +91,7 @@
     <string name="step_flip_at">Flip the switch %1$s</string>
     <string name="step_type">Type “%1$s”</string>
     <string name="step_type_ask">Type what you tell me</string>
-    <string name="step_type_each">Type a text for each one</string>
+    <string name="step_type_each">Type a different text for each one</string>
     <string name="step_pick">Press “%1$s” in the list</string>
     <string name="step_pick_first">Press the first one in the list</string>
     <string name="step_pick_number">Press number %1$d in the list</string>

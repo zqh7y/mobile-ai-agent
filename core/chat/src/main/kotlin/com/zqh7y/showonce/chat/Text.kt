@@ -100,6 +100,8 @@ enum class Text(vararg slots: Slot) {
     KEEP_ON,
     KEEP_ON_XIAOMI,
     KEEP_ON_SAMSUNG,
+    KEEP_ON_HUAWEI,
+    KEEP_ON_OPPO,
     PAUSE_ALL_Q,
     TURN_OFF,
     PAUSED_ALL,
@@ -250,6 +252,12 @@ enum class Text(vararg slots: Slot) {
     TRY_AGAIN,
     SHOW_STEP_AGAIN(NUMBER),
     STEP_WAS_WRONG,
+
+    /** The button the user showed when the app asked during a run. */
+    THAT_WAS_WRONG(NAME),
+    THAT_WAS_WRONG_NAMELESS,
+    UNLEARNED(NAME),
+    UNLEARNED_NAMELESS,
 
     // Why it doesn't even start.
     LOCKED,

@@ -52,7 +52,14 @@ class PagesPictures(private val seen: Seen) : Pictures(seen) {
         } else {
             listOf("Today, 8:00 · done, 9 seconds", "Yesterday, 8:00 · stopped after 3 steps")
         }
-        val more = (if (ru) listOf("Когда?", "Без времени", "Переименовать", "Удалить") else listOf("When?", "No time", "Rename", "Delete")).map { LineChoice(it) {} }
+        val more = (
+            if (ru) {
+                listOf("Когда", "Убрать время", "Переименовать", "Это было неверно: «Начать»", "Удалить")
+            } else {
+                listOf("When", "Remove the time", "Rename", "That was wrong: “Start”", "Delete")
+            }
+            )
+            .map { LineChoice(it) {} }
         val task = Samples.tasks(ru).first()
         picture("task") { TaskPage(task, steps, runs, more, null, {}, {}) }
         picture("task-step") { TaskPage(task, steps, runs, more, 2, {}, {}) }

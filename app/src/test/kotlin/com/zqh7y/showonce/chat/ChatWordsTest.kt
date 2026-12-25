@@ -113,7 +113,7 @@ class ChatWordsTest {
         assertThat(words("ru-RU").say(Words(Text.NOTHING_FOR, Arg.Day("2026-12-31")), today)).isEqualTo("На 31 декабря ничего не запланировано.")
         // Here the date itself is the point.
         assertThat(en.say(Words(Text.Q_DATE, Arg.Day("2026-12-25"), Arg.Day("2026-12-25")), today))
-            .isEqualTo("You picked December 25. Always December 25, or always today?")
+            .isEqualTo("You picked December 25. Always December 25, or today’s date each time it runs?")
     }
 
     @Test

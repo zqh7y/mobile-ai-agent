@@ -254,6 +254,8 @@ internal fun Talk.act(a: Act, isAnswer: Boolean = false) {
 
         is Act.AskStep -> askStep(a.taskId)
 
+        is Act.Unlearn -> unlearn(a)
+
         is Act.Steps -> stepsOf(a.taskId)
 
         is Act.AskRemove -> askRemove(a)

@@ -114,8 +114,8 @@
     </plurals>
     <string name="load_note">Only take tasks you know. The first time each of them runs slowly, so you can stop it.</string>
     <plurals name="load_left_out">
-        <item quantity="one">%1$d task has something in it that I never write, so I leave it out.</item>
-        <item quantity="other">%1$d tasks have something in them that I never write, so I leave them out.</item>
+        <item quantity="one">%1$d task doesn’t look like one of mine, so I leave it out.</item>
+        <item quantity="other">%1$d tasks don’t look like mine, so I leave them out.</item>
     </plurals>
     <string name="load_take">Take them</string>
 

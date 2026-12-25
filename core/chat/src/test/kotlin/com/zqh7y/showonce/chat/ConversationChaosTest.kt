@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.run.FailReason
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StartProblem
@@ -342,6 +343,7 @@ class ConversationChaosTest {
                 Act.Show, Act.ShowAgain(id, s), Act.ShowAgain(id, s), Act.AddAfter(id, s), Act.AddAfter(id), Act.AddAfter(id),
                 Act.Settle(id, s, Answer.entries.random(r)), Act.Settle(id, s, Answer.entries.random(r)), Act.KeepSoFar(id), Act.KeepName(id), Act.AskName(id),
                 Act.Rename(id, names.random(r)), Act.Run(id), Act.GoOn(id), Act.StartOver(id), Act.Worked(id, r.nextBoolean()), Act.AskStep(id), Act.Steps(id),
+                Act.Unlearn(id, t?.let(Learner::last)?.learnedAt ?: 1),
                 Act.AskRemove(id, s), Act.Remove(id, s), Act.AskRemovePerson(id, g?.id ?: "g1", whom), Act.RemovePerson(id, g?.id ?: "g1", whom),
                 Act.AskText(id, s), Act.AskDelete(id), Act.Delete(id), Act.AskWhen(id), Act.SetTime(id, wish()), Act.RemoveTime(id), Act.Buy(Tier.PLUS),
                 Act.Restore, Act.OpenSubscriptions,

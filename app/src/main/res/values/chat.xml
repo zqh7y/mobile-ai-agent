@@ -43,10 +43,12 @@
     <string name="protected_phone">Advanced Protection is on, and it blocks apps like me. While it’s on, I can’t work here.</string>
     <string name="work_phone">The rules of your company don’t allow apps like me on this phone. I can’t change that.</string>
     <string name="needs_switch">For that I have to be turned on first.</string>
-    <string name="switched_off">Your phone switched me off. Turn me back on?</string>
-    <string name="keep_on">To stop that, let me work in the background: app info, battery, no restrictions.</string>
+    <string name="switched_off">I was switched off. Turn me back on?</string>
+    <string name="keep_on">To stop that, let me work in the background: app info, battery, “Unrestricted”.</string>
     <string name="keep_on_xiaomi">To stop that on a Xiaomi phone, open the app info. Turn on “Autostart” and set “Battery saver” to “No restrictions”.</string>
     <string name="keep_on_samsung">To stop that on a Samsung phone, open Settings, Battery, Background usage limits. Add me to the apps that never sleep.</string>
+    <string name="keep_on_huawei">To stop that on a Huawei or Honor phone, open Settings, Battery, App launch. Switch me to manual and allow all three things there.</string>
+    <string name="keep_on_oppo">To stop that on an Oppo, Realme or OnePlus phone, open the app info, then the battery usage. Allow work in the background and auto launch there.</string>
     <string name="pause_all_q">Turn me off? Then nothing runs, not even at its time, until you turn me on again.</string>
     <string name="turn_off">Turn off</string>
     <string name="paused_all">I’m off. I see nothing and do nothing.</string>
@@ -116,12 +118,12 @@
     <string name="q_list">You pressed “%1$s”. Always “%1$s”, or whatever is first in the list?</string>
     <string name="always">Always “%1$s”</string>
     <string name="the_first">The first one</string>
-    <string name="q_switch_on">“%1$s”: turn it on every time, or flip it?</string>
-    <string name="q_switch_off">“%1$s”: turn it off every time, or flip it?</string>
+    <string name="q_switch_on">“%1$s”: always turn it on, or change it to the opposite each time?</string>
+    <string name="q_switch_off">“%1$s”: always turn it off, or change it to the opposite each time?</string>
     <string name="switch_on">Turn on</string>
     <string name="switch_off">Turn off</string>
-    <string name="flip">Flip</string>
-    <string name="q_date">You picked %1$s. Always %2$s, or always today?</string>
+    <string name="flip">The opposite</string>
+    <string name="q_date">You picked %1$s. Always %2$s, or today’s date each time it runs?</string>
     <string name="always_day">Always %1$s</string>
     <string name="today">Today</string>
     <string name="q_delete">“%1$s” deletes something. Shall I press it, or will you?</string>
@@ -188,6 +190,10 @@
     <string name="try_again">Try again</string>
     <string name="show_step_again">Show step %1$s again</string>
     <string name="step_was_wrong">A step was wrong</string>
+    <string name="that_was_wrong">That was wrong: “%1$s”</string>
+    <string name="that_was_wrong_nameless">That was wrong</string>
+    <string name="unlearned">OK, “%1$s” doesn’t count any more. If I’m not sure, I’ll ask again.</string>
+    <string name="unlearned_nameless">OK, the last button you showed me doesn’t count any more. If I’m not sure, I’ll ask again.</string>
 
     <!-- Why it doesn’t even start -->
     <string name="locked">The phone is locked. Unlock it first.</string>
@@ -195,8 +201,8 @@
     <string name="split">Close the split screen first.</string>
     <string name="not_installed">%1$s isn’t on this phone any more.</string>
     <string name="not_installed_nameless">An app for this task isn’t on this phone any more.</string>
-    <string name="changed_app">%1$s comes from somebody else now, so I don’t touch it.</string>
-    <string name="changed_app_nameless">One of the apps comes from somebody else now, so I don’t touch it.</string>
+    <string name="changed_app">%1$s is from another maker now, so I don’t touch it.</string>
+    <string name="changed_app_nameless">One of the apps is from another maker now, so I don’t touch it.</string>
     <string name="busy">I’m still busy with something else. Try again in a moment.</string>
     <string name="too_many_today">“%1$s” already ran %2$s times today. It works again tomorrow.</string>
     <string name="no_steps">“%1$s” has no steps I could do.</string>
@@ -206,7 +212,7 @@
     <string name="steps_of">“%1$s”, step by step:</string>
     <string name="changed">OK, changed.</string>
     <string name="go_there">I’ll go to that place first. Then you show me the rest.</string>
-    <string name="only_open">I’ll only open the right page and send nothing on the way.</string>
+    <string name="only_open">I’ll go as far as I can without sending anything. The rest of the way is yours.</string>
     <string name="it_counts">What you send while showing really goes out.</string>
     <string name="there_failed">I couldn’t get there. I stopped at step %1$s.</string>
     <string name="added_person">%1$s is in it now, too.</string>
@@ -251,7 +257,7 @@
     <string name="time_over">That time is already over. Another one?</string>
     <string name="time_removed">“%1$s” doesn’t run by itself any more.</string>
     <string name="no_time">“%1$s” has no time.</string>
-    <string name="remove_time">No time any more</string>
+    <string name="remove_time">Remove the time</string>
     <string name="missed_time">“%1$s” was planned for %2$s, but the phone was locked or off.</string>
     <string name="missed_day">“%1$s” was planned for %2$s, %3$s, but the phone was locked or off.</string>
     <string name="missed">“%1$s” didn’t run at its time.</string>
@@ -328,7 +334,7 @@
         <item quantity="other">%1$s tasks can’t be read any more. Please show them again.</item>
     </plurals>
     <string name="lost_times">At least one planned time is gone. Have a look at what’s planned.</string>
-    <string name="lost_settings">My settings are gone, and your yes with them. Until you agree again, I do nothing.</string>
+    <string name="lost_settings">My settings are gone, and your permission too. Until you agree again, I do nothing.</string>
     <plurals name="left_out">
         <item quantity="one">%1$s task didn’t fit into the file.</item>
         <item quantity="other">%1$s tasks didn’t fit into the file.</item>

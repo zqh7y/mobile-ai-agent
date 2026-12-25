@@ -85,7 +85,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
             p.gravity = Gravity.TOP or Gravity.START
             val area = area()
             p.x = area.right - paper.px(DotView.SIZE + 12f)
-            p.y = area.top + area.height * 2 / 5
+            p.y = minOf(area.top + area.height * 2 / 5, lowest(area))
             put(it, p)
         }
         d.paused = false
@@ -121,6 +121,8 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         frame(FrameView.Kind.NONE)
         take(word)
         word = null
+        // Nobody looks any more, so nobody would say when it goes away.
+        keyboard = null
         dot?.paused = true
         dot?.count = steps
         val s = strip ?: BarView(paper, null, works = false).also {
@@ -140,9 +142,15 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         val p = shown[d] ?: return
         val area = area()
         p.x = (p.x + dx.toInt()).coerceIn(area.left, area.right - d.width)
-        p.y = (p.y + dy.toInt()).coerceIn(area.top, area.bottom - d.height)
+        p.y = (p.y + dy.toInt()).coerceIn(area.top, lowest(area))
         move(d)
         if (word != null) word()
+    }
+
+    /** The lowest place for the dot: the end of the screen, or a little above the keyboard. */
+    private fun lowest(area: Box): Int {
+        val end = area.bottom - paper.px(DotView.SIZE)
+        return maxOf(area.top, minOf(end, keyboard?.let { it - paper.px(DotView.SIZE + 8f) } ?: end))
     }
 
     /** The dot never covers the keyboard. */

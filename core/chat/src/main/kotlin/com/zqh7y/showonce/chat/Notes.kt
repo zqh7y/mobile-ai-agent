@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.chat
 
+import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.TaskLine
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
@@ -42,8 +43,16 @@ object Notes {
         choice(Text.WHEN_WORD, Act.AskWhen(t.id)),
         choice(Text.REMOVE_TIME, Act.RemoveTime(t.id)).takeIf { plan?.on == true },
         choice(Text.RENAME, Act.AskName(t.id)),
+        wrong(t),
         choice(Text.DELETE, Act.AskDelete(t.id)),
     )
+
+    /** "That was wrong". Only when the task has learned something. */
+    private fun wrong(t: Task): Choice? {
+        val last = Learner.last(t) ?: return null
+        val act = Act.Unlearn(t.id, last.learnedAt)
+        return last.called?.let { choice(Text.THAT_WAS_WRONG, act, Arg.Name(it)) } ?: choice(Text.THAT_WAS_WRONG_NAMELESS, act)
+    }
 
     /** What can be done with one pressed line of the page of a task. Only what really works for it. */
     fun choices(t: Task, line: TaskLine): List<Choice> = when (line) {

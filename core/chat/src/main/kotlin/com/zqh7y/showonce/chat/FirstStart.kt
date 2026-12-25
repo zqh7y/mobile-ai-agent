@@ -193,6 +193,8 @@ private fun Talk.lost() {
     when (world.brand) {
         Brand.XIAOMI -> say(Text.KEEP_ON_XIAOMI, choices = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo)), small = true)
         Brand.SAMSUNG -> say(Text.KEEP_ON_SAMSUNG, small = true)
+        Brand.HUAWEI -> say(Text.KEEP_ON_HUAWEI, small = true)
+        Brand.OPPO -> say(Text.KEEP_ON_OPPO, choices = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo)), small = true)
         Brand.OTHER -> say(Text.KEEP_ON, choices = listOf(choice(Text.OPEN_APP_INFO, Act.OpenAppInfo)), small = true)
     }
 }

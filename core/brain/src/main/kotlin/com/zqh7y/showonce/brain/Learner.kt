@@ -71,14 +71,21 @@ object Learner {
 
     private fun step(task: Task, at: FlatStep, how: (Step) -> Step): Task = task.copy(steps = task.steps.map { if (it.id == at.step.id) how(it) else it })
 
+    /**
+     * What [undoLast] would take back: the step, with the button that was learned for it as its mark and the time of that in
+     * [Step.learnedAt]. Null when nothing was learned.
+     */
+    fun last(task: Task): Step? {
+        fun marks(s: Step, learned: List<LearnedMark>?) = learned.orEmpty().map { s.copy(mark = it.mark, learnedAt = it.learnedAt) }
+        val marks = task.steps.flatMap { s -> marks(s, s.learned) + task.groups.flatMap { g -> g.members.flatMap { marks(s, it.learned[s.id]) } } }
+        return (task.steps.filter { it.sometimes } + marks).filter { it.learnedAt > 0 }.maxByOrNull { it.learnedAt }
+    }
+
     /** Takes back the last learned thing. Null when nothing was learned. */
     fun undoLast(task: Task, now: Long): Task? {
-        val marks = task.steps.flatMap { it.learned } + task.groups.flatMap { g -> g.members.flatMap { it.learned.values.flatten() } }
-        val lastMark = marks.maxOfOrNull { it.learnedAt } ?: 0
-        val lastStep = task.steps.filter { it.sometimes }.maxOfOrNull { it.learnedAt } ?: 0
-        val last = maxOf(lastMark, lastStep)
-        if (last == 0L) return null
-        if (lastStep == last) return task.copy(steps = task.steps.filterNot { it.sometimes && it.learnedAt == last }, changed = now)
+        val step = last(task) ?: return null
+        val last = step.learnedAt
+        if (step.sometimes) return task.copy(steps = task.steps.filterNot { it.sometimes && it.learnedAt == last }, changed = now)
         fun List<LearnedMark>.without() = filterNot { it.learnedAt == last }
         return task.copy(
             steps = task.steps.map { it.copy(learned = it.learned.without()) },

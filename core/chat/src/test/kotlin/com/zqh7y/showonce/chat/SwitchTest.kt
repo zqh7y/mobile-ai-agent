@@ -83,7 +83,15 @@ class SwitchTest {
 
     @Test
     fun `the phone switched it off to save its battery`() {
-        for ((brand, how) in listOf(Brand.OTHER to "KEEP_ON [OPEN_APP_INFO]", Brand.XIAOMI to "KEEP_ON_XIAOMI [OPEN_APP_INFO]", Brand.SAMSUNG to "KEEP_ON_SAMSUNG")) {
+        val steps = mapOf(
+            Brand.OTHER to "KEEP_ON [OPEN_APP_INFO]",
+            Brand.XIAOMI to "KEEP_ON_XIAOMI [OPEN_APP_INFO]",
+            Brand.SAMSUNG to "KEEP_ON_SAMSUNG",
+            Brand.HUAWEI to "KEEP_ON_HUAWEI",
+            Brand.OPPO to "KEEP_ON_OPPO [OPEN_APP_INFO]",
+        )
+        assertThat(steps.keys).containsExactlyElementsIn(Brand.entries)
+        for ((brand, how) in steps) {
             val p = Phone().ready().also { it.brand = brand }
             p.on = false
             p.tell(Event.SwitchedOff)

@@ -302,6 +302,8 @@ internal val Act.task: String? get() = when (this) {
 
     is Act.AskStep -> taskId
 
+    is Act.Unlearn -> taskId
+
     is Act.Steps -> taskId
 
     is Act.AskRemove -> taskId

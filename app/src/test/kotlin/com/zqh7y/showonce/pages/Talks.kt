@@ -75,7 +75,9 @@ internal fun talks(ru: Boolean): Map<String, List<Message>> {
         "chat-on-first" to t().app(Text.ON_FIRST, choice(Text.IDEA_ALARM), choice(Text.IDEA_MESSAGE), choice(Text.IDEA_HOTSPOT), choice(Text.SHOW_NEW)).all,
         "chat-off" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON), choice(Text.OPEN_APP_INFO), small = true).all,
         "chat-off-xiaomi" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON_XIAOMI), choice(Text.OPEN_APP_INFO), small = true).all,
-        "chat-off-samsung" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON_SAMSUNG), choice(Text.OPEN_APP_INFO), small = true).all,
+        "chat-off-samsung" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON_SAMSUNG), small = true).all,
+        "chat-off-huawei" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON_HUAWEI), small = true).all,
+        "chat-off-oppo" to t().app(Text.SWITCHED_OFF, choice(Text.TURN_ON)).app(Words(Text.KEEP_ON_OPPO), choice(Text.OPEN_APP_INFO), small = true).all,
         "chat-shown" to t().app(Words(Text.GOT_IT, Arg.Count(5))).app(Body.Steps("t", lines)).app(Words(Text.MONEY, Arg.Name(if (ru) "Оплатить" else "Pay")))
             .app(Words(Text.Q_TEXT, Arg.Name(if (ru) "Доброе утро, я на линии" else "Good morning, I’m online")), choice(Text.SAME_TEXT), choice(Text.ASK_ME)).all,
         "chat-q-list" to t().app(Words(Text.GOT_IT, Arg.Count(2))).app(Body.Steps("t", lines.take(1) + group))
