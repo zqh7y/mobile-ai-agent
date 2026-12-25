@@ -19,7 +19,7 @@ abstract class EmulatorDays : OnVirtualPhone() {
 
     override fun test(problems: Problems) {
         for (c in others.get()) play(problems, c)
-        val lines = liveThrough()
+        val lines = liveThrough(problems)
         val report = report("days-${days.get()}")
         report.writeText("```text\n${table(lines)}```\n")
         logger.lifecycle(report.readText())
@@ -34,14 +34,18 @@ abstract class EmulatorDays : OnVirtualPhone() {
     }
 
     /** All days in pieces, so that a hanging phone doesn't cost all of them. */
-    private fun liveThrough(): List<Map<*, *>> {
+    private fun liveThrough(problems: Problems): List<Map<*, *>> {
         val all = ArrayList<Map<*, *>>()
         forgetNotes(FILE)
         var from = 0
         while (true) {
-            instrument("ScenarioTest", "set" to days.get(), "from" to "$from", "to" to "${from + PIECE}")
+            val said = instrument("ScenarioTest", "set" to days.get(), "from" to "$from", "to" to "${from + PIECE}")
             val now = notes(FILE).filter { "outcome" in it }
-            if (now.size == all.size) return all
+            if (now.size == all.size) {
+                // After the last day there is nothing left to do, and the test says so. Everything else is a reason to look.
+                if ("OK (" !in said) problems.add("after ${all.size} days the phone said: ${said.trim().takeLast(SAID)}")
+                return all
+            }
             all.clear()
             all += now
             logger.lifecycle("${all.size} days: ${all.groupingBy { it["outcome"] }.eachCount()}")
@@ -79,6 +83,7 @@ abstract class EmulatorDays : OnVirtualPhone() {
         /** At least so many days of a hundred have to be right. */
         const val LEAST = 95
         const val PIECE = 20
+        const val SAID = 1500
         val OUTCOMES = setOf("right", "asked", "wrong")
     }
 }
