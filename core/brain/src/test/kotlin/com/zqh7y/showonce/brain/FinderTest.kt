@@ -70,6 +70,42 @@ class FinderTest {
         assertThat(finder.find(other, step(s, go), hash)).isEqualTo(Answer.NotHereYet(NotHere.OTHER_APP))
     }
 
+    private fun chat(last: String): Pair<Screen, Int> {
+        var field = -1
+        val s = screen("com.web", title = "Chat") {
+            text("Anna")
+            text(last)
+            field = field(hint = "Message", id = "message_input")
+            button("Send", id = "send")
+        }
+        return s to field
+    }
+
+    @Test
+    fun `the last message above a field isn't the name of the field`() {
+        val (s, field) = chat("Happy birthday!")
+        val (now, same) = chat("Where are you?")
+        assertThat((finder.find(now, step(s, field, StepKind.TYPE), hash) as Answer.Found).node).isEqualTo(same)
+    }
+
+    @Test
+    fun `two fields that ask for the same are told apart by what stands above them`() {
+        fun trip(first: String, second: String): Pair<Screen, Int> {
+            var from = -1
+            val s = screen("com.trains", title = "Trip") {
+                text(first)
+                from = field(hint = "City", id = "city")
+                text(second)
+                field(hint = "City", id = "city")
+            }
+            return s to from
+        }
+        val (s, from) = trip("Leaving", "Arriving")
+        val (now, wrong) = trip("Arriving", "Leaving")
+        val a = finder.find(now, step(s, from, StepKind.TYPE), hash)
+        assertThat((a as? Answer.Found)?.node).isNotEqualTo(wrong)
+    }
+
     private fun chats(vararg names: String, first: String? = null): Pair<Screen, List<Int>> {
         val rows = ArrayList<Int>()
         val s = screen("com.chat", title = "Chats") {

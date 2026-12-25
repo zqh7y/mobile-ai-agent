@@ -2,6 +2,7 @@ package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Neighbour
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.PathStep
 import com.zqh7y.showonce.model.Place
 import com.zqh7y.showonce.model.Role
@@ -11,6 +12,8 @@ import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WindowKind
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -39,6 +42,9 @@ sealed interface Answer {
 
     data class InTheWay(val popup: PopupInfo) : Answer
 
+    /** The calendar shows another month, and this arrow leads to the next one on the way to the right one. */
+    data class OtherMonth(val arrow: Int, val leadsTo: YearMonth) : Answer
+
     data class Forbidden(val rule: Rule, val node: Int? = null) : Answer
 }
 
@@ -49,10 +55,11 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     fun find(screen: Screen, step: Step, hash: WordHash): Answer = find(Look(screen), step, hash)
 
-    fun find(look: Look, step: Step, hash: WordHash): Answer {
+    /** @param today only calendars need it */
+    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null): Answer {
         Guard.screen(look.screen)?.let { return Answer.Forbidden(it) }
         val main = step.mark ?: return Answer.NotHereYet()
-        val answers = (listOf(main) + step.learned.map { it.mark }).mapIndexed { i, m -> i to findMark(look, step, m, hash) }
+        val answers = (listOf(main) + step.learned.map { it.mark }).mapIndexed { i, m -> i to findMark(look, step, m, hash, today) }
         answers.firstOrNull { it.second is Answer.Forbidden }?.let { return it.second }
 
         val found = answers.mapNotNull { (i, a) -> (a as? Answer.Found)?.let { i to it } }
@@ -65,6 +72,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         answers.firstOrNull { it.second == Answer.AlreadyDone }?.let { return it.second }
         answers.firstOrNull { it.second is Answer.InTheWay }?.let { return it.second }
+        answers.firstOrNull { it.second is Answer.OtherMonth }?.let { return it.second }
         val unsure = answers.mapNotNull { it.second as? Answer.Unsure }
         if (unsure.isNotEmpty()) {
             return Answer.Unsure(unsure.flatMap { it.candidates }.sortedByDescending { it.score }.distinctBy { it.node }.take(3))
@@ -72,7 +80,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return answers.first().second
     }
 
-    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash): Answer {
+    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash, today: Today?): Answer {
         val s = look.screen
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
@@ -82,15 +90,57 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         val inside = mark.row?.whole == false
         if (step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null && !step.values.byPosition)) return pickInList(scene, step)
-        val dateLabel = step.values.dateLabel.takeIf { step.kind == StepKind.PICK_DATE }
+        if (step.kind == StepKind.PICK_DATE && (step.values.date ?: step.values.dateLabel) != null) return pickDay(scene, step, today)
 
-        val all = candidates(scene, step.kind)
+        val fits = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }
+        return decide(scene, step, fits.map { score(scene, it) }.sortedByDescending { it.score })
+    }
+
+    /**
+     * A day is found by its date, whatever else stands in its cell by now. The same number in another month is another day. When
+     * the page doesn't say which month it shows, nobody can tell.
+     */
+    private fun pickDay(scene: Scene, step: Step, today: Today?): Answer {
+        val look = scene.look
+        val date = step.values.date?.let(Dates::ofFile)
+        val number = date?.dayOfMonth ?: step.values.dateLabel?.trim()?.toIntOrNull()
+        val days = CalendarPage.days(look)
         // 25 is a day only on a page full of days. On another one it is an amount.
-        if (dateLabel != null && !CalendarPage.isCalendar(look)) return nothing(scene)
-        val fits = all.filter { killedBy(scene, it, dateLabel) == null }
-        val alive = if (dateLabel == null) fits else inThisMonth(look, fits)
-        val scored = alive.map { score(scene, it, dateLabel) }.sortedByDescending { it.score }
-        return decide(scene, step, scored)
+        if (days.isEmpty()) return nothing(scene)
+        if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
+        val here = candidates(scene, step.kind).toSet()
+        val same = days.filter { it.day.number == number && it.node in here && !look.inAd(it.node) }
+        // Without a date only the number is known. Then it is a day of the month on the page, not a grey one of the next.
+        val right = if (date != null) same.filter { it.isOn(date) } else same.filterNot { it.fills }
+        val open = right.filter { look.screen.nodes[it.node].enabled }.ifEmpty { right }
+        // Grey days at the edge often can't be pressed. Then the day waits on the page of its own month.
+        if (date != null && open.isNotEmpty() &&
+            open.all { it.fills && !look.screen.nodes[it.node].enabled }
+        ) {
+            otherMonth(scene, step, date, today)?.let { return it }
+        }
+        val scored = open.filterNot { it.fills }.ifEmpty { open }.map { score(scene, it.node, "$number") }.sortedByDescending { it.score }
+        if (scored.isNotEmpty()) {
+            val answer = if (scored.size == 1) press(scene, step, scored[0].copy(score = 1.0)) else decide(scene, step, scored)
+            return if (answer is Answer.Found && CalendarPage.turned(scene.mark, look.face(answer.node))) Answer.Unsure(scored.take(1)) else answer
+        }
+        popupOnTop(scene)?.let { return Answer.InTheWay(it) }
+        date?.let { otherMonth(scene, step, it, today) }?.let { return it }
+        val unknown = same.filter { date != null && it.day.month == null && it.mayBe(date) }
+        return when {
+            date == null || unknown.isEmpty() && days.any { it.day.month == date.monthValue && !it.fills } -> nothing(scene)
+            else -> Answer.Unsure(unknown.take(3).map { score(scene, it.node, "$number") })
+        }
+    }
+
+    /** The arrow has to pass the same last checks as every other button. When it doesn't, the calendar doesn't go there. */
+    private fun otherMonth(scene: Scene, step: Step, date: LocalDate, today: Today?): Answer? {
+        val turn = CalendarPage.turn(scene.look, date, today) ?: return null
+        return when (val answer = press(scene, step, Candidate(turn.arrow, 1.0, emptyList()))) {
+            is Answer.Found -> Answer.OtherMonth(turn.arrow, turn.leadsTo)
+            is Answer.InTheWay -> answer
+            else -> null
+        }
     }
 
     /** What it thinks about every candidate, one line each. Only the benchmark asks for this. */
@@ -204,14 +254,6 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return out.toList()
     }
 
-    /** Two days with the number 30: grey ones and those before the 1st belong to another month. */
-    private fun inThisMonth(look: Look, days: List<Int>): List<Int> {
-        val open = days.filter { look.screen.nodes[it].enabled }.ifEmpty { days }
-        if (open.size < 2) return open
-        val month = CalendarPage.mainMonth(look).map { it.first }.toSet()
-        return open.filter { it in month || look.pressable(it) in month }.ifEmpty { open }
-    }
-
     private fun isThing(look: Look, i: Int): Boolean {
         val n = look.screen.nodes[i]
         val named = !n.text.isNullOrBlank() || !n.description.isNullOrBlank() || n.viewId != null
@@ -244,7 +286,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val theirs = listOfNotNull(face.textLabel, face.descriptionLabel, face.labelLabel.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
         if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face)) return Kill.OTHER_WORDS
         val sameTitle = sameTitle(scene, face)
-        val sameName = sameTitle || mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.SAME } }
+        val sameName = sameTitle || asksTheSame(scene, face, n) || mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.SAME } }
         if (!mark.textVaries && sameTitle) {
             if (Compare.isVerb(mark.title) && Compare.scopesIn(face.text ?: face.description) != mark.scopes) return Kill.OPPOSITE_WORDS
         } else if (!mark.textVaries) {
@@ -288,6 +330,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val mine = listOf(scene.hint, scene.label, scene.description).filterNot { it.isEmpty }
         val theirs = listOf(face.hintLabel, face.labelLabel, face.descriptionLabel).filterNot { it.isEmpty }
         return mine.isEmpty() || theirs.isEmpty() || mine.any { a -> theirs.any { b -> Compare.hints(a, b) } }
+    }
+
+    /** It asks for the same thing and has an id of its own. Then the text above it, like the last message of a chat, isn't its name. */
+    private fun asksTheSame(scene: Scene, face: Face, n: Node): Boolean {
+        val mark = scene.mark
+        if (mark.role != Role.FIELD || !mark.idIsUnique || mark.viewId == null || n.viewId != mark.viewId) return false
+        return !scene.hint.isEmpty && !face.hintLabel.isEmpty && Compare.hints(scene.hint, face.hintLabel) &&
+            scene.s.nodes.count { it.viewId == n.viewId } == 1
     }
 
     private fun sameQuestion(scene: Scene, i: Int): Boolean {
@@ -478,6 +528,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     // ---- Decide ---------------------------------------------------------------------------------------------------
 
+    private val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
+
     private fun decide(scene: Scene, step: Step, scored: List<Candidate>): Answer {
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
@@ -503,7 +555,29 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) || isOnlyTheWord(scene, best)) return Answer.Unsure(scored.take(3))
         // The right place and the right id, but words we can't read. It could say the opposite by now.
         if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
+        if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         return press(scene, step, best)
+    }
+
+    /**
+     * The words the user knows this button by have to be the ones on it or next to it. Somebody who gets a task from a friend has
+     * read "press Refresh" and must not get "Delete chat", whatever else the file says about that button.
+     */
+    private fun isToldOtherwise(scene: Scene, step: Step, i: Int): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || mark.role == Role.FIELD) return false
+        val face = scene.look.face(i)
+        val own = listOf(face.title, face.text, face.description)
+        // By its place only. If it says something by now, nobody has read that yet.
+        val told = Sentences.wordsOf(mark, step.kind) ?: return face.hasName
+        fun fits(words: List<String?>): Boolean = words.any { Compare.names(told, it) || relation(scene, Label(told), Label(it)) in alike }
+        if (fits(own)) return false
+        val isOwn = told == mark.title || told == mark.text || told == mark.description
+        // What stands next to it only counts for a button that says nothing itself.
+        if (isOwn || face.hasName) return true
+        // "200 m" next to a picture is another number every day.
+        val isNews = Numbers.isAmount(Label(told).clean) && Numbers.isAmount(face.labelLabel.clean)
+        return !isNews && !fits(listOf(face.label)) && !(told == mark.row?.name && inRowNamed(scene, i, told))
     }
 
     /** The page from the show, and only one thing on it is called like this. Then it may have moved further. */
@@ -534,8 +608,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val mine = listOf(scene.text, scene.description).filterNot { it.isEmpty }
         val theirs = listOf(face.textLabel, face.descriptionLabel).filterNot { it.isEmpty }
         val all = mine.flatMap { a -> theirs.map { b -> relation(scene, a, b) } }
-        val sure = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
-        return !sameTitle(scene, face) && all.none { it in sure } && (TextMatch.FOREIGN in all || TextMatch.NUMBER in all)
+        return !sameTitle(scene, face) && all.none { it in alike } && (TextMatch.FOREIGN in all || TextMatch.NUMBER in all)
     }
 
     /** A mark without any name or id. A high score means little then. */
@@ -648,7 +721,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val above = look.windowsAbove(best.node)
         if (above.size > scene.mark.windowsAbove) return Answer.InTheWay(popup(look, above.last(), null, scene.hash))
         if (!n.enabled) return Answer.NotHereYet(NotHere.DISABLED)
-        if (step.kind != StepKind.TYPE || n.password) Guard.press(look, best.node)?.let { return Answer.Forbidden(it, best.node) }
+        val rule = Guard.press(look, best.node, enter = step.kind == StepKind.ENTER)
+        if (rule != null && (step.kind != StepKind.TYPE || rule == Rule.PASSWORD || rule == Rule.CODE)) return Answer.Forbidden(rule, best.node)
         return Answer.Found(best.node, best.score, best.why)
     }
 

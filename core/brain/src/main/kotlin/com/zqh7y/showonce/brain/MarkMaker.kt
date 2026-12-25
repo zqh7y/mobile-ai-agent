@@ -74,7 +74,7 @@ object MarkMaker {
             position = me.position,
             count = look.screen.nodes[list].rows ?: rows.count { it.real },
             listId = look.screen.nodes[list].viewId,
-            whole = row == node || look.screen.nodes[node].box == look.screen.nodes[row].box,
+            whole = look.isWholeRow(node, row) && !(look.screen.nodes[row].clickable && look.screen.nodes[node].box != look.screen.nodes[row].box),
             lead = me.lead?.let { nameHash(it, hash) },
             exact = rows.any { it !== me && Compare.names(it.name, me.name) },
             isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) },

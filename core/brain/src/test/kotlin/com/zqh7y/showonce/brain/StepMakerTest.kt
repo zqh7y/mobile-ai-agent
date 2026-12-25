@@ -582,4 +582,224 @@ class StepMakerTest {
         s.see(chat)
         assertThat(s.steps().map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
     }
+
+    private val alarmPage = screen("com.clock", title = "Edit alarm") {
+        text("Every weekday")
+        text("Snooze ten minutes")
+        button("Save")
+    }
+
+    /** The row opens a page or turns the alarm on, and the switch in it can be pressed by itself. */
+    private fun alarms(on: Boolean): Pair<Screen, Int> {
+        var work = -1
+        val s = screen("com.clock", title = "Alarms") {
+            text("Alarms")
+            list(id = "alarms") {
+                for ((name, state) in listOf("09:30 Weekend" to true, "07:00 Work" to on)) {
+                    work = row(id = "alarm") {
+                        text(name, id = "time")
+                        switch(checked = state, id = "on")
+                    }
+                }
+            }
+        }
+        return s to work
+    }
+
+    private fun afterAlarm(then: Screen): Step = Show().apply {
+        see(home)
+        val (page, work) = alarms(on = true)
+        see(page)
+        tap(page, work)
+        see(then)
+    }.steps().last()
+
+    @Test
+    fun `an alarm that is opened isn't turned off`() {
+        assertThat(afterAlarm(alarmPage).let { it.kind to it.mark?.row?.name }).isEqualTo(StepKind.PICK_IN_LIST to "07:00 Work")
+        assertThat(afterAlarm(alarmPage).values.switchOn).isNull()
+        assertThat(afterAlarm(alarms(on = false).first).let { it.kind to it.values.switchOn }).isEqualTo(StepKind.SET_SWITCH to false)
+    }
+
+    @Test
+    fun `a switch that asks first stays a switch`() {
+        val question = screen("com.clock", title = "Alarms") {
+            text("Alarms")
+            window(WindowKind.APP, "com.clock", "Turn it off?", Box(100, 900, 980, 1_500)) {
+                text("Turn off this alarm for good?", box = Box(140, 940, 900, 1_000))
+                button("Turn off", box = Box(600, 1_300, 900, 1_400))
+            }
+        }
+        assertThat(afterAlarm(question).kind).isEqualTo(StepKind.SET_SWITCH)
+    }
+
+    private val allow = screen("com.google.android.permissioncontroller", title = "Permissions") {
+        text("Allow Chat to send you notifications?")
+        button("Allow")
+        button("Don't allow")
+    }
+    private val call = screen("com.phone", title = "Incoming call") {
+        text("Mom")
+        button("Answer")
+        button("Decline")
+    }
+
+    @Test
+    fun `a question of the phone is no app that was opened`() {
+        val list = Chats("Anna", "Ben")
+        for (first in listOf(true, false)) {
+            val s = Show().apply {
+                see(home)
+                if (!first) see(list.screen)
+                see(allow, after = 900)
+                tap(allow, 2)
+                see(list.screen)
+                tap(list.screen, list.rows[0])
+                see(Chat("Anna").screen)
+                // And another one, long after the last press.
+                see(allow, after = 6_000)
+                key(Key.BACK)
+                see(Chat("Anna").screen)
+            }
+            assertWithMessage("first $first").that(s.steps().line()).isEqualTo("open($CHAT) pick(Anna#0)")
+        }
+    }
+
+    @Test
+    fun `an app that comes up by itself is only opened when something is done there`() {
+        val list = Chats("Anna", "Ben")
+        fun show(presses: Boolean) = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(Chat("Anna").screen)
+            see(call, after = 20_000)
+            if (presses) tap(call, 2)
+        }.steps().line()
+        assertThat(show(presses = false)).isEqualTo("open($CHAT) pick(Anna#0)")
+        assertThat(show(presses = true)).isEqualTo("open($CHAT) pick(Anna#0) open(com.phone) press(Answer)")
+    }
+
+    @Test
+    fun `an app from the notifications was opened, also right after a press`() {
+        val list = Chats("Anna", "Ben")
+        val shade = screen("com.android.systemui", title = "Notifications") { button("Taxi: your shift begins") }
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(Chat("Anna").screen)
+            see(shade)
+            tap(shade, 1)
+            see(screen("com.taxi", title = "Shift") { button("Go online") })
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Anna#0) open(com.taxi)")
+    }
+
+    @Test
+    fun `slow phones and the way back don't open an app a second time`() {
+        val list = Chats("Anna", "Ben")
+        val map = screen("com.map", title = "Map") { text("You are here") }
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            // Nothing for a moment, and then the other app.
+            see(screen("com.android.systemui") { text(" ") })
+            see(map, after = 9_000)
+            key(Key.BACK)
+            see(list.screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) pick(Anna#0) back()")
+    }
+
+    /** A chat above, and [below] it another app in the same picture. */
+    private fun split(below: String): Triple<Screen, Int, Int> {
+        var hello = -1
+        var other = -1
+        val s = screen(CHAT, title = "Chat") {
+            hello = button("Say hello", id = "hello", box = Box(40, 900, 500, 1_030))
+            window(WindowKind.APP, below, "Below", Box(0, 1_210, 1_080, 2_400)) {
+                text("Overview", box = Box(40, 1_260, 500, 1_330))
+                other = button("Accounts", box = Box(40, 1_700, 500, 1_830))
+            }
+        }
+        return Triple(s.copy(windows = s.windows.mapIndexed { i, w -> if (i == 0) w.copy(box = Box(0, 0, 1_080, 1_190)) else w }), hello, other)
+    }
+
+    @Test
+    fun `nothing of a bank beside another app is written down`() {
+        for ((app, isBank) in listOf("com.example.mybank" to true, "com.music" to false)) {
+            val (both, hello, other) = split(app)
+            val maker = Show().apply {
+                see(home)
+                see(both)
+                tap(both, hello)
+                see(both)
+                tap(both, other)
+                see(both.copy(packageName = app))
+            }.maker()
+            assertThat(maker.stop).isEqualTo(if (isBank) WatchStop.OFF_LIMITS else null)
+            assertThat("Accounts" in maker.finish().line()).isEqualTo(!isBank)
+            assertThat("Say hello" in maker.finish().line()).isTrue()
+        }
+    }
+
+    @Test
+    fun `a press that opens the bank isn't kept`() {
+        val list = Chats("Anna", "Ben")
+        val s = Show().apply {
+            see(home)
+            see(list.screen)
+            tap(list.screen, list.rows[0])
+            see(screen("com.example.mybank", title = "My bank") { text("Your money") })
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+    }
+
+    @Test
+    fun `the search key counts, also when the results take a moment`() {
+        var field = -1
+        fun shop(keys: Boolean, results: Int) = screen("com.shop", title = "Shop") {
+            field = field(hint = "Search the shop", id = "q", text = "milk", box = Box(40, 100, 1_040, 240))
+            if (results ==
+                0
+            ) {
+                text("Offers of the week", box = Box(40, 400, 900, 480))
+            } else {
+                for (name in listOf("Milk of the farm", "Oat drink", "Rice drink", "Almond drink").take(results)) button(name)
+            }
+            if (keys) keyboard()
+        }
+        for (comes in listOf(true, false)) {
+            val s = Show().apply {
+                see(home)
+                see(shop(keys = true, results = 0))
+                type(field, "milk", "com.shop")
+                see(shop(keys = true, results = 0))
+                touchOutside()
+                see(shop(keys = false, results = 0))
+                see(shop(keys = false, results = 0))
+                see(shop(keys = false, results = if (comes) 4 else 0))
+            }
+            assertThat(s.steps().line()).isEqualTo("open(com.shop) type(milk)" + if (comes) " enter(Search the shop)" else "")
+        }
+    }
+
+    @Test
+    fun `a letter that is corrected with a finger in the text is no second text`() {
+        val s = Show().apply {
+            val typo = Chat("Anna", typed = "Helo", keyboard = true)
+            see(home)
+            see(Chat("Anna", keyboard = true).screen)
+            type(typo.field, "Helo")
+            see(typo.screen)
+            tap(typo.screen, typo.field)
+            see(typo.screen)
+            touchOutside()
+            events += RawText(now + 30, CHAT, typo.field, "Hello")
+            see(Chat("Anna", typed = "Hello", keyboard = true).screen)
+        }
+        assertThat(s.steps().line()).isEqualTo("open($CHAT) type(Hello)")
+    }
 }

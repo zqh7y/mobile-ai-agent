@@ -32,7 +32,11 @@ enum class TextMatch {
 
 /** A text prepared once so that it can be compared often. */
 class Label(raw: CharSequence?) {
-    val clean: String = Clean.text(raw).trim(' ', '.', '…', ':', '!', ',')
+    private val whole: String = Clean.text(raw)
+    val clean: String = whole.trim(' ', '.', '…', ':', '!', ',')
+
+    /** What somebody is called. In many apps a stranger can call himself "Anna." or "Anna!", so only what apps write around names goes. */
+    val name: String get() = whole.trim(' ', ',', ':')
     val isEmpty: Boolean get() = clean.isEmpty()
     val steady: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.withoutChanging(clean) }
     val bare: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.without(clean) }
@@ -108,7 +112,7 @@ object Compare {
         val x = Label(a)
         val y = Label(b)
         if (x.isEmpty || y.isEmpty) return false
-        return x.clean == y.clean || Numbers.withoutCounter(x.clean).let { it.isNotEmpty() && it == Numbers.withoutCounter(y.clean) }
+        return x.name == y.name || Numbers.withoutCounter(x.name).let { it.isNotEmpty() && it == Numbers.withoutCounter(y.name) }
     }
 
     /** The same row of a menu in other words or another language. Never enough for a person, see [names]. */

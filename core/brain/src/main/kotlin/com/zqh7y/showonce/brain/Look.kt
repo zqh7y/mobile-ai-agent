@@ -33,10 +33,11 @@ class Row(val node: Int, val name: String?, val lead: String?, val position: Int
  * One look at a screen. Works out once what several parts of the brain need: which things can be pressed, what they are
  * called, which rows a list has, and what covers what.
  */
-class Look(raw: Screen) {
-    /** An app that hides its ids gives the same one to everything. That is as good as none. */
-    val screen: Screen =
-        if (raw.nodes.none { it.viewId.isHidden() }) raw else raw.copy(nodes = raw.nodes.map { if (it.viewId.isHidden()) it.copy(viewId = null) else it })
+class Look(private val raw: Screen) {
+    /** An app that hides its ids gives the same one to everything. That is as good as none. And web pages often don't call a list a list. */
+    val screen: Screen = WebLists.named(
+        if (raw.nodes.none { it.viewId.isHidden() }) raw else raw.copy(nodes = raw.nodes.map { if (it.viewId.isHidden()) it.copy(viewId = null) else it }),
+    )
     private val nodes: List<Node> = screen.nodes
     private val faces = HashMap<Int, Face>()
 
@@ -46,6 +47,9 @@ class Look(raw: Screen) {
     }
 
     val area: Box = Box(0, 0, screen.width, screen.height)
+
+    /** Was this look made from this very screen? */
+    fun isOf(s: Screen): Boolean = raw === s
 
     fun inApp(i: Int): Boolean = nodes[i].window.let { it !in appWindow.indices || appWindow[it] }
 
@@ -68,17 +72,20 @@ class Look(raw: Screen) {
 
     fun holdable(i: Int): Int? = screen.upwards(i).firstOrNull { nodes[it].longClickable }
 
+    /** The window of an app that takes a touch at this point. */
+    fun windowAt(x: Int, y: Int): Int? = screen.windows.withIndex()
+        .filter { (i, w) -> appWindow[i] && w.box.contains(x, y) }
+        .maxByOrNull { it.value.layer }?.index
+
     /** The deepest thing under a point that a finger would hit, and that belongs to the top window there. */
     fun at(x: Int, y: Int): Int? {
-        val top = screen.windows.withIndex()
-            .filter { (i, w) -> appWindow[i] && w.box.contains(x, y) }
-            .maxByOrNull { it.value.layer }?.index
+        val here = under(x, y)
         var best: Int? = null
         var bestArea = Long.MAX_VALUE
-        for (i in nodes.indices) {
+        for (i in here) {
             val n = nodes[i]
-            if (!n.visible || n.box.isEmpty || !n.box.contains(x, y) || !inApp(i)) continue
-            if (top != null && n.window != top) continue
+            // A round button over a list, a sheet over the page: what lies behind it is out of reach, however small it is.
+            if (here.any { isUnder(i, it) }) continue
             // Later nodes are drawn on top of earlier ones, deeper ones are smaller.
             if (n.box.area <= bestArea) {
                 best = i
@@ -88,14 +95,42 @@ class Look(raw: Screen) {
         return best
     }
 
+    /** Everything at this point in the window on top. */
+    private fun under(x: Int, y: Int): List<Int> {
+        val top = windowAt(x, y)
+        return nodes.indices.filter { i ->
+            val n = nodes[i]
+            n.visible && !n.box.isEmpty && n.box.contains(x, y) && inApp(i) && (top == null || n.window == top)
+        }
+    }
+
+    /**
+     * Is [o] drawn over [i]? Apps say what they draw later at a later place. Web pages don't: their header comes first and stays on top
+     * of everything that is scrolled below it.
+     */
+    private fun isUnder(i: Int, o: Int): Boolean =
+        o > i && nodes[o].window == nodes[i].window && !screen.isAbove(i, o) && !screen.isAbove(o, i) && solid(o) &&
+            screen.upwards(i).none { nodes[it].role == Role.WEB }
+
+    /** Something without a press of its own that lies completely in [i] belongs to it, like the word on a button. The finger goes through. */
+    private fun goesThrough(o: Int, i: Int): Boolean {
+        if (pressable(o) != null) return false
+        val layer = screen.upwards(o).takeWhile { !screen.isAbove(it, i) }.last()
+        return nodes[i].box.contains(nodes[layer].box)
+    }
+
     /** What the finger pressed at this point: the pressable thing, or the bare node when nothing says it is pressable. */
     fun pressedAt(x: Int, y: Int): Int? {
         val leaf = at(x, y) ?: return null
         pressable(leaf)?.let { return it }
         // A smaller pressable sibling may lie on top of the leaf with the same box.
-        val direct = nodes.indices.filter { nodes[it].clickable && visible(it) && nodes[it].box.contains(x, y) }
+        val here = under(x, y)
+        val direct = here.filter { i -> nodes[i].clickable && visible(i) && here.none { isUnder(i, it) && !goesThrough(it, i) } }
         return direct.minByOrNull { nodes[it].box.area } ?: leaf
     }
+
+    /** What moves along with a finger that starts here: a list, or pages that are turned. */
+    fun moverAt(x: Int, y: Int): Int? = at(x, y)?.let { screen.upwards(it).firstOrNull { i -> nodes[i].scrollable || nodes[i].role == Role.PAGER } }
 
     fun face(i: Int): Face = faces.getOrPut(i) { makeFace(i) }
 
@@ -104,21 +139,85 @@ class Look(raw: Screen) {
         if (n.password) return Face(null, n.description, n.hint, label(i))
         // The content of a text field changes, its name doesn't.
         if (n.editable) return Face(null, n.description, n.hint ?: n.text?.takeIf { it == n.hint }, label(i))
-        val inside = screen.below(i).filter { c -> nodes[c].visible && !separate(c, i) && !nodes[c].editable }.toList()
+        val inside = inside(i)
         val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
         val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
         val named = text != null || description != null
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
     }
 
+    /** Everything in a thing that isn't a button of its own. */
+    private fun inside(i: Int): List<Int> = screen.below(i).filter { c -> nodes[c].visible && !separate(c, i) && !nodes[c].editable }.toList()
+
     /** The name line of a thing with several lines. Null when it has only one. */
     private fun title(i: Int, inside: List<Int>): String? {
         val own = nodes[i].text.usable() ?: nodes[i].description.usable()
-        if (own != null) return firstLine(own).takeIf { it != own }
         val lines = inside.filter { nodes[it].text.usable() != null }
+        // "Anna, call me, 12:30" as a whole, and the same three lines once more inside.
+        val isReadAloud = own != null && nodes[i].text.usable() == null && lines.count { nodes[it].text.usable().orEmpty() in own } > 1
+        if (own != null && !isReadAloud) return firstLine(own).takeIf { it != own }
         if (lines.size < 2) return null
         return rowName(i)?.let { firstLine(nodes[it].text ?: nodes[it].description) }
     }
+
+    /**
+     * What a thing calls itself, and what it is judged by. An entry of a list is its name: the lines below come from other
+     * people. A chat whose last message says "buy bread" is no shop, and one that says "call me" calls nobody.
+     */
+    fun namesOf(i: Int): List<String> {
+        val face = face(i)
+        val all = listOfNotNull(face.text, face.description)
+        val (list, row) = rowOf(i) ?: return all
+        if (!isWholeRow(i, row)) return all
+        val alike = looksLikeAnother(list, row)
+        val inside = inside(i)
+        val written = inside.mapNotNull { nodes[it].text.usable() }
+        if (written.size < 2 || !isEntry(written, alike)) return all.flatMap { nameIn(it, alike) }
+        val name = rowName(i)?.let { nodes[it].text.usable() } ?: written[0]
+        // "Call" as a line of its own, or as a picture: that is what a press does.
+        val verbs = written.withIndex().filter { (k, t) -> t != name && isOnlyVerb(t) && !isMessage(list, row, written, k) }.map { it.value } +
+            inside.mapNotNull { nodes[it].description.usable() }.filter(::isOnlyVerb)
+        val spoken = listOfNotNull(nodes[i].text.usable(), nodes[i].description.usable()).flatMap { nameIn(it, alike) }
+        return listOfNotNull(firstLine(name)) + verbs + spoken.map { without(it, written) }.filter { it.any(Char::isLetter) }
+    }
+
+    /** Some toolkits make one text of a whole entry: "Anna\ncall me\n12:30", "Anna, call me, 12:30". Then it begins with the name. */
+    private fun nameIn(text: String, alike: Boolean): List<String> {
+        val lines = text.lines().filter { it.isNotBlank() }
+        val parts = if (lines.size > 1) lines else text.split(partEnds).filter { it.isNotBlank() }
+        if (lines.size < 2 && parts.size < 3 || !isEntry(parts, alike && lines.size > 1)) return listOf(text)
+        return listOf(parts[0].trim()) + parts.drop(1).filter(::isOnlyVerb)
+    }
+
+    /**
+     * Is this something that came from somebody, and not a button at the end of the list? Others look like it, or it says when
+     * it came. With a price in it a time alone proves nothing: "Continue, 12:30, 45 ₪".
+     */
+    private fun isEntry(parts: List<String>, alike: Boolean): Boolean =
+        alike || parts.map(Clean::text).let { all -> all.any(Numbers::hasTime) && all.none(Numbers::hasPrice) }
+
+    private fun looksLikeAnother(list: Int, row: Int): Boolean = screen.children(list).any { c ->
+        c != row && nodes[c].visible && !nodes[c].box.isEmpty && nodes[c].viewId == nodes[row].viewId && (nodes[c].viewId != null || shape(c) == shape(row))
+    }
+
+    /**
+     * Rita's last message was "Delete". That is no button: every entry says when it came, and in the same line of another one stands
+     * something that no button says.
+     */
+    private fun isMessage(list: Int, row: Int, written: List<String>, line: Int): Boolean =
+        written.any { Numbers.hasTime(Clean.text(it)) } && screen.children(list).any { c ->
+            c != row && nodes[c].visible && nodes[c].viewId == nodes[row].viewId &&
+                // Not only what is outside of buttons: often the whole entry is one link in a box.
+                screen.below(c).filter { nodes[it].visible && !nodes[it].editable }.mapNotNull { nodes[it].text.usable() }.toList()
+                    .let { other -> other.size == written.size && other.any { Numbers.hasTime(Clean.text(it)) } && !isOnlyVerb(other[line]) }
+        }
+
+    /** "Call", but not "Missed call" or "Send the photo". */
+    private fun isOnlyVerb(text: String): Boolean = Label(text).reading.let { it.meanings.size == 1 && it.rest.isEmpty() }
+
+    /** What the makers say about an entry besides what is written in it anyway: "Call" is left of "Call Anna". */
+    private fun without(text: String, written: List<String>): String = written.sortedByDescending { it.length }
+        .fold(text) { t, w -> Regex("(?<![\\p{L}\\d])${Regex.escape(w)}(?![\\p{L}\\d])").replace(t, " ") }
 
     /** Some toolkits glue a whole row together into one text with several lines. */
     private fun firstLine(s: String?): String? = s?.lineSequence()?.firstOrNull { it.isNotBlank() }?.trim()
@@ -357,7 +456,7 @@ class Look(raw: Screen) {
             if (nodes[up].role.holdsRows) return null
             val texts = screen.below(up).filter { c ->
                 c != i && !screen.isAbove(i, c) && nodes[c].visible && nodes[c].text.usable() != null &&
-                    !nodes[c].editable && !nodes[c].clickable && !isInAList(c, i)
+                    !nodes[c].editable && !isInAButton(c, i) && !isInAList(c, i) && !(n.editable && isNoLabel(c, up, i))
             }.toList()
             val near = texts.minByOrNull { gap(n.box, nodes[it].box) } ?: continue
             if (gap(n.box, nodes[near].box) > max(n.box.height, 48) * 3) return null
@@ -365,6 +464,20 @@ class Look(raw: Screen) {
         }
         return null
     }
+
+    /**
+     * What stands in a big part of the page of its own isn't the label of a field: a web page doesn't say that its messages are a list.
+     * And a field that says itself what belongs into it has no label below.
+     */
+    private fun isNoLabel(text: Int, up: Int, field: Int): Boolean {
+        val b = nodes[field].box
+        if (nodes[field].hint.usable() != null && nodes[text].box.top >= b.bottom - b.height / 4) return true
+        val part = screen.upwards(text).takeWhile { it != up }.last()
+        return part != text && nodes[part].box.height > max(b.height, 48) * 3
+    }
+
+    /** The word on "Send" beside a field is the name of that button. Unless the button holds both of them, like a row with its switch. */
+    private fun isInAButton(text: Int, i: Int): Boolean = screen.upwards(text).takeWhile { !screen.isAbove(it, i) }.any { nodes[it].clickable }
 
     /** In something that moves by itself. The last message of a chat isn't the name of the field below it. */
     private fun isInAList(text: Int, i: Int): Boolean = screen.upwards(text).drop(1).takeWhile { !screen.isAbove(it, i) }
@@ -514,9 +627,12 @@ class Look(raw: Screen) {
         t in adWords || t.length < 40 && adStarts.any { t.startsWith(it) }
     }
 
+    /** The app wrote this. What the user typed into a field is no name, and it may be a password. */
+    private fun isWritten(i: Int): Boolean = nodes[i].let { it.visible && it.text.usable() != null && !it.editable && !it.password }
+
     /** The node that names a row: the one the app calls name or title, or simply the first text. */
     fun rowName(row: Int): Int? {
-        val every = (sequenceOf(row) + screen.below(row)).filter { nodes[it].visible && nodes[it].text.usable() != null }.toList()
+        val every = (sequenceOf(row) + screen.below(row)).filter { isWritten(it) }.toList()
         // "Follow" on a button inside the row isn't the name of the row, and neither is "2 hours ago".
         val texts = every.filterNot { isButtonInside(it, row) }.ifEmpty { every }
         val titled = texts.firstOrNull { t ->
@@ -538,14 +654,27 @@ class Look(raw: Screen) {
         val n = nodes[name].box
         return screen.below(row).filter { t ->
             val b = nodes[t].box
-            t != name && nodes[t].visible && nodes[t].text.usable() != null && !isButtonInside(t, row) &&
+            t != name && isWritten(t) && !isButtonInside(t, row) &&
                 (if (screen.rtl) b.left >= n.right else b.right <= n.left)
         }.mapNotNull { nodes[it].text }.firstOrNull { it.length <= 12 && Numbers.withoutChanging(Clean.text(it)).isNotEmpty() }
     }
 
     private fun isButtonInside(t: Int, row: Int): Boolean {
         val button = screen.upwards(t).takeWhile { it != row }.firstOrNull { nodes[it].clickable } ?: return false
-        return nodes[button].role == Role.BUTTON || Label(nodes[t].text).reading.meanings.isNotEmpty()
+        return !isWholeRow(button, row) && (nodes[button].role == Role.BUTTON || Label(nodes[t].text).reading.meanings.isNotEmpty())
+    }
+
+    /**
+     * Is this the entry itself, and no button in it? Often the entry lies in a frame: a card with a margin around it, or something
+     * that can be pushed aside. Then everything that can be read stands in it, except the words on other buttons.
+     */
+    fun isWholeRow(i: Int, row: Int): Boolean {
+        if (i == row || nodes[i].box == nodes[row].box) return true
+        if (!nodes[i].clickable || nodes[i].box.area * 2 <= nodes[row].box.area) return false
+        return screen.below(row).none { t ->
+            nodes[t].visible && nodes[t].text.usable()?.any(Char::isLetter) == true &&
+                screen.upwards(t).takeWhile { it != row }.none { nodes[it].clickable }
+        }
     }
 
     // ---- What is around a button --------------------------------------------------------------------------------
@@ -631,6 +760,9 @@ class Look(raw: Screen) {
         return h
     }
 
+    /** The days of a calendar, see [CalendarPage]. */
+    internal val calendar: List<CalendarPage.Grid> by lazy(LazyThreadSafetyMode.NONE) { CalendarPage.read(this) }
+
     /** Still loading: a circle turns, the page says so, or there is hardly anything to see. */
     val isLoading: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         var things = 0
@@ -703,7 +835,9 @@ class Look(raw: Screen) {
     /** The name of the open tab. Null when no tab says that it is open. */
     fun openTab(hash: WordHash): Long? {
         val tabs = nodes.indices.filter { nodes[it].role == Role.TAB && visible(it) }
-        return tabs.singleOrNull { nodes[it].selected }?.takeIf { tabs.size > 1 }?.let { hash.line(face(it).name) }
+        val open = tabs.singleOrNull { nodes[it].selected }?.takeIf { tabs.size > 1 }?.let { face(it).name }
+        // "December" is open today and "January" next month. It is the same page.
+        return open?.takeIf { Months.heading(it) == null }?.let(hash::line)
     }
 
     /** Something else lies on top of the middle of this node. Returns that thing, or its window. */
@@ -748,6 +882,9 @@ class Look(raw: Screen) {
         private const val EDGE = 0.04f
         private val nameIds = listOf("name", "title", "contact", "from", "sender")
 
+        /** Where one thing ends and the next one begins when a whole entry is read aloud. */
+        private val partEnds = Regex("[,،;:.!?•·|]+\\s+|\\s+[•·|–—-]\\s+")
+
         /** What Android's own build tools write when an app hides its ids. */
         private const val HIDDEN_ID = "0_resource_name_obfuscated"
 
@@ -780,7 +917,7 @@ class Look(raw: Screen) {
         private val bannerIds = listOf("banner", "promo", "onboarding", "tooltip", "announcement")
         private val goAway = setOf(Meaning.CLOSE, Meaning.ACCEPT, Meaning.OK, Meaning.SKIP, Meaning.DECLINE, Meaning.HIDE)
 
-        fun String?.usable(): String? = this?.takeUnless { it.isBlank() }
+        fun String?.usable(): String? = this?.takeUnless { it.isBlank() }?.let(Clean::short)
 
         /** Empty space between two boxes. */
         fun gap(a: Box, b: Box): Int {

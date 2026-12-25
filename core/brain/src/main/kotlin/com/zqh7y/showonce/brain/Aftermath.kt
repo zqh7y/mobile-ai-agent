@@ -29,11 +29,18 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         val target = node?.let { Target(before, it) }
         val done = when (step.kind) {
             StepKind.OPEN_APP -> now.screen.packageName == step.values.appPackage
+
             StepKind.HOME, StepKind.BACK -> isNewPage(before, now) || now.signature != before.signature
-            StepKind.SWIPE, StepKind.PRESS_PLACE -> now.signature != before.signature || since >= SHORT * 2
+
+            StepKind.SWIPE, StepKind.PRESS_PLACE ->
+                if (step.once) pressed(step, before, null, now, since) else now.signature != before.signature || since >= SHORT * 2
+
             StepKind.TYPE -> target != null && sameText(twin(now, target)?.let { now.screen.nodes[it].text }, step.values.text)
+
             StepKind.SET_SWITCH -> switched(step, before, node, now)
+
             StepKind.YOUR_TURN -> true
+
             else -> pressed(step, before, target, now, since)
         }
         return when {

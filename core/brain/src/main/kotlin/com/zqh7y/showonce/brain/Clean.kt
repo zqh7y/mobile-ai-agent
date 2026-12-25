@@ -8,17 +8,41 @@ object Clean {
     private val spaces = Regex("[\\s\\u00A0]+")
     private val combiningDot = '\u0307'
 
+    /** Korean letters that are only a gap. Java calls them letters. */
+    private val fillers = setOf('\u115F', '\u1160', '\u3164', '\uFFA0')
+
+    /** More signs that nobody sees, too far away for one Char. */
+    private val farAway = Regex("[\\x{E0000}-\\x{E0FFF}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}]")
+
+    /** So much of the beginning is kept of a long text, and as much of its end. No button and no name is longer. */
+    private const val HALF = 400
+    private const val GAP = " … "
+
+    /** Longer than any card, account or phone number that a person writes. */
+    private val endless = Regex("[\\d\\s.,:;'’/()+*#=_-]{41,}")
+
+    /**
+     * What is looked at of a text. A page can show a number with a million digits, and searching that for prices would keep the
+     * phone busy for minutes. What was cut once stays as it is.
+     */
+    fun short(raw: String): String {
+        if (raw.length <= 40) return raw
+        val t = if (raw.length <= 2 * HALF + GAP.length) raw else raw.take(HALF) + GAP + raw.takeLast(HALF)
+        return endless.replace(t) { it.value.take(20) + it.value.takeLast(20) }
+    }
+
     /** Cleaned text, or an empty string. */
     fun text(raw: CharSequence?): String {
         if (raw.isNullOrBlank()) return ""
-        val ascii = raw.all { it.code in 32..126 }
-        val normal = if (ascii) raw.toString() else Normalizer.normalize(raw, Normalizer.Form.NFKC)
-        val lower = normal.lowercase(Locale.ROOT)
+        val cut = short(raw.toString())
+        val ascii = cut.all { it.code in 32..126 }
+        val normal = if (ascii) cut else Normalizer.normalize(cut, Normalizer.Form.NFKC)
+        val lower = (if (ascii) normal else farAway.replace(normal, "")).lowercase(Locale.ROOT)
         val out = StringBuilder(lower.length)
         for (c in lower) {
             when {
                 ascii -> out.append(c)
-                c.isWhitespace() -> out.append(' ')
+                c.isWhitespace() || c in fillers -> out.append(' ')
                 c == 'ё' -> out.append('е')
                 c == 'ı' -> out.append('i')
                 c == combiningDot || isInvisible(c) || isVowelPoint(c) -> Unit
@@ -49,9 +73,13 @@ object Clean {
         return out.ifEmpty { listOf(clean) }
     }
 
+    /** With these two signs "on" can be made to look like "no". They change nothing else, and nobody types them. */
+    fun upright(text: String): String = text.filterNot { it == '\u202D' || it == '\u202E' }
+
     private fun isInvisible(c: Char): Boolean =
         c in '\u200B'..'\u200F' || c in '\u202A'..'\u202E' || c in '\u2060'..'\u2069' ||
-            c == '\uFEFF' || c == '\u00AD' || c == '\u061C' || c.isISOControl()
+            c == '\uFEFF' || c == '\u00AD' || c == '\u061C' || c == '\u034F' || c == '\u17B4' || c == '\u17B5' || c == '\u2065' ||
+            c in '\u180B'..'\u180F' || c in '\uFE00'..'\uFE0F' || c in '\uFFF0'..'\uFFF8' || c.isISOControl()
 
     /** Hebrew and Arabic vowel signs. The same word is written with and without them. */
     private fun isVowelPoint(c: Char): Boolean = c in '\u0591'..'\u05C7' || c in '\u064B'..'\u0652'
@@ -165,6 +193,13 @@ object Numbers {
         "עכשיו", "הרגע", "היום", "אתמול", "מחובר",
         "heute", "gestern", "gerade eben", "hoy", "ayer", "aujourd'hui", "hier", "щойно", "сьогодні", "вчора",
     )
+
+    private val nowWords = setOf("now", "online", "сейчас", "в сети", "онлайн", "עכשיו", "מחובר")
+    private val clock = Regex("(?<!\\d)\\d{1,2}:\\d{2}(?![\\d\\p{L}])")
+
+    /** Does it say when something was? "12:30", "yesterday", "received today at 9:05", "Dec 24", "5 min ago". */
+    fun hasTime(clean: String): Boolean = clean in newsWords && clean !in nowWords || isWeekday(clean) || ago.matches(clean) && !isAmount(clean) ||
+        clean.any(Char::isDigit) && (clock.containsMatchIn(clean) || hasDay(clean))
 
     /** "2 hours ago", "yesterday", "12:30": true today and wrong tomorrow. Nothing is known by such a text. */
     fun isNews(clean: String): Boolean = clean.isEmpty() || clean in newsWords || withoutChanging(clean).isEmpty() || ago.matches(clean)

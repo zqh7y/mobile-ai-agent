@@ -85,7 +85,7 @@ class LookAlikesTest {
         }
         val look = Look(s)
         assertThat(CalendarPage.day(look, day)).isEqualTo(25)
-        assertThat(CalendarPage.dateOf(look, 25, LocalDate.of(2026, 12, 1))).isEqualTo(LocalDate.of(2026, 12, 25))
+        assertThat(CalendarPage.dateOf(look, day, LocalDate.of(2026, 12, 1))).isEqualTo(LocalDate.of(2026, 12, 25))
     }
 
     // ---- Comments --------------------------------------------------------------------------------------------------

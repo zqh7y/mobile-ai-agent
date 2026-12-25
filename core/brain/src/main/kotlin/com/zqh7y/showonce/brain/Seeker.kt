@@ -20,6 +20,9 @@ sealed interface Move {
 
     data class Scroll(val node: Int, val forward: Boolean) : Move
 
+    /** The arrow of a calendar. It is no step of the task, and nobody learns or counts it. */
+    data class Turn(val arrow: Int, val byFinger: Boolean) : Move
+
     data object HideKeyboard : Move
 
     data object Back : Move
@@ -91,6 +94,8 @@ class Seeker(
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
     private val justOpened: Boolean = false,
+    /** Only for the days of a calendar. */
+    private val turner: PageTurner? = null,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -113,6 +118,7 @@ class Seeker(
     private var unsureSince = -1L
     private var popupSince = -1L
     private var wrongSince = -1L
+    private var otherSince = -1L
 
     private var scrolling: Scrolling? = null
     private var scrolledThrough = false
@@ -144,11 +150,20 @@ class Seeker(
         if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
         wasLoading = look.isLoading
 
-        val answer = finder.find(look, step, hash)
+        val said = finder.find(look, step, hash, turner?.today)
+        val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
         if (answer !is Answer.Unsure) unsureSince = -1
         if (answer !is Answer.InTheWay) popupSince = -1
+        if (answer !is Answer.OtherMonth) otherSince = -1
+        if (answer !is Answer.InTheWay && answer !is Answer.Forbidden) {
+            when (turner?.state(look, now, isLate = now - started >= limit(look))) {
+                PageTurner.State.WAIT -> return knownPopup(look, now) ?: systemDialog(look) ?: wait(now)
+                PageTurner.State.LOST -> return Move.AskShow
+                PageTurner.State.READY, null -> Unit
+            }
+        }
 
         return when (answer) {
             is Answer.Forbidden -> Move.Forbidden(answer.rule, answer.node)
@@ -162,11 +177,17 @@ class Seeker(
 
             is Answer.InTheWay -> popup(look, answer.popup, now)
 
-            is Answer.Unsure -> unsure(look, answer, now)
+            is Answer.OtherMonth -> turn(look, answer, now)
+
+            // After a turn the new page gets its time. Its arrow may be grey until the days are loaded.
+            is Answer.Unsure -> if (answer.candidates.isEmpty() && hasTurned) askWhenLate(look, now) else unsure(look, answer, now)
 
             is Answer.NotHereYet -> knownPopup(look, now) ?: recover(look, answer.reason, now)
         }
     }
+
+    /** Right before the press, on a fresh look: is it still this one? */
+    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today) as? Answer.Found)?.node == node
 
     private fun found(look: Look, a: Answer.Found, now: Long): Move {
         val person = step.person
@@ -195,6 +216,27 @@ class Seeker(
         val settled = waited >= patience.unsureFor && (now - quietSince >= patience.quietToScroll || waited >= patience.unsureFor * 3)
         if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
         return if (a.candidates.isEmpty()) Move.AskShow else Move.AskWhich(a.candidates.map { it.node })
+    }
+
+    private val hasTurned: Boolean get() = turner != null && turner.pages > 0
+
+    private fun askWhenLate(look: Look, now: Long): Move = if (now - started >= limit(look)) Move.AskShow else wait(now)
+
+    private fun turn(look: Look, a: Answer.OtherMonth, now: Long): Move {
+        if (otherSince < 0) otherSince = now
+        val waited = now - otherSince
+        // A calendar may open with the month of the last time and go to today by itself.
+        val settled = now - quietSince >= patience.quietToScroll && (hasTurned || waited >= patience.unsureFor) || waited >= patience.unsureFor * 3
+        if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
+        otherSince = -1
+        again(now)
+        turner?.press(a.leadsTo, look, now)
+        return Move.Turn(a.arrow, turner?.byFinger == true)
+    }
+
+    /** The arrow moved away in the last moment, or the app said no. */
+    fun missed(isRefused: Boolean) {
+        turner?.missed(isRefused)
     }
 
     private fun popup(look: Look, p: PopupInfo, now: Long): Move {
@@ -234,7 +276,7 @@ class Seeker(
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
         val passed = now - started
         val quiet = now - quietSince
-        if (look.screen.packageName in Guard.systemDialogs || look.hasSystemDialog) return Move.Forbidden(Rule.SYSTEM_DIALOG, null)
+        systemDialog(look)?.let { return it }
 
         if (look.screen.keyboard != null && (reason == NotHere.UNDER_KEYBOARD || reason == NotHere.ROW_NOT_SEEN) && keyboardHidden < 2 &&
             quiet >= patience.quietToScroll
@@ -243,7 +285,7 @@ class Seeker(
             return Move.HideKeyboard
         }
         val limit = limit(look)
-        if (reason == NotHere.DISABLED) return if (passed >= limit) Move.AskShow else wait(now)
+        if (reason == NotHere.DISABLED) return askWhenLate(look, now)
 
         if (reason != NotHere.OTHER_APP) {
             val known = sameAs(step.mark?.screen, look)
@@ -256,7 +298,7 @@ class Seeker(
             if (mayScroll && ripe) scroll(look, now)?.let { return it }
             if (rows && scrolledThrough) return if (oneOfMany) Move.NobodyThere else Move.AskShow
             // This is the right page, so going back would only lead away from it.
-            if (known >= KNOWN_SCREEN) return if (passed >= limit) Move.AskShow else wait(now)
+            if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
         }
 
         // Another page: wait first, then try to get back to a page we know.
@@ -275,6 +317,9 @@ class Seeker(
         }
         return if (oneOfMany && step.kind == StepKind.PICK_IN_LIST && reason == NotHere.ROW_NOT_SEEN) Move.NobodyThere else Move.AskShow
     }
+
+    private fun systemDialog(look: Look): Move? =
+        if (look.screen.packageName in Guard.systemDialogs || look.hasSystemDialog) Move.Forbidden(Rule.SYSTEM_DIALOG, null) else null
 
     private fun reopen(app: String, now: Long): Move {
         reopened = true

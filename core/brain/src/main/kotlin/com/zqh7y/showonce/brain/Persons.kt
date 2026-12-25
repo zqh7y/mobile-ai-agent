@@ -9,60 +9,131 @@ import com.zqh7y.showonce.model.StepKind
  * picked from a list carries that person's name, and is only done when the name is in the title of the open chat.
  */
 object Persons {
-    /** Who gets what is typed or sent on this screen: the name of the row that led here, as the title writes it. */
-    fun whose(look: Look, before: List<Step>): String? {
+    /**
+     * Who gets what is typed or sent on this screen: the name of the row that led here, as the title writes it.
+     * @param hash with it, words that stood on the page with the list are known. They are no person's name either
+     */
+    fun whose(look: Look, before: List<Step>, hash: WordHash? = null): String? {
         val pick = before.lastOrNull { it.kind in ending || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen } ?: return null
-        val name = pick.mark?.row?.name
+        val mark = pick.mark ?: return null
+        val name = mark.row?.name
         if (pick.kind != StepKind.PICK_IN_LIST || name == null) return null
         if (isOpen(look, name)) return name
         // The list says "Anna", the chat says "My Annie". Then the title has to say the same next time.
-        return titles(look).firstOrNull { t -> t.any(Char::isLetter) }
+        val page = mark.screen.texts + mark.windowTitle
+        // If nothing on the page looks like a name, the list has the last word. Then the app asks, and that is better than to trust an arrow.
+        return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } } ?: name
     }
 
     private val ending = setOf(StepKind.OPEN_APP, StepKind.HOME)
 
     /** Is [name] written in the title of what is open right now? */
-    fun isOpen(look: Look, name: String): Boolean = titles(look).any { holds(it, name) }
+    fun isOpen(look: Look, name: String): Boolean {
+        val s = look.screen
+        if ((listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).any { holds(it, name) }) return true
+        val lines = written(look).let { all -> all.filterNot { slidIn(look, it, all) } }
+        // "Back" and "Chats" stand above it or next to it.
+        val title = lines.firstOrNull { i -> s.nodes[i].text.usable()?.let(::saysSomething) == true }?.let { s.nodes[it].box }
+        return lines.any { i ->
+            val isTitle = title != null && s.nodes[i].box.let { it.centerY in title.top..title.bottom || title.centerY in it.top..it.bottom }
+            text(look, i)?.let { if (isTitle) holds(it, name) else isExactly(it, name) } == true
+        }
+    }
+
+    /**
+     * What could be the name of a person here. An arrow at the top left says "Navigate up" in everybody's chat, and "Call" stands there,
+     * too. Whoever took that for the name would find it again at anybody's. Written as a title, "New" or "Edit" is a name of the page.
+     */
+    private fun names(look: Look): List<String> = titles(look) { i ->
+        val n = look.screen.nodes[i]
+        val isWritten = n.text.usable() != null
+        isWritten && !n.clickable || (isWritten || !n.clickable) && !isVerb(n.text.usable() ?: n.description)
+    }.filter { t -> t.any(Char::isLetter) && !onlyStatus(Clean.text(t)) }
+
+    private fun isVerb(t: String?): Boolean = Label(t).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
 
     /** What a person would read as the title of this page. */
-    private fun titles(look: Look): List<String> {
+    private fun titles(look: Look, which: (Int) -> Boolean = { true }): List<String> {
         val s = look.screen
-        val written = s.nodes.indices.filter { i ->
-            val n = s.nodes[i]
-            look.visible(i) && !n.editable && n.box.top < s.height * TITLE_PART && look.rowOf(i) == null
-        }.sortedBy { s.nodes[it].box.top / 40 }.mapNotNull { s.nodes[it].text.usable() ?: s.nodes[it].description.usable() }
+        val written = written(look).filter(which).mapNotNull { text(look, it) }
         return (written + listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).distinct()
+    }
+
+    private fun written(look: Look): List<Int> = look.screen.nodes.let { nodes ->
+        nodes.indices.filter { i ->
+            look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null
+        }.sortedBy { nodes[it].box.top / 40 }
+    }
+
+    private fun text(look: Look, i: Int): String? = look.screen.nodes[i].let { it.text.usable() ?: it.description.usable() }
+
+    /** A message that slides in at the top: it can be pressed, and it lies on something that was written there before. */
+    private fun slidIn(look: Look, i: Int, written: List<Int>): Boolean {
+        val s = look.screen
+        val banner = look.pressable(i) ?: return false
+        val inside = s.upwards(banner).toSet()
+        return written.any { it < banner && it !in inside && s.nodes[it].text != null && s.nodes[it].box.intersect(s.nodes[banner].box) != null }
+    }
+
+    /** Not only "Back", "Chat" or "2". */
+    private fun saysSomething(text: String): Boolean = Label(text).let { t ->
+        t.words.any { w -> w.any(Char::isLetter) && w !in around } && !(t.reading.rest.isEmpty() && t.reading.meanings.all { it in aroundTitles })
+    }
+
+    private val aroundTitles = setOf(
+        Meaning.BACK, Meaning.CLOSE, Meaning.CANCEL, Meaning.DONE, Meaning.EDIT, Meaning.MENU, Meaning.SEARCH, Meaning.CHAT, Meaning.CHATS, Meaning.MESSAGE,
+        Meaning.MESSAGES,
+        Meaning.CREATE,
+    )
+
+    /** Below the title only the name itself counts, like in "To: Anna". In a group "Anna, online" can stand there. */
+    private fun isExactly(line: String, name: String): Boolean {
+        if (Compare.names(line, name)) return true
+        val t = Label(line).name
+        val n = Label(name).name
+        return n.isNotEmpty() && t.endsWith(n) && t.removeSuffix(n).let { before -> isApart(before.reversed()) && Clean.words(before).all { it in toWhom } }
     }
 
     /** The whole name, not a part: "Anna" is not the chat with "Anna K". A status after the name is fine. */
     private fun holds(title: String, name: String): Boolean {
-        val t = Label(title)
-        val n = Label(name)
-        if (t.isEmpty || n.isEmpty) return false
-        if (t.clean == n.clean) return true
-        val at = t.clean.indexOf(n.clean)
+        val t = Label(title).name
+        val n = Label(name).name
+        if (t.isEmpty() || n.isEmpty()) return false
+        if (t == n) return true
+        val at = t.indexOf(n)
         if (at < 0) return false
-        val before = t.clean.substring(0, at)
-        val after = t.clean.substring(at + n.clean.length)
+        val before = t.substring(0, at)
+        val after = t.substring(at + n.length)
         // The name has to end where a word ends: "Dan" is not "Dana".
         if (before.lastOrNull()?.isLetterOrDigit() == true || after.firstOrNull()?.isLetterOrDigit() == true) return false
         // "Anna, online" is Anna. "Anna, Ben" is a group and "Anna (work)" is somebody else.
-        return onlyStatus(before) && onlyStatus(after)
+        return isApart(before.reversed()) && isApart(after) && onlyStatus(before) && onlyStatus(after)
     }
 
+    /** Apps put a comma, a dash or brackets between a name and what they add. "Anna." and "Anna!" are other people. */
+    private fun isApart(part: String): Boolean = part.takeWhile { !it.isLetterOrDigit() }.all { it in SIGNS }
+
     private fun onlyStatus(part: String): Boolean =
-        Clean.words(Numbers.without(part)).filter { it.any(Char::isLetterOrDigit) }.all { it in around }
+        Clean.words(ago.replace(Numbers.withoutChanging(part), " ")).filter { it.any(Char::isLetterOrDigit) }.all { it in around }
+
+    /** Any other number belongs to the name: "Anna 2" is not Anna. */
+    private val ago =
+        Regex(
+            "(?<![\\p{L}\\d])\\d{1,3}\\s*(?:min|minutes?|m|h|hours?|days?|мин|минуту|минуты|минут|час|часа|часов|ч|день|дня|дней|דקות|דק|שעות|ימים)(?!\\p{L})",
+        )
+    private const val SIGNS = " ,:-|/()[]·•\"'«»@#<>~"
+    private val toWhom = setOf("chat", "with", "to", "conversation", "message", "чат", "с", "кому", "для", "צאט", "עם", "אל", "שיחה")
 
     private const val TITLE_PART = 0.2f
 
     /** Words apps write around a name. */
     private val around = setOf(
-        "chat", "with", "online", "offline", "conversation", "to", "from", "message", "typing", "last", "seen", "recently", "profile", "photo",
+        "chat", "with", "online", "offline", "conversation", "to", "from", "message", "last", "seen", "recently", "profile", "photo",
         "picture", "open",
         "contact", "info", "active", "now", "today", "yesterday", "at", "ago", "min", "minutes", "hour", "hours", "am", "pm", "чат", "с", "в",
-        "сети", "был", "была", "недавно", "онлайн", "сообщение", "кому", "для", "профиль", "фото", "печатает",
+        "сети", "был", "была", "недавно", "онлайн", "сообщение", "кому", "для", "профиль", "фото",
         "сегодня", "вчера", "назад", "мин", "минут", "минуту", "минуты", "час", "часа", "часов", "только", "что", "היום", "אתמול", "לפני", "נראה",
         "נראתה", "לאחרונה",
-        "צ'אט", "צאט", "עם", "מחובר", "מחוברת", "שיחה", "אל", "פרופיל", "תמונת", "מקליד", "מקלידה",
+        "צ'אט", "צאט", "עם", "מחובר", "מחוברת", "שיחה", "אל", "פרופיל", "תמונת",
     )
 }

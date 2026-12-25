@@ -85,6 +85,12 @@ class SentencesTest {
 
         val other = task.copy(groups = listOf(StepGroup("g", listOf(members[0].copy(texts = mapOf("type" to "good morning")), members[1]))))
         assertThat((Sentences.of(other)[1] as TaskLine.Group).steps[0]).isEqualTo(StepLine(Say.TYPE_EACH))
+        // A friend who gets this task has to read both texts before he takes it.
+        assertThat(Sentences.inFull(other).drop(2)).containsExactly(
+            TaskLine.Group(1, "g", listOf("Anna"), listOf(StepLine(Say.TYPE, "good morning"))),
+            TaskLine.Group(1, "g", listOf("Ben"), listOf(StepLine(Say.TYPE, "hi"))),
+        ).inOrder()
+        assertThat(Sentences.inFull(task)).isEqualTo(Sentences.of(task))
     }
 
     @Test

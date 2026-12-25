@@ -70,6 +70,17 @@ sealed interface TaskLine {
 }
 
 object Sentences {
+    /** Nothing is left out: also every text that is only for one person. For a task that comes from somebody else. */
+    fun inFull(t: Task): List<TaskLine> = of(t).flatMap { line -> if (line is TaskLine.Group) listOf(line) + ownTexts(t, line) else listOf(line) }
+
+    private fun ownTexts(t: Task, line: TaskLine.Group): List<TaskLine> {
+        if (line.steps.none { it.say == Say.TYPE_EACH }) return emptyList()
+        val typed = t.steps.filter { it.group == line.id && it.kind == StepKind.TYPE && !it.values.askText }
+        return t.groups.first { it.id == line.id }.members.map { m ->
+            line.copy(names = listOf(m.name), steps = typed.map { StepLine(Say.TYPE, m.texts[it.id] ?: it.values.text) })
+        }
+    }
+
     fun of(t: Task): List<TaskLine> {
         val out = ArrayList<TaskLine>()
         var i = 0
@@ -118,7 +129,7 @@ object Sentences {
 
             StepKind.PRESS -> {
                 // A picture without a name is known by what stands next to it.
-                val beside = if (m == null || m.title != null || m.text != null || m.description != null) null else m.label ?: m.row?.name
+                val beside = m?.let(::besideOf)
                 when {
                     beside != null -> StepLine(Say.PRESS_NEXT_TO, beside)
                     m?.row?.name != null && !m.row!!.whole && m.name != null -> StepLine(Say.PRESS_IN_ROW, m.name, row = m.row!!.name)
@@ -139,7 +150,10 @@ object Sentences {
                 corner = corner,
             )
 
-            StepKind.TYPE -> if (s.values.askText || s.values.text == null) StepLine(Say.TYPE_ASKED) else StepLine(Say.TYPE, s.values.text)
+            StepKind.TYPE -> {
+                val text = s.values.text.takeUnless { s.values.askText }
+                if (text == null) StepLine(Say.TYPE_ASKED) else StepLine(Say.TYPE, Clean.upright(text))
+            }
 
             StepKind.ENTER -> StepLine(Say.ENTER)
 
@@ -182,6 +196,22 @@ object Sentences {
 
     /** A switch is called like the row it stands in. */
     private fun switchName(m: Mark?): String? = m?.title ?: m?.text ?: m?.label ?: m?.row?.name
+
+    /**
+     * What stands next to a button that says nothing itself. In a row that is the name of the row, because the other words in it
+     * change: "Iron" stays, "1 tablet" doesn't.
+     */
+    private fun besideOf(m: Mark): String? = when {
+        m.title != null || m.text != null || m.description != null -> null
+        else -> m.row?.takeUnless { it.whole }?.name ?: m.label ?: m.row?.name
+    }
+
+    /** The words by which the user knows this button, to their end. Null when he only knows its place. */
+    internal fun wordsOf(m: Mark, kind: StepKind): String? = when (kind) {
+        StepKind.SET_SWITCH -> switchName(m)
+        StepKind.PRESS -> besideOf(m) ?: m.name
+        else -> m.name
+    }?.takeIf { it.isNotBlank() }
 
     /** Long texts are cut at a word. A button that is called like a whole paragraph would fill the list. */
     private fun nameOf(m: Mark): String? = m.name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }?.let { short(it, MAX_NAME) }

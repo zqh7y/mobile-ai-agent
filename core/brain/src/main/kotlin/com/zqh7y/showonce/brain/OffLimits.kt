@@ -44,6 +44,8 @@ object OffLimits {
         "com.binance.dev", "com.kraken.trade", "com.bybit.app", "com.okinc.okex.gp", "io.metamask",
         "com.wallet.crypto.trustapp", "app.phantom", "com.etoro.openbook", "com.avuscapital.trading212",
         "net.metaquotes.metatrader4", "net.metaquotes.metatrader5",
+        // Australia and India
+        "com.anz.android.gomoney", "au.com.nab.mobile", "net.one97.paytm", "com.phonepe.app",
         // Passwords and codes
         "com.google.android.apps.authenticator2", "com.azure.authenticator", "com.authy.authy",
         "com.beemdevelopment.aegis", "com.duosecurity.duomobile", "com.okta.android.auth", "com.x8bit.bitwarden",

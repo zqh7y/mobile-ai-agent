@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
@@ -141,5 +142,49 @@ class GroupsTest {
         val t = task(listOf(open()) + person("Anna") + person("Ben", back = false))
         assertThat(Groups.join(t, listOf(open()) + person("Ben"))).isNull()
         assertThat(Groups.join(t, listOf(open(), step(StepKind.PICK_IN_LIST, list, rows[3])))).isNull()
+    }
+
+    /** A page of one kind of food. Every row has the same button, or a plus without a word beside each name. */
+    private fun food(kind: String, names: List<String>, chosen: String, nameless: Boolean): List<Step> {
+        val kinds = ArrayList<Int>()
+        val all = screen("com.food", title = "Food") { list(id = "kinds") { for (k in listOf("Dairy", "Bakery")) kinds += row(id = "kind") { text(k, id = "name") } } }
+        var add = -1
+        val page = screen("com.food", title = kind) {
+            text(kind, id = "title")
+            if (nameless) {
+                names.forEachIndexed { k, n ->
+                    text(n, box = Box(40, 400 + k * 200, 600, 480 + k * 200))
+                    icon(id = "plus", box = Box(700, 380 + k * 200, 820, 500 + k * 200)).also { if (n == chosen) add = it }
+                }
+            } else {
+                list(id = "list") {
+                    for (n in names) {
+                        row(id = "row", clickable = false) {
+                            text(n, id = "name")
+                            button("Add", id = "do").also { if (n == chosen) add = it }
+                        }
+                    }
+                }
+            }
+        }
+        return listOf(step(StepKind.PICK_IN_LIST, all, kinds[listOf("Dairy", "Bakery").indexOf(kind)]), step(StepKind.PRESS, page, add), step(StepKind.BACK))
+    }
+
+    @Test
+    fun `the same button beside another word is another thing`() {
+        for (nameless in listOf(false, true)) {
+            val steps = food("Dairy", listOf("Milk", "Butter"), "Milk", nameless) + food("Bakery", listOf("Rolls", "Rye bread"), "Rye bread", nameless)
+            assertThat(task(steps).groups).isEmpty()
+        }
+    }
+
+    @Test
+    fun `a page inside a page is no second person`() {
+        fun picks(newPage: Boolean) = listOf("Anna", "Ben").map { n ->
+            step(StepKind.PICK_IN_LIST, list, rows[names.indexOf(n)]).copy(expected = Expected(newScreen = newPage))
+        }
+        assertThat(task(picks(newPage = true)).groups).isEmpty()
+        // People that are only ticked in one list stay a group.
+        assertThat(task(picks(newPage = false)).groups).hasSize(1)
     }
 }

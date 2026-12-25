@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.brain.Look.Companion.usable
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
@@ -13,6 +14,9 @@ enum class Rule {
     CODE,
     DELETE_ACCOUNT,
     LOCK,
+
+    /** Puts another app on the phone. */
+    INSTALL,
     SYSTEM_DIALOG,
     DANGER_SETTINGS,
 
@@ -31,6 +35,7 @@ enum class Rule {
             CODE -> YourTurnReason.CODE
             DELETE_ACCOUNT -> YourTurnReason.DELETE_ACCOUNT
             LOCK -> YourTurnReason.LOCK
+            INSTALL -> YourTurnReason.CHOSEN
             SYSTEM_DIALOG, DANGER_SETTINGS -> YourTurnReason.SYSTEM_DIALOG
             OFF_LIMITS_APP, EMERGENCY, HEALTH, HIDDEN_SCREEN -> null
         }
@@ -52,33 +57,69 @@ object Guard {
         return null
     }
 
-    /** May the app press this one thing? Checked again at the last moment before every press. */
-    fun press(look: Look, node: Int): Rule? {
+    /**
+     * May the app press this one thing? Checked again at the last moment before every press.
+     * @param enter the Enter key in this text field. It does what the button of the page does.
+     */
+    fun press(look: Look, node: Int, enter: Boolean = false): Rule? {
         val screen = look.screen
         val n = screen.nodes[node]
         if (n.password) return Rule.PASSWORD
         val pkg = screen.windows.getOrNull(n.window)?.packageName ?: screen.packageName
         val face = look.face(node)
-        // The second line of a row is news from people: a chat whose last message says "buy bread" is no shop.
-        val isRow = face.title != null && look.rowOf(node)?.second == node
-        val names = listOfNotNull(if (isRow) face.title else face.text, face.description.takeUnless { isRow }, face.hint, face.label).map(Clean::text)
+        val names = (look.namesOf(node) + listOfNotNull(face.hint, face.label)).map(Clean::text)
         val titles = titles(look, node)
         if (n.editable) {
-            return when {
-                isPasswordField(face, n.viewId) -> Rule.PASSWORD
-                isCodeField(face, n.viewId) -> Rule.CODE
-                else -> null
-            }
+            if (SecretFields.isPassword(look, node)) return Rule.PASSWORD
+            if (SecretFields.isCode(look, node)) return Rule.CODE
+            if (!enter) return null
         }
-        if (pkg in SystemPlaces.dialogs) return Rule.SYSTEM_DIALOG
-        if (pkg in SystemPlaces.settings && (names + titles).any { SystemPlaces.dangerous.matches(it) }) return Rule.DANGER_SETTINGS
-        // Alone it is a call for help, "Sos pomidorowy" is a sauce.
-        if (names.any { it == "sos" || it == "сос" || Emergency.words.matches(it) }) return Rule.EMERGENCY
-        if (names.any { Health.words.matches(it) }) return Rule.HEALTH
-        if (names.any { DeleteAccount.words.matches(it) }) return Rule.DELETE_ACCOUNT
-        if (Locks.opens(names, titles)) return Rule.LOCK
-        if (Money.isMoney(names, titles, pkg, screen, screen.windows.getOrNull(n.window))) return Rule.MONEY
+        if (pkg in SystemPlaces.dialogs || pkg in SystemPlaces.thePhone || SystemPlaces.asksOnTop(screen, n.window, pkg)) return Rule.SYSTEM_DIALOG
+        if (pkg in SystemPlaces.settings && SystemPlaces.givesPower(look, node, names + titles)) return Rule.DANGER_SETTINGS
+        // On a page about it the last button only says "Confirm". The way out of there stays free.
+        val isAbout by lazy(LazyThreadSafetyMode.NONE) { n.role != Role.TAB && !leadsOut(names) }
+        val slides = if (look.rowOf(node)?.let { look.isWholeRow(node, it.second) } == true) names.filter(Slides::begins) else names
+        if (Emergency.isCall(look, node, names, titles) || slides.any(Slides::callsForHelp) || titles.any(Emergency::isTitle) && isAbout) return Rule.EMERGENCY
+        if (names.any { Health.words.matches(it) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
+        if (names.any { DeleteAccount.words.matches(it) } || titles.any { DeleteAccount.titles.matches(it) } && isAbout) return Rule.DELETE_ACCOUNT
+        if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
+        // "Slide to confirm": nobody can tell what, and when in doubt it is money.
+        if (slides.any(Slides::isFinal) || Money.isMoney(names, titles, pkg, screen, screen.windows.getOrNull(n.window), isTab = n.role == Role.TAB)) return Rule.MONEY
+        if (Installing.isMeant(names, titles, pkg)) return Rule.INSTALL
         return null
+    }
+
+    /**
+     * May a finger go this way? A press looks for its button, a moving finger may meet one: what lies under its start counts,
+     * and everything it passes. A way of one point is a touch.
+     * @param list what is scrolled with it, if that is known
+     */
+    fun finger(look: Look, way: List<Pair<Float, Float>>, list: Int? = null): Hit? {
+        val f = Finger(look, way, list)
+        return worst(look, f.sliders, isSlider = true) ?: worst(look, f.buttons, isSlider = false)
+    }
+
+    /** The slider that the user pulled here and that the app never pulls itself. Null when he only scrolled or turned a page. */
+    fun slide(look: Look, way: List<Pair<Float, Float>>): Hit? {
+        val f = Finger(look, way)
+        return worst(look, f.pulled, isSlider = true)?.let { Hit(f.sign(it.node), it.rule, isSlider = true) }
+    }
+
+    /** Pulled and not pressed. Nobody hears of that the way they hear of a press. */
+    fun isSlider(look: Look, node: Int): Boolean = Slides.isSlider(look, node)
+
+    /** What ends everything comes first. */
+    private fun worst(look: Look, which: List<Int>, isSlider: Boolean): Hit? =
+        which.mapNotNull { i -> press(look, i)?.let { Hit(i, it, isSlider) } }.minByOrNull { if (it.rule.yourTurn == null) 0 else 1 }
+
+    private val out = setOf(
+        Meaning.BACK, Meaning.CANCEL, Meaning.CLOSE, Meaning.NO, Meaning.DECLINE, Meaning.HELP, Meaning.INFO, Meaning.HOME, Meaning.SEARCH, Meaning.SETTINGS,
+        Meaning.COPY, Meaning.HIDE, Meaning.COLLAPSE, Meaning.EXPAND, Meaning.LESS, Meaning.MORE, Meaning.MENU, Meaning.OPTIONS,
+    )
+
+    private fun leadsOut(names: List<String>): Boolean {
+        val known = names.flatMap { Label(it).reading.meanings }
+        return known.isNotEmpty() && known.all { it in out }
     }
 
     private fun titles(look: Look, node: Int): List<String> {
@@ -97,29 +138,6 @@ object Guard {
                 t.box.top < w.top + w.height * 0.14f && (t.text?.length ?: 0) < 40 && look.rowOf(i) == null
         }.take(3).mapNotNull { s.nodes[it].text }
     }
-
-    private val passwordWords = WordList(
-        "password*", "passphrase", "passwort*", "kennwort", "пароль", "пароля", "парол*", "סיסמה", "סיסמא", "סיסמתך", "contraseña", "clave", "mot de passe", "senha", "şifre", "şifreniz", "parola",
-        "hasło", "wachtwoord", "lösenord", "كلمة المرور", "كلمة السر", "パスワード", "密码", "密碼", "비밀번호", "κωδικός πρόσβασης",
-    )
-
-    /** With the little eye pressed, Android doesn't call it a password field any more. So the words count too. */
-    private fun isPasswordField(face: Face, viewId: String?): Boolean {
-        val id = viewId?.substringAfterLast('/')?.lowercase().orEmpty()
-        return "password" in id || "passwd" in id || listOfNotNull(face.description, face.hint, face.label).any { passwordWords.matches(Clean.text(it)) }
-    }
-
-    private val codeWords = WordList(
-        "code from sms", "code from the sms", "code from the message", "code we sent", "enter the code", "enter code", "confirmation code", "authentication code", "auth code", "login code",
-        "код из sms", "код из сообщения", "введите код", "код для входа", "код безопасности", "смс-код", "sms-код", "קוד מהודעה", "קוד מה-sms", "הזן קוד", "הזינו קוד", "קוד שנשלח", "הקוד שקיבלת",
-        "bestätigungscode", "código de verificación", "code de vérification", "код підтвердження", "doğrulama kodu", "kod z sms", "codice di verifica", "código de verificação", "otp", "verification code", "one time code", "one-time code", "sms code", "security code", "passcode", "pin", "pin code", "2fa", "код из смс", "код подтверждения", "одноразовый код", "пин", "пин-код", "קוד אימות", "קוד חד פעמי", "קוד סודי",
-    )
-
-    private fun isCodeField(face: Face, viewId: String?): Boolean {
-        val id = viewId?.substringAfterLast('/')?.lowercase().orEmpty()
-        if (listOf("otp", "one_time", "onetime", "verification_code", "sms_code", "passcode", "pin_code", "pincode").any { it in id }) return true
-        return listOfNotNull(face.description, face.hint, face.label).any { codeWords.matches(Clean.text(it)) }
-    }
 }
 
 /**
@@ -136,7 +154,7 @@ class WordList(vararg entries: String) {
 
     private val entries = entries.map { e -> Entry(e.split(' ').filter { it.isNotBlank() }.flatMap(::parts)) }.filter { it.parts.isNotEmpty() }
     private val byFirst = this.entries.filter { !it.parts[0].open }.groupBy { it.parts[0].word }
-    private val openFirst = this.entries.filter { it.parts[0].open }
+    private val openFirst = this.entries.filter { it.parts[0].open }.groupBy { it.parts[0].word[0] }
 
     private fun parts(word: String): List<Part> {
         val words = Clean.words(Clean.text(word.removeSuffix("*")))
@@ -148,13 +166,35 @@ class WordList(vararg entries: String) {
     fun find(clean: String): String? {
         if (clean.isEmpty()) return null
         val words = Clean.words(clean)
-        for (i in words.indices) {
-            val hit = (byFirst[words[i]].orEmpty().asSequence() + openFirst.asSequence()).firstOrNull { e ->
-                e.parts.size <= words.size - i && e.parts.indices.all { k -> e.parts[k].fits(words[i + k]) }
-            }
-            if (hit != null) return hit.parts.joinToString(" ") { it.word }
-        }
+        for (i in words.indices) hits(words, i).firstOrNull()?.let { hit -> return hit.parts.joinToString(" ") { it.word } }
         return null
+    }
+
+    /** So many words from the [i]th on are an entry of this list. The longest one counts, 0 means none. */
+    fun lengthAt(words: List<String>, i: Int): Int = hits(words, i).maxOfOrNull { it.parts.size } ?: 0
+
+    /** The text without the entries of this list. All signs in between stay, because a price needs them. */
+    fun cut(clean: String): String {
+        if (!matches(clean)) return clean
+        val words = tokens.findAll(clean).map { it.range to Clean.words(it.value).first() }.toList()
+        val all = words.map { it.second }
+        val rest = StringBuilder(clean)
+        var i = 0
+        while (i < words.size) {
+            val hit = lengthAt(all, i)
+            if (hit > 0) for (k in words[i].first.first..words[i + hit - 1].first.last) rest[k] = ' '
+            i += maxOf(hit, 1)
+        }
+        return rest.trim().toString()
+    }
+
+    private fun hits(words: List<String>, i: Int): Sequence<Entry> = (byFirst[words[i]].orEmpty().asSequence() + openFirst[words[i][0]].orEmpty().asSequence()).filter { e ->
+        e.parts.size <= words.size - i && e.parts.indices.all { k -> e.parts[k].fits(words[i + k]) }
+    }
+
+    private companion object {
+        /** The same words that [Clean.words] finds, with their places. */
+        val tokens = Regex("[\\p{L}\\p{Nd}](?:['\"״׳]*[\\p{L}\\p{Nd}])*")
     }
 }
 
@@ -165,7 +205,43 @@ private object SystemPlaces {
         "com.lbe.security.miui", "com.android.vpndialogs", "com.android.companiondevicemanager",
     )
     val settings = setOf("com.android.settings", "com.samsung.accessibility", "com.google.android.settings.intelligence")
+
+    /** Its bars and its own questions: "Allow USB debugging?", "Start casting?" */
+    val thePhone = setOf("android", "com.android.systemui")
+
+    /** A small window of the settings on top of another app: the phone asks something, and nobody showed that. */
+    fun asksOnTop(screen: Screen, window: Int, pkg: String): Boolean {
+        if (pkg !in settings) return false
+        val w = screen.windows.getOrNull(window) ?: return false
+        return w.box.area * 10 < screen.width.toLong() * screen.height * 9 &&
+            screen.windows.any { it.kind == WindowKind.APP && it.packageName != null && it.packageName != pkg }
+    }
+
+    /**
+     * Another app would get power over the phone here. The page of such an app is called like the app itself, so what is written
+     * on it counts, too. But not its rows: on the first page "Accessibility" is one of them, and nothing there does any harm.
+     */
+    fun givesPower(look: Look, node: Int, said: List<String>): Boolean {
+        if (said.any { dangerous.matches(it) }) return true
+        val s = look.screen
+        val isAllowed = look.stateHolder(node) == null && look.namesOf(node).any { t -> Label(t).reading.let { it.meanings == setOf(Meaning.ALLOW) && it.rest.isEmpty() } }
+        return isAllowed || s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            n.window == s.nodes[node].window && !n.editable && look.visible(i) && look.pressable(i) == null && n.text?.let { dangerous.matches(Clean.text(it)) } == true
+        }
+    }
+
     val dangerous = WordList(
+        "full control of", "control your device", "view and control", "observe your actions", "retrieve window content", "notification access", "notification listener", "device & app notifications",
+        "display over other apps", "draw over other apps", "appear on top", "over other apps", "usage access", "usage data access", "special app access", "special access", "all files access",
+        "modify system settings", "wireless debugging", "do not disturb access",
+        "полный контроль", "полного контроля", "наблюдать за вашими действиями", "отслеживать ваши действия", "доступ к уведомлениям", "поверх других приложений", "поверх других окон", "поверх других",
+        "доступ к истории использования", "доступ к данным об использовании", "доступ к статистике*", "специальный доступ", "доступ ко всем файлам", "изменение системных настроек",
+        "שליטה מלאה", "גישה להתראות", "גישה אל התראות", "מעל אפליקציות אחרות", "גישה לנתוני שימוש", "גישה לנתוני השימוש", "גישה מיוחדת*", "גישה לכל הקבצים", "ניפוי באגים*",
+        "повний контроль", "доступ до сповіщень", "поверх інших додатків", "поверх інших програм", "доступ до даних про використання", "спеціальний доступ",
+        "vollständige kontrolle", "benachrichtigungszugriff", "über anderen apps", "nutzungsdatenzugriff", "spezieller app-zugriff", "control total", "acceso a notificaciones", "acceso a las notificaciones",
+        "sobre otras aplicaciones", "acceso a datos de uso", "acceso especial*", "contrôle total", "accès aux notifications", "superposition aux autres applications", "accès aux données d'utilisation", "accès spécial*",
+        "tam kontrol", "bildirim erişimi", "diğer uygulamaların üzerinde*", "kullanım erişimi", "özel uygulama erişimi",
         "accessibility", "device admin*", "unknown sources", "unknown apps", "developer options", "factory reset",
         "reset options", "erase all*", "usb debugging", "oem unlock*", "специальные возможности", "администратор* устройства",
         "неизвестн* источник*", "неизвестн* приложени*", "для разработчиков", "установка приложений из", "параметры разработчика",
@@ -177,23 +253,18 @@ private object SystemPlaces {
 }
 
 private object DeleteAccount {
-    val words = WordList(
+    /** What a page may be called where the last button only says "Continue". "Reset password" is another page. */
+    private val whole = arrayOf(
         "delete account", "delete my account", "close account", "deactivate account", "delete profile", "erase all",
-        "erase all data", "erase everything", "delete everything", "delete all data", "factory reset", "reset", "reset all",
+        "erase all data", "erase everything", "delete everything", "delete all data", "factory reset",
         "reset phone", "wipe data", "uninstall", "удалить аккаунт", "удалить учетную запись", "удалить профиль", "стереть все",
-        "удалить все данные", "удалить всё", "сбросить все", "сбросить", "сброс", "удалить приложение", "деактивировать аккаунт",
-        "מחק חשבון", "מחיקת חשבון", "סגור חשבון", "מחק הכל", "איפוס", "הסר התקנה", "видалити обліковий запис",
-        "видалити акаунт", "скинути", "eliminar cuenta", "supprimer le compte", "konto löschen", "hesabı sil",
+        "удалить все данные", "удалить всё", "сбросить все", "удалить приложение", "деактивировать аккаунт",
+        "מחק חשבון", "מחיקת חשבון", "סגור חשבון", "מחק הכל", "הסר התקנה", "видалити обліковий запис",
+        "видалити акаунт", "eliminar cuenta", "supprimer le compte", "konto löschen", "hesabı sil",
         "elimina account", "usuń konto", "desinstalar", "désinstaller", "deinstallieren", "إزالة الحساب", "حذف الحساب",
     )
-}
-
-private object Emergency {
-    val words = WordList(
-        "emergency sos", "sos call", "sos button", "sos signal", "sos alert", "send sos", "call sos", "sos mode", "кнопка sos", "вызов sos", "сигнал sos", "emergency", "emergency call", "call 911", "call 112", "911", "112", "panic button", "экстренн*", "вызов 112",
-        "тревожная кнопка", "חירום", "מצוקה", "חייג 100", "חייג 101", "екстрен*", "emergencia", "urgence", "notruf",
-        "acil durum", "acil çağrı", "emergenza", "alarmowy", "طوارئ",
-    )
+    val titles = WordList(*whole)
+    val words = WordList(*whole, "reset", "reset all", "сбросить", "сброс", "איפוס", "скинути")
 }
 
 private object Health {
@@ -203,15 +274,29 @@ private object Health {
         "אינסולין", "בולוס", "באזאל", "בזאל", "מינון", "מנה של אינסולין", "משאבה", "משאבת", "קוצב", "інсулін*", "insulina*",
         "insuline", "dosis", "doz", "dawka", "bomba de insulina", "pompe", "pumpe", "إنسولين", "جرعة",
     )
+
+    /** "Pump class" and "Dose of laughter" are other pages. */
+    private val titles = WordList(
+        "insulin*", "bolus*", "basal rate*", "infusion pump", "infusion set", "infusion rate", "pacemaker", "defibrillat*", "инсулин*", "болюс*", "базальн* доз*", "базальн* скорост*", "кардиостимулятор*",
+        "אינסולין", "בולוס", "קוצב לב", "інсулін*", "إنسولين",
+    )
+    private val past = WordList("history", "log", "logbook", "diary", "journal", "истори*", "журнал", "дневник", "היסטוריה", "יומן", "історія", "щоденник", "historial", "historique", "verlauf", "geçmiş")
+
+    /** What is confirmed on such a page goes into a body. What already went in may be read. */
+    fun isTitle(title: String): Boolean = titles.matches(title) && !past.matches(title)
 }
 
 private object Locks {
+    /** What somebody could walk or drive away through. */
     private val things = WordList(
-        "door*", "car", "gate*", "garage*", "alarm", "vehicle", "lock", "trunk", "front door", "дверь", "двери", "дверью", "машин*",
-        "автомобил*", "авто", "ворот*", "гараж*", "сигнализаци*", "замок", "замка", "охран*", "багажник*", "דלת*", "רכב", "מכונית",
-        "שער", "חניה", "מנעול", "אזעקה", "двер*", "puerta*", "coche", "porte", "voiture", "tür", "auto", "tor", "kapı", "araba",
-        "porta", "drzwi", "samochód",
+        "door*", "car", "gate*", "garage*", "vehicle", "trunk", "entrance*", "barrier", "дверь", "двери", "дверью", "дверц*", "машин*",
+        "автомобил*", "ворот*", "гараж*", "сигнализаци*", "охран*", "багажник*", "подъезд*", "калитк*", "шлагбаум*", "парадн*", "домофон*", "דלת*", "רכב", "מכונית",
+        "שער", "חניה", "מנעול", "אזעקה", "מחסום", "двер*", "під'їзд*", "хвіртк*", "puerta*", "portón", "coche", "porte", "portail", "voiture", "tür", "türe", "haustür", "schranke", "kapı", "bariyer", "araba",
+        "porta", "portone", "cancello", "drzwi", "brama", "bramę", "furtka", "furtkę", "szlaban", "samochód",
     )
+
+    /** An alarm also wakes people up, and a screen has a lock, too. */
+    private val perhaps = WordList("alarm", "lock", "замок", "замка", "авто", "auto", "tor")
     private val opening = WordList(
         "unlock", "open", "disarm", "открыть", "отпереть", "разблокировать", "снять", "отключить", "выключить", "פתח", "פתיחה", "שחרר", "נטרל",
         "בטל", "відкрити", "відчинити", "зняти", "abrir", "ouvrir", "öffnen", "entriegeln", "aç", "apri", "otwórz", "turn off", "disable",
@@ -219,11 +304,186 @@ private object Locks {
     private val always = WordList("unlock", "disarm", "снять с охраны", "отпереть", "נטרל אזעקה", "ביטול נעילה", "בטל נעילה", "зняти з охорони")
     private val harmless = WordList("alarm clock", "clock", "будильник*", "שעון מעורר", "screen", "pattern", "bootloader")
 
-    /** Opening a door, a car or an alarm. Closing them is fine. */
+    /**
+     * Opening a door, a car or an alarm. Closing them is fine. Every text is judged alone: "Unlock front door" stays what it is on a
+     * page called "Home screen", and "Turn off" under "Alarm clock" only lets somebody sleep.
+     */
     fun opens(names: List<String>, titles: List<String>): Boolean {
-        if ((names + titles).any { harmless.matches(it) }) return false
-        if (names.any { always.matches(it) }) return true
-        return names.any { n -> opening.matches(n) && (things.matches(n) || titles.any { things.matches(it) }) }
+        if (names.any { opening.matches(it) && things.matches(it) } || names.any(opening::matches) && titles.any(things::matches)) return true
+        if ((names + titles).any(harmless::matches)) return false
+        return names.any(always::matches) || names.any { n -> opening.matches(n) && (perhaps.matches(n) || titles.any(perhaps::matches)) }
+    }
+}
+
+/** Puts another app on the phone. In a shop for apps one word is enough. */
+private object Installing {
+    /** They only have one kind of thing, so every word for getting it means the same. */
+    private val shops = setOf(
+        "com.android.vending", "com.sec.android.app.samsungapps", "com.huawei.appmarket", "com.xiaomi.mipicks", "com.xiaomi.market", "ru.vk.store", "org.fdroid.fdroid", "com.amazon.venezia",
+        "com.aurora.store", "com.heytap.market", "com.oppo.market", "com.vivo.appstore", "com.hihonor.appmarket", "com.uptodown", "com.apkpure.aegon", "cm.aptoide.pt",
+    )
+    private val getting = WordList(*Meaning.INSTALL.words, *Meaning.DOWNLOAD.words)
+    private val installing = WordList(*Meaning.INSTALL.words)
+
+    /** In every app. "Установить" also sets an alarm, and "yükle" loads a page. */
+    private val clear = WordList("install", "התקן", "התקנה", "installieren", "zainstaluj", "installa", "instalar", "installer")
+    private val apps = WordList("app", "apps", "apk", "приложени*", "программ*", "застосун*", "додат*", "програм*", "uygulama*")
+
+    fun isMeant(names: List<String>, titles: List<String>, pkg: String): Boolean {
+        if (pkg in shops) return names.any(getting::matches)
+        return names.any(installing::matches) && (names.any(clear::matches) || (names + titles).any(apps::matches))
+    }
+}
+
+/**
+ * "Slide to pay", "Проведите, чтобы подтвердить". Apps build a slider where a press by accident would be bad. So what is
+ * done with one is done for good, and stays the user's.
+ */
+internal object Slides {
+    private val sliding = WordList(
+        "slide", "swipe", "drag", "проведите", "проведи", "провести", "сдвиньте", "сдвинь", "сдвинуть", "смахните", "смахни", "потяните", "потяни", "передвиньте", "передвинь", "перетащите", "перетащи", "свайп*",
+        "החלק", "החליקי", "החליקו", "להחליק", "הזז", "הזיזי", "הזיזו", "גרור", "גררי", "גררו", "проведіть", "зсуньте", "посуньте", "змахніть", "перетягніть", "пересуньте", "потягніть",
+        "wischen", "wische", "schieben", "schiebe", "ziehen", "ziehe", "streichen", "streiche", "desliza*", "deslice", "deslize", "arrastr*", "arrast*", "gliss*", "balay*", "scorri", "scorrere", "trascina*",
+        "kaydır*", "sürükle*", "przesuń", "przeciągnij", "veeg", "vegen", "schuif", "اسحب", "مرر",
+    )
+
+    /** These are also things: "Delete slide", "Slide order". Then no word says where to or what for. */
+    private val alsoThings = WordList("slide", "swipe", "drag", "החלק", "schieben", "ziehen", "streichen")
+
+    private val upright = WordList(
+        "up", "down", "upwards", "downwards", "вверх", "вниз", "למעלה", "למטה", "вгору", "догори", "oben", "unten", "nach oben", "nach unten", "arriba", "abajo", "haut", "bas", "lalto", "alto", "basso", "cima",
+        "baixo", "yukarı*", "aşağı*", "górę", "dół", "للأعلى", "لأعلى",
+    )
+    private val sideways = WordList(
+        "right", "left", "across", "over", "all the way", "to the end", "вправо", "влево", "направо", "налево", "до конца", "ימינה", "שמאלה", "עד הסוף", "праворуч", "ліворуч", "nach rechts", "nach links",
+        "derecha", "izquierda", "droite", "gauche", "destra", "sinistra", "direita", "esquerda", "sağa", "sola", "prawo", "lewo", "اليمين", "اليسار", "لليمين", "لليسار",
+    )
+
+    /** What follows is what it is for. */
+    private val markers = WordList("to", "for", "чтобы", "для", "щоб", "כדי", "zum", "zur", "um", "para", "pour", "per", "için", "aby", "żeby", "by", "om")
+
+    /** Words between the sliding and what it is for. */
+    private val between = WordList(
+        "the", "a", "an", "and", "or", "then", "from", "here", "this", "it", "your", "with", "finger", "button", "arrow", "slider", "icon", "handle", "knob", "circle", "bar", "screen", "side", "the end", "edge",
+        "hold", "release", "now", "please", "в", "на", "по", "до", "и", "а", "затем", "сторону", "сюда", "здесь", "пальцем", "палец", "кнопку", "ползунок", "бегунок", "стрелку", "слайдер", "экран*", "слева",
+        "справа", "снизу", "сверху", "את", "על", "הכפתור", "האצבע", "החץ", "הסמן", "כאן", "מימין", "משמאל", "לצד", "і", "та", "повзунок", "nach", "zu", "den", "die", "das", "der", "regler", "knopf", "pfeil", "sie",
+        "hier", "bitte", "hacia", "la", "el", "botón", "dedo", "aquí", "y", "vers", "le", "à", "bouton", "doigt", "ici", "curseur", "verso", "il", "pulsante", "dito", "qui", "o", "botão", "aqui", "doğru", "düğme*",
+        "butonu", "w", "do", "palcem", "przycisk", "suwak", "الزر", "من", "إلى", "نحو",
+    )
+
+    /** Done for good, or on the way to somebody else. */
+    private val final = WordList(
+        "confirm*", "order", "call", "dial", "answer", "accept*", "agree*", "send*", "submit*", "start", "begin", "finish*", "end", "complete*", "stop", "delete*", "erase*", "reset*", "wipe", "online", "offline",
+        "go live", "arrive*", "arrival", "pick up", "pickup", "drop off", "dropoff", "deliver*", "power off", "turn off", "switch off", "shut down", "restart", "reboot", "book", "reserve*", "request*", "sign",
+        "approve*", "authori*", "activate*", "verify*", "bid", "register", "join", "sell", "trade", "check in", "check out", "clock in", "clock out", "publish", "post", "execute", "pay*",
+        "подтверд*", "подтвержд*", "заказ*", "оформ*", "вызов*", "вызва*", "звон*", "позвон*", "набрать", "ответ*", "приня*", "прием*", "отправ*", "послать", "нача*", "начин*", "старт*", "заверш*", "законч*",
+        "оконч*", "останов*", "стоп", "прекрат*", "удал*", "стереть", "сброс*", "линию", "онлайн", "офлайн", "оффлайн", "прибы*", "приеха*", "на месте", "забрал*", "выключ*", "отключ*", "активир*", "активац*",
+        "соглас*", "подпис*", "заброниров*", "брониров*", "проверк*",
+        "לאישור", "לאשר", "אישור", "להזמנ*", "להזמין", "הזמנה", "לחיוג", "לחייג", "להתקשר", "לשיחה", "לענות", "למענה", "לקבל*", "לשלוח", "לשליח*", "להתחיל", "להתחל*", "לתחילת", "לסיים", "לסיום", "לעצור", "לעציר*",
+        "למחוק", "למחיק*", "לכיבוי", "לכבות", "לאיסוף", "להגעה", "הגעתי", "לביצוע", "לרכיש*",
+        "підтверд*", "підтвердж*", "замов*", "виклик*", "дзвін*", "дзвон*", "подзвон*", "зателефон*", "відпов*", "прийн*", "надісл*", "відправ*", "поча*", "розпоч*", "закінч*", "зупин*", "видал*",
+        "bestätig*", "bestell*", "anruf*", "anzurufen", "anzunehmen", "annehm*", "annahme", "beantwort*", "senden", "starten", "beginnen", "beend*", "abschließ*", "stoppen", "lösch*", "ausschalt*", "buchen", "buchung",
+        "akzeptier*", "bezahl*", "zahlung", "kauf*",
+        "pedir", "pedido", "ordenar", "llamar", "llamada", "contestar", "responder", "acept*", "enviar", "iniciar", "comenzar", "empezar", "finaliz*", "terminar", "complet*", "detener", "elimin*", "borrar", "apagar",
+        "reserv*", "solicit*", "pagar*",
+        "command*", "appel*", "répond*", "envoy*", "démarr*", "commenc*", "terminer", "arrêt*", "supprim*", "éteindre", "réserv*", "valid*",
+        "conferm*", "ordin*", "chiam*", "rispond*", "accett*", "inviare", "inizi*", "avviare", "terminare", "prenot*", "spegn*", "acquist*",
+        "ligar", "chamar", "atender", "aceit*", "começar", "conclu*", "excluir",
+        "onay*", "sipariş*", "aramak", "cevapla*", "yanıtla*", "kabul*", "gönder*", "başla*", "bitir*", "tamamla*", "durdur*", "silmek", "kapat*", "öde*", "satın*",
+        "potwierd*", "zamów*", "zamawia*", "zadzwo*", "odebra*", "odbier*", "zaakcept*", "wysła*", "rozpocz*", "zacz*", "zakończ*", "zatrzym*", "usun*", "zapłac*", "kupić",
+        "للتأكيد", "لتأكيد", "للطلب", "لطلب", "للاتصال", "للرد", "للقبول", "لقبول", "للإرسال", "للبدء", "لبدء", "للإنهاء", "لإنهاء", "للدفع", "لدفع", "للشراء",
+    )
+    private val unlocking = WordList(
+        "unlock*", "разблок*", "отпер*", "отпир*", "розблок*", "לביטול נעילה", "לביטול הנעילה", "לשחרור", "לפתיחת הנעילה", "entsperr*", "entriegel*", "desbloque*", "déverrouill*", "débloqu*", "sblocc*", "odblok*",
+        "kilidi aç*", "kilit aç*", "لفتح القفل", "لإلغاء القفل",
+    )
+
+    /** Only looking around: "Swipe left to see the order of the songs". */
+    private val looking = WordList(
+        "see*", "view*", "show*", "more", "next", "previous", "continue", "back", "go back", "close", "hide", "skip", "dismiss", "search*", "find", "refresh*", "browse*", "explore*", "discover*", "learn", "read*",
+        "open*", "reveal*", "change", "switch", "navigate*", "zoom*", "scroll*", "move", "compare", "look", "watch*", "photo*", "pictures", "images", "video*", "details", "info", "menu", "options", "cancel*", "undo",
+        "reply", "archive*", "snooze*", "sign in", "sign up", "adjust", "set", "select", "choose", "filter", "sort", "reorder", "like", "play", "pause", "order details", "order history", "order status", "order list",
+        "call history", "call log", "call details", "booking details", "start page", "start screen",
+        "увид*", "посмотр*", "смотр*", "просм*", "показ*", "откр*", "больше", "еще", "далее", "дальше", "следующ*", "предыдущ*", "продолж*", "назад", "вернуться", "закрыть", "скрыть", "пропустить", "поиск*", "найти",
+        "обнов*", "узна*", "подробн*", "детал*", "истори*", "список", "фото*", "видео", "меню", "перейти", "переключ*", "листа*", "измен*", "отмен*", "время", "отпуск", "вечер", "день", "выходные", "лето",
+        "לראות", "לצפייה", "לצפות", "עוד", "הבא", "הקודם", "להמשך", "המשך", "להמשיך", "לחזור", "חזרה", "לסגור", "לדלג", "לחיפוש", "לרענון", "תמונות", "פרטים", "ביטול", "לביטול",
+        "побачити", "переглян*", "більше", "далі", "наступн*", "закрити", "відкрити", "mehr", "sehen", "anzeigen", "anzuzeigen", "weiter*", "nächste*", "zurück", "suchen", "öffnen",
+        "ver", "más", "siguiente", "continuar", "anterior", "volver", "cerrar", "buscar", "mostrar", "abrir", "voir", "plus", "suivant*", "continuer", "précédent*", "fermer", "chercher", "afficher", "ouvrir",
+        "vedere", "altro", "altri", "avanti", "continuare", "indietro", "mostrare", "aprire", "mais", "voltar", "fechar", "görmek", "daha", "fazla*", "devam", "sonraki", "önceki", "geri", "açmak",
+        "zobaczyć", "więcej", "dalej", "następn*", "wstecz", "otworzyć", "للمزيد", "المزيد", "لعرض", "التالي", "للمتابعة", "رجوع",
+    )
+
+    /** So many times a slider fits on a page, one below the other. */
+    private const val BARS = 8
+
+    /** Is this pulled and not pressed? Android says so, or its words do. */
+    fun isSlider(look: Look, i: Int): Boolean {
+        val n = look.screen.nodes[i]
+        if (n.role == Role.SLIDER || says(n.text) || says(n.description)) return true
+        // A frame around the words, but not a whole page that has them somewhere.
+        return n.box.height * BARS <= look.area.height && says(look.face(i).text)
+    }
+
+    /** Does it say that something is pulled here? */
+    fun says(text: String?): Boolean = text != null && sliding.matches(Clean.text(text))
+
+    /** "Swipe up to pay" */
+    fun goesUp(text: String?): Boolean = text != null && Clean.text(text).let { sliding.matches(it) && upright.matches(it) }
+
+    /** What a slider is for stands at the start. "Groceries, swipe left to delete" is a hint in a row, and pressing that only opens it. */
+    fun begins(clean: String): Boolean = Clean.words(clean).let { words -> words.isNotEmpty() && (sliding.lengthAt(words, 0) > 0 || isClear(words.take(1))) }
+
+    fun callsForHelp(clean: String): Boolean = purposes(clean).any { p -> p.any { it == "sos" || it == "сос" } }
+
+    fun unlocks(clean: String): Boolean = isFor(clean, unlocking)
+
+    fun isFinal(clean: String): Boolean = isFor(clean, final)
+
+    /** Is this what it is for? What comes after "to see" is only looked at, until another way begins: "left to see more, right to order". */
+    private fun isFor(clean: String, what: WordList): Boolean = purposes(clean).any { p ->
+        var i = 0
+        while (i < p.size) {
+            val hit = what.lengthAt(p, i)
+            val looks = looking.lengthAt(p, i)
+            val skip = skip(p, i)
+            if (hit > 0 && hit >= looks && hit >= skip) return@any true
+            i = if (looks > skip) (i + looks until p.size).firstOrNull { way(p, it) > 0 } ?: p.size else i + maxOf(skip, 1)
+        }
+        false
+    }
+
+    private fun way(words: List<String>, i: Int): Int = maxOf(upright.lengthAt(words, i), sideways.lengthAt(words, i))
+
+    /** So many words from here on only tell where and how: "to the right", "the button". */
+    private fun skip(words: List<String>, i: Int): Int = maxOf(between.lengthAt(words, i), markers.lengthAt(words, i), way(words, i))
+
+    private fun saysMore(words: List<String>): Boolean {
+        var i = 0
+        while (i < words.size) i += skip(words, i).also { if (it == 0) return true }
+        return false
+    }
+
+    /** It says where to or what for. In Hebrew and Arabic "to" is the first letter of the word. */
+    private fun isClear(words: List<String>): Boolean =
+        words.indices.any { way(words, it) + markers.lengthAt(words, it) > 0 || words[it].length > 3 && words[it].first().let { c -> c == 'ל' || c == 'ل' } }
+
+    private val ends = Regex("[.!?;]+(?:\\s|$)")
+
+    /** The words behind the sliding: "to confirm". Or those in front of it: "To confirm, slide right". */
+    private fun purposes(clean: String): List<List<String>> {
+        if (!sliding.matches(clean)) return emptyList()
+        return clean.split(ends).filter { it.isNotBlank() }.flatMap { sentence ->
+            val words = Clean.words(sentence)
+            val at = words.indices.filter { sliding.lengthAt(words, it) > 0 }
+            at.mapIndexedNotNull { k, i ->
+                val behind = words.subList(i + 1, at.getOrElse(k + 1) { words.size })
+                val front = words.subList(at.getOrElse(k - 1) { -1 } + 1, i)
+                when {
+                    saysMore(behind) -> behind.takeIf { isClear(it) || alsoThings.lengthAt(words, i) == 0 }
+                    else -> front.takeIf { isClear(front) || isClear(behind) }
+                }
+            }
+        }
     }
 }
 
@@ -234,10 +494,10 @@ internal object Money {
         "pay", "paying", "payment", "payments", "buy", "purchase", "purchases", "order now", "place order",
         "place your order", "confirm order", "submit order", "complete order", "order and pay", "checkout", "transfer", "transfers",
         "send money", "send payment", "request money", "withdraw", "withdrawal", "top up", "topup", "donate", "donation", "tip",
-        "subscribe", "place bet", "bet", "bets", "deposit", "invest", "start free trial", "start trial", "paypal", "google pay", "gpay", "apple pay",
+        "place an order", "place the order", "make an order", "make order", "send order", "subscribe", "place bet", "bet", "bets", "deposit", "invest", "start free trial", "start trial", "paypal", "google pay", "gpay", "apple pay",
         "samsung pay", "redeem", "rent", "swap", "stake",
         // Russian
-        "оплат*", "заплат*", "платеж*", "уплат*", "купить", "куплю", "купи", "покупк*", "заказать", "оформить заказ", "подтвердить заказ",
+        "оплат*", "заплат*", "платеж*", "уплат*", "купить", "куплю", "купи", "покупк*", "заказать", "оформить заказ", "подтвердить заказ", "заказываю",
         "сделать заказ", "перечислить", "пополнить", "пополнени*", "снять деньги", "снять наличные", "вывести деньги", "вывести средства",
         "пожертв*", "ставк*", "поставить на", "оформить подписку", "отправить деньги", "внести", "донат*", "задонат*",
         // Hebrew
@@ -249,12 +509,12 @@ internal object Money {
         // Arabic
         "ادفع", "دفع", "الدفع", "شراء", "اشتر", "اشتري", "اطلب الآن", "تحويل", "سحب", "تبرع", "تبرّع", "إيداع",
         // German, French, Spanish
-        "bezahlen", "zahlen", "kaufen", "zahlungspflichtig*", "überweis*", "spenden", "kostenpflichtig*", "payer", "acheter", "commander",
+        "bezahlen", "zahlen", "kaufen", "bestellen", "bestelle", "abonnieren", "abonniere", "abonner", "s'abonner", "pedir", "zahlungspflichtig*", "überweis*", "spenden", "kostenpflichtig*", "payer", "acheter", "commander",
         "virement", "virer", "retirer", "payer maintenant", "pagar", "comprar", "realizar pedido", "hacer pedido", "transferir", "donar",
         "retirar dinero", "suscribirse",
         // Portuguese, Italian, Turkish, Polish
-        "finalizar compra", "doar", "paga", "acquista", "compra", "ordina", "bonifico", "öde", "ödeme", "satın al", "sipariş ver", "havale",
-        "bağış yap", "zapłać", "płacę", "kup", "zamawiam", "zamów", "przelew", "wpłać", "wypłać",
+        "finalizar compra", "doar", "paga", "acquista", "compra", "ordina", "ordinare", "encomendar", "assinar", "bonifico", "öde", "ödeme", "satın al", "sipariş ver", "sipariş et", "abone ol", "havale",
+        "bağış yap", "zapłać", "płacę", "kup", "zamawiam", "zamów", "zamawiać", "subskrybuj", "przelew", "wpłać", "wypłać",
     )
 
     /** "Перевести" is to transfer or to translate. Only an amount, a recipient or an account makes it money. */
@@ -292,8 +552,22 @@ internal object Money {
     private val notMoney = WordList(
         "buyer protection", "order by", "sort by", "payment history", "payment methods", "purchase history", "pay attention", "история платежей", "история покупок",
         "мои покупки", "my purchases", "способы оплаты", "bank transfer info", "file transfer", "transfer files", "transfer call", "call transfer", "transfer data", "transfer ownership",
-        "tip of the day", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום", "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty",
+        "tip of the day", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום", "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty", "pedir ayuda",
     )
+
+    /** "Order taxi" buys something. "Order history", "Order by date" and "Order #12" are about orders, "Sort order" is none at all. */
+    private val behindOrder = WordList(
+        "by", "history", "status", "detail", "details", "number", "no", "id", "list", "info", "information", "summary", "type", "form", "tracking", "of", "date", "confirmation", "confirmed", "placed",
+        "received", "shipped", "delivered", "canceled", "cancelled", "completed", "items", "notes", "help", "settings",
+    )
+    private val beforeOrder = setOf("yes", "and", "now", "please", "ok", "just")
+
+    private fun orders(clean: String): Boolean {
+        val w = Clean.words(clean).dropWhile { it in beforeOrder }
+        if (w.firstOrNull() != "order") return false
+        val isNumber = w.size == 2 && w[1].all(Char::isDigit) || '#' in clean
+        return !isNumber && (w.size == 1 || behindOrder.lengthAt(w, 1) == 0)
+    }
 
     private val shops = setOf("com.android.vending")
     private val wallets = WordList("google pay", "gpay", "wallet")
@@ -305,11 +579,13 @@ internal object Money {
         return small || screen.packageName != pkg || screen.windows.any { it.kind == WindowKind.APP && it.packageName != null && it.packageName != pkg }
     }
 
-    fun isMoney(names: List<String>, titles: List<String>, pkg: String, screen: Screen, window: WindowInfo? = null): Boolean {
+    /** @param isTab it only shows another page */
+    fun isMoney(names: List<String>, titles: List<String>, pkg: String, screen: Screen, window: WindowInfo? = null, isTab: Boolean = false): Boolean {
         if (isPurchaseSheet(pkg, window, screen) && !isSafe(names)) return true
-        for (n in names) {
-            if (notMoney.matches(n)) continue
-            if (words.matches(n)) return true
+        for (name in names) {
+            // "Pay €12 with Buyer protection": only the harmless words are harmless.
+            val n = notMoney.cut(name)
+            if (words.matches(n) || !isTab && orders(n)) return true
             if (Numbers.hasPrice(n)) return true
             if (transferOrTranslate.matches(n) && hasTransferSigns(screen)) return true
             if (checkOut.matches(n) && (hasPriceOnScreen(screen) || titles.any(cart::matches) || cartOnScreen(screen))) return true
@@ -340,7 +616,7 @@ internal object Money {
     /** "Visa 4471", "•••• 4471". */
     private val savedCard = Regex(
         "(?:visa|mastercard|maestro|amex|american express|paypal|discover|isracard|мир|ישראכרט|ויזה|מסטרקארד|карта|картка|card|karte|carte|tarjeta|carta|kart|karta|כרטיס)" +
-            "\\P{L}{0,8}(?:(?:ending|ends) (?:in|with)|mit endziffer|terminada en|terminant par)?\\P{L}{0,8}(?!(?:19|20)\\d{2}(?!\\d))\\d{4}(?!\\d)|[•*∙●]{2,}\\s*\\d{4}(?!\\d)",
+            "\\P{L}{0,8}(?:(?:ending|ends) (?:in|with)|mit endziffer|terminada en|terminant par)?\\P{L}{0,8}(?!(?:19|20)\\d{2}(?!\\d))\\d{4}(?!\\d)|(?<![•*∙●])[•*∙●]{2,}+\\s*\\d{4}(?!\\d)",
     )
 
     private fun cardOnScreen(screen: Screen): Boolean = screen.nodes.any { it.visible && it.text != null && savedCard.containsMatchIn(Clean.text(it.text)) }

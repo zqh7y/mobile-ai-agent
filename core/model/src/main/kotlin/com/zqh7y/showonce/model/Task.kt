@@ -54,6 +54,8 @@ data class StepValues(
     val x: Float? = null,
     val y: Float? = null,
     val yourTurn: YourTurnReason? = null,
+    /** OPEN_APP: the certificate of the app, so that a fake one is noticed. Null when it isn't known yet. */
+    val signer: String? = null,
 )
 
 /** How long this step took during the show. The app waits three times as long before it asks. */

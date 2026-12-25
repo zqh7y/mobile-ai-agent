@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Member
 import com.zqh7y.showonce.model.Step
@@ -51,6 +52,15 @@ object Groups {
     private fun repeatsAt(steps: List<Step>, start: Int, size: Int): Found? {
         val rows = (0 until size).filter { steps[start + it].kind == StepKind.PICK_IN_LIST }
         if (rows.isEmpty()) return null
+        // Sound, and on its page "Do not disturb": one lies inside the other. For several people the list has to come back.
+        val part = steps.subList(start, start + size)
+        if (part.none {
+                it.onlyLeaves || it.kind == StepKind.HOME || it.kind == StepKind.OPEN_APP || it.kind != StepKind.PICK_IN_LIST && it.expected.newScreen
+            } &&
+            rows.any { part[it].expected.newScreen }
+        ) {
+            return null
+        }
         var times = 1
         while (start + size * (times + 1) <= steps.size && (0 until size).all { alike(steps[start + it], steps[start + size * times + it]) }) times++
         // The last person often misses the way back to the list, because the show ended there.
@@ -84,15 +94,24 @@ object Groups {
         }
         if (x == null || y == null || x.packageName != y.packageName || x.role != y.role) return false
         if (a.kind == StepKind.PICK_IN_LIST) return x.row?.listId == y.row?.listId
+        // "Add" beside Milk is not "Add" beside Rye bread. A group remembers only one of them.
+        if (!Compare.names(x.row?.name.orEmpty(), y.row?.name.orEmpty()) && x.row?.name != y.row?.name) return false
         if (v.yourTurn != w.yourTurn || v.switchOn != w.switchOn || v.date != w.date || v.askText != w.askText) return false
         if (x.viewId != null && y.viewId != null && x.viewId != y.viewId) return false
         val names = listOf(x.text to y.text, x.description to y.description, x.hint to y.hint)
         val said = names.map { (p, q) -> Compare.texts(p, q) }.filter { it != TextMatch.UNKNOWN }
         if (said.any { it > TextMatch.COUNTER }) return false
+        // Nothing is written on it: then the word on the same line says which one it is. Beside a text field or "Send" stand messages.
+        val isButton = !a.once && a.kind != StepKind.TYPE && a.kind != StepKind.ENTER
+        val p = beside(x)
+        val q = beside(y)
+        if (said.isEmpty() && isButton && p != null && q != null && p.none { it in q }) return false
         val sameId = x.viewId != null && x.viewId == y.viewId
         val near = hypot(x.place.centerX - y.place.centerX, x.place.centerY - y.place.centerY) < SAME_PLACE
         return said.isNotEmpty() || sameId || near
     }
+
+    private fun beside(m: Mark): List<Long>? = m.neighbours.firstOrNull { it.direction == Direction.LEFT || it.direction == Direction.RIGHT }?.words
 
     private fun make(id: String, steps: List<Step>, f: Found): Pair<List<Step>, StepGroup> {
         val first = steps.subList(f.start, f.start + f.size)

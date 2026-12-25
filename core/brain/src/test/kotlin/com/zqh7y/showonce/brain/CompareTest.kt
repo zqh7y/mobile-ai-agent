@@ -109,6 +109,8 @@ class CompareTest {
         assertWithMessage("Dana / Dania").that(Compare.names("Dana", "Dania")).isFalse()
         assertWithMessage("Мама / мама").that(Compare.names("Мама", "мама")).isTrue()
         assertWithMessage("Anna (2)").that(Compare.names("Anna (2)", "Anna")).isTrue()
+        for (other in listOf("Anna.", "Anna!", ".Anna", "Anna…", "Anna_", "Anna 2")) assertWithMessage(other).that(Compare.names(other, "Anna")).isFalse()
+        for (same in listOf("Anna:", "Anna,", " Anna ")) assertWithMessage(same).that(Compare.names(same, "Anna")).isTrue()
         assertWithMessage("empty").that(Compare.names("", "")).isFalse()
     }
 }
