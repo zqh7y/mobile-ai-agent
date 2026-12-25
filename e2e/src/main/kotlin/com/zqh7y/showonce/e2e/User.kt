@@ -68,7 +68,7 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
                 w = look(these) ?: w
                 Phone.isOursAt(w.box.centerX(), w.box.centerY())
             },
-        ) { "no finger reaches \"$text\"" }
+        ) { "no finger reaches \"$text\"\n${Phone.reachable()}" }
         Phone.tap(w.box.centerX(), w.box.centerY())
     }
 

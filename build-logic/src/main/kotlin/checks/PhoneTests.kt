@@ -26,7 +26,7 @@ abstract class PhoneTests : OnVirtualPhone() {
         val folder = into.get().asFile.apply { deleteRecursively() }.apply { mkdirs() }
         for (one in which.get().split(';').map(String::trim).filter(String::isNotEmpty)) {
             val words = one.split(' ').filter(String::isNotEmpty)
-            val name = words.first().replace('#', '-')
+            val name = words.joinToString("-") { it.replace(Regex("[^A-Za-z0-9=]"), "-") }
             val settings = words.drop(1).map { it.substringBefore('=') to it.substringAfter('=') }
             adb("logcat", "-c")
             val said = instrument(words.first(), *settings.toTypedArray(), minutes = LONGEST)

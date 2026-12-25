@@ -141,7 +141,11 @@ object Rerun : Host {
     /** Presses one of our own words with a real finger, like the user would. */
     fun choose(word: String) {
         var at = where(word)
-        check(Phone.until(20_000) { Phone.isOursAt(at.first, at.second) || false.also { at = where(word) } }) { "no finger reaches \"$word\"" }
+        check(
+            Phone.until(20_000) {
+                Phone.isOursAt(at.first, at.second) || false.also { at = where(word) }
+            },
+        ) { "no finger reaches \"$word\"\n${Phone.reachable()}" }
         Phone.tap(at.first, at.second)
     }
 
@@ -227,12 +231,13 @@ object Rerun : Host {
      * @return whether it was asked.
      */
     fun answer(since: Int, x: Int, y: Int): Boolean {
-        Phone.until(5_000) { ordersSince(since).lastOrNull() !is Order.Again }
+        // It counts, asks or says that it missed something. All of that takes a moment, and people wait for it.
+        Phone.until(6_000) { ordersSince(since).any { it is Order.Count || it is Order.Which || it is Order.Missed } }
         val q = ordersSince(since).filterIsInstance<Order.Which>().lastOrNull() ?: return false
         val right = q.nodes.indexOfFirst { q.look.screen.nodes[it].box.contains(x, y) }
         val n = orderCount
         choose(if (right >= 0) q.names[right] else Phone.context.getString(com.zqh7y.showonce.service.R.string.choice_other))
-        Phone.until(10_000) { orderCount > n }
+        Phone.until(3_000) { orderCount > n }
         return true
     }
 
@@ -247,6 +252,11 @@ object Rerun : Host {
     /** Ends the show. What was shown, one step after the other. */
     fun steps(): List<Step> {
         onMain { service.finishShow() }
+        return shownByHand()
+    }
+
+    /** The same, when somebody pressed "Done" himself. */
+    fun shownByHand(): List<Step> {
         val r = checkNotNull(shown.poll(30, TimeUnit.SECONDS)) { "the show doesn't end" }
         keep("show", signsAsText())
         keep("orders", synchronized(orders) { orders.joinToString("\n") { "$it".take(200) } })

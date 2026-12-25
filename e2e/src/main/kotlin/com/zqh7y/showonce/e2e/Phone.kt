@@ -131,6 +131,9 @@ object Phone {
         return name == ourName || name.startsWith("${context.packageName}/")
     }
 
+    /** What Android says about the windows a finger can reach, for the error text. */
+    fun reachable(): String = shell("dumpsys input").lineSequence().filter { "touchableRegion" in it }.take(8).joinToString("\n") { it.trim().take(420) }
+
     private val ourName by lazy { "${context.applicationInfo.loadLabel(context.packageManager)}" }
     private val region = Regex("touchableRegion=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
     private val flags = Regex(" flags=0x([0-9a-f]+)")
