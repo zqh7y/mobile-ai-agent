@@ -17,6 +17,7 @@ import android.view.Display
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -145,6 +146,14 @@ object Phone {
         }
         for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, can, into) }
     }
+
+    /** Where the keyboard begins, or the end of the screen when it is closed. */
+    val keyboardTop: Int
+        get() {
+            forgetPages()
+            val keys = ui.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } ?: return size.y
+            return Rect().also(keys::getBoundsInScreen).takeIf { it.height() > size.y / 10 }?.top ?: size.y
+        }
 
     /**
      * Would a finger reach our own app here? People press what they see, but a window hears nothing before its first picture is

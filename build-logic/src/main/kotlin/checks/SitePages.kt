@@ -82,7 +82,7 @@ abstract class SitePages : DefaultTask() {
                     pages.filter { it.name != p.name }.forEach { add(link("${it.name}.html", it.title)) }
                     add(link("../$other/${p.name}.html", LANGUAGES.getValue(other), other))
                 }
-                dir.resolve("${p.name}.html").writeText(html(language, p.title, "../", body(p.text), links))
+                dir.resolve("${p.name}.html").writeText(html(language, p.title, "../", body(p.text), links, legal.rights(language)))
             }
         }
         out.resolve("index.html").writeText(
@@ -92,6 +92,7 @@ abstract class SitePages : DefaultTask() {
                 "",
                 "<h1>${safe(legal.app)}</h1>\n" + all.entries.joinToString("\n") { (l, p) -> about(l, p, legal) },
                 emptyList(),
+                legal.rights("en"),
             ),
         )
         out.resolve("style.css").writeText(STYLE)
@@ -154,14 +155,14 @@ abstract class SitePages : DefaultTask() {
 
     private fun safe(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 
-    private fun html(language: String, title: String, up: String, body: String, links: List<String>): String = buildString {
+    private fun html(language: String, title: String, up: String, body: String, links: List<String>, rights: String): String = buildString {
         append("<!DOCTYPE html>\n<html lang=\"$language\">\n<head>\n<meta charset=\"utf-8\">\n")
         append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
         append("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'self'; font-src 'self'\">\n")
         append("<meta name=\"referrer\" content=\"no-referrer\">\n")
         append("<title>${safe(title)}</title>\n<link rel=\"stylesheet\" href=\"${up}style.css\">\n</head>\n<body>\n<main>\n$body\n</main>\n")
         if (links.isNotEmpty()) append("<nav>\n${links.joinToString("\n")}\n</nav>\n")
-        append("</body>\n</html>\n")
+        append("<footer>${safe(rights)}</footer>\n</body>\n</html>\n")
     }
 
     private companion object {
@@ -174,7 +175,7 @@ abstract class SitePages : DefaultTask() {
             |:root { color-scheme: light dark; --page: #ffffff; --ink: #111111; }
             |@media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #f4f4f0; } }
             |body { margin: 0; padding: 26px 20px; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.47 Rubik, sans-serif; }
-            |main, nav { max-width: 40rem; }
+            |main, nav, footer { max-width: 40rem; }
             |h1 { margin: 0 0 14px; font-size: 1.5rem; line-height: 1.25; font-weight: 500; }
             |h2 { margin: 24px 0 6px; font-size: 1.25rem; line-height: 1.3; font-weight: 500; }
             |p { margin: 0 0 10px; }
@@ -186,6 +187,7 @@ abstract class SitePages : DefaultTask() {
             |strong { font-weight: 500; }
             |a { color: inherit; }
             |nav { margin-top: 26px; display: flex; flex-wrap: wrap; column-gap: 20px; }
+            |footer { margin-top: 26px; font-size: 0.9375rem; }
             |nav a, section a { padding: 12px 0; display: inline-block; }
             |
         """.trimMargin()

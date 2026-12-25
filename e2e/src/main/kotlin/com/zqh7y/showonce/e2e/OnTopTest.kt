@@ -87,8 +87,8 @@ class OnTopTest {
             Rerun.start(long)
             check(Phone.until(60_000) { working() != null }) { "the run shows neither a bar nor a question" }
             works("works, turned $quarters")
-            // And now below a run that is there already.
-            turns((quarters + 1) % 4)
+            // And now below a run that is there already. Phones don't turn upside down.
+            turns(if (quarters == 1) 3 else (quarters + 1) % 4)
             if (Rerun.isBusy) works("works, turned $quarters and then once more")
             if (Rerun.isBusy) Rerun.stop()
             Rerun.end(long)

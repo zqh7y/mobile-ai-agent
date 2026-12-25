@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.e2e
 
+import android.graphics.Rect
 import android.os.SystemClock
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.Way
@@ -81,8 +82,7 @@ class WaysTest {
     }
 
     /** Our red dot lies there. A person would drag it away. */
-    private fun underDot(t: Gym.Thing): Boolean =
-        t.box.centerX() > width * 0.76 && t.box.centerY() > height * 0.33 && t.box.centerY() < height * 0.56
+    private fun underDot(t: Gym.Thing): Boolean = Ours.windows().any { it.kind == "DotView" && Rect.intersects(it.box, t.box) }
 
     /** Is this the step for that finger? */
     private fun fits(s: Step, f: Finger): Boolean {

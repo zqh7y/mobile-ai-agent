@@ -62,8 +62,11 @@ abstract class LegalPages : DefaultTask() {
         out.resolve("raw").resolve("licences.txt").writeText(licences(legal.app))
         // Empty while nobody knows it. Then the app doesn't offer to write to anybody.
         val mail = legal.of("CONTACT_EMAIL").orEmpty()
-        out.resolve("values").apply { mkdirs() }.resolve("owner.xml")
-            .writeText("<resources>\n    <string name=\"contact_email\" translatable=\"false\">$mail</string>\n</resources>\n")
+        val address = "    <string name=\"contact_email\" translatable=\"false\">$mail</string>\n"
+        for ((values, language) in listOf("values" to "en", "values-ru" to "ru")) {
+            val rights = "    <string name=\"legal_rights\">${safe(legal.rights(language))}</string>\n"
+            out.resolve(values).apply { mkdirs() }.resolve("owner.xml").writeText("<resources>\n${if (language == "en") address else ""}$rights</resources>\n")
+        }
     }
 
     private fun licences(app: String): String {
@@ -80,6 +83,8 @@ abstract class LegalPages : DefaultTask() {
             append("**Apache License 2.0**\n\n${plain(apache)}\n")
         }
     }
+
+    private fun safe(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'").replace("\"", "\\\"")
 
     /** Nothing in a licence is a mark of ours. */
     private fun plain(f: RegularFileProperty): String = f.get().asFile.readText().trim().lines().joinToString("\n") { it.trim().removePrefix("- ") }

@@ -17,7 +17,7 @@ class LegalText(owner: File, appName: File) {
 
     /** A test build shows clearly what is still open. The build for Google Play doesn't get this far (checkOwner). */
     fun fill(text: String, language: String): String {
-        val open = if (language == "ru") "[впишет владелец]" else "[the owner fills this in]"
+        val open = open(language)
         val gaps = mapOf(
             "{app}" to app,
             "{legal_name}" to (of("LEGAL_NAME") ?: open),
@@ -28,6 +28,11 @@ class LegalText(owner: File, appName: File) {
         GAP.find(full)?.let { throw GradleException("legal texts: a gap nobody fills: ${it.value}") }
         return full
     }
+
+    /** Whose app this is. The year is the one of the texts. */
+    fun rights(language: String): String = "© ${of("LEGAL_DATE")?.substringBefore('-') ?: open(language)} ${of("LEGAL_NAME") ?: open(language)}"
+
+    private fun open(language: String) = if (language == "ru") "[впишет владелец]" else "[the owner fills this in]"
 
     private companion object {
         val NAME = Regex("""name="app_name"[^>]*>([^<]+)<""")
