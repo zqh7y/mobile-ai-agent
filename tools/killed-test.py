@@ -267,6 +267,7 @@ def choices(message):
 
 class Try:
     """One way to die, from the beginning to the last look."""
+    highest = 0
 
     # What was shown once by hand, before the first try.
     SHOWN = {
@@ -292,8 +293,10 @@ class Try:
 
     def keep(self, name, ran=True):
         """The task becomes one of the app. A number is never used twice."""
-        known = [int(t["id"][1:]) for t in self.p.say()["tasks"] if t["id"][1:].isdigit()]
-        task = f"t{max(known + [900]) + 1 + self.number}"
+        # Also not after the task was deleted: the app still knows what it sent for that number.
+        known = [int(n) for n in re.findall(r'"t(\d+)"', json.dumps(self.p.say()))]
+        Try.highest = max(known + [900, Try.highest]) + 1
+        task = f"t{Try.highest}"
         self.name = f"Test {name}"
         self.p.door("keep", id=task, name=self.name, task=f"task-{name}.json", ran=ran)
         self.mine.append(task)
