@@ -11,7 +11,7 @@ import org.gradle.api.tasks.TaskAction
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Reads the merged manifest of the finished app: only the known permissions, only the known open doors (spec 9.4). */
+/** Reads the merged manifest of the finished app: only the known permissions, only the known open doors. */
 @CacheableTask
 abstract class CheckManifest : DefaultTask() {
     @get:InputFile
