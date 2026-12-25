@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import com.zqh7y.showonce.MainActivity
 import com.zqh7y.showonce.Places
 import com.zqh7y.showonce.billing.Shop
@@ -44,6 +45,9 @@ class Hands(
 ) {
     /** While our own page is in front. For everything that needs a page to come from. */
     var front: MainActivity? = null
+
+    /** Android takes up to ten seconds to say that a page is gone. That another one is on top of it is known at once. */
+    private val isInFront: Boolean get() = front?.lifecycle?.currentState == Lifecycle.State.RESUMED
 
     /** @param because what happened before. */
     fun does(e: Effect, because: Event) {
@@ -109,7 +113,7 @@ class Hands(
 
     /** Android lets apps come to the front by themselves when their accessibility service is switched on. */
     private fun comeBack(because: Event) {
-        if (front != null) return
+        if (isInFront) return
         scope.launch {
             // Whoever watched a run wants to see how it ended.
             if (because is Event.RunEnded) delay(LOOK_MILLIS)
@@ -117,7 +121,7 @@ class Hands(
                 app.getSystemService(AudioManager::class.java).mode in
                 setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL, AudioManager.MODE_IN_COMMUNICATION)
             // Then the message waits in the chat.
-            if (!disturbs && front == null) (Link.service.value ?: app).startActivity(home())
+            if (!disturbs && !isInFront) (Link.service.value ?: app).startActivity(home())
         }
     }
 
