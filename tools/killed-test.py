@@ -118,8 +118,11 @@ class Phone:
         return self.sh(f"pidof {APP}").strip()
 
     def kill(self):
-        """Every process may end the others of its own app, so this needs no root."""
-        self.sh(f"run-as {APP} kill -9 {self.pid()}")
+        """Every process may end the others of its own app, so this needs no root. Since Android 13 it may not: then it ends itself."""
+        old = self.pid()
+        self.sh(f"run-as {APP} kill -9 {old} 2>/dev/null")
+        if not self.until(2, lambda: self.pid() != old, pause=0.1):
+            self.door("forget", id="nothing", dies=0)
 
     def windows(self):
         """Windows of ours over other apps, as Android has them in its own list."""
@@ -137,6 +140,14 @@ class Phone:
 
     def picture(self, name):
         (OUT / f"{name}.png").write_bytes(self.run("-s", self.serial, "exec-out", "screencap", "-p", raw=True))
+
+    def evidence(self, name):
+        """What the app knew and what the phone wrote down, for finding out why something didn't happen."""
+        try:
+            (OUT / f"{name}.json").write_text(json.dumps(self.say(), ensure_ascii=False, indent=1), encoding="utf-8")
+        except Trouble as e:
+            (OUT / f"{name}.json").write_text(f'"{e}"', encoding="utf-8")
+        (OUT / f"{name}.log").write_text(self.sh("logcat -d -t 3000"), encoding="utf-8")
 
     # ---- The practice app ------------------------------------------------------------------------------------------------
 
@@ -688,6 +699,7 @@ def main():
                 except Trouble as e:
                     line = one.facts | {"faults": one.faults, "trouble": str(e)}
                     phone.picture(f"{state}-{number}-trouble")
+                    phone.evidence(f"{state}-{number}-trouble")
                 try:
                     one.tidy()
                 except Trouble as e:
