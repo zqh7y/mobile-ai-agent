@@ -1,0 +1,25 @@
+# Gradle and IDE
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+.cxx/
+captures/
+local.properties
+
+# Keys never go into git
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
+# Finished apps go to releases, not into git
+*.apk
+*.aab
+
+# The web pages are written by `./gradlew site`
+/site/
+
+.DS_Store
+Thumbs.db

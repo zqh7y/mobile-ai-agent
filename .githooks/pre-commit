@@ -1,0 +1,13 @@
+#!/bin/sh
+# No keys, no local files, no forbidden permissions.
+if git diff --cached --name-only | grep -qE '\.(jks|keystore|p12)$|(^|/)(keystore|local)\.properties$'; then
+  echo "pre-commit: a key or a local file is staged" >&2
+  exit 1
+fi
+if git diff --cached -U0 -- '*.xml' \
+  | grep -E '^\+.*android\.permission\.(INTERNET|QUERY_ALL_PACKAGES|SYSTEM_ALERT_WINDOW)' \
+  | grep -qv 'tools:node="remove"'; then
+  echo "pre-commit: forbidden permission in a manifest" >&2
+  exit 1
+fi
+exit 0
