@@ -1,0 +1,1592 @@
+{
+    "tasks": [
+        {
+            "id": "task-0",
+            "name": "Send",
+            "steps": [
+                {
+                    "id": "👋",
+                    "kind": "HOLD",
+                    "mark": {
+                        "packageName": "👋",
+                        "signer": "Send",
+                        "windowTitle": -9223372036854775808,
+                        "screen": {
+                            "ids": [
+                                -9223372036854775808
+                            ],
+                            "texts": [
+                                -1,
+                                9223372036854775807
+                            ]
+                        },
+                        "role": "SWITCH",
+                        "pressable": false,
+                        "viewId": "👋",
+                        "idIsUnique": false,
+                        "text": "👋",
+                        "description": "Отправить",
+                        "hint": null,
+                        "title": "Anna \"A\"\n",
+                        "scopes": [],
+                        "line": null,
+                        "lineAway": -2147483648,
+                        "doubles": -2147483648,
+                        "doublesFit": -0.0,
+                        "numberIsName": false,
+                        "away": -2147483648,
+                        "label": "Anna \"A\"\n",
+                        "labelWords": [
+                            -1
+                        ],
+                        "neighbours": [
+                            {
+                                "direction": "LEFT",
+                                "words": [
+                                    -1,
+                                    0
+                                ]
+                            },
+                            {
+                                "direction": "ABOVE",
+                                "words": []
+                            }
+                        ],
+                        "path": [
+                            {
+                                "role": "LIST",
+                                "number": 0
+                            },
+                            {
+                                "role": "SLIDER",
+                                "number": -447140149
+                            }
+                        ],
+                        "row": {
+                            "name": null,
+                            "position": 0,
+                            "count": 1,
+                            "listId": "Отправить",
+                            "whole": false,
+                            "lead": 0,
+                            "exact": false,
+                            "isTwin": false
+                        },
+                        "place": {
+                            "left": -Infinity,
+                            "top": 1.0,
+                            "right": -Infinity,
+                            "bottom": 0.13714033,
+                            "sticksTo": [
+                                "RIGHT",
+                                "ABOVE"
+                            ]
+                        },
+                        "after": null,
+                        "rtl": false,
+                        "windowsAbove": -2147483648,
+                        "tab": 1,
+                        "question": [
+                            -9223372036854775808
+                        ],
+                        "textVaries": true
+                    },
+                    "learned": [
+                        {
+                            "mark": {
+                                "packageName": "Send",
+                                "signer": null,
+                                "windowTitle": null,
+                                "screen": {
+                                    "ids": [
+                                        -1,
+                                        2658066020657815939
+                                    ],
+                                    "texts": []
+                                },
+                                "role": "PROGRESS",
+                                "pressable": true,
+                                "viewId": "👋",
+                                "idIsUnique": true,
+                                "text": "👋",
+                                "description": null,
+                                "hint": null,
+                                "title": "",
+                                "scopes": [],
+                                "line": null,
+                                "lineAway": 0,
+                                "doubles": 0,
+                                "doublesFit": 0.9901925,
+                                "numberIsName": false,
+                                "away": 0,
+                                "label": "שלח",
+                                "labelWords": [
+                                    -1
+                                ],
+                                "neighbours": [],
+                                "path": [],
+                                "row": {
+                                    "name": "👋",
+                                    "position": 0,
+                                    "count": 2147483647,
+                                    "listId": null,
+                                    "whole": true,
+                                    "lead": -9223372036854775808,
+                                    "exact": false,
+                                    "isTwin": true
+                                },
+                                "place": {
+                                    "left": -Infinity,
+                                    "top": 1.4E-45,
+                                    "right": 0.26256174,
+                                    "bottom": 0.0,
+                                    "sticksTo": [
+                                        "BELOW"
+                                    ]
+                                },
+                                "after": {
+                                    "text": "Отправить",
+                                    "description": "שלח",
+                                    "state": "",
+                                    "checked": true
+                                },
+                                "rtl": false,
+                                "windowsAbove": 2147483647,
+                                "tab": 0,
+                                "question": [],
+                                "textVaries": true
+                            },
+                            "learnedAt": 1,
+                            "worked": 1,
+                            "lastUsed": 4795610068900763580
+                        }
+                    ],
+                    "values": {
+                        "appPackage": null,
+                        "appName": "",
+                        "text": "👋",
+                        "askText": true,
+                        "intoEmpty": false,
+                        "switchOn": true,
+                        "byPosition": true,
+                        "date": "Anna \"A\"\n",
+                        "dateLabel": "Send",
+                        "swipe": "UP",
+                        "x": -Infinity,
+                        "y": NaN,
+                        "yourTurn": null
+                    },
+                    "wait": {
+                        "shownMillis": 0
+                    },
+                    "expected": {
+                        "newScreen": true,
+                        "anyChange": false,
+                        "screen": {
+                            "ids": [
+                                1
+                            ],
+                            "texts": [
+                                0,
+                                1
+                            ]
+                        },
+                        "title": -9223372036854775808
+                    },
+                    "doer": "USER",
+                    "sometimes": false,
+                    "once": false,
+                    "group": "",
+                    "between": true,
+                    "person": "Send",
+                    "learnedAt": 0
+                }
+            ],
+            "groups": [
+                {
+                    "id": "",
+                    "members": [
+                        {
+                            "name": "",
+                            "marks": {
+                                "Отправить": {
+                                    "packageName": "👋",
+                                    "signer": "Отправить",
+                                    "windowTitle": 1,
+                                    "screen": {
+                                        "ids": [
+                                            1
+                                        ],
+                                        "texts": [
+                                            9223372036854775807
+                                        ]
+                                    },
+                                    "role": "PAGER",
+                                    "pressable": true,
+                                    "viewId": "Отправить",
+                                    "idIsUnique": true,
+                                    "text": "Anna \"A\"\n",
+                                    "description": "",
+                                    "hint": null,
+                                    "title": "Anna \"A\"\n",
+                                    "scopes": [
+                                        "",
+                                        "👋"
+                                    ],
+                                    "line": -9223372036854775808,
+                                    "lineAway": 428398354,
+                                    "doubles": -2147483648,
+                                    "doublesFit": 1.0,
+                                    "numberIsName": false,
+                                    "away": 1890038878,
+                                    "label": null,
+                                    "labelWords": [],
+                                    "neighbours": [],
+                                    "path": [],
+                                    "row": {
+                                        "name": "",
+                                        "position": 2147483647,
+                                        "count": 0,
+                                        "listId": "",
+                                        "whole": true,
+                                        "lead": 0,
+                                        "exact": false,
+                                        "isTwin": true
+                                    },
+                                    "place": {
+                                        "left": -Infinity,
+                                        "top": -0.0,
+                                        "right": -Infinity,
+                                        "bottom": 1.0,
+                                        "sticksTo": [
+                                            "ABOVE"
+                                        ]
+                                    },
+                                    "after": null,
+                                    "rtl": true,
+                                    "windowsAbove": 1,
+                                    "tab": 1,
+                                    "question": [
+                                        -3722064397455381569,
+                                        -1
+                                    ],
+                                    "textVaries": true
+                                }
+                            },
+                            "learned": {
+                                "Отправить": [
+                                    {
+                                        "mark": {
+                                            "packageName": "Send",
+                                            "signer": "Anna \"A\"\n",
+                                            "windowTitle": -6937070879343195975,
+                                            "screen": {
+                                                "ids": [
+                                                    -1,
+                                                    1
+                                                ],
+                                                "texts": [
+                                                    9223372036854775807,
+                                                    0
+                                                ]
+                                            },
+                                            "role": "PICKER",
+                                            "pressable": false,
+                                            "viewId": "",
+                                            "idIsUnique": false,
+                                            "text": "Anna \"A\"\n",
+                                            "description": "",
+                                            "hint": "",
+                                            "title": "שלח",
+                                            "scopes": [
+                                                "👋",
+                                                "Отправить"
+                                            ],
+                                            "line": -1,
+                                            "lineAway": 0,
+                                            "doubles": -1,
+                                            "doublesFit": 0.012623668,
+                                            "numberIsName": false,
+                                            "away": -2147483648,
+                                            "label": "👋",
+                                            "labelWords": [
+                                                5403206608875923701
+                                            ],
+                                            "neighbours": [
+                                                {
+                                                    "direction": "LEFT",
+                                                    "words": []
+                                                },
+                                                {
+                                                    "direction": "LEFT",
+                                                    "words": [
+                                                        -9223372036854775808,
+                                                        -9223372036854775808
+                                                    ]
+                                                }
+                                            ],
+                                            "path": [
+                                                {
+                                                    "role": "GRID",
+                                                    "number": 1
+                                                }
+                                            ],
+                                            "row": {
+                                                "name": "",
+                                                "position": -1,
+                                                "count": 1,
+                                                "listId": "👋",
+                                                "whole": true,
+                                                "lead": -9223372036854775808,
+                                                "exact": false,
+                                                "isTwin": true
+                                            },
+                                            "place": {
+                                                "left": NaN,
+                                                "top": -0.0,
+                                                "right": 1.4E-45,
+                                                "bottom": -0.0,
+                                                "sticksTo": [
+                                                    "LEFT"
+                                                ]
+                                            },
+                                            "after": null,
+                                            "rtl": true,
+                                            "windowsAbove": 2147483647,
+                                            "tab": 0,
+                                            "question": [],
+                                            "textVaries": false
+                                        },
+                                        "learnedAt": 1,
+                                        "worked": 1,
+                                        "lastUsed": 0
+                                    }
+                                ]
+                            },
+                            "texts": {
+                                "": "👋"
+                            },
+                            "people": {
+                                "Anna \"A\"\n": "Send",
+                                "שלח": "Отправить"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "state": "WORKS",
+            "created": -1,
+            "changed": 0,
+            "salt": "Anna \"A\"\n",
+            "hasRun": true,
+            "careful": true
+        },
+        {
+            "id": "task-1",
+            "name": "Отправить",
+            "steps": [
+                {
+                    "id": "👋",
+                    "kind": "PRESS_PLACE",
+                    "mark": {
+                        "packageName": "Send",
+                        "signer": "",
+                        "windowTitle": 3817317385116638673,
+                        "screen": {
+                            "ids": [
+                                7463747073424253135
+                            ],
+                            "texts": [
+                                1,
+                                9223372036854775807
+                            ]
+                        },
+                        "role": "WEB",
+                        "pressable": true,
+                        "viewId": "Anna \"A\"\n",
+                        "idIsUnique": false,
+                        "text": "👋",
+                        "description": "",
+                        "hint": "Отправить",
+                        "title": "שלח",
+                        "scopes": [],
+                        "line": 0,
+                        "lineAway": -1,
+                        "doubles": -1,
+                        "doublesFit": -0.0,
+                        "numberIsName": true,
+                        "away": 571591030,
+                        "label": "",
+                        "labelWords": [
+                            0
+                        ],
+                        "neighbours": [
+                            {
+                                "direction": "LEFT",
+                                "words": [
+                                    9223372036854775807,
+                                    0
+                                ]
+                            },
+                            {
+                                "direction": "RIGHT",
+                                "words": []
+                            }
+                        ],
+                        "path": [
+                            {
+                                "role": "CHECKBOX",
+                                "number": 1
+                            },
+                            {
+                                "role": "BUTTON",
+                                "number": 0
+                            }
+                        ],
+                        "row": {
+                            "name": "Send",
+                            "position": 0,
+                            "count": 0,
+                            "listId": null,
+                            "whole": false,
+                            "lead": -4971924299987209398,
+                            "exact": false,
+                            "isTwin": false
+                        },
+                        "place": {
+                            "left": 0.5175648,
+                            "top": -0.0,
+                            "right": -0.0,
+                            "bottom": NaN,
+                            "sticksTo": []
+                        },
+                        "after": {
+                            "text": "Send",
+                            "description": "Send",
+                            "state": "Send",
+                            "checked": false
+                        },
+                        "rtl": true,
+                        "windowsAbove": -2147483648,
+                        "tab": -1,
+                        "question": [],
+                        "textVaries": false
+                    },
+                    "learned": [
+                        {
+                            "mark": {
+                                "packageName": "Anna \"A\"\n",
+                                "signer": "שלח",
+                                "windowTitle": 9223372036854775807,
+                                "screen": {
+                                    "ids": [
+                                        1
+                                    ],
+                                    "texts": []
+                                },
+                                "role": "FIELD",
+                                "pressable": false,
+                                "viewId": null,
+                                "idIsUnique": false,
+                                "text": "שלח",
+                                "description": "Отправить",
+                                "hint": null,
+                                "title": "Send",
+                                "scopes": [
+                                    "שלח"
+                                ],
+                                "line": null,
+                                "lineAway": -1,
+                                "doubles": 0,
+                                "doublesFit": 1.4E-45,
+                                "numberIsName": true,
+                                "away": 2147483647,
+                                "label": "שלח",
+                                "labelWords": [
+                                    9223372036854775807,
+                                    -1
+                                ],
+                                "neighbours": [
+                                    {
+                                        "direction": "BELOW",
+                                        "words": [
+                                            184317997187986201
+                                        ]
+                                    }
+                                ],
+                                "path": [
+                                    {
+                                        "role": "FIELD",
+                                        "number": -1
+                                    }
+                                ],
+                                "row": {
+                                    "name": "שלח",
+                                    "position": 0,
+                                    "count": -2147483648,
+                                    "listId": null,
+                                    "whole": false,
+                                    "lead": 0,
+                                    "exact": false,
+                                    "isTwin": true
+                                },
+                                "place": {
+                                    "left": 1.4E-45,
+                                    "top": 1.4E-45,
+                                    "right": -Infinity,
+                                    "bottom": 1.4E-45,
+                                    "sticksTo": [
+                                        "RIGHT"
+                                    ]
+                                },
+                                "after": {
+                                    "text": "Отправить",
+                                    "description": "Отправить",
+                                    "state": "שלח",
+                                    "checked": true
+                                },
+                                "rtl": true,
+                                "windowsAbove": 0,
+                                "tab": 1,
+                                "question": [
+                                    0,
+                                    9223372036854775807
+                                ],
+                                "textVaries": false
+                            },
+                            "learnedAt": -1,
+                            "worked": 389496515,
+                            "lastUsed": 0
+                        }
+                    ],
+                    "values": {
+                        "appPackage": "👋",
+                        "appName": "👋",
+                        "text": null,
+                        "askText": false,
+                        "intoEmpty": true,
+                        "switchOn": true,
+                        "byPosition": false,
+                        "date": "👋",
+                        "dateLabel": "Send",
+                        "swipe": "LEFT",
+                        "x": 0.0,
+                        "y": -Infinity,
+                        "yourTurn": "DELETE_ACCOUNT"
+                    },
+                    "wait": {
+                        "shownMillis": -901992180405385287
+                    },
+                    "expected": {
+                        "newScreen": false,
+                        "anyChange": false,
+                        "screen": {
+                            "ids": [
+                                -1
+                            ],
+                            "texts": [
+                                727744111303080499,
+                                3231195467453942264
+                            ]
+                        },
+                        "title": null
+                    },
+                    "doer": "APP",
+                    "sometimes": true,
+                    "once": false,
+                    "group": "Отправить",
+                    "between": true,
+                    "person": null,
+                    "learnedAt": -9223372036854775808
+                },
+                {
+                    "id": "Send",
+                    "kind": "YOUR_TURN",
+                    "mark": {
+                        "packageName": "שלח",
+                        "signer": "",
+                        "windowTitle": -9223372036854775808,
+                        "screen": {
+                            "ids": [
+                                1
+                            ],
+                            "texts": []
+                        },
+                        "role": "GROUP",
+                        "pressable": true,
+                        "viewId": "Отправить",
+                        "idIsUnique": false,
+                        "text": "Send",
+                        "description": "שלח",
+                        "hint": "Отправить",
+                        "title": "👋",
+                        "scopes": [
+                            ""
+                        ],
+                        "line": 0,
+                        "lineAway": -2147483648,
+                        "doubles": -1,
+                        "doublesFit": -Infinity,
+                        "numberIsName": true,
+                        "away": 0,
+                        "label": null,
+                        "labelWords": [
+                            9223372036854775807
+                        ],
+                        "neighbours": [],
+                        "path": [],
+                        "row": {
+                            "name": "שלח",
+                            "position": 1,
+                            "count": 0,
+                            "listId": "Send",
+                            "whole": true,
+                            "lead": 0,
+                            "exact": true,
+                            "isTwin": false
+                        },
+                        "place": {
+                            "left": 0.8380511,
+                            "top": -0.0,
+                            "right": -Infinity,
+                            "bottom": 1.0,
+                            "sticksTo": [
+                                "ABOVE"
+                            ]
+                        },
+                        "after": {
+                            "text": null,
+                            "description": null,
+                            "state": "Anna \"A\"\n",
+                            "checked": false
+                        },
+                        "rtl": false,
+                        "windowsAbove": -2147483648,
+                        "tab": 9060117777817903168,
+                        "question": [],
+                        "textVaries": true
+                    },
+                    "learned": [],
+                    "values": {
+                        "appPackage": null,
+                        "appName": "שלח",
+                        "text": null,
+                        "askText": false,
+                        "intoEmpty": false,
+                        "switchOn": false,
+                        "byPosition": true,
+                        "date": null,
+                        "dateLabel": "Send",
+                        "swipe": null,
+                        "x": 1.4E-45,
+                        "y": null,
+                        "yourTurn": null
+                    },
+                    "wait": {
+                        "shownMillis": 1
+                    },
+                    "expected": {
+                        "newScreen": false,
+                        "anyChange": false,
+                        "screen": {
+                            "ids": [
+                                0
+                            ],
+                            "texts": []
+                        },
+                        "title": 9223372036854775807
+                    },
+                    "doer": "USER",
+                    "sometimes": true,
+                    "once": true,
+                    "group": "👋",
+                    "between": false,
+                    "person": null,
+                    "learnedAt": 2424397022963264886
+                }
+            ],
+            "groups": [
+                {
+                    "id": "Отправить",
+                    "members": [
+                        {
+                            "name": "Anna \"A\"\n",
+                            "marks": {
+                                "Отправить": {
+                                    "packageName": "",
+                                    "signer": "Anna \"A\"\n",
+                                    "windowTitle": null,
+                                    "screen": {
+                                        "ids": [],
+                                        "texts": []
+                                    },
+                                    "role": "LIST",
+                                    "pressable": false,
+                                    "viewId": null,
+                                    "idIsUnique": false,
+                                    "text": "שלח",
+                                    "description": "👋",
+                                    "hint": "שלח",
+                                    "title": "👋",
+                                    "scopes": [
+                                        ""
+                                    ],
+                                    "line": -1,
+                                    "lineAway": 1,
+                                    "doubles": 2147483647,
+                                    "doublesFit": NaN,
+                                    "numberIsName": true,
+                                    "away": 1,
+                                    "label": "שלח",
+                                    "labelWords": [],
+                                    "neighbours": [
+                                        {
+                                            "direction": "BELOW",
+                                            "words": [
+                                                -3785353390539250215
+                                            ]
+                                        },
+                                        {
+                                            "direction": "LEFT",
+                                            "words": [
+                                                -9223372036854775808,
+                                                -8590408663525667555
+                                            ]
+                                        }
+                                    ],
+                                    "path": [],
+                                    "row": {
+                                        "name": "Отправить",
+                                        "position": 1,
+                                        "count": -1,
+                                        "listId": "שלח",
+                                        "whole": true,
+                                        "lead": null,
+                                        "exact": false,
+                                        "isTwin": false
+                                    },
+                                    "place": {
+                                        "left": NaN,
+                                        "top": 0.0,
+                                        "right": 1.0,
+                                        "bottom": 0.255916,
+                                        "sticksTo": [
+                                            "LEFT"
+                                        ]
+                                    },
+                                    "after": {
+                                        "text": null,
+                                        "description": "",
+                                        "state": "Send",
+                                        "checked": null
+                                    },
+                                    "rtl": false,
+                                    "windowsAbove": 0,
+                                    "tab": 5029941253992954461,
+                                    "question": [],
+                                    "textVaries": false
+                                }
+                            },
+                            "learned": {
+                                "שלח": [
+                                    {
+                                        "mark": {
+                                            "packageName": "שלח",
+                                            "signer": "Anna \"A\"\n",
+                                            "windowTitle": -9223372036854775808,
+                                            "screen": {
+                                                "ids": [],
+                                                "texts": [
+                                                    -4790133885494208091,
+                                                    1102975041395728729
+                                                ]
+                                            },
+                                            "role": "RADIO",
+                                            "pressable": true,
+                                            "viewId": "שלח",
+                                            "idIsUnique": true,
+                                            "text": "Отправить",
+                                            "description": null,
+                                            "hint": "Anna \"A\"\n",
+                                            "title": "👋",
+                                            "scopes": [
+                                                "Anna \"A\"\n",
+                                                "שלח"
+                                            ],
+                                            "line": 0,
+                                            "lineAway": 0,
+                                            "doubles": -2147483648,
+                                            "doublesFit": 1.0,
+                                            "numberIsName": true,
+                                            "away": -2147483648,
+                                            "label": null,
+                                            "labelWords": [
+                                                1
+                                            ],
+                                            "neighbours": [
+                                                {
+                                                    "direction": "ABOVE",
+                                                    "words": [
+                                                        -1,
+                                                        9223372036854775807
+                                                    ]
+                                                },
+                                                {
+                                                    "direction": "LEFT",
+                                                    "words": [
+                                                        -1
+                                                    ]
+                                                }
+                                            ],
+                                            "path": [],
+                                            "row": {
+                                                "name": null,
+                                                "position": -94807823,
+                                                "count": -1,
+                                                "listId": "Send",
+                                                "whole": true,
+                                                "lead": 1,
+                                                "exact": false,
+                                                "isTwin": true
+                                            },
+                                            "place": {
+                                                "left": -Infinity,
+                                                "top": 1.0,
+                                                "right": -0.0,
+                                                "bottom": 0.8753139,
+                                                "sticksTo": [
+                                                    "BELOW"
+                                                ]
+                                            },
+                                            "after": {
+                                                "text": "👋",
+                                                "description": "Anna \"A\"\n",
+                                                "state": "שלח",
+                                                "checked": true
+                                            },
+                                            "rtl": false,
+                                            "windowsAbove": 2147483647,
+                                            "tab": -9223372036854775808,
+                                            "question": [],
+                                            "textVaries": false
+                                        },
+                                        "learnedAt": 0,
+                                        "worked": -1,
+                                        "lastUsed": 1
+                                    }
+                                ]
+                            },
+                            "texts": {},
+                            "people": {
+                                "": "Отправить"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "state": "UNTESTED",
+            "created": 9223372036854775807,
+            "changed": -9223372036854775808,
+            "salt": "",
+            "hasRun": false,
+            "careful": false
+        },
+        {
+            "id": "task-2",
+            "name": "",
+            "steps": [
+                {
+                    "id": "Send",
+                    "kind": "OPEN_APP",
+                    "mark": {
+                        "packageName": "שלח",
+                        "signer": "Send",
+                        "windowTitle": -9223372036854775808,
+                        "screen": {
+                            "ids": [
+                                0
+                            ],
+                            "texts": []
+                        },
+                        "role": "SWITCH",
+                        "pressable": false,
+                        "viewId": "👋",
+                        "idIsUnique": true,
+                        "text": "Отправить",
+                        "description": "",
+                        "hint": "Отправить",
+                        "title": "Отправить",
+                        "scopes": [
+                            "",
+                            "Отправить"
+                        ],
+                        "line": 9223372036854775807,
+                        "lineAway": -1,
+                        "doubles": -1,
+                        "doublesFit": -Infinity,
+                        "numberIsName": false,
+                        "away": -1,
+                        "label": "👋",
+                        "labelWords": [],
+                        "neighbours": [],
+                        "path": [
+                            {
+                                "role": "GRID",
+                                "number": 1344120766
+                            }
+                        ],
+                        "row": null,
+                        "place": {
+                            "left": 1.4E-45,
+                            "top": 0.0,
+                            "right": -0.0,
+                            "bottom": -Infinity,
+                            "sticksTo": []
+                        },
+                        "after": {
+                            "text": "Send",
+                            "description": "Send",
+                            "state": "Send",
+                            "checked": false
+                        },
+                        "rtl": false,
+                        "windowsAbove": 2147483647,
+                        "tab": 1,
+                        "question": [
+                            -4561327828464560385
+                        ],
+                        "textVaries": true
+                    },
+                    "learned": [
+                        {
+                            "mark": {
+                                "packageName": "שלח",
+                                "signer": null,
+                                "windowTitle": 2221292376097535067,
+                                "screen": {
+                                    "ids": [
+                                        -9223372036854775808,
+                                        9223372036854775807
+                                    ],
+                                    "texts": [
+                                        0
+                                    ]
+                                },
+                                "role": "PROGRESS",
+                                "pressable": true,
+                                "viewId": "Отправить",
+                                "idIsUnique": true,
+                                "text": "Anna \"A\"\n",
+                                "description": "שלח",
+                                "hint": "Anna \"A\"\n",
+                                "title": "שלח",
+                                "scopes": [
+                                    ""
+                                ],
+                                "line": 1,
+                                "lineAway": 544022085,
+                                "doubles": -1,
+                                "doublesFit": -Infinity,
+                                "numberIsName": true,
+                                "away": 1,
+                                "label": "Отправить",
+                                "labelWords": [],
+                                "neighbours": [],
+                                "path": [
+                                    {
+                                        "role": "FIELD",
+                                        "number": 1877119035
+                                    }
+                                ],
+                                "row": {
+                                    "name": null,
+                                    "position": 1201618415,
+                                    "count": 1,
+                                    "listId": null,
+                                    "whole": false,
+                                    "lead": -1,
+                                    "exact": true,
+                                    "isTwin": true
+                                },
+                                "place": {
+                                    "left": -Infinity,
+                                    "top": -0.0,
+                                    "right": -Infinity,
+                                    "bottom": -0.0,
+                                    "sticksTo": [
+                                        "BELOW"
+                                    ]
+                                },
+                                "after": {
+                                    "text": "Send",
+                                    "description": "Send",
+                                    "state": "Anna \"A\"\n",
+                                    "checked": true
+                                },
+                                "rtl": true,
+                                "windowsAbove": 2147483647,
+                                "tab": -9223372036854775808,
+                                "question": [
+                                    9223372036854775807,
+                                    0
+                                ],
+                                "textVaries": true
+                            },
+                            "learnedAt": 9223372036854775807,
+                            "worked": -2147483648,
+                            "lastUsed": 1
+                        },
+                        {
+                            "mark": {
+                                "packageName": "",
+                                "signer": "Отправить",
+                                "windowTitle": null,
+                                "screen": {
+                                    "ids": [
+                                        -9223372036854775808,
+                                        3225726989772547355
+                                    ],
+                                    "texts": [
+                                        9223372036854775807,
+                                        360305019512683916
+                                    ]
+                                },
+                                "role": "TAB",
+                                "pressable": false,
+                                "viewId": "Send",
+                                "idIsUnique": true,
+                                "text": null,
+                                "description": "",
+                                "hint": "שלח",
+                                "title": null,
+                                "scopes": [
+                                    "Send",
+                                    "שלח"
+                                ],
+                                "line": 9223372036854775807,
+                                "lineAway": 0,
+                                "doubles": -2147483648,
+                                "doublesFit": 0.49944758,
+                                "numberIsName": true,
+                                "away": -2147483648,
+                                "label": null,
+                                "labelWords": [],
+                                "neighbours": [
+                                    {
+                                        "direction": "RIGHT",
+                                        "words": [
+                                            -9223372036854775808,
+                                            9223372036854775807
+                                        ]
+                                    },
+                                    {
+                                        "direction": "LEFT",
+                                        "words": [
+                                            -1,
+                                            -1
+                                        ]
+                                    }
+                                ],
+                                "path": [],
+                                "row": {
+                                    "name": "Отправить",
+                                    "position": 2147483647,
+                                    "count": 0,
+                                    "listId": "Anna \"A\"\n",
+                                    "whole": true,
+                                    "lead": 9223372036854775807,
+                                    "exact": false,
+                                    "isTwin": true
+                                },
+                                "place": {
+                                    "left": 1.4E-45,
+                                    "top": -0.0,
+                                    "right": 1.0,
+                                    "bottom": 1.0,
+                                    "sticksTo": []
+                                },
+                                "after": {
+                                    "text": "שלח",
+                                    "description": "Anna \"A\"\n",
+                                    "state": "",
+                                    "checked": true
+                                },
+                                "rtl": false,
+                                "windowsAbove": 0,
+                                "tab": null,
+                                "question": [],
+                                "textVaries": false
+                            },
+                            "learnedAt": 6139146061117341401,
+                            "worked": 2147483647,
+                            "lastUsed": -9223372036854775808
+                        }
+                    ],
+                    "values": {
+                        "appPackage": "Anna \"A\"\n",
+                        "appName": null,
+                        "text": "Anna \"A\"\n",
+                        "askText": false,
+                        "intoEmpty": false,
+                        "switchOn": false,
+                        "byPosition": true,
+                        "date": "Anna \"A\"\n",
+                        "dateLabel": null,
+                        "swipe": "UP",
+                        "x": null,
+                        "y": null,
+                        "yourTurn": "EMERGENCY"
+                    },
+                    "wait": {
+                        "shownMillis": -1
+                    },
+                    "expected": {
+                        "newScreen": true,
+                        "anyChange": true,
+                        "screen": {
+                            "ids": [
+                                9223372036854775807,
+                                -9223372036854775808
+                            ],
+                            "texts": []
+                        },
+                        "title": 0
+                    },
+                    "doer": "USER",
+                    "sometimes": true,
+                    "once": true,
+                    "group": "Anna \"A\"\n",
+                    "between": true,
+                    "person": "Send",
+                    "learnedAt": -3612958176714793935
+                },
+                {
+                    "id": "Anna \"A\"\n",
+                    "kind": "SWIPE",
+                    "mark": null,
+                    "learned": [
+                        {
+                            "mark": {
+                                "packageName": "Отправить",
+                                "signer": "שלח",
+                                "windowTitle": null,
+                                "screen": {
+                                    "ids": [
+                                        9223372036854775807
+                                    ],
+                                    "texts": [
+                                        -1
+                                    ]
+                                },
+                                "role": "SLIDER",
+                                "pressable": true,
+                                "viewId": "",
+                                "idIsUnique": false,
+                                "text": "שלח",
+                                "description": "Anna \"A\"\n",
+                                "hint": "Send",
+                                "title": "Send",
+                                "scopes": [],
+                                "line": -1,
+                                "lineAway": 2147483647,
+                                "doubles": -2147483648,
+                                "doublesFit": 1.0,
+                                "numberIsName": true,
+                                "away": 2147483647,
+                                "label": null,
+                                "labelWords": [],
+                                "neighbours": [],
+                                "path": [],
+                                "row": null,
+                                "place": {
+                                    "left": 0.0,
+                                    "top": 1.4E-45,
+                                    "right": 1.0,
+                                    "bottom": 1.0,
+                                    "sticksTo": []
+                                },
+                                "after": {
+                                    "text": null,
+                                    "description": "Send",
+                                    "state": null,
+                                    "checked": true
+                                },
+                                "rtl": false,
+                                "windowsAbove": 0,
+                                "tab": -5104124738254780527,
+                                "question": [],
+                                "textVaries": false
+                            },
+                            "learnedAt": -1,
+                            "worked": -1,
+                            "lastUsed": 9223372036854775807
+                        }
+                    ],
+                    "values": {
+                        "appPackage": null,
+                        "appName": "Отправить",
+                        "text": "Send",
+                        "askText": false,
+                        "intoEmpty": true,
+                        "switchOn": true,
+                        "byPosition": false,
+                        "date": "",
+                        "dateLabel": "Send",
+                        "swipe": "RIGHT",
+                        "x": 1.4E-45,
+                        "y": null,
+                        "yourTurn": "CODE"
+                    },
+                    "wait": {
+                        "shownMillis": 0
+                    },
+                    "expected": {
+                        "newScreen": true,
+                        "anyChange": false,
+                        "screen": {
+                            "ids": [
+                                9223372036854775807,
+                                -9223372036854775808
+                            ],
+                            "texts": [
+                                9223372036854775807
+                            ]
+                        },
+                        "title": -9223372036854775808
+                    },
+                    "doer": "APP",
+                    "sometimes": true,
+                    "once": true,
+                    "group": "Отправить",
+                    "between": false,
+                    "person": "שלח",
+                    "learnedAt": -9223372036854775808
+                }
+            ],
+            "groups": [
+                {
+                    "id": "👋",
+                    "members": [
+                        {
+                            "name": "👋",
+                            "marks": {},
+                            "learned": {
+                                "Send": [
+                                    {
+                                        "mark": {
+                                            "packageName": "Send",
+                                            "signer": null,
+                                            "windowTitle": -9223372036854775808,
+                                            "screen": {
+                                                "ids": [
+                                                    -1,
+                                                    1
+                                                ],
+                                                "texts": [
+                                                    -1
+                                                ]
+                                            },
+                                            "role": "FIELD",
+                                            "pressable": true,
+                                            "viewId": "Anna \"A\"\n",
+                                            "idIsUnique": true,
+                                            "text": "Отправить",
+                                            "description": "Отправить",
+                                            "hint": "",
+                                            "title": "👋",
+                                            "scopes": [],
+                                            "line": -3347774089176174319,
+                                            "lineAway": 1022972101,
+                                            "doubles": -18568561,
+                                            "doublesFit": 0.055542648,
+                                            "numberIsName": true,
+                                            "away": -1,
+                                            "label": null,
+                                            "labelWords": [
+                                                1,
+                                                9223372036854775807
+                                            ],
+                                            "neighbours": [],
+                                            "path": [],
+                                            "row": {
+                                                "name": "שלח",
+                                                "position": 2147483647,
+                                                "count": 2147483647,
+                                                "listId": "Send",
+                                                "whole": false,
+                                                "lead": 0,
+                                                "exact": false,
+                                                "isTwin": false
+                                            },
+                                            "place": {
+                                                "left": NaN,
+                                                "top": 1.4E-45,
+                                                "right": 0.34260297,
+                                                "bottom": 0.0,
+                                                "sticksTo": [
+                                                    "ABOVE"
+                                                ]
+                                            },
+                                            "after": {
+                                                "text": "Send",
+                                                "description": "👋",
+                                                "state": "שלח",
+                                                "checked": false
+                                            },
+                                            "rtl": true,
+                                            "windowsAbove": -2147483648,
+                                            "tab": 0,
+                                            "question": [
+                                                -2226835745822097260
+                                            ],
+                                            "textVaries": true
+                                        },
+                                        "learnedAt": 1,
+                                        "worked": 1,
+                                        "lastUsed": -9223372036854775808
+                                    }
+                                ],
+                                "Anna \"A\"\n": [
+                                    {
+                                        "mark": {
+                                            "packageName": "שלח",
+                                            "signer": "Anna \"A\"\n",
+                                            "windowTitle": 9223372036854775807,
+                                            "screen": {
+                                                "ids": [
+                                                    -9223372036854775808
+                                                ],
+                                                "texts": [
+                                                    0
+                                                ]
+                                            },
+                                            "role": "LIST",
+                                            "pressable": true,
+                                            "viewId": null,
+                                            "idIsUnique": true,
+                                            "text": "",
+                                            "description": "",
+                                            "hint": null,
+                                            "title": null,
+                                            "scopes": [
+                                                "Anna \"A\"\n"
+                                            ],
+                                            "line": 7608045861154144700,
+                                            "lineAway": -1,
+                                            "doubles": 1,
+                                            "doublesFit": 0.6037409,
+                                            "numberIsName": false,
+                                            "away": 2147483647,
+                                            "label": "",
+                                            "labelWords": [
+                                                1
+                                            ],
+                                            "neighbours": [],
+                                            "path": [
+                                                {
+                                                    "role": "IMAGE",
+                                                    "number": -1
+                                                },
+                                                {
+                                                    "role": "PAGER",
+                                                    "number": 1
+                                                }
+                                            ],
+                                            "row": {
+                                                "name": "👋",
+                                                "position": 0,
+                                                "count": -1,
+                                                "listId": "Отправить",
+                                                "whole": true,
+                                                "lead": -1,
+                                                "exact": true,
+                                                "isTwin": false
+                                            },
+                                            "place": {
+                                                "left": -0.0,
+                                                "top": NaN,
+                                                "right": 0.0,
+                                                "bottom": 1.0,
+                                                "sticksTo": [
+                                                    "BELOW",
+                                                    "RIGHT"
+                                                ]
+                                            },
+                                            "after": null,
+                                            "rtl": true,
+                                            "windowsAbove": 131865012,
+                                            "tab": null,
+                                            "question": [],
+                                            "textVaries": true
+                                        },
+                                        "learnedAt": 9223372036854775807,
+                                        "worked": -1,
+                                        "lastUsed": 9223372036854775807
+                                    },
+                                    {
+                                        "mark": {
+                                            "packageName": "Anna \"A\"\n",
+                                            "signer": "Send",
+                                            "windowTitle": -9223372036854775808,
+                                            "screen": {
+                                                "ids": [
+                                                    -9223372036854775808
+                                                ],
+                                                "texts": []
+                                            },
+                                            "role": "CHECKBOX",
+                                            "pressable": true,
+                                            "viewId": "",
+                                            "idIsUnique": true,
+                                            "text": "Send",
+                                            "description": "👋",
+                                            "hint": "👋",
+                                            "title": "Send",
+                                            "scopes": [
+                                                "Отправить"
+                                            ],
+                                            "line": 9223372036854775807,
+                                            "lineAway": -2147483648,
+                                            "doubles": -993265401,
+                                            "doublesFit": 1.0,
+                                            "numberIsName": true,
+                                            "away": -1,
+                                            "label": "Отправить",
+                                            "labelWords": [],
+                                            "neighbours": [
+                                                {
+                                                    "direction": "BELOW",
+                                                    "words": []
+                                                }
+                                            ],
+                                            "path": [],
+                                            "row": null,
+                                            "place": {
+                                                "left": NaN,
+                                                "top": 0.0,
+                                                "right": -0.0,
+                                                "bottom": 0.3656674,
+                                                "sticksTo": []
+                                            },
+                                            "after": {
+                                                "text": "👋",
+                                                "description": null,
+                                                "state": null,
+                                                "checked": null
+                                            },
+                                            "rtl": true,
+                                            "windowsAbove": -1,
+                                            "tab": -9223372036854775808,
+                                            "question": [
+                                                9223372036854775807
+                                            ],
+                                            "textVaries": false
+                                        },
+                                        "learnedAt": -3526382657897192324,
+                                        "worked": -1,
+                                        "lastUsed": 0
+                                    }
+                                ]
+                            },
+                            "texts": {},
+                            "people": {}
+                        },
+                        {
+                            "name": "Send",
+                            "marks": {},
+                            "learned": {
+                                "Send": []
+                            },
+                            "texts": {
+                                "Send": "👋"
+                            },
+                            "people": {}
+                        }
+                    ]
+                }
+            ],
+            "state": "WORKS",
+            "created": 1,
+            "changed": 1,
+            "salt": "שלח",
+            "hasRun": true,
+            "careful": false
+        }
+    ],
+    "plans": [
+        {
+            "taskId": "task-1",
+            "repeat": "DAYS",
+            "minute": 2147483647,
+            "days": [
+                -1
+            ],
+            "date": "",
+            "on": false,
+            "from": -1,
+            "handled": "👋"
+        }
+    ],
+    "settings": {
+        "language": "PHONE",
+        "theme": "PHONE",
+        "speed": "NORMAL",
+        "vibrate": true,
+        "appLock": false,
+        "noTouch": [
+            "com.example.diary"
+        ],
+        "hiding": [
+            "com.example.shy"
+        ],
+        "agreedAt": -9223372036854775808
+    },
+    "tokens": {
+        "used": 0,
+        "since": null,
+        "anchor": {
+            "time": 1,
+            "sinceBoot": 1,
+            "boot": 2147483647
+        },
+        "plan": {
+            "tier": "PLUS",
+            "at": 4582369161007873733
+        }
+    },
+    "runs": [
+        {
+            "taskId": "task-2",
+            "start": 2,
+            "end": 9223372036854775807,
+            "how": "DONE",
+            "steps": 2147483647,
+            "tokens": 2147483647,
+            "why": "שלח"
+        },
+        {
+            "taskId": "task-1",
+            "start": 1,
+            "end": 9223372036854775807,
+            "how": "STOPPED",
+            "steps": -2147483648,
+            "tokens": 2147483647,
+            "why": "Отправить"
+        },
+        {
+            "taskId": "task-0",
+            "start": 0,
+            "end": -9223372036854775808,
+            "how": "STOPPED",
+            "steps": 2147483647,
+            "tokens": 2147483647,
+            "why": "👋"
+        }
+    ],
+    "messages": {
+        "message-0 at 5": "{\"kind\":\"0\"}",
+        "message-1 at 5": "{\"kind\":\"1\"}",
+        "message-2 at 5": "{\"kind\":\"2\"}"
+    },
+    "memory": "{\"question\":\"which one?\"}"
+}
