@@ -100,7 +100,7 @@ class CoveredTest {
     @Test
     fun `nobody buys through something that lies on top`() {
         var bought = 0
-        shows { PlansPage(Shelf(mapOf(Tier.PLUS to "1", Tier.FOREVER to "2")), plus = { bought++ }, forever = {}, restore = {}, cancel = {}, back = {}) }
+        shows { PlansPage(Shelf(mapOf(Tier.PLUS to "1", Tier.FOREVER to "2")), plus = { bought++ }, forever = {}, restore = {}, cancel = {}, terms = {}, back = {}) }
         press(activity.getString(R.string.get_plus), isCovered = true)
         assertThat(bought).isEqualTo(0)
         press(activity.getString(R.string.get_plus), isCovered = false)
@@ -134,7 +134,7 @@ class CoveredTest {
         var isOn by mutableStateOf(true)
         shows {
             val say = Settings()
-            SettingsPage(say, "1", canLock = false, isOn = isOn, turn = {
+            SettingsPage(say, "1", "", canLock = false, isOn = isOn, turn = {
                 turned += it
                 isOn = it
             }, change = {}, go = {}, deleteAll = {}, back = {})

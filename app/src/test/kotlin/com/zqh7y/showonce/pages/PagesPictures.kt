@@ -86,13 +86,13 @@ class PagesPictures(private val seen: Seen) : Pictures(seen) {
             "pending" to Shelf(prices, isPending = true),
             "off" to Shelf(isOff = true),
         )) {
-            picture("plans-$name") { PlansPage(shelf, {}, {}, {}, {}, {}) }
+            picture("plans-$name") { PlansPage(shelf, {}, {}, {}, {}, {}, {}) }
         }
     }
 
     @Test
     fun settings() {
-        picture("settings") { SettingsPage(Settings(speed = Speed.CAREFUL), "1.0.0", canLock = true, change = {}, go = {}, deleteAll = {}, back = {}) }
+        picture("settings") { SettingsPage(Settings(speed = Speed.CAREFUL), "1.0.0", "© 2026 Somebody", canLock = true, change = {}, go = {}, deleteAll = {}, back = {}) }
     }
 
     @Test
