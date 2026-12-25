@@ -1,0 +1,113 @@
+package com.zqh7y.showonce.e2e
+
+import android.os.SystemClock
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.service.Link
+import com.zqh7y.showonce.service.ShowOnceService
+import org.junit.Test
+
+/**
+ * The whole first start, from "Hi" to the first task with a time, played with a finger. The app has to be
+ * installed anew or emptied right before it, because nobody is new twice. Every page leaves a picture.
+ */
+class FirstStartTest {
+    private val lang = Phone.args.getString("lang", "en")
+    private val user = User(lang)
+
+    @Test
+    fun fromHelloToTheFirstTask() {
+        val began = SystemClock.uptimeMillis()
+        if (lang != "en") chooseLanguage()
+        user.run {
+            opensTheApp()
+            sees(text("hello"))
+            picture("hello")
+            presses(text("try_it"))
+            sees(text("practice_ask"))
+            for (i in listOf(2, 3, 1)) presses(text("page_dot", i))
+            picture("practice")
+            sees(text("practice_done"))
+            picture("practised")
+            presses(text("in_my_apps"))
+
+            // Saying no is fine, and then the page comes once more.
+            sees(text("disclosure_title"))
+            picture("disclosure")
+            presses(text("not_now"))
+            sees(text("declined"))
+            picture("declined")
+            presses(text("turn_on"))
+            sees(text("disclosure_title"))
+            presses(text("agree"))
+            sees(text("wait_for_switch", text("app_name")))
+            picture("switch")
+            turnOn()
+            // The app comes back by itself.
+            sees(text("on_first"))
+            picture("on")
+        }
+        println("First start in $lang: ready after ${(SystemClock.uptimeMillis() - began) / 1000} s on this phone")
+        val button = showsOneTask()
+        user.run {
+            sees(many("got_it", 2, 2))
+            sees(text("ok"))
+            picture("shown")
+            presses(text("ok"))
+            sees(text("try_free"))
+            picture("name")
+        }
+        // The next day.
+        Gym.open("go_online", lang = lang, alone = true)
+        Gym.forget()
+        user.run {
+            opensTheApp()
+            presses(text("choice_run"))
+            sees(text("ok_q"))
+            picture("tried")
+            presses(text("choice_yes"))
+            sees(text("saved"))
+            picture("saved")
+        }
+        assertThat(Gym.truth().map { it.kind to it.id }).containsExactly("press" to button)
+        println("First task in $lang after ${(SystemClock.uptimeMillis() - began) / 1000} s on this phone")
+    }
+
+    private fun chooseLanguage() {
+        val english = User("en")
+        english.opensTheApp()
+        english.sees(english.text("hello"))
+        english.writes("language ${if (lang == "ru") "russian" else lang}")
+        user.sees(user.text("language_set"))
+    }
+
+    /** What the user does in the settings of his phone. */
+    private fun turnOn() {
+        Phone.shell("settings put secure enabled_accessibility_services ${Phone.context.packageName}/${ShowOnceService::class.java.name}")
+        Phone.shell("settings put secure accessibility_enabled 1")
+        check(Phone.until(30_000) { Link.service.value != null }) { "Android doesn't start the service" }
+    }
+
+    /** @return the secret id of the button that was pressed. */
+    private fun showsOneTask(): String {
+        user.presses(user.text("show_new"))
+        // The sentence makes room for the dot after a few seconds. On a slow phone it is gone before a test can read it.
+        user.sees(dot(0))
+        user.picture("watching")
+        Gym.open("go_online", lang = lang, alone = true)
+        val page = Gym.quietPage()
+        val id = checkNotNull(page.target)
+        val box = checkNotNull(page[id]).box
+        user.sees(dot(1))
+        Phone.tap(box.centerX(), box.centerY())
+        user.sees(dot(2))
+        user.picture("two-steps")
+        user.presses(dot(2))
+        user.sees(user.text("choice_done"))
+        user.picture("finish")
+        user.presses(user.text("choice_done"))
+        return id
+    }
+
+    /** The red dot, as somebody hears it who can't see it. */
+    private fun dot(steps: Int) = user.many("dot_label", steps, steps)
+}

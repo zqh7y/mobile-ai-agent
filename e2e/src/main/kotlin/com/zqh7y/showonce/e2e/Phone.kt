@@ -1,0 +1,184 @@
+package com.zqh7y.showonce.e2e
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.content.Context
+import android.graphics.Point
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.Display
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+
+/** The virtual phone. Touches go the same way as those of a real finger, through every window that lies on top. */
+object Phone {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    /** Without this flag Android switches other accessibility services off as long as the test runs. */
+    private val ui: UiAutomation = instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+
+    val context: Context get() = instrumentation.targetContext
+    val args = InstrumentationRegistry.getArguments()
+
+    /** The whole screen, bars included. */
+    @Suppress("DEPRECATION")
+    val size: Point by lazy { Point().also { context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(it) } }
+
+    fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader().use { it.readText() }
+
+    /** Runs until the reader stops it. */
+    fun stream(command: String) = ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command)).bufferedReader()
+
+    /** @return when the finger left the screen. */
+    fun tap(x: Int, y: Int, millis: Long = 70): Long = move(listOf(x.toFloat() to y.toFloat()), millis)
+
+    fun hold(x: Int, y: Int) = tap(x, y, 800)
+
+    fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, millis: Long = 200) {
+        val n = (millis / FRAME).toInt().coerceAtLeast(2)
+        move((0..n).map { i -> fromX + (toX - fromX) * i.toFloat() / n to fromY + (toY - fromY) * i.toFloat() / n }, millis)
+    }
+
+    private fun move(points: List<Pair<Float, Float>>, millis: Long): Long {
+        val down = SystemClock.uptimeMillis()
+        send(down, down, MotionEvent.ACTION_DOWN, points.first())
+        // Every event says when it should have happened. Otherwise a short press gets long on a slow virtual phone.
+        points.drop(1).forEachIndexed { i, p ->
+            until(down + (i + 1) * FRAME)
+            send(down, down + (i + 1) * FRAME, MotionEvent.ACTION_MOVE, p)
+        }
+        val end = down + maxOf(millis, points.size * FRAME)
+        until(end)
+        send(down, end, MotionEvent.ACTION_UP, points.last())
+        return end
+    }
+
+    private fun until(at: Long) {
+        val rest = at - SystemClock.uptimeMillis()
+        if (rest > 0) SystemClock.sleep(rest)
+    }
+
+    private fun send(down: Long, at: Long, action: Int, p: Pair<Float, Float>) {
+        val e = MotionEvent.obtain(down, at, action, p.first, p.second, 1f, 1f, 0, 1f, 1f, touchScreen, 0)
+        e.source = InputDevice.SOURCE_TOUCHSCREEN
+        ui.injectInputEvent(e, false)
+        e.recycle()
+    }
+
+    /** Touches of a real finger carry its number. */
+    private val touchScreen: Int by lazy {
+        InputDevice.getDeviceIds().first { InputDevice.getDevice(it)?.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) == true }
+    }
+
+    fun back() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+
+    /** Writes into the field that has the cursor. The command of Android only knows English letters. */
+    fun write(text: String) {
+        if (text.all { it in ' '..'~' }) {
+            shell("input text ${text.replace(" ", "%s")}")
+            return
+        }
+        val field = checkNotNull(ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) { "no field has the cursor" }
+        val with = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, with)) { "the field doesn't take a text" }
+    }
+
+    /** Something with words on the screen, the way a screen reader finds it. Pictures without words have only an [id]. */
+    class Word(val text: String, val id: String, val box: Rect, val pressable: Boolean, val editable: Boolean, val checked: Boolean, val app: String)
+
+    /** The words of every window, the topmost window first. */
+    fun words(): List<List<Word>> {
+        // This also makes Android forget its old copies of the pages.
+        ui.serviceInfo = ui.serviceInfo.apply {
+            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        }
+        return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, all) } } }
+    }
+
+    // Its successor only exists since Android 16.
+    @Suppress("DEPRECATION")
+    private fun collect(n: AccessibilityNodeInfo, pressable: Boolean, into: MutableList<Word>) {
+        if (!n.isVisibleToUser) return
+        val can = pressable || n.isClickable && n.isEnabled
+        val text = (n.text ?: n.contentDescription)?.toString().orEmpty()
+        val id = n.viewIdResourceName.orEmpty().substringAfter('/')
+        if (text.isNotBlank() || n.isEditable || id.isNotEmpty() && n.isClickable) {
+            into += Word(text, id, Rect().also(n::getBoundsInScreen), can, n.isEditable, n.isChecked, "${n.packageName}")
+        }
+        for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, can, into) }
+    }
+
+    /**
+     * Would a finger reach our own app here? People press what they see, but a window hears nothing before its first picture is
+     * on the screen, and then the finger goes through it.
+     */
+    fun isOursAt(x: Int, y: Int): Boolean {
+        val window = shell("dumpsys input").lineSequence().firstOrNull { l ->
+            val box = region.find(l)?.groupValues?.drop(1)?.map(String::toInt) ?: return@firstOrNull false
+            val flags = flags.find(l)?.groupValues?.get(1)?.toLong(16) ?: 0
+            "visible=true" in l && flags and NOT_TOUCHABLE == 0L && x >= box[0] && y >= box[1] && x < box[2] && y < box[3]
+        }
+        val name = window?.let { name.find(it)?.groupValues?.get(1) } ?: return false
+        return name == ourName || name.startsWith("${context.packageName}/")
+    }
+
+    private val ourName by lazy { "${context.applicationInfo.loadLabel(context.packageManager)}" }
+    private val region = Regex("touchableRegion=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
+    private val flags = Regex(" flags=0x([0-9a-f]+)")
+    private val name = Regex("name='Window\\{\\S+ \\S+ (.+?)\\}'")
+
+    /** Goes to the home screen and waits until it is there. On a slow phone it would otherwise cover the app opened next. */
+    fun home() {
+        if (atHome()) return
+        ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        check(until(30_000, ::atHome)) { "the home screen didn't come" }
+    }
+
+    private fun atHome() = isInFront(homeApp)
+
+    fun isInFront(packageName: String) = shell("dumpsys activity activities").lines().any { "mResumedActivity" in it && "$packageName/" in it }
+
+    private val homeApp: String by lazy {
+        shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim().lines().last().substringBefore('/')
+    }
+
+    /** The language of the whole phone, like "ru-RU". Needs `adb root`. */
+    fun speak(language: String) {
+        fun now() = context.resources.configuration.locales[0].toLanguageTag()
+        if (now() == language) return
+        val ours = instrumentation.context.applicationInfo.sourceDir + ":" + context.applicationInfo.sourceDir
+        Sms.script("CLASSPATH=$ours app_process / ${Language::class.java.name} $language")
+        check(until(60_000) { now() == language }) { "the phone still speaks ${now()}" }
+    }
+
+    /** Waits until it is true. Returns false when that took too long. */
+    fun until(millis: Long, what: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + millis
+        while (SystemClock.uptimeMillis() < end) {
+            if (what()) return true
+            SystemClock.sleep(25)
+        }
+        return what()
+    }
+
+    /** Results are read from here with adb. */
+    val results: File by lazy { File(context.getExternalFilesDir(null), "e2e").apply { mkdirs() } }
+
+    fun picture(name: String) {
+        val b = ui.takeScreenshot() ?: return
+        File(results, "$name.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
+        b.recycle()
+    }
+
+    private const val FRAME = 16L
+
+    /** `WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE` */
+    private const val NOT_TOUCHABLE = 0x10L
+}

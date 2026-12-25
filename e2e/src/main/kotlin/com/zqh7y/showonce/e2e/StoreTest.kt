@@ -1,0 +1,94 @@
+package com.zqh7y.showonce.e2e
+
+import android.os.SystemClock
+import com.zqh7y.showonce.brain.run.RunEffect
+import com.zqh7y.showonce.model.Speed
+import com.zqh7y.showonce.model.Task
+import org.junit.After
+import org.junit.Test
+
+/**
+ * Takes the pictures for Google Play from the real app (docs/play/pictures.md). It tests nothing, so nobody runs it by accident:
+ * it needs `-e pictures yes`. `tools/store-pictures.py` puts the words above them.
+ */
+class StoreTest {
+    private val lang = Phone.args.getString("lang", "en")
+    private val user = User(lang)
+    private val isWanted = Phone.args.getString("pictures") == "yes"
+
+    @After
+    fun tidy() {
+        if (Rerun.isBusy) Rerun.stop()
+    }
+
+    private fun picture(name: String) = Phone.picture("$lang-$name")
+
+    private fun show(screen: String): Task {
+        Gym.open(screen, lang = lang)
+        Gym.quietPage()
+        Rerun.show()
+        Hand.press(Hand.TARGET)
+        return Rerun.done()
+    }
+
+    /** What the app shows over other apps. */
+    @Test
+    fun overOtherApps() {
+        if (!isWanted) return
+        Rerun.speaking = user.speaking
+        Gym.open("go_online", lang = lang, seed = SEED)
+        Gym.quietPage()
+        Rerun.show()
+        Rerun.seenAfter(SystemClock.elapsedRealtime())
+        SystemClock.sleep(2_000)
+        picture("show")
+        Hand.press(Hand.TARGET)
+        val online = Rerun.done()
+
+        // The ring is there for less than a second.
+        Rerun.settings = Rerun.settings.copy(speed = Speed.CAREFUL)
+        Gym.open("go_online", lang = lang, seed = SEED)
+        Gym.quietPage()
+        Phone.home()
+        var n = 0
+        Rerun.hears = { e -> if (e is RunEffect.Act && e.ring > 0) Thread { repeat(4) { picture("works-${n++}") } }.start() }
+        Rerun.run(online)
+        SystemClock.sleep(3_000)
+        Rerun.hears = {}
+
+        // Two people have the same name, so it always asks.
+        asksOrWaits("contacts", "asks")
+        asksOrWaits("checkout", "pay")
+    }
+
+    private fun asksOrWaits(screen: String, name: String) {
+        val task = show(screen)
+        Gym.open(screen, lang = lang, seed = SEED)
+        Gym.quietPage()
+        Phone.home()
+        Rerun.start(task)
+        Phone.until(60_000) { Rerun.asked != null || !Rerun.isBusy }
+        SystemClock.sleep(3_000)
+        picture(name)
+        Rerun.stop()
+        Rerun.end(task)
+    }
+
+    /** Our own pages. The first start has to be over, with one task in the app. */
+    @Test
+    fun ourOwnPages() {
+        if (!isWanted) return
+        user.opensTheApp()
+        user.writes(if (lang == "ru") "Это безопасно?" else "Is it private?")
+        user.sees(user.text("privacy"))
+        SystemClock.sleep(2_000)
+        picture("offline")
+        user.writes(if (lang == "ru") "запускай каждый день в 8" else "run it every day at 8")
+        SystemClock.sleep(4_000)
+        picture("daily")
+    }
+
+    private companion object {
+        const val SEED = 7
+    }
+}
