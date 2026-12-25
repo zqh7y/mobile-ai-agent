@@ -7,6 +7,7 @@ import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
+import java.time.LocalDate
 
 /** Why a run can't start. Each one has its own message. */
 enum class StartProblem { SERVICE_OFF, LOCKED, IN_CALL, SPLIT_SCREEN, NO_TOKENS, TOO_MANY_TODAY, NOT_INSTALLED, CHANGED_APP, BUSY }
@@ -117,6 +118,8 @@ sealed interface RunEvent {
         /** Things that already went out today. They are left out. */
         val sent: Set<String> = emptySet(),
         val noTouch: Set<String> = emptySet(),
+        /** The day where the phone is. One run, one day: it stays the same when midnight comes in between. */
+        val today: LocalDate? = null,
     ) : RunEvent
     data class Checked(val problem: StartProblem?) : RunEvent
 
@@ -133,7 +136,9 @@ sealed interface RunEvent {
     /** The user pressed something, and nobody knows what. */
     data class Missed(val now: Long) : RunEvent
     data class Answered(val yes: Boolean, val now: Long) : RunEvent
-    data class Touched(val now: Long) : RunEvent
+
+    /** @param onPage false for a finger on our own bar. It can't have pressed anything of the app. */
+    data class Touched(val now: Long, val onPage: Boolean = true) : RunEvent
     data class GoOn(val now: Long) : RunEvent
     data class Stop(val now: Long, val reason: StopReason = StopReason.USER) : RunEvent
 }
@@ -161,12 +166,62 @@ sealed interface Action {
     data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean) : Action
     data class Write(val node: Int, val text: String) : Action
     data class Enter(val node: Int) : Action
-    data class PressPlace(val x: Float, val y: Float) : Action
-    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float) : Action
+    data class PressPlace(val x: Float, val y: Float) : Action {
+        fun way(width: Int, height: Int): List<Pair<Float, Float>> = listOf(x * width to y * height)
+    }
+
+    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float) : Action {
+        /** Where the finger goes: far enough to throw the page, from where it started during the show. */
+        fun way(width: Int, height: Int): List<Pair<Float, Float>> {
+            val atX = (x * width).coerceIn(width * 0.1f, width * 0.9f)
+            val atY = (y * height).coerceIn(height * 0.2f, height * 0.8f)
+            val from = when (swipe) {
+                Swipe.UP -> atX to maxOf(atY, height * 0.7f)
+                Swipe.DOWN -> atX to minOf(atY, height * 0.3f)
+                Swipe.LEFT -> maxOf(atX, width * 0.8f) to atY
+                Swipe.RIGHT -> minOf(atX, width * 0.2f) to atY
+            }
+            val to = when (swipe) {
+                Swipe.UP -> from.first to from.second - height * 0.45f
+                Swipe.DOWN -> from.first to from.second + height * 0.45f
+                Swipe.LEFT -> from.first - width * 0.6f to from.second
+                Swipe.RIGHT -> from.first + width * 0.6f to from.second
+            }
+            return listOf(from, to)
+        }
+
+        /** The same swipe a little further on, in case that something lies on the way that must not be touched. */
+        val beside: List<SwipeOver>
+            get() = when (swipe) {
+                Swipe.UP, Swipe.DOWN -> listOf(0.5f, 0.3f, 0.7f, 0.15f, 0.85f).map { copy(x = it) }
+                Swipe.LEFT, Swipe.RIGHT -> listOf(0.5f, 0.35f, 0.65f, 0.25f, 0.75f).map { copy(y = it) }
+            }
+    }
     data class Scroll(val node: Int, val forward: Boolean) : Action
     data object Back : Action
     data object Home : Action
     data object HideKeyboard : Action
+}
+
+/** What is aimed at. */
+val Action.node: Int? get() = when (this) {
+    is Action.Press -> node
+    is Action.Write -> node
+    is Action.Enter -> node
+    is Action.Scroll -> node
+    else -> null
+}
+
+/** Is it aimed at something on the page? Then the page is read once more right before it. */
+val Action.isAimed: Boolean
+    get() = this is Action.Press || this is Action.Write || this is Action.Enter || this is Action.PressPlace || this is Action.SwipeOver
+
+internal fun Action.on(n: Int?): Action = when {
+    n == null -> this
+    this is Action.Press -> copy(node = n)
+    this is Action.Write -> copy(node = n)
+    this is Action.Enter -> copy(node = n)
+    else -> this
 }
 
 /** What the machine wants from the service. */

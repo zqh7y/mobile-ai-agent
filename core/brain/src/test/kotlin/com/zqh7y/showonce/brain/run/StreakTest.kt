@@ -82,6 +82,25 @@ class StreakTest {
         assertThat(again.questions).isEmpty()
     }
 
+    /** What the user presses there once must not become a habit: every time it comes up, somebody would get something again. */
+    @Test
+    fun `day 7 in another app, the window offers to send something once more`() {
+        var today = task
+        for ((name, press) in listOf("Dana" to "Send again", "Mia" to "Later", "Rita" to "Later")) {
+            val w = ChatWorld(people).apply {
+                popupIn = name
+                popupSends = true
+            }
+            val phone = FakePhone(w).apply { onAsk = { q, p -> if (q == Question.Popup) listOf(p.user(press)) else emptyList() } }
+            assertThat(phone.run(today)).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(name).that(w.got.filter { it.second == ChatWorld.AGAIN }.map { it.first }).isEqualTo(listOf("Dana").filter { it == name })
+            assertThat(w.got.filter { it.second != ChatWorld.AGAIN }.map { it.first }).isEqualTo(friends)
+            // "Later" only closes it, so the app does that itself from then on.
+            assertWithMessage(name).that(phone.questions).isEqualTo(if (name == "Rita") emptyList() else listOf(Question.Popup))
+            today = phone.saved ?: today
+        }
+    }
+
     @Test
     fun `day 8, a slow start and slow pages`() {
         val w = ChatWorld(people).apply {
@@ -160,6 +179,133 @@ class StreakTest {
     }
 
     @Test
+    fun `with the Enter key it is the same, also when the same words stand there since yesterday`() {
+        val byEnter = ChatWorld.show(people, friends, enter = true, old = listOf("Hi there", "keep the streak"))
+        assertThat(byEnter.groups.single().members.map { it.name }).containsExactlyElementsIn(friends).inOrder()
+        assertThat(byEnter.steps.filter { it.once }.map { it.kind }.distinct()).containsExactly(StepKind.ENTER)
+        var moments = 0
+        while (true) {
+            val w = ChatWorld(people)
+            val first = FakePhone(w).apply { diesAfter = moments }
+            val r = try {
+                first.run(byEnter)
+            } catch (_: FakePhone.Died) {
+                null
+            }
+            if (r != null) {
+                check(w, r, friends, "with Enter")
+                assertThat(r.sent).hasSize(friends.size)
+                break
+            }
+            FakePhone(w).run(byEnter, sent = first.far?.sent.orEmpty())
+            val all = w.got.map { it.first }
+            assertWithMessage("moment $moments\n${w.log.joinToString("\n")}").that(all).containsNoDuplicates()
+            assertWithMessage("moment $moments: nobody else is forgotten").that((friends - all.toSet()).size).isAtMost(1)
+            moments++
+        }
+    }
+
+    /** The button of a real app: "SMS" for the eye, "OK" for the ear, and only its id says that it sends. And buttons where nothing says it. */
+    private val buttons = listOf(SendButton("SMS", "OK", "thread_send_message"), SendButton("→"), SendButton("OK", id = "b7"), SendButton(says = "Image", id = "ic_abc_24"))
+
+    @Test
+    fun `day 11, nobody can tell from the button that it sends`() {
+        for (button in buttons) {
+            for (ownPage in listOf(false, true)) {
+                val shown = ChatWorld.show(people, friends, button = button, ownPage = ownPage)
+                val what = "${button.name}, a page of its own: $ownPage"
+                assertWithMessage(what).that(shown.groups.single().members.map { it.name }).isEqualTo(friends)
+                assertWithMessage(what).that(shown.steps.filter { it.once }.map { it.kind }).containsExactly(StepKind.PRESS)
+                assertWithMessage(what).that(shown.warnBeforeRun).isTrue()
+                // The page is slow, and the press looks as if nothing had happened. A finger comes to the same page, and the app says "no" and does it.
+                for (silent in listOf(0L, 1_000L, 4_000L, 7_000L)) {
+                    for (saysNo in listOf(false, true)) {
+                        val w = ChatWorld(people, button).apply {
+                            silentMillis = silent
+                            pageMillis = 1_500
+                            this.ownPage = ownPage
+                        }
+                        val phone = FakePhone(w).apply { says = { if (saysNo && it is Action.Press) Outcome.REFUSED else null } }
+                        val r = phone.run(shown)
+                        check(w, r, friends, "$what, silent for $silent ms, the app says no: $saysNo")
+                        assertThat(r.sent).hasSize(friends.size)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `day 12, the page never shows that such a button did something`() {
+        for (button in buttons) {
+            val shown = ChatWorld.show(people, friends, button = button)
+            for (yes in listOf(true, false)) {
+                val w = ChatWorld(people, button).apply { silentMillis = 60_000 }
+                val phone = FakePhone(w).apply {
+                    onAsk = { q, p -> if (q is Question.DidItWork) listOf(RunEvent.Answered(yes, p.now)) else emptyList() }
+                    onTurn = { _, p -> listOf(RunEvent.GoOn(p.now)) }
+                }
+                check(w, phone.run(shown), friends, "${button.name}, he says that it worked: $yes")
+                assertThat(phone.questions).hasSize(friends.size)
+            }
+        }
+    }
+
+    @Test
+    fun `day 13, the phone dies at any moment, and nobody can tell from the button that it sends`() {
+        val button = buttons.first()
+        val shown = ChatWorld.show(people, friends, button = button)
+        var moments = 0
+        while (true) {
+            val w = ChatWorld(people, button)
+            val first = FakePhone(w).apply { diesAfter = moments }
+            val r = try {
+                first.run(shown)
+            } catch (_: FakePhone.Died) {
+                null
+            }
+            if (r != null) break
+            FakePhone(w).run(shown, sent = first.far?.sent.orEmpty())
+            val all = w.got.map { it.first }
+            assertWithMessage("moment $moments\n${w.log.joinToString("\n")}").that(all).containsNoDuplicates()
+            assertWithMessage("moment $moments: nobody else is forgotten").that((friends - all.toSet()).size).isAtMost(1)
+            moments++
+        }
+        assertThat(moments).isGreaterThan(80)
+    }
+
+    /** Opening a chat isn't sending. Whoever goes on after the phone died opens it again. */
+    @Test
+    fun `day 14, everybody wrote something that sounds like a button`() {
+        for (last in listOf("call me", "Send me the photos", "I'll delete it tomorrow", "buy bread", "Позвони мне", "112")) {
+            val shown = ChatWorld.show(people, friends, last = last)
+            assertWithMessage(last).that(shown.steps.map { it.kind to it.once }).isEqualTo(task.steps.map { it.kind to it.once })
+            var moments = 0
+            while (true) {
+                val w = ChatWorld(people).apply { lastMessage = last }
+                val first = FakePhone(w).apply { diesAfter = moments }
+                val r = try {
+                    first.run(shown)
+                } catch (_: FakePhone.Died) {
+                    null
+                }
+                if (r != null) {
+                    check(w, r, friends, last)
+                    assertThat(first.questions).isEmpty()
+                    break
+                }
+                val second = FakePhone(w)
+                second.run(shown, sent = first.far?.sent.orEmpty())
+                assertWithMessage("$last, moment $moments").that(second.questions).isEmpty()
+                val all = w.got.map { it.first }
+                assertWithMessage("$last, moment $moments").that(all).containsNoDuplicates()
+                assertWithMessage("$last, moment $moments: nobody else is forgotten").that((friends - all.toSet()).size).isAtMost(1)
+                moments += 7
+            }
+        }
+    }
+
+    @Test
     fun `what the user sent himself is in the note too`() {
         val w = ChatWorld(people)
         // The app may not send, so the user does it.
@@ -177,5 +323,51 @@ class StreakTest {
         check(w, r, friends - "Mia", "draft")
         assertThat(w.drafts["Mia"]).isEqualTo("Dear Mia, about yesterday")
         assertThat(r.notes).containsExactly(RunNote.Occupied("Mia"))
+    }
+
+    @Test
+    fun `what others wrote is read during a run, and nothing of it is kept`() {
+        val strangers = (1..12).map { "SECRET person $it" }
+        val w = ChatWorld(strangers + people).apply {
+            lastMessage = "SECRET message"
+            popupIn = "Dana"
+        }
+        // The user helps once, so that something is learned and saved.
+        val phone = FakePhone(w).apply { onAsk = { q, p -> if (q == Question.Popup) listOf(p.user("Later")) else emptyList() } }
+        val r = phone.run(task)
+        val kept = listOf("the task" to phone.saved, "how far it came" to phone.far, "how it ended" to r)
+        for ((what, it) in kept) assertWithMessage(what).that(it.toString()).doesNotContain("SECRET")
+        assertThat(phone.saved).isNotNull()
+        assertThat(phone.far).isNotNull()
+        check(w, r, friends, "with strangers")
+    }
+
+    // ---- A web page that never says that it is a list ----------------------------------------------------------------
+
+    /** Prices, "Pay" and "Delete" only stand in what these people wrote. */
+    private val wrote = mapOf("Anna" to "Where are you?", "Dana" to "The pizza was $24.50", "Mia" to "Pay me tomorrow", "Rita" to "Delete", "Tom" to "Thanks a lot!")
+
+    @Test
+    fun `five friends on a web page are one group of five people`() {
+        for (web in listOf("rows", "links")) {
+            val t = ChatWorld.show(people, friends, web = web, lastFrom = wrote)
+            assertWithMessage(web).that(t.steps.map { it.kind })
+                .containsExactly(StepKind.OPEN_APP, StepKind.PICK_IN_LIST, StepKind.TYPE, StepKind.PRESS, StepKind.BACK).inOrder()
+            assertWithMessage(web).that(t.groups.single().members.map { it.name }).isEqualTo(friends)
+            assertWithMessage(web).that(t.steps.map { it.doer }.toSet()).containsExactly(Doer.APP)
+
+            fun day(name: String, now: List<String>, last: Map<String, String>, expected: List<String>): RunResult {
+                val w = ChatWorld(now).apply {
+                    this.web = web
+                    lastFrom = last
+                }
+                return FakePhone(w).run(t).also { check(w, it, expected, "$web, $name") }
+            }
+            day("nothing changed", people, wrote, friends)
+            // Everybody wrote something else, and two of them wrote a name.
+            day("new messages", people.reversed(), mapOf("Anna" to "Ben is here", "Ben" to "Anna", "Dana" to "Buy now", "Mia" to "SOS", "Tom" to "Rita"), friends)
+            val r = day("one is gone", people - "Mia", wrote, friends - "Mia")
+            assertThat(r.notes).containsExactly(RunNote.Skipped("Mia"))
+        }
     }
 }

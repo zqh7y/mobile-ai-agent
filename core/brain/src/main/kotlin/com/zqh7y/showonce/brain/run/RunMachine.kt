@@ -4,16 +4,23 @@ import com.zqh7y.showonce.brain.After
 import com.zqh7y.showonce.brain.Aftermath
 import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.BrainConfig
+import com.zqh7y.showonce.brain.CalendarPage
 import com.zqh7y.showonce.brain.Clean
+import com.zqh7y.showonce.brain.Danger
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Guard
+import com.zqh7y.showonce.brain.Hit
 import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.MarkMaker
 import com.zqh7y.showonce.brain.Move
+import com.zqh7y.showonce.brain.PageTurner
 import com.zqh7y.showonce.brain.Patience
+import com.zqh7y.showonce.brain.Persons
 import com.zqh7y.showonce.brain.Rule
 import com.zqh7y.showonce.brain.Seeker
+import com.zqh7y.showonce.brain.SentText
+import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
@@ -22,8 +29,10 @@ import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
+import java.time.LocalDate
 
 /**
  * Decides what happens during a run. The table is in `docs/run-machine.md`. It never touches the phone: it
@@ -62,6 +71,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private var from = 0
     private var until = Int.MAX_VALUE
     private var noTouch: Set<String> = emptySet()
+    private var today: LocalDate? = null
     private var texts: Map<String, String> = emptyMap()
 
     private var startedAt = 0L
@@ -73,6 +83,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     // The step that is being done.
     private var seeker: Seeker? = null
     private var before: Look? = null
+
+    /** The page before the last press of the step before this one. */
+    private var cameFrom: Look? = null
     private var node: Int? = null
     private var byFinger = false
     private var usedMark: Int? = null
@@ -85,6 +98,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** We pressed it, nothing changed, and the user said that it didn't work. */
     private var doubted = false
     private var popups = 0
+
+    /** So often a keyboard was told to go before "back", and when. */
+    private var hides = 0
+    private var hidAt = 0L
+
+    /** The first "back" only closed the keyboard. */
+    private var backAgain = false
     private var acting = false
     private var saidSlow = false
     private var replaceText = false
@@ -100,6 +120,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** The user had his finger on this page, and the step was still to do. */
     private var touchedOn: Look? = null
 
+    /** Did he send it himself? This lives longer than a step. */
+    private val fingers = Fingers()
+
+    /** A finger came down while there was nothing to pause yet, or that was no answer. The next step doesn't begin without his yes. */
+    private var mustPause = false
+
     /** What happened since the question. */
     private var askedOn: Look? = null
     private var finger = false
@@ -111,6 +137,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** So often a question of this step went away without an answer. */
     private var unasked = 0
 
+    /** The last step that the user was asked about. If it is a day, he turns the pages of the calendar himself from then on. */
+    private var askedAt = -1
+
     /** Who is in the row that was pressed last. */
     private var row: String? = null
     private val ownTexts = HashSet<String>()
@@ -118,7 +147,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** People whose chat was already opened a second time because the first one was wrong. */
     private val retried = HashSet<String>()
 
-    private class Chosen(val name: String?, val box: com.zqh7y.showonce.model.Box, val at: Look, val node: Int)
+    /** The button of a window that pops up was pressed, and nobody has seen yet that it is gone. */
+    private class Closing(val look: Look, val node: Int, val at: Long)
+    private var closing: Closing? = null
+
+    private class Chosen(val at: Look, val node: Int)
 
     fun on(e: RunEvent): List<RunEffect> {
         val s = state
@@ -142,21 +175,50 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             is RunEvent.Acted -> acted(s, e.how, e.now)
 
-            is RunEvent.Chosen -> if (s is RunState.Asking) chosen(s, e.number, e.now) else emptyList()
+            is RunEvent.Chosen -> if (s is RunState.Asking) saysYes { chosen(s, e.number, e.now) } else emptyList()
 
             is RunEvent.UserPressed -> userPressed(s, e)
 
-            is RunEvent.Missed -> if (s is RunState.Asking) missed(s, e.now) else emptyList()
+            is RunEvent.Missed -> if (s is RunState.Asking) {
+                missed(s, e.now)
+            } else {
+                // Only a finger that stopped the run can have pressed something. Whatever comes later is an old answer.
+                if (s is RunState.Paused && s.isInStep) fingers.pressedIt()
+                emptyList()
+            }
 
-            is RunEvent.Answered -> if (s is RunState.Asking) answered(s, e.yes, e.now) else emptyList()
+            is RunEvent.Answered -> if (s is RunState.Asking) saysYes { answered(s, e.yes, e.now) } else emptyList()
 
             is RunEvent.Touched -> {
                 finger = true
-                if (s is RunState.Finding || s is RunState.Pressing || s is RunState.Verifying) pause(s, e.now) else emptyList()
+                if (e.onPage) touchedPage(s)
+                when (s) {
+                    is RunState.Countdown, is RunState.Finding, is RunState.Pressing, is RunState.Verifying -> pause(s, e.now)
+
+                    else -> {
+                        mustPause = mustPause || when (s) {
+                            RunState.Checking, RunState.AskingTexts -> true
+
+                            // His finger is the answer, until the page has got it. Whatever comes after that is another one.
+                            is RunState.Asking -> sign == Sign.FREE || sign == Sign.DONE
+
+                            is RunState.YourTurn -> goneSince >= 0
+
+                            else -> false
+                        }
+                        emptyList()
+                    }
+                }
             }
 
-            is RunEvent.GoOn -> goOn(s, e.now)
+            is RunEvent.GoOn -> if (s is RunState.YourTurn || s is RunState.Paused) saysYes { goOn(s, e.now) } else emptyList()
         }
+    }
+
+    /** He pressed one of our own buttons. That is newer than every finger before it. */
+    private fun saysYes(then: () -> List<RunEffect>): List<RunEffect> {
+        mustPause = false
+        return then()
     }
 
     // ---- Before the first step --------------------------------------------------------------------------------------
@@ -169,6 +231,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         from = e.from
         until = e.until
         noTouch = e.noTouch
+        today = e.today
         startedAt = e.now
         stateSince = e.now
         done = 0
@@ -177,11 +240,17 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         notes.clear()
         last = null
         touchedOn = null
+        mustPause = false
+        fingers.forget()
         unasked = 0
         retried.clear()
         leaving = null
         texts = emptyMap()
         row = null
+        before = null
+        cameFrom = null
+        closing = null
+        askedAt = -1
         spread(e.task)
         // The app can write these again, so nobody loses them.
         ownTexts.clear()
@@ -199,7 +268,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun checked(problem: StartProblem?): List<RunEffect> {
         if (problem != null) return finish(RunResult.Failed(FailReason.CANT_START, problem, 0, null, 0, emptyList(), 0, sent.toSet()))
-        val ask = steps.filter { it.step.kind == StepKind.TYPE && it.step.values.askText }.distinctBy { it.step.id }
+        val ask = steps.filter { it.step.kind == StepKind.TYPE && it.step.doer == Doer.APP && it.step.values.askText }.distinctBy { it.step.id }
         if (ask.isNotEmpty()) {
             state = RunState.AskingTexts
             return listOf(RunEffect.AskTexts(ask))
@@ -207,7 +276,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return ready()
     }
 
-    private fun ready(): List<RunEffect> = if (task?.warnBeforeRun == true) count(COUNT_FROM) else goTo(from, startedAt)
+    private fun ready(): List<RunEffect> {
+        if (task?.warnBeforeRun != true) return goTo(from, startedAt)
+        val count = count(COUNT_FROM)
+        return if (mustPause) pause(state, startedAt) else count
+    }
 
     private fun count(left: Int): List<RunEffect> {
         if (left <= 0) return goTo(from, stateSince)
@@ -233,6 +306,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             unasked = 0
         }
         seeker = null
+        cameFrom = before ?: cameFrom
         before = null
         node = null
         byFinger = steps[k].step.byFinger
@@ -242,13 +316,16 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         refusals = 0
         refused = false
         popups = 0
+        hides = 0
+        backAgain = false
         acting = false
         saidSlow = false
         replaceText = false
         chosen = null
         state = RunState.Finding(k)
         stateSince = now
-        return listOf(RunEffect.Progress(k + 1, steps.size), RunEffect.LookIn(0))
+        val progress = RunEffect.Progress(k + 1, steps.size)
+        return if (mustPause) progress + pause(state, now) else listOf(progress, RunEffect.LookIn(0))
     }
 
     private fun isLeftOut(k: Int): Boolean {
@@ -285,13 +362,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             is RunState.Finding -> r.i
             is RunState.Pressing -> r.i
             is RunState.Verifying -> r.i
-            else -> 0
+            else -> from
         }
 
-        else -> 0
+        // Nothing is done yet. A run that goes on doesn't begin at the first step.
+        else -> from
     }
 
-    /** The step with the asked text and the right person filled in. */
+    /** The step with the asked text, the right person and the day of today filled in. */
     private fun step(i: Int): Step {
         val s = steps[i].step
         var out = s
@@ -300,11 +378,16 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (replaceText) out = out.copy(values = out.values.copy(intoEmpty = false))
         }
         if (s.person == Step.THE_ROW) out = out.copy(person = row)
+        // "Always today": the day comes from the clock, never from the show.
+        if (s.kind == StepKind.PICK_DATE && s.values.date == null) {
+            out = out.copy(values = out.values.copy(date = today?.toString(), dateLabel = today?.dayOfMonth?.toString()))
+        }
         return out
     }
 
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
+        closing = closing?.takeIf { c -> look.screen.nodes.indices.any { look.visible(it) && same(c.look, c.node, look, it) } }
         return when (s) {
             is RunState.Finding -> if (acting) emptyList() else find(s.i, look, now)
             is RunState.Verifying -> verify(s.i, look, now)
@@ -317,31 +400,43 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun find(i: Int, look: Look, now: Long): List<RunEffect> {
         Guard.screen(look.screen, noTouch)?.let { return forbidden(i, it, null, look, now) }
         val step = step(i)
-        chosen?.let { c -> pressChosen(i, step, c, look)?.let { return it } }
+        chosen?.let { c -> pressChosen(i, step, c, look, now)?.let { return it } }
+        val isHis = step.doer == Doer.USER
+        when (step.kind) {
+            StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK -> if (isHis) return hisTurn(i, step, null, look, now)
+            else -> Unit
+        }
         when (step.kind) {
             StepKind.OPEN_APP -> return act(i, Action.Open(step.values.appPackage.orEmpty(), atStart = false), look, null, step)
 
             StepKind.HOME -> return act(i, Action.Home, look, null, step)
 
-            StepKind.BACK -> return if (look.screen.keyboard != null) aside(Action.HideKeyboard, look) else act(i, Action.Back, look, null, step)
+            StepKind.BACK -> return when {
+                look.screen.keyboard == null -> act(i, Action.Back, look, null, step)
+
+                hides < MOST_HIDES -> {
+                    hides++
+                    hidAt = now
+                    aside(Action.HideKeyboard, look)
+                }
+
+                // Some keyboards leave slowly, and some never. Then "back" closes them.
+                now - hidAt < HIDES_MILLIS -> listOf(RunEffect.LookIn(patience.fast))
+
+                else -> act(i, Action.Back, look, null, step)
+            }
 
             StepKind.SWIPE, StepKind.PRESS_PLACE -> {
                 if (look.screen.packageName != step.values.appPackage ||
                     look.isLoading && now - stateSince < patience.beforeGoingBack && step.kind == StepKind.SWIPE
                 ) {
-                    return if (now - stateSince > patience.shortest) ask(i, Question.Show(step), now) else listOf(RunEffect.LookIn(patience.slow))
+                    if (now - stateSince <= patience.shortest) return listOf(RunEffect.LookIn(patience.slow))
+                    return if (isHis) hisTurn(i, step, null, look, now) else ask(i, Question.Show(step), now)
                 }
-                val x = step.values.x ?: 0.5f
-                val y = step.values.y ?: 0.5f
-                val action = if (step.kind ==
-                    StepKind.SWIPE
-                ) {
-                    Action.SwipeOver(step.values.swipe ?: com.zqh7y.showonce.model.Swipe.UP, x, y)
-                } else {
-                    Action.PressPlace(x, y)
-                }
-                return act(i, action, look, null, step)
+                return if (isHis) hisTurn(i, step, null, look, now) else otherChat(i, step, look, now) ?: finger(i, step, look, now)
             }
+
+            StepKind.PICK_DATE -> if (step.values.date == null) return ask(i, Question.Show(step), now)
 
             else -> Unit
         }
@@ -354,8 +449,50 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             ownTexts,
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
+            turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
+    }
+
+    /** A place doesn't know whose chat it is in. */
+    private fun otherChat(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        val person = step.person ?: return null
+        if (Persons.isOpen(look, person)) return null
+        return if (now - stateSince < patience.wrongPersonFor) listOf(RunEffect.LookIn(patience.fast)) else wrongPerson(i, person, look, now)
+    }
+
+    /**
+     * A finger that only knows a place. What must not be pressed must not lie under it either, and not on its way. A button is
+     * swiped around, if that moves the same page. Whoever moves over a slider means the slider: that is the user's.
+     */
+    private fun finger(i: Int, step: Step, look: Look, now: Long): List<RunEffect> {
+        if (mayBeDone(step, look)) return askIfDone(i, step, now)
+        val x = step.values.x ?: 0.5f
+        val y = step.values.y ?: 0.5f
+        val width = look.screen.width
+        val height = look.screen.height
+        if (step.kind == StepKind.PRESS_PLACE) {
+            val touch = Action.PressPlace(x, y)
+            val hit = Guard.finger(look, touch.way(width, height))
+            if (hit != null) return notByUs(i, hit, hit.node, look, now)
+            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) return act(i, touch, look, null, step)
+            // A page that is just closing gets a moment to go.
+            return if (now - stateSince < patience.unsureFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+        }
+        val shown = Action.SwipeOver(step.values.swipe ?: Swipe.UP, x, y)
+        val hit = Guard.finger(look, shown.way(width, height)) ?: return act(i, shown, look, null, step)
+        if (hit.isSlider) return notByUs(i, hit, hit.node, look, now)
+        fun page(a: Action.SwipeOver) = a.way(width, height).first().let { (fromX, fromY) -> look.moverAt(fromX.toInt(), fromY.toInt()) }
+        val around = shown.beside.firstOrNull { page(it) == page(shown) && Guard.finger(look, it.way(width, height)) == null }
+        // Without a ring: the user shall swipe, and not press what is in the way.
+        return if (around != null) act(i, around, look, null, step) else notByUs(i, hit, null, look, now)
+    }
+
+    private fun notByUs(i: Int, hit: Hit, ring: Int?, look: Look, now: Long): List<RunEffect> {
+        val reason = hit.rule.yourTurn
+        // A question of the phone goes away again. Then the step itself is still to do.
+        if (reason == null || hit.rule == Rule.SYSTEM_DIALOG) return forbidden(i, hit.rule, null, look, now)
+        return yourTurn(i, reason, ring, look, now, blocks = false)
     }
 
     private fun follow(i: Int, step: Step, m: Move, look: Look, now: Long): List<RunEffect> = when (m) {
@@ -367,14 +504,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.Press -> {
             usedMark = m.learned
-            when {
-                step.doer == Doer.USER -> yourTurn(i, step.values.yourTurn ?: YourTurnReason.CHOSEN, m.node, look, now, blocks = false)
-
-                // He may have been quicker than we were.
-                step.once && touchedOn?.let { aftermath.mayBeSent(it, look) } == true -> ask(i, Question.DidItWork(step, byUser = true), now)
-
-                else -> press(i, step, m.node, look)
-            }
+            if (step.doer == Doer.USER) hisTurn(i, step, m.node, look, now) else press(i, step, m.node, look, now)
         }
 
         is Move.Skip -> {
@@ -384,41 +514,43 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.Scroll -> aside(Action.Scroll(m.node, m.forward), look)
 
+        is Move.Turn -> aside(Action.Press(m.arrow, hold = false, m.byFinger), look)
+
         is Move.HideKeyboard -> aside(Action.HideKeyboard, look)
 
         is Move.Back -> aside(Action.Back, look)
 
         is Move.Reopen -> aside(Action.Open(m.packageName, atStart = true), look)
 
-        is Move.ClosePopup ->
-            if (popups++ <
-                MAX_POPUPS
-            ) {
-                aside(Action.Press(m.node, hold = false, byFinger = false), look, m.step)
-            } else {
-                ask(i, Question.Popup, now)
-            }
+        is Move.ClosePopup -> when {
+            isClosing(now) -> listOf(RunEffect.LookIn(patience.fast))
 
-        is Move.AskPopup -> ask(i, Question.Popup, now)
+            // What sends or deletes is his decision, every time.
+            Danger.isOnce(look, m.node) || popups++ >= MAX_POPUPS -> ask(i, Question.Popup, now)
+
+            else -> {
+                closing = Closing(look, m.node, now)
+                aside(Action.Press(m.node, hold = false, byFinger = false), look, m.step)
+            }
+        }
+
+        is Move.AskPopup -> if (isClosing(now)) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Popup, now)
 
         is Move.AskWhich -> ask(i, Question.Which(step, m.nodes, look), now)
 
-        is Move.AskShow -> if (step.doer ==
-            Doer.USER
-        ) {
-            yourTurn(i, step.values.yourTurn ?: YourTurnReason.CHOSEN, null, look, now, blocks = false)
-        } else {
-            ask(i, Question.Show(step), now)
-        }
+        is Move.AskShow -> if (step.doer == Doer.USER) hisTurn(i, step, null, look, now) else ask(i, Question.Show(step), now)
 
         is Move.NobodyThere -> skipPerson(i, RunNote.Skipped(personOf(i) ?: step.mark?.row?.name.orEmpty()), now)
 
         is Move.WrongPerson -> wrongPerson(i, m.name, look, now)
 
-        is Move.FieldInUse -> ask(i, Question.FieldInUse(step, m.node), now)
+        is Move.FieldInUse -> if (step.doer == Doer.USER) hisTurn(i, step, m.node, look, now) else ask(i, Question.FieldInUse(step, m.node), now)
 
         is Move.Forbidden -> forbidden(i, m.rule, m.node, look, now)
     }
+
+    /** A window was just told to go, by us or by the user, and its button is still there. Some need a while. */
+    private fun isClosing(now: Long): Boolean = closing?.let { now - it.at < CLOSING_MILLIS } == true
 
     /** Something that isn't a step: scrolling, closing a pop-up, going back. */
     private fun aside(action: Action, look: Look, step: Step? = null): List<RunEffect> {
@@ -426,7 +558,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return listOf(RunEffect.Act(action, look, step))
     }
 
-    private fun press(i: Int, step: Step, n: Int, look: Look): List<RunEffect> {
+    private fun press(i: Int, step: Step, n: Int, look: Look, now: Long): List<RunEffect> {
+        if (mayBeDone(step, look)) return askIfDone(i, step, now)
         node = n
         val action = when (step.kind) {
             StepKind.TYPE -> {
@@ -439,13 +572,18 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             else -> Action.Press(n, hold = step.kind == StepKind.HOLD, byFinger = byFinger || !canPress(look, n, step))
         }
-        if (step.kind ==
-            StepKind.PICK_IN_LIST
-        ) {
-            row = look.rowOf(n)?.let { (list, r) -> look.rows(list).firstOrNull { it.node == r }?.name } ?: look.face(n).name
-        }
+        if (step.kind == StepKind.PICK_IN_LIST) row = whoIsIn(look, n) ?: look.face(n).name
         return act(i, action, look, n, step)
     }
+
+    /** He may have been quicker than we were. One question more is better than a second message. */
+    private fun mayBeDone(step: Step, look: Look): Boolean = step.once &&
+        (fingers.mayHaveSent(isTextThere = SentText.typed(look).isNotEmpty()) || touchedOn?.let { aftermath.mayBeSent(it, look) } == true)
+
+    private fun askIfDone(i: Int, step: Step, now: Long): List<RunEffect> = ask(i, Question.DidItWork(step, byUser = true), now)
+
+    /** The name of the row around this. */
+    private fun whoIsIn(look: Look, n: Int): String? = look.rowOf(n)?.let { (list, r) -> look.rows(list).firstOrNull { it.node == r }?.name }
 
     /** Things that never said they can be pressed only react to a finger. */
     private fun canPress(look: Look, n: Int, step: Step): Boolean =
@@ -454,19 +592,67 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun act(i: Int, action: Action, look: Look, n: Int?, step: Step): List<RunEffect> {
         before = look
         node = n
+        fingers.begins(i, types = step.kind == StepKind.TYPE)
         state = RunState.Pressing(i)
         return listOf(RunEffect.Act(action, look, step, if (n == null && action !is Action.PressPlace) 0 else speed.ringMillis))
+    }
+
+    /**
+     * The page was read once more, right before this is done. Between the look and the press lie the ring and the note that
+     * something goes out, and in that time a list can sort itself anew.
+     * @return the same thing on the page as it is now. Null when it isn't that thing any more: then nothing is pressed and
+     *   [Outcome.CHANGED] is the answer.
+     */
+    fun again(e: RunEffect.Act, now: Look): Action? {
+        val old = e.look ?: return null
+        if (Guard.screen(now.screen, noTouch) != null) return null
+        val step = e.step
+        val s = state
+        val there = when (val a = e.action) {
+            is Action.PressPlace, is Action.SwipeOver -> {
+                val way = now.screen.let { if (a is Action.PressPlace) a.way(it.width, it.height) else (a as Action.SwipeOver).way(it.width, it.height) }
+                if (step?.values?.appPackage != now.screen.packageName || Guard.finger(now, way) != null) return null
+                if (a is Action.PressPlace && way.single().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt()) }) return null
+                null
+            }
+
+            is Action.Press, is Action.Write, is Action.Enter -> {
+                val n = a.node?.let { SameThing.find(old, it, now) } ?: return null
+                if (Guard.press(now, n) != null) return null
+                if (step != null && !isStillRight(s, step, now, n)) return null
+                n
+            }
+
+            else -> return a
+        }
+        if (s is RunState.Pressing) {
+            if (step?.person?.let { !Persons.isOpen(now, it) } == true) return null
+            before = now
+            node = there
+        }
+        last = now
+        return e.action.on(there)
+    }
+
+    /** Whoever searched it finds the same thing again, and nothing new lies on top of it. */
+    private fun isStillRight(s: RunState, step: Step, now: Look, n: Int): Boolean = when {
+        s !is RunState.Pressing -> (finder.find(now, step, hash) as? Answer.Found)?.node == n
+
+        // The user pointed at it, so there was no search.
+        else -> seeker?.isStill(now, n) ?: true
     }
 
     private fun acted(s: RunState, how: Outcome, now: Long): List<RunEffect> {
         if (s is RunState.Finding && acting) {
             acting = false
+            if (how == Outcome.CHANGED || how == Outcome.CANCELLED) closing = null
+            if (how == Outcome.CHANGED || how == Outcome.REFUSED) seeker?.missed(isRefused = how == Outcome.REFUSED)
             return if (how == Outcome.CANCELLED) pause(s, now) else listOf(RunEffect.LookIn(patience.fast))
         }
         if (s is RunState.Paused && s.resume is RunState.Pressing && mayBeOut(how, step(s.resume.i))) {
             // The user touched the screen while the press was on its way. It happened all the same.
             val i = s.resume.i
-            if (steps[i].step.once) sent += steps[i].key
+            isOut(i)
             state = RunState.Paused(RunState.Verifying(i))
             return emptyList()
         }
@@ -474,7 +660,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val i = s.i
         val step = step(i)
         if (mayBeOut(how, step)) {
-            if (step.once) sent += steps[i].key
+            isOut(i)
             state = RunState.Verifying(i)
             stateSince = now
             return listOf(RunEffect.LookIn(patience.fast))
@@ -507,6 +693,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
     }
 
+    private fun isOut(i: Int) {
+        val step = steps[i].step
+        if (step.once) sent += steps[i].key
+        fingers.isOut(i, types = step.kind == StepKind.TYPE, once = step.once)
+    }
+
     /**
      * Was it pressed, or can nobody be sure that it wasn't? Then only the page can tell, and never a second press. An app
      * can say "no" and still send, so for a message even a "no" isn't sure enough.
@@ -516,11 +708,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         Outcome.UNSURE -> step.kind != StepKind.OPEN_APP
 
-        // Older phones have no Enter key for us. That "no" is a sure one.
-        Outcome.REFUSED -> step.once && step.kind != StepKind.OPEN_APP && step.kind != StepKind.ENTER && !byFinger
+        // Older phones have no Enter key for us, and a finger that wasn't let go touched nothing. That "no" is a sure one.
+        Outcome.REFUSED -> (step.once || mayTakeText(step)) && step.kind !in sureNo && !byFinger
 
         Outcome.CHANGED, Outcome.CANCELLED -> false
     }
+
+    /** Something stands in a text field, and nobody knows if this button takes it along. The show may have been too quick to see it. */
+    private fun mayTakeText(step: Step): Boolean =
+        step.kind in StepMaker.taking && before?.let { !Danger.leadsAway(it, node) && SentText.typed(it).isNotEmpty() } == true
 
     // ---- After the press --------------------------------------------------------------------------------------------
 
@@ -529,6 +725,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val step = step(i)
         val since = now - stateSince
         val old = before ?: return next(now)
+        if (step.kind == StepKind.BACK && !backAgain && old.screen.keyboard != null && look.screen.keyboard == null && !aftermath.isNewPage(old, look)) {
+            // Only the keyboard went away. A page that needs a moment to go gets it.
+            if (since < AT_ONCE) return listOf(RunEffect.LookIn(patience.fast))
+            backAgain = true
+            state = RunState.Finding(i)
+            return listOf(RunEffect.LookIn(0))
+        }
         return when (aftermath.check(step, old, node, look, since)) {
             After.FINE -> worked(i, step, since, now)
             After.WAIT -> listOf(RunEffect.LookIn(if (since < patience.fastFor) patience.fast else patience.slow))
@@ -540,6 +743,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** The expected thing happened, so long after the press. */
     private fun worked(i: Int, step: Step, since: Long, now: Long): List<RunEffect> {
         if (step.doer == Doer.APP) done++
+        if (last?.let { l -> before?.let { aftermath.isNewPage(it, l) } } == true) fingers.newPage()
         val t = task
         // Our press did nothing, and then the finger did it at once.
         val finger = byFinger && !step.byFinger && (refused || secondTry && since < AT_ONCE)
@@ -588,7 +792,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun canRepeat(step: Step): Boolean {
         val m = step.mark ?: return false
         val page = step.expected.screen ?: return false
-        if (step.once || !step.expected.newScreen || m.after != null || step.kind !in opening) return false
+        if (step.once || mayTakeText(step) || !step.expected.newScreen || m.after != null || step.kind !in opening) return false
         val stays = m.viewId?.let { hash.of(it) in page.ids } == true || hash.line(m.text ?: m.description)?.let { it in page.texts } == true
         return !stays
     }
@@ -642,10 +846,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun ask(i: Int, q: Question, now: Long): List<RunEffect> {
         state = RunState.Asking(i, q)
+        if (q is Question.Show || q is Question.Which) askedAt = i
         stateSince = now
         acting = false
         askedOn = last
         finger = false
+        mustPause = false
         missedAt = -1
         sign = null
         pageSaidNo = false
@@ -680,6 +886,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (new != sign) {
             sign = new
             signSince = now
+            mustPause = false
         }
         val again = listOf(RunEffect.LookIn(IDLE_LOOK))
         if (new == null && missedAt in 0..now - MISSED_MILLIS) {
@@ -694,13 +901,18 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             }
 
             Sign.DONE -> {
+                fingers.explained()
                 notes += RunNote.Already(step(s.i))
                 RunEffect.GoesOn + next(now)
             }
 
             Sign.PERHAPS -> ask(s.i, Question.DidItWork(step(s.i), byUser = true), now)
 
-            Sign.WORKED -> RunEffect.GoesOn + worked(s.i, step(s.i), now - pressedAt, now)
+            Sign.WORKED -> {
+                // Nobody asked for a finger on the page here.
+                mustPause = finger
+                RunEffect.GoesOn + worked(s.i, step(s.i), now - pressedAt, now)
+            }
         }
     }
 
@@ -761,18 +973,24 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val q = s.question as? Question.Which ?: return emptyList()
         val n = number?.let { q.nodes.getOrNull(it) } ?: return ask(s.i, Question.Show(q.step), now)
         val save = learn(s.i, q.look, n, now)
-        val c = Chosen(q.look.face(n).name, q.look.screen.nodes[n].box, q.look, n)
+        val c = Chosen(q.look, n)
         val go = goTo(s.i, now)
         chosen = c
         return save + RunEffect.GoesOn + go
     }
 
-    /** The user pointed at one of several. If it is still there, press exactly that one. */
-    private fun pressChosen(i: Int, step: Step, c: Chosen, look: Look): List<RunEffect>? {
+    /**
+     * The user pointed at one of several. If it is still there, press exactly that one, or show it to him when the step is his.
+     * The question may have stood there for two minutes. If another chat is open by now, or the row belongs to somebody else,
+     * the number means nothing any more.
+     */
+    private fun pressChosen(i: Int, step: Step, c: Chosen, look: Look, now: Long): List<RunEffect>? {
         chosen = null
-        val n = look.screen.nodes.indices.firstOrNull { look.visible(it) && look.screen.nodes[it].box == c.box && look.face(it).name == c.name } ?: return null
-        if (Guard.press(look, n) != null || !look.screen.nodes[n].enabled) return null
-        return press(i, step, n, look)
+        val n = SameThing.find(c.at, c.node, look) ?: return null
+        if (step.person?.let { !Persons.isOpen(look, it) } == true) return null
+        if (step.doer == Doer.USER) return hisTurn(i, step, n, look, now)
+        if (Guard.press(look, n, enter = step.kind == StepKind.ENTER) != null || !look.screen.nodes[n].enabled) return null
+        return press(i, step, n, look, now)
     }
 
     private fun learn(i: Int, look: Look, n: Int, now: Long): List<RunEffect> {
@@ -792,9 +1010,19 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun userPressed(s: RunState, e: RunEvent.UserPressed): List<RunEffect> {
+        if (s.isInStep) {
+            if (isHarmless(e.look, e.node)) {
+                fingers.explained()
+            } else if (s.isAtWork) {
+                fingers.pressedIt()
+            }
+        }
         if (s is RunState.YourTurn) {
+            if (steps[s.i].step.kind == StepKind.PICK_IN_LIST) whoIsIn(e.look, e.node)?.let { row = it }
             val mine = s.node != null && before?.let { same(it, s.node, e.look, e.node) } == true
-            return if (mine && !s.reason.isTyping) turnOver(s, e.now) else emptyList()
+            if (mine && !s.reason.isTyping) return turnOver(s, e.now)
+            elsewhere = elsewhere || steps[s.i].step.kind != StepKind.PICK_IN_LIST
+            return emptyList()
         }
         if (s !is RunState.Asking) return emptyList()
         val i = s.i
@@ -802,7 +1030,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val rule = Guard.press(e.look, e.node)
         when (s.question) {
             Question.Popup -> {
-                if (rule != null) return RunEffect.GoesOn + goTo(i, e.now)
+                closing = Closing(e.look, e.node, e.now)
+                // "Send again" is his own decision, every time.
+                if (rule != null || Danger.isOnce(e.look, e.node)) return RunEffect.GoesOn + goTo(i, e.now)
                 val t = task ?: return emptyList()
                 val mark = MarkMaker.mark(e.look, e.node, hash)
                 val new = Step("p${t.steps.count { it.sometimes } + 1}-${e.now}", StepKind.PRESS, mark)
@@ -820,11 +1050,17 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (!field) return emptyList()
             return learn(i, e.look, e.node, e.now) + RunEffect.GoesOn + goTo(i, e.now)
         }
+        // The next month was turned over. Now the day may be on the page.
+        if (step.kind == StepKind.PICK_DATE && CalendarPage.isNoDay(e.look, e.node)) {
+            before = e.look
+            return RunEffect.GoesOn + goTo(i, e.now)
+        }
         val save = learn(i, e.look, e.node, e.now)
         if (step.kind == StepKind.SET_SWITCH) return save + RunEffect.GoesOn + goTo(i, e.now)
         // The user's press was the step.
         if (step.once) sent += steps[i].key
-        if (step.kind == StepKind.PICK_IN_LIST) row = e.look.rowOf(e.node)?.let { (l, r) -> e.look.rows(l).firstOrNull { it.node == r }?.name }
+        hisOwn(step)
+        if (step.kind == StepKind.PICK_IN_LIST) row = whoIsIn(e.look, e.node)
         before = e.look
         node = e.node
         usedMark = null
@@ -832,6 +1068,57 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         state = RunState.Verifying(i)
         stateSince = e.now
         return save + RunEffect.GoesOn + RunEffect.LookIn(patience.fast)
+    }
+
+    /** Nobody asked him to press anything. */
+    private val RunState.isAtWork: Boolean
+        get() = this is RunState.Finding || this is RunState.Pressing || this is RunState.Paused || this is RunState.YourTurn && isHisTyping(this)
+
+    private fun isHisTyping(s: RunState.YourTurn): Boolean = !turnBlocksStep && (s.reason.isTyping || steps[s.i].step.isTyping)
+
+    private fun touchedPage(s: RunState) {
+        when {
+            !s.isInStep -> Unit
+
+            s !is RunState.YourTurn || turnBlocksStep -> fingers.touched()
+
+            isHisTyping(s) -> fingers.whileTyping()
+
+            // He was asked to put his finger there.
+            else -> Unit
+        }
+    }
+
+    /** He did this step himself, and he told us so or we saw it. */
+    private fun hisOwn(step: Step) = if (step.once) fingers.forget() else fingers.explained()
+
+    /** The machine has reached a step, and it isn't over. */
+    private val RunState.isInStep: Boolean
+        get() = when (this) {
+            is RunState.Paused -> resume.isInStep
+
+            // A run that goes on may begin right at the button that sends.
+            is RunState.Checking, is RunState.AskingTexts, is RunState.Countdown -> from > 0
+
+            is RunState.Finding, is RunState.Pressing, is RunState.Verifying, is RunState.Asking, is RunState.YourTurn -> true
+
+            else -> false
+        }
+
+    /** A text field, or a button with a name that sends nothing. */
+    private fun isHarmless(look: Look, n: Int): Boolean =
+        look.screen.nodes[n].editable || look.face(n).hasName && !Danger.isOnce(look, n) && !isNextToSend(look, n)
+
+    /** Is this the button of the next step that sends? That step may not have begun yet. */
+    private fun isNextToSend(look: Look, n: Int): Boolean {
+        val i = (index() until steps.size).firstOrNull { steps[it].step.once && steps[it].key !in sent } ?: return false
+        // One of two alike buttons may be the one, too.
+        when (val answer = finder.find(look, step(i), hash)) {
+            is Answer.Found -> if (answer.node == n || look.face(n).hasName && look.face(n).name == look.face(answer.node).name) return true
+            is Answer.Unsure -> if (answer.candidates.any { it.node == n }) return true
+            else -> Unit
+        }
+        return i == index() && before?.let { b -> node?.let { same(b, it, look, n) } } == true
     }
 
     private operator fun RunEffect.plus(more: List<RunEffect>): List<RunEffect> = listOf(this) + more
@@ -844,6 +1131,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun answered(s: RunState.Asking, yes: Boolean, now: Long): List<RunEffect> = when (s.question) {
         is Question.DidItWork -> if (s.question.byUser) {
+            hisOwn(steps[s.i].step)
             if (yes) {
                 if (steps[s.i].step.once) sent += steps[s.i].key
                 RunEffect.GoesOn + next(now)
@@ -894,6 +1182,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return failed(why, i, now)
     }
 
+    /** A step that he keeps for himself, whatever the way to it was. Nobody hears when he is done with typing, so he says so. */
+    private fun hisTurn(i: Int, step: Step, n: Int?, look: Look, now: Long): List<RunEffect> {
+        val reason = step.values.yourTurn ?: YourTurnReason.CHOSEN
+        val types = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER
+        // Whom he picks is his choice. Somebody from an earlier step must not be taken for that person.
+        if (step.kind == StepKind.PICK_IN_LIST) row = null
+        return yourTurn(i, if (types && reason == YourTurnReason.CHOSEN) YourTurnReason.KEYBOARD else reason, n, look, now, blocks = false)
+    }
+
     /** [blocks]: a system question lies on top of the step. When it is gone, the step itself is still to do. */
     private fun yourTurn(i: Int, reason: YourTurnReason, n: Int?, look: Look?, now: Long, blocks: Boolean): List<RunEffect> {
         state = RunState.YourTurn(i, reason, n)
@@ -901,10 +1198,16 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         before = look
         node = n
         turnBlocksStep = blocks
+        elsewhere = false
+        goneSince = -1
+        mustPause = false
         return listOf(RunEffect.YourTurn(step(i), reason, n, look), RunEffect.LookIn(IDLE_LOOK))
     }
 
     private var goneSince = -1L
+
+    /** It is his turn, and he pressed another button. That may have been "Cancel". */
+    private var elsewhere = false
 
     private fun watchTurn(s: RunState.YourTurn, look: Look, now: Long): List<RunEffect> {
         if (now - stateSince > ANSWER_MILLIS) return stopped(StopReason.NO_PRESS, now)
@@ -917,9 +1220,20 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         val here = look.screen.nodes.indices.firstOrNull { look.visible(it) && same(old, s.node, look, it) }
         if (here == null) {
-            // The button is gone: the page went on. Give a flicker no chance.
-            if (goneSince < 0) goneSince = now
-            return if (now - goneSince >= GONE_MILLIS) turnOver(s, now) else listOf(RunEffect.LookIn(patience.fast))
+            // The button is gone, and nobody heard his press on it. Give a flicker no chance.
+            if (goneSince < 0) {
+                goneSince = now
+                mustPause = false
+            }
+            if (now - goneSince < GONE_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+            // Nobody hears when a password is typed in, so there the next page has to do.
+            if (s.reason.isTyping) return turnOver(s, now)
+            // Nobody hears a slide, and whom he picks in a list is his choice. There the next page of the same app is the answer.
+            val isQuiet = steps[s.i].step.kind == StepKind.PICK_IN_LIST || Guard.isSlider(old, s.node)
+            if (isQuiet && !elsewhere && look.screen.packageName == old.screen.packageName) return turnOver(s, now)
+            // It is also gone when he pressed "Cancel" or left the app. Only he knows if he did it.
+            goneSince = -1
+            return ask(s.i, Question.DidItWork(step(s.i), byUser = true), now)
         }
         goneSince = -1
         return again
@@ -928,7 +1242,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun turnOver(s: RunState.YourTurn, now: Long): List<RunEffect> {
         goneSince = -1
         val step = steps[s.i].step
-        if (step.once && !turnBlocksStep) sent += steps[s.i].key
+        if (step.once && !turnBlocksStep) {
+            sent += steps[s.i].key
+            hisOwn(step)
+        }
         // Our own press did nothing here, but the finger of the user did.
         val save = task?.takeIf { doubted && !step.byFinger }?.let { save(Learner.needsFinger(it, steps[s.i])) }.orEmpty()
         return save + RunEffect.GoesOn + if (turnBlocksStep) goTo(s.i, now) else next(now)
@@ -939,6 +1256,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun pause(s: RunState, now: Long): List<RunEffect> {
         if (s is RunState.Finding || s is RunState.Pressing) touchedOn = touchedOn ?: last
         state = RunState.Paused(s)
+        mustPause = false
         stateSince = now
         acting = false
         return listOf(RunEffect.Paused)
@@ -948,6 +1266,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (s is RunState.YourTurn) return turnOver(s, now)
         if (s !is RunState.Paused) return emptyList()
         val resume = s.resume
+        if (resume is RunState.Countdown) {
+            stateSince = now
+            return RunEffect.GoesOn + count(resume.left)
+        }
         if (resume is RunState.Verifying) {
             state = resume
             stateSince = now
@@ -974,6 +1296,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         const val COUNT_FROM = 3
         const val MAX_POPUPS = 5
         const val MAX_REFUSALS = 5
+        const val MOST_HIDES = 2
+        const val HIDES_MILLIS = 1_000L
+
+        /** A window that is still there after so long didn't hear the press. */
+        const val CLOSING_MILLIS = 2_500L
         const val IDLE_LOOK = 300L
 
         /** A question of the same step goes away by itself at most this often. */
@@ -985,6 +1312,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** What happens so soon after a press comes from that press. */
         const val AT_ONCE = 1_000L
+
+        val sureNo = setOf(StepKind.OPEN_APP, StepKind.ENTER, StepKind.PRESS_PLACE)
 
         /** Steps that can lead to another page. */
         val opening = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST, StepKind.PICK_DATE)

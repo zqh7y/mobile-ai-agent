@@ -7,6 +7,7 @@ import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Task
+import java.time.LocalDate
 
 /**
  * A phone made of plain objects. The machine runs on it exactly like on a real one, only faster: every look and every
@@ -64,6 +65,7 @@ class FakePhone(private val world: World, private val machine: RunMachine = RunM
         from: Int = 0,
         until: Int = Int.MAX_VALUE,
         sent: Set<String> = emptySet(),
+        today: LocalDate? = null,
     ): RunResult {
         val queue = ArrayDeque<RunEffect>()
         var look: RunEffect.LookIn? = null
@@ -77,7 +79,7 @@ class FakePhone(private val world: World, private val machine: RunMachine = RunM
             if (machine.outCount > (far?.sent ?: sent).size) writeDown(ahead = false)
         }
         result = null
-        send(RunEvent.Start(task, now, speed, from, until, sent))
+        send(RunEvent.Start(task, now, speed, from, until, sent, today = today))
         var turns = 0
         while (result == null) {
             check(++turns < 20_000) { "the run never ends, state ${machine.state}" }
@@ -92,6 +94,8 @@ class FakePhone(private val world: World, private val machine: RunMachine = RunM
                     queue.removeAll { it is RunEffect.Act }
                     continue
                 }
+                // A planned press is forgotten when the run pauses, also when the user goes on at once.
+                if (e is RunEffect.Act && disturb.any { it is RunEvent.Touched }) continue
             }
             when (e) {
                 is RunEffect.CheckStart -> send(RunEvent.Checked(problem))
@@ -138,27 +142,12 @@ class FakePhone(private val world: World, private val machine: RunMachine = RunM
         return checkNotNull(result)
     }
 
-    /** The last-moment check of the real press function: the thing must still be the same at the same place. */
+    /** Like the service: the page is read once more, and only what is still the same is pressed. */
     private fun act(e: RunEffect.Act): Outcome {
-        val a = e.action
-        val n = when (a) {
-            is Action.Press -> a.node
-            is Action.Write -> a.node
-            is Action.Enter -> a.node
-            else -> null
-        }
         val fresh = Look(world.screen(now))
-        if (n != null) {
-            val old = checkNotNull(e.look)
-            val was = old.screen.nodes[n]
-            val i = fresh.screen.nodes.indices.firstOrNull { k ->
-                val x = fresh.screen.nodes[k]
-                x.box == was.box && x.viewId == was.viewId && x.role == was.role && fresh.face(k).name == old.face(n).name
-            } ?: return Outcome.CHANGED
-            world.act(a, fresh.screen, i, now)
-        } else {
-            world.act(a, fresh.screen, null, now)
-        }
+        val a = if (e.action.isAimed) machine.again(e, fresh) ?: return Outcome.CHANGED else e.action
+        val node = if (e.action.isAimed) a.node else null
+        world.act(a, fresh.screen, node, now)
         return Outcome.DONE
     }
 

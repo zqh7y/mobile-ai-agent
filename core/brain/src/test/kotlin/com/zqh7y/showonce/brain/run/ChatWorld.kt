@@ -12,14 +12,21 @@ import com.zqh7y.showonce.model.RawKey
 import com.zqh7y.showonce.model.RawScreen
 import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TouchKind
 import com.zqh7y.showonce.model.screen
 import java.time.LocalDate
 
+/** The button that sends: what is written on it, what is read aloud, and what the makers of the app called it. */
+class SendButton(val text: String? = null, val says: String? = null, val id: String? = null) {
+    val name: String get() = checkNotNull(text ?: says)
+}
+
 /** A small chat app with a list of people. It writes down who got which message. That list is the truth. */
-class ChatWorld(var people: List<String>) : World() {
+class ChatWorld(var people: List<String>, private val button: SendButton = SendButton(says = "Send", id = "send")) : World() {
     /** Who really got what, in order. */
     val got = ArrayList<Pair<String, String>>()
 
@@ -34,12 +41,30 @@ class ChatWorld(var people: List<String>) : World() {
     var popupIn: String? = null
     private var popupOpen = false
 
+    /** That window offers to send the last message of yesterday once more. */
+    var popupSends = false
+
     /** The first press on Send is lost, like on a slow phone. */
     var loseSend = false
+
+    /** The message is out at once, but for so long the page looks as if nothing had happened. Whoever presses again sends it again. */
+    var silentMillis = 0L
+    private var silentUntil = 0L
+    private var onItsWay = ""
+
+    /** Every message is written on a page of its own, and that page closes when the message is out. */
+    var ownPage = false
 
     /** Opening this row shows another person's chat, because the list moved at the last moment. */
     var mixUp: Pair<String, String>? = null
     var drafts = HashMap<String, String>()
+
+    /** What stands below every name in the list, and below some of them. */
+    var lastMessage = "Hi there"
+    var lastFrom = emptyMap<String, String>()
+
+    /** The list is a web page, that never says it is a list. "links": a link in each box. */
+    var web: String? = null
 
     private var app = "com.home"
     private var chat: String? = null
@@ -47,44 +72,81 @@ class ChatWorld(var people: List<String>) : World() {
     private var readyAt = 0L
     private val perPage = 8
 
+    /** A chat is open, this text stands in it, and the button that sends it can be reached. */
+    fun isWritten(text: String, now: Long): Boolean =
+        app == "com.chat" && now >= readyAt && now >= silentUntil && !popupOpen && chat?.let { drafts[it] == text } == true
+
     override fun screen(now: Long): Screen = when {
         app != "com.chat" -> screen("com.home") {
             icon("Chat")
             icon("Clock")
         }
 
-        now < readyAt -> screen("com.chat", title = "Chat") { node(com.zqh7y.showonce.model.Node(role = com.zqh7y.showonce.model.Role.PROGRESS, box = Box(500, 1100, 580, 1180))) }
+        now < readyAt -> screen("com.chat", title = "Chat") { node(com.zqh7y.showonce.model.Node(role = Role.PROGRESS, box = Box(500, 1100, 580, 1180))) }
 
-        chat != null -> chatPage(checkNotNull(chat))
+        chat != null -> chatPage(checkNotNull(chat), isSilent = now < silentUntil)
 
         else -> listPage()
     }
 
-    private fun listPage() = screen("com.chat", title = "Chat") {
-        text("Chats", id = "toolbar_title")
-        icon("Search", id = "search")
-        list(id = "chat_list", rows = people.size, box = Box(0, 320, 1080, 2300)) {
-            for (p in people.drop(page * perPage).take(perPage)) {
-                row(id = "chat_row") {
-                    text(p, id = "chat_name")
-                    text("Hi there", id = "last_message")
+    private fun webPage() = screen("com.chat", title = "Chat") {
+        group(role = Role.WEB, box = Box(0, 63, 1080, 2300)) {
+            text("Chats", box = Box(168, 102, 790, 170))
+            group(box = Box(0, 238, 1080, 2300)) {
+                for ((k, p) in people.take(10).withIndex()) {
+                    val top = 238 + k * 189
+                    val said = lastFrom[p] ?: lastMessage
+                    val time = "${10 + k}:21"
+                    val box = Box(0, top, 1080, top + 195)
+                    val inside: ScreenBuilder.() -> Unit = {
+                        text(p, box = Box(168, top + 48, 929, top + 103))
+                        text(said, box = Box(168, top + 105, 929, top + 147))
+                        text(time, box = Box(947, top + 74, 1042, top + 121))
+                    }
+                    if (web == "links") {
+                        group(box = box) { group(clickable = true, description = "$p $said $time", box = Box(0, top, 1080, top + 180), inside = inside) }
+                    } else {
+                        group(clickable = true, description = "$p $said $time", box = box, inside = inside)
+                    }
                 }
             }
         }
     }
 
-    private fun chatPage(name: String) = screen("com.chat", title = "Chat") {
+    private fun listPage() = if (web != null) {
+        webPage()
+    } else {
+        screen("com.chat", title = "Chat") {
+            text("Chats", id = "toolbar_title")
+            icon("Search", id = "search")
+            list(id = "chat_list", rows = people.size, box = Box(0, 320, 1080, 2300)) {
+                for (p in people.drop(page * perPage).take(perPage)) {
+                    row(id = "chat_row") {
+                        text(p, id = "chat_name")
+                        text(lastMessage, id = "last_message")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun chatPage(name: String, isSilent: Boolean) = screen("com.chat", title = "Chat") {
         text(name, id = "contact_name", box = Box(180, 90, 700, 160))
         text("online", id = "status", box = Box(180, 165, 700, 215))
-        list(id = "messages", box = Box(0, 320, 1080, 2100)) {
-            for ((_, t) in got.filter { it.first == name }.takeLast(5)) row(id = "bubble", clickable = false) { text(t, id = "body") }
+        val messages = got.filter { it.first == name }.map { it.second }.let { if (isSilent) it.dropLast(1) else it }
+        if (ownPage && messages.isNotEmpty()) {
+            text("Sent to $name", id = "thread")
+            for (m in messages.takeLast(5)) text(m, id = "body")
+            button("New message", id = "new")
+        } else {
+            list(id = "messages", box = Box(0, 320, 1080, 2100)) { for (m in messages.takeLast(5)) row(id = "bubble", clickable = false) { text(m, id = "body") } }
+            field(hint = "Message", id = "entry", text = if (isSilent) onItsWay else drafts[name], box = Box(40, 2180, 900, 2300))
+            button(button.text, id = button.id, description = button.says, role = Role.IMAGE, box = Box(920, 2180, 1040, 2300))
         }
-        field(hint = "Message", id = "entry", text = drafts[name], box = Box(40, 2180, 900, 2300))
-        icon("Send", id = "send", box = Box(920, 2180, 1040, 2300))
         if (popupOpen) {
-            window(title = "Rate us", box = Box(90, 700, 990, 1500)) {
-                text("Do you like this app?")
-                button("Rate now", id = "rate")
+            window(title = if (popupSends) "Not sent" else "Rate us", box = Box(90, 700, 990, 1500)) {
+                text(if (popupSends) "Your last message didn't arrive." else "Do you like this app?")
+                if (popupSends) button("Send again", id = "again") else button("Rate now", id = "rate")
                 button("Later", id = "later")
             }
         }
@@ -127,6 +189,11 @@ class ChatWorld(var people: List<String>) : World() {
 
             is Action.Press -> press(on, checkNotNull(node), now)
 
+            is Action.Enter -> {
+                note("enter")
+                send(now)
+            }
+
             else -> Unit
         }
     }
@@ -136,9 +203,12 @@ class ChatWorld(var people: List<String>) : World() {
         val name = look.face(look.pressable(node) ?: node).name
         note("press $name")
         when {
-            popupOpen -> if (name == "Later" || name == "Rate now") popupOpen = false
+            popupOpen -> {
+                if (name == "Send again") got += checkNotNull(chat) to AGAIN
+                if (name == "Later" || name == "Rate now" || name == "Send again") popupOpen = false
+            }
 
-            chat != null -> if (on.nodes[node].viewId == "com.chat:id/send") send()
+            chat != null -> if (name == button.name) send(now)
 
             else -> {
                 val row = look.rowOf(node)?.second ?: return
@@ -151,29 +221,55 @@ class ChatWorld(var people: List<String>) : World() {
         }
     }
 
-    private fun send() {
+    private fun send(now: Long) {
         val c = chat ?: return
         if (loseSend) {
             loseSend = false
             return
         }
-        val text = drafts[c].orEmpty()
+        val text = if (now < silentUntil) onItsWay else drafts[c].orEmpty()
         if (text.isBlank()) {
             again += c
             return
         }
         got += c to text
+        onItsWay = text
+        silentUntil = now + silentMillis
         drafts.remove(c)
         // Whoever got the last message is on top, like in every chat app.
         people = listOf(c) + (people - c)
     }
 
     companion object {
-        /** Shows the task by hand: open the app, then for every person open the chat, write, send, back. */
-        fun show(people: List<String>, to: List<String>, text: String = "keep the streak"): Task {
-            val w = ChatWorld(people).apply {
+        const val AGAIN = "the message of yesterday"
+
+        /**
+         * Shows the task by hand: open the app, then for every person open the chat, write, send, back.
+         * @param enter sent with the Enter key and not with the button
+         * @param old what stood in every chat before
+         * @param ownPage see [ChatWorld.ownPage]
+         * @param last see [ChatWorld.lastMessage]
+         */
+        fun show(
+            people: List<String>,
+            to: List<String>,
+            text: String = "keep the streak",
+            enter: Boolean = false,
+            old: List<String> = emptyList(),
+            button: SendButton = SendButton(says = "Send", id = "send"),
+            ownPage: Boolean = false,
+            last: String = "Hi there",
+            web: String? = null,
+            lastFrom: Map<String, String> = emptyMap(),
+        ): Task {
+            val w = ChatWorld(people, button).apply {
                 startMillis = 0
                 pageMillis = 0
+                this.ownPage = ownPage
+                lastMessage = last
+                this.web = web
+                this.lastFrom = lastFrom
+                for (p in people) got += old.map { p to it }
             }
             val raw = ArrayList<Raw>()
             var now = 1_000L
@@ -213,7 +309,15 @@ class ChatWorld(var people: List<String>) : World() {
                 now += 400
                 w.act(Action.Write(field, text), s, field, now)
                 see()
-                tap("Send")
+                if (enter) {
+                    now += 700
+                    raw += RawTouch(now, TouchKind.OUTSIDE)
+                    raw += RawText(now + 40, "com.chat", field, "")
+                    w.act(Action.Enter(field), w.screen(now), field, now)
+                    see()
+                } else {
+                    tap(button.name)
+                }
                 if (k < to.lastIndex) {
                     now += 600
                     raw += RawKey(now, Key.BACK)

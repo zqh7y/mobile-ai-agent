@@ -718,21 +718,265 @@ class RunMachineTest {
         }
     }
 
+    /** He touches the page once, under the ring. [fingers] is what is heard of it. */
+    private fun fingerBefore(step: Step, answer: Boolean = true, fingers: (Taxi, FakePhone) -> List<RunEvent>): Pair<Taxi, FakePhone> {
+        val w = Taxi().apply { questions = true }
+        var touched = false
+        val phone = FakePhone(w).apply {
+            before = { e, p ->
+                when {
+                    e is RunEffect.Act && e.step?.id == step.id && !touched -> fingers(w, p).also { touched = true }
+                    e == RunEffect.Paused -> listOf(RunEvent.GoOn(p.now + 1_000))
+                    else -> emptyList()
+                }
+            }
+            onAsk = { _, p -> listOf(RunEvent.Answered(answer, p.now)) }
+            onTurn = { _, p -> listOf(RunEvent.GoOn(p.now)) }
+        }
+        assertThat(phone.run(task(open, step, radio))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(touched).isTrue()
+        return w to phone
+    }
+
+    private fun heard(name: String, w: Taxi, p: FakePhone): RunEvent.UserPressed = Look(w.screen(p.now)).let { l ->
+        RunEvent.UserPressed(l, l.screen.nodes.indices.first { l.face(it).name == name }, p.now)
+    }
+
+    /** Many pages never tell what was pressed, and look the same after it. */
     @Test
-    fun `whoever only touched the page isn't asked anything`() {
-        val w = Taxi()
+    fun `a finger that nobody can explain may have sent it, so he is asked`() {
+        val silent = listOf<(Taxi, FakePhone) -> List<RunEvent>>(
+            { _, p -> listOf(RunEvent.Touched(p.now)) },
+            { _, p -> listOf(RunEvent.Touched(p.now), RunEvent.Missed(p.now)) },
+            // Only the second finger is explained.
+            { w, p -> listOf(RunEvent.Touched(p.now), RunEvent.Touched(p.now), heard("Radio", w, p)) },
+            // For a moment there were two of them, and he pressed the other one.
+            { w, p ->
+                w.twins = true
+                val other = Look(w.screen(p.now)).let { l -> RunEvent.UserPressed(l, l.screen.nodes.indexOfFirst { it.viewId?.endsWith("go2") == true }, p.now) }
+                w.twins = false
+                listOf(RunEvent.Touched(p.now), other)
+            },
+        )
+        for (fingers in silent) {
+            for (yes in listOf(true, false)) {
+                val (w, phone) = fingerBefore(go.copy(once = true), yes, fingers)
+                assertThat((phone.questions.single() as Question.DidItWork).byUser).isTrue()
+                assertThat(phone.turns).hasSize(if (yes) 0 else 1)
+                assertThat(w.log.filter { "Go online" in it }).isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun `a finger that surely did no harm isn't asked about`() {
+        val harmless = listOf<(Taxi, FakePhone) -> List<RunEvent>>(
+            { w, p -> listOf(RunEvent.Touched(p.now), heard("Radio", w, p)) },
+            // On our own bar.
+            { _, p -> listOf(RunEvent.Touched(p.now, onPage = false)) },
+            { _, p ->
+                val field = Look(screen("com.taxi") { field(hint = "Note", id = "note") })
+                listOf(RunEvent.Touched(p.now), RunEvent.UserPressed(field, field.screen.nodes.indexOfFirst { it.editable }, p.now))
+            },
+        )
+        for (fingers in harmless) {
+            val (w, phone) = fingerBefore(go.copy(once = true), fingers = fingers)
+            assertThat(phone.questions).isEmpty()
+            assertThat(w.log.count { it == "press Go online" }).isEqualTo(1)
+        }
+    }
+
+    @Test
+    fun `a finger before a step that sends nothing changes nothing`() {
+        val (w, phone) = fingerBefore(go) { _, p -> listOf(RunEvent.Touched(p.now)) }
+        assertThat(phone.questions).isEmpty()
+        assertThat(w.log.count { it == "press Go online" }).isEqualTo(1)
+    }
+
+    /** One run in a chat, and a finger that nobody hears more of. [at] says when, [sends] if it presses the button that sends. */
+    private fun quietFinger(button: SendButton, silent: Long, sends: Boolean, at: (RunEffect, ChatWorld, FakePhone) -> Boolean): Triple<ChatWorld, FakePhone, Boolean> {
+        val w = ChatWorld(listOf("Anna", "Ben"), button).apply { silentMillis = silent }
         val phone = FakePhone(w)
         var touched = false
         phone.before = { e, p ->
             when {
-                e is RunEffect.Act && e.step?.id == "s1" && !touched -> listOf(RunEvent.Touched(p.now)).also { touched = true }
+                !touched && e !is RunEffect.Finish && at(e, w, p) -> {
+                    touched = true
+                    if (sends) p.user(button.name)
+                    listOf(RunEvent.Touched(p.now))
+                }
+
                 e == RunEffect.Paused -> listOf(RunEvent.GoOn(p.now + 1_000))
+
                 else -> emptyList()
             }
         }
-        assertThat(phone.run(task(open, go.copy(once = true)))).isInstanceOf(RunResult.Done::class.java)
-        assertThat(phone.questions).isEmpty()
-        assertThat(w.log).containsExactly("open", "press Go online").inOrder()
+        phone.onAsk = { q, p -> if (q is Question.DidItWork) listOf(RunEvent.Answered(true, p.now)) else emptyList() }
+        phone.onTurn = { _, p -> listOf(RunEvent.GoOn(p.now)) }
+        phone.run(ChatWorld.show(listOf("Anna", "Ben"), listOf("Anna"), button = button))
+        return Triple(w, phone, touched)
+    }
+
+    /** The step before is still running, or already over: from the moment the text stands there he can be quicker. */
+    @Test
+    fun `whoever sends it himself before the step begins is asked, and it isn't sent again`() {
+        for (button in listOf(SendButton(says = "Send", id = "send"), SendButton("OK", id = "b7"))) {
+            for (silent in listOf(0L, 5_000L, 12_000L)) {
+                var count = 0
+                for (k in 1..30) {
+                    var n = 0
+                    val (w, phone, touched) = quietFinger(button, silent, sends = true) { _, w, p -> w.isWritten("keep the streak", p.now) && ++n == k }
+                    if (!touched) break
+                    count++
+                    val where = "${button.name}, silent for $silent, moment $k\n${w.log.joinToString("\n")}"
+                    assertWithMessage(where).that(w.got.map { it.first }).containsExactly("Anna")
+                    assertWithMessage(where).that(w.again).isEmpty()
+                    assertWithMessage(where).that(phone.questions.filter { (it as? Question.DidItWork)?.byUser == true }).hasSize(1)
+                }
+                assertThat(count).isAtLeast(3)
+            }
+        }
+    }
+
+    @Test
+    fun `a finger before the text was typed can't have sent it, so nobody is asked`() {
+        var count = 0
+        for (k in 1..60) {
+            var n = 0
+            var typed = false
+            val (w, phone, touched) = quietFinger(SendButton("OK", id = "b7"), 0, sends = false) { e, w, p ->
+                typed = typed || w.isWritten("keep the streak", p.now)
+                !typed && e !is RunEffect.Count && e !is RunEffect.CheckStart && ++n == k
+            }
+            if (!touched) break
+            count++
+            assertWithMessage("moment $k").that(phone.questions).isEmpty()
+            assertWithMessage("moment $k").that(w.got.map { it.first }).containsExactly("Anna")
+        }
+        assertThat(count).isAtLeast(5)
+    }
+
+    /** Nothing is typed here. What he touched before the app opened its page did no harm, what he touched on that page may have. */
+    @Test
+    fun `without a text only a finger on the page counts`() {
+        for (onPage in listOf(true, false)) {
+            val w = Taxi()
+            var touched = false
+            var opened = false
+            val phone = FakePhone(w)
+            phone.before = { e, p ->
+                val now = if (onPage) opened else e is RunEffect.Act
+                opened = opened || w.log.isNotEmpty()
+                when {
+                    now && !touched -> listOf(RunEvent.Touched(p.now)).also { touched = true }
+                    e == RunEffect.Paused -> listOf(RunEvent.GoOn(p.now + 1_000))
+                    else -> emptyList()
+                }
+            }
+            phone.onAsk = { _, p -> listOf(RunEvent.Answered(true, p.now)) }
+            phone.run(task(open, go.copy(once = true), radio))
+            assertThat(touched).isTrue()
+            assertThat(phone.questions).hasSize(if (onPage) 1 else 0)
+            assertThat(w.log.count { it == "press Go online" }).isEqualTo(if (onPage) 0 else 1)
+        }
+    }
+
+    /** He always types himself, and the app sends. His fingers on the keyboard are no reason to ask. */
+    @Test
+    fun `whoever types himself is only asked when his text is gone`() {
+        for (sends in listOf(true, false)) {
+            val button = SendButton("OK", id = "b7")
+            val shown = ChatWorld.show(listOf("Anna", "Ben"), listOf("Anna"), button = button)
+            val his = shown.copy(steps = shown.steps.map { if (it.kind == StepKind.TYPE) it.copy(doer = Doer.USER) else it })
+            val w = ChatWorld(listOf("Anna", "Ben"), button)
+            val phone = FakePhone(w)
+            phone.onTurn = { _, p ->
+                w.drafts["Anna"] = "see you at eight"
+                if (sends) p.user("OK")
+                listOf(RunEvent.Touched(p.now), RunEvent.Touched(p.now), RunEvent.GoOn(p.now))
+            }
+            phone.onAsk = { _, p -> listOf(RunEvent.Answered(true, p.now)) }
+            phone.run(his)
+            assertThat(w.got).containsExactly("Anna" to "see you at eight")
+            assertThat(w.again).isEmpty()
+            assertThat(phone.questions).hasSize(if (sends) 1 else 0)
+        }
+    }
+
+    @Test
+    fun `a finger before the first step pauses the run as soon as that step would begin`() {
+        val ask = Step("s5", StepKind.TYPE, marks.of(shown(), "Go online"), values = StepValues(askText = true))
+        for (t in listOf(task(open, go), task(open, go, ask), task(open, go.copy(once = true)))) {
+            for (inTexts in listOf(false, true)) {
+                val m = RunMachine()
+                m.on(RunEvent.Start(t, now = 0))
+                val texts = ask in t.steps
+                if (!inTexts) assertThat(m.on(RunEvent.Touched(10))).isEmpty()
+                val out = m.on(RunEvent.Checked(null)).toMutableList()
+                if (inTexts && texts) assertThat(m.on(RunEvent.Touched(10))).isEmpty()
+                if (texts) out += m.on(RunEvent.Texts(emptyMap()))
+                if (inTexts && !texts) continue
+                assertThat(m.state).isInstanceOf(RunState.Paused::class.java)
+                assertThat(out.last()).isEqualTo(RunEffect.Paused)
+                assertThat(out.none { it is RunEffect.LookIn || it is RunEffect.Act || it is RunEffect.Count }).isTrue()
+                assertThat(m.on(RunEvent.Looked(Look(shown()), 20))).isEmpty()
+                val on = m.on(RunEvent.GoOn(30))
+                assertThat(on.first()).isEqualTo(RunEffect.GoesOn)
+                assertThat(on.any { it is RunEffect.LookIn || it == RunEffect.Count(3) }).isTrue()
+                assertThat(on).doesNotContain(RunEffect.Paused)
+            }
+        }
+    }
+
+    /** He closed the window, as he was asked to. The next finger isn't an answer any more. */
+    @Test
+    fun `a finger after the window was closed is no yes for the next press`() {
+        for (again in listOf(true, false)) {
+            val w = ChatWorld(listOf("Anna", "Ben")).apply { popupIn = "Anna" }
+            val phone = FakePhone(w)
+            var closedAt = -1L
+            var second = false
+            phone.before = { e, p ->
+                when {
+                    e is RunEffect.LookIn && phone.questions.isNotEmpty() && closedAt < 0 -> {
+                        closedAt = p.now
+                        listOf(RunEvent.Touched(p.now)).also { p.user("Later") }
+                    }
+
+                    again && !second && closedAt >= 0 && p.now > closedAt + 700 -> listOf(RunEvent.Touched(p.now)).also { second = true }
+
+                    e == RunEffect.Paused -> listOf(RunEvent.GoOn(p.now + 1_000))
+
+                    else -> emptyList()
+                }
+            }
+            phone.run(ChatWorld.show(listOf("Anna", "Ben"), listOf("Anna")))
+            assertThat(closedAt).isAtLeast(0)
+            assertThat(phone.effects.count { it == RunEffect.Paused }).isEqualTo(if (again) 1 else 0)
+            assertThat(w.got.map { it.first }).containsExactly("Anna")
+        }
+    }
+
+    /** "Did it work?" stands there, he lays a finger on the page, and only then the page says yes. */
+    @Test
+    fun `a finger during a question that the page answers itself pauses the run`() {
+        for (touches in listOf(true, false)) {
+            val w = Taxi().apply { late = 12_000 }
+            val phone = FakePhone(w)
+            var touched = false
+            phone.before = { e, p ->
+                if (phone.questions.isNotEmpty()) w.late = 0
+                when {
+                    touches && !touched && e is RunEffect.LookIn && phone.questions.isNotEmpty() -> listOf(RunEvent.Touched(p.now)).also { touched = true }
+                    e == RunEffect.Paused -> listOf(RunEvent.GoOn(p.now + 1_000))
+                    else -> emptyList()
+                }
+            }
+            assertThat(phone.run(task(open, go, radio))).isInstanceOf(RunResult.Done::class.java)
+            assertThat(phone.questions.single()).isInstanceOf(Question.DidItWork::class.java)
+            assertThat(phone.effects.count { it == RunEffect.Paused }).isEqualTo(if (touches) 1 else 0)
+            assertThat(w.log.last()).isEqualTo("press Radio")
+        }
     }
 
     @Test
