@@ -6,6 +6,7 @@ import com.zqh7y.showonce.bench.pages.Fresh
 import com.zqh7y.showonce.bench.pages.Lang
 import com.zqh7y.showonce.bench.pages.Template
 import com.zqh7y.showonce.bench.pages.Templates
+import com.zqh7y.showonce.bench.pages.Third
 import com.zqh7y.showonce.bench.pages.Toolkit
 import com.zqh7y.showonce.brain.BrainConfig
 import java.io.File
@@ -99,7 +100,7 @@ fun main(args: Array<String>) {
         }
 
         // Prints made-up pages as text, to check that they look like real ones. The brain isn't asked anything.
-        "pages" -> for (t in Templates.all + Fresh.all) if (filter == null || filter in t.name) println(drawAsText(t))
+        "pages" -> for (t in Templates.all + Fresh.all + Third.all) if (filter == null || filter in t.name) println(drawAsText(t))
 
         // A show that was written down on a virtual phone, sign by sign.
         "replay" -> replay(checkNotNull(filter) { "which file?" })

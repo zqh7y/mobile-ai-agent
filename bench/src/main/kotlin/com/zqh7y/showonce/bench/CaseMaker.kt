@@ -12,6 +12,7 @@ import com.zqh7y.showonce.bench.pages.Lang
 import com.zqh7y.showonce.bench.pages.Page
 import com.zqh7y.showonce.bench.pages.Template
 import com.zqh7y.showonce.bench.pages.Templates
+import com.zqh7y.showonce.bench.pages.Third
 import com.zqh7y.showonce.bench.pages.Toolkit
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.StepMaker
@@ -40,6 +41,9 @@ object CaseMaker {
     val holdoutPages: List<Template> by lazy { Templates.all.filter(::isHoldout) }
     val tuningPages: List<Template> by lazy { Templates.all - holdoutPages.toSet() }
     val freshPages: List<Template> get() = Fresh.all
+
+    /** The third set, by somebody who knows neither the brain nor a result of it, after the mistakes in the other two had been repaired. */
+    val thirdPages: List<Template> get() = Third.all
 
     fun cases(templates: List<Template>, pagesPerTemplate: Int, casesPerPage: Int): List<Case> = templates.flatMap { t ->
         (0 until pagesPerTemplate).flatMap { n -> page(t, n, casesPerPage) }
