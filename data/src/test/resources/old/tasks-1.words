@@ -174,3 +174,11 @@ TimePlan.date: String?
 TimePlan.on: Boolean
 TimePlan.from: Long
 TimePlan.handled: String?
+TimePlan.marks: [Mark]
+Mark.first: String?
+Mark.day: String?
+Mark.missed: String?
+Mark.at: Moment?
+Moment.clock: Long
+Moment.sinceBoot: Long
+Moment.boot: Int

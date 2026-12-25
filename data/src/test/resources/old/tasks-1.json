@@ -1772,10 +1772,8 @@
                         "exact": false,
                         "beside": null,
                         "away": 0,
-                        "label": "José 0",
-                        "labelWords": [
-                            -5691091444998037695
-                        ],
+                        "label": null,
+                        "labelWords": [],
                         "neighbours": [
                             {
                                 "direction": "LEFT",
@@ -3450,7 +3448,8 @@
             "date": null,
             "on": false,
             "from": 0,
-            "handled": null
+            "handled": null,
+            "marks": []
         },
         "1": {
             "taskId": "",
@@ -3463,7 +3462,8 @@
             "date": null,
             "on": false,
             "from": 0,
-            "handled": null
+            "handled": null,
+            "marks": []
         },
         "2": {
             "taskId": "",
@@ -3473,7 +3473,8 @@
             "date": "2027-01-01",
             "on": false,
             "from": 0,
-            "handled": null
+            "handled": null,
+            "marks": []
         }
     }
 }
