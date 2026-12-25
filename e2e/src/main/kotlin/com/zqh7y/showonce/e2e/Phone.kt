@@ -158,6 +158,48 @@ object Phone {
         check(until(60_000) { now() == language }) { "the phone still speaks ${now()}" }
     }
 
+    // ---- For the tests that wear the app out ------------------------------------------------------------------------
+
+    /** What Android itself counts for our process, in KB, and how many windows it holds. */
+    class Memory(val all: Int, val java: Int, val native: Int, val windows: Int)
+
+    fun memory(): Memory {
+        Runtime.getRuntime().run {
+            gc()
+            runFinalization()
+            gc()
+        }
+        val said = shell("dumpsys -t 60 meminfo ${context.packageName}")
+        fun number(what: String) = Regex("$what:\\s+(\\d+)").find(said)?.groupValues?.get(1)?.toInt()
+        val all = checkNotNull(number("TOTAL PSS") ?: number("TOTAL")) { "Android doesn't tell the memory: ${said.take(300)}" }
+        return Memory(all, number("Java Heap") ?: -1, number("Native Heap") ?: -1, number("ViewRootImpl") ?: -1)
+    }
+
+    /** Windows of ours that lie over other apps, as Android's own list of windows has them. */
+    fun oursOnTop(): List<String> = shell("dumpsys window windows").split(Regex("(?m)^\\s*Window #\\d+ ")).drop(1)
+        .filter { "package=${context.packageName} " in it && overlay.containsMatchIn(it) }
+        .map { it.lineSequence().first().trim().removeSuffix(":") }
+
+    private val overlay = Regex("ty=(ACCESSIBILITY_OVERLAY|2032)\\b")
+
+    /** Crashes and hangs of our process since then, by the clock of the phone. The list of Android outlives the process. */
+    fun crashes(since: Long): List<String> {
+        val lines = shell("logcat -b crash -d -v epoch").lines().filter { (it.trim().substringBefore(' ').toDoubleOrNull() ?: 0.0) * 1_000 >= since }
+        return lines.indices.filter { "Process: ${context.packageName}," in lines[it] }
+            .map { i -> lines.drop(i).take(3).joinToString(" ") { it.substringAfter("AndroidRuntime: ").trim() } }
+    }
+
+    /** Turns the phone by so many quarters and holds it like this. */
+    fun turn(quarters: Int) = ui.setRotation(quarters)
+
+    /** Two apps next to each other, or one again. */
+    fun split() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
+
+    fun light(on: Boolean) {
+        shell("input keyevent ${if (on) "KEYCODE_WAKEUP" else "KEYCODE_SLEEP"}")
+        if (on) shell("wm dismiss-keyguard")
+    }
+
     /** Waits until it is true. Returns false when that took too long. */
     fun until(millis: Long, what: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + millis

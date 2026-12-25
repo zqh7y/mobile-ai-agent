@@ -41,6 +41,22 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
 
     fun seesNo(text: String): Boolean = Phone.words().flatten().none { clean(text) in clean(it.text) }
 
+    /**
+     * Waits until this text of the app is on the screen, whatever stands in its gaps.
+     * @param n for a text that changes with a number.
+     */
+    fun seesText(name: String, n: Int? = null, millis: Long = PATIENT): Phone.Word {
+        val whole = if (n == null) text(name) else speaking.resources.getQuantityString(id(name, "plurals"), n)
+        val parts = whole.split(gap).map(::clean).filter { it.isNotEmpty() }
+        return finds(millis, whole) { w ->
+            val said = clean(w.text)
+            var from = 0
+            parts.all { p -> said.indexOf(p, from).also { from = it + p.length } >= 0 }
+        }
+    }
+
+    private val gap = Regex("%(\\d+\\$)?[sd]")
+
     /** Presses these words. When they stand there several times, the lowest ones: the chat grows downwards. */
     fun presses(text: String, millis: Long = PATIENT) {
         val these = { w: Phone.Word -> w.pressable && clean(w.text) == clean(text) }
