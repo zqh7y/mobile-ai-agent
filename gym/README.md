@@ -136,6 +136,20 @@ Tag `GYM`, one JSON object per line.
 - `sent` has the secret id of the person too, because two people can share a name. A message to the wrong Anna is wrong.
 - `miss` is a touch on nothing. Something disabled counts as nothing. A swipe is neither a press nor a miss.
 
+## The film
+
+One page isn't a screen of the gym, because there is nothing to learn on it: a film with a comment field below it. It turns with
+the phone, and "Full screen" takes the bars of the phone away. It is there to look at what show-once puts on top.
+
+```bash
+adb shell am start -n com.zqh7y.showonce.gym/.VideoActivity
+```
+
+It writes `open` with the page `small` or `whole`, `press` with `video.film` or `video.whole`, and once a second `plays` with the number of
+pictures so far. It doesn't answer the question below.
+
+## What can be pressed
+
 While the gym is in front, ask what can be pressed right now, in pixels of the screen:
 
 ```bash

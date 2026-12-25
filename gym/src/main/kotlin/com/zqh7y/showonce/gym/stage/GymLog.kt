@@ -44,11 +44,7 @@ internal class GymLog(private val request: GymRequest, private val kit: Kit) {
         }
     }
 
-    private fun write(event: String, vararg fields: Pair<String, Any>) {
-        val line = JSONObject().put("e", event)
-        fields.forEach { (name, value) -> line.put(name, value) }
-        print(line.toString())
-    }
+    private fun write(event: String, vararg fields: Pair<String, Any>) = tell(event, *fields)
 
     companion object {
         const val TAG = "GYM"
@@ -60,6 +56,13 @@ internal class GymLog(private val request: GymRequest, private val kit: Kit) {
         private const val AROUND = 200
 
         fun error(text: String) = print(JSONObject().put("e", "error").put("text", text).toString())
+
+        /** For pages that aren't made by a kit. */
+        fun tell(event: String, vararg fields: Pair<String, Any>) {
+            val line = JSONObject().put("e", event)
+            fields.forEach { (name, value) -> line.put(name, value) }
+            print(line.toString())
+        }
 
         private val number = AtomicInteger()
 

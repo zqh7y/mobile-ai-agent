@@ -247,6 +247,9 @@
     <item name="r8o" type="id" />
     <item name="s2i" type="id" />
     <item name="s7g" type="id" />
+    <item name="video_comment" type="id" />
+    <item name="video_film" type="id" />
+    <item name="video_whole" type="id" />
 
     <!-- Keys of notes on views. They never leave this app. -->
     <item name="gym_slot" type="id" />
