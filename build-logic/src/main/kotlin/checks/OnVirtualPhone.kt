@@ -74,6 +74,7 @@ abstract class OnVirtualPhone : DefaultTask() {
         }
         lock.writeText("gradle $name\n")
         try {
+            openUp()
             listOf(app, gym, tests).forEach { install(it.get().asFile) }
             // The keyboard of the phone also comes when the computer has one.
             adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
@@ -84,6 +85,17 @@ abstract class OnVirtualPhone : DefaultTask() {
     }
 
     protected abstract fun test(problems: Problems)
+
+    /** Some virtual phones hide the notes of the tests from the computer as long as it isn't root. Real phones never allow that. */
+    private fun openUp() {
+        if (ROOT in adb("shell", "id")) return
+        adb("root")
+        val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(2)
+        while (ROOT !in adb("shell", "id")) {
+            if (System.nanoTime() > end) throw GradleException("This virtual phone can't be opened up for the tests. Take one without Google Play.")
+            Thread.sleep(1_000)
+        }
+    }
 
     private fun sdkOfThisComputer(): String? {
         val file = File(home, "local.properties").takeIf(File::exists) ?: return null
@@ -171,6 +183,7 @@ abstract class OnVirtualPhone : DefaultTask() {
         const val TESTS = "$APP.e2e"
         const val FIRST = "emulator-5554"
         const val SERVICES = "enabled_accessibility_services"
+        const val ROOT = "uid=0(root)"
         const val NOTES = "/sdcard/Android/data/$APP/files/e2e"
         val ENDS = listOf("\nOK (", "FAILURES!!!", "Process crashed", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ABORTED")
     }
