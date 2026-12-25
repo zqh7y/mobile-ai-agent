@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="page_back">Назад</string>
+    <string name="page_open">открыто</string>
+    <string name="page_closed">закрыто</string>
+    <string name="page_dot">Точка %1$d</string>
+    <string name="page_you_wrote">Вы: %1$s</string>
+    <string name="page_send">Отправить</string>
+
+    <string name="tasks_search">Поиск</string>
+    <string name="tasks_none_found">Ничего с таким названием.</string>
+    <string name="task_last_runs">Последние запуски</string>
+    <plurals name="run_done">
+        <item quantity="one">%1$s · готово, %2$d секунда</item>
+        <item quantity="few">%1$s · готово, %2$d секунды</item>
+        <item quantity="many">%1$s · готово, %2$d секунд</item>
+        <item quantity="other">%1$s · готово, %2$d секунды</item>
+    </plurals>
+    <plurals name="run_done_minutes">
+        <item quantity="one">%1$s · готово, %2$d минута</item>
+        <item quantity="few">%1$s · готово, %2$d минуты</item>
+        <item quantity="many">%1$s · готово, %2$d минут</item>
+        <item quantity="other">%1$s · готово, %2$d минуты</item>
+    </plurals>
+    <plurals name="run_stopped">
+        <item quantity="one">%1$s · остановка после %2$d шага</item>
+        <item quantity="few">%1$s · остановка после %2$d шагов</item>
+        <item quantity="many">%1$s · остановка после %2$d шагов</item>
+        <item quantity="other">%1$s · остановка после %2$d шага</item>
+    </plurals>
+    <string name="run_stopped_early">%1$s · остановка до первого шага</string>
+
+    <string name="tokens_title">Токены</string>
+    <string name="tokens_what">Каждый шаг, который я делаю за вас, стоит один токен.</string>
+    <string name="tokens_free">Показ, ожидание и ваши собственные шаги бесплатны. Первая проверка новой задачи и запуски, которые не получились, тоже.</string>
+    <string name="tokens_stop">Посреди задачи токены не заканчиваются: я смотрю заранее, хватит ли их.</string>
+    <string name="tokens_all_there">Все на месте.</string>
+    <string name="tokens_full_at">Снова все в %1$s.</string>
+    <string name="tokens_each">Одна чёрточка — это %1$d токенов.</string>
+    <plurals name="tokens_left">
+        <item quantity="one">Остался %1$d токен из %2$d</item>
+        <item quantity="few">Осталось %1$d токена из %2$d</item>
+        <item quantity="many">Осталось %1$d токенов из %2$d</item>
+        <item quantity="other">Осталось %1$d токена из %2$d</item>
+    </plurals>
+
+    <string name="plans_title">Тарифы</string>
+    <string name="plans_yours">Это у вас есть.</string>
+
+    <string name="settings_title">Настройки</string>
+    <string name="settings_on">Да</string>
+    <string name="settings_off">Нет</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_look">Вид</string>
+    <string name="settings_like_phone">Как в телефоне</string>
+    <string name="settings_light">Светлый</string>
+    <string name="settings_dark">Тёмный</string>
+    <string name="settings_speed">Скорость</string>
+    <string name="settings_careful">Осторожно</string>
+    <string name="settings_normal">Обычно</string>
+    <string name="settings_fast">Быстро</string>
+    <string name="settings_vibration">Вибрация</string>
+    <string name="settings_lock">Закрывать приложение</string>
+    <string name="settings_lock_note">Перед открытием нужна блокировка экрана вашего телефона.</string>
+    <string name="settings_no_touch">Приложения, которых я не касаюсь</string>
+    <string name="settings_no_touch_note">Там я не смотрю и ничего не нажимаю.</string>
+    <string name="settings_choose">Выбрать</string>
+    <string name="settings_file">Задачи в файле</string>
+    <string name="settings_file_note">Для нового телефона или на всякий случай.</string>
+    <string name="settings_save">Сохранить</string>
+    <string name="settings_load">Загрузить</string>
+    <string name="settings_read">Почитать</string>
+    <string name="settings_what_i_see">Что я вижу</string>
+    <string name="settings_privacy">Политика конфиденциальности</string>
+    <string name="settings_terms">Условия</string>
+    <string name="settings_accessibility">Доступность</string>
+    <string name="settings_licences">Лицензии</string>
+    <string name="settings_help">Помощь</string>
+    <string name="settings_contact">Связаться</string>
+    <string name="settings_report">Сообщить о проблеме</string>
+    <string name="settings_delete">Удалить всё</string>
+    <string name="settings_delete_note">Все задачи, тексты, время и результаты на этом телефоне.</string>
+    <string name="settings_delete_word">Удалить всё</string>
+    <string name="settings_delete_q">Удалить всё это? Вернуть не получится.</string>
+    <string name="settings_delete_yes">Удалить</string>
+    <string name="settings_version">%1$s %2$s</string>
+
+    <string name="no_touch_what">Выберите приложения, которые меня не касаются. Банки, кошельки и приложения с паролями и так под запретом.</string>
+
+    <string name="save_title">Сохранить задачи в файл</string>
+    <string name="save_nothing">Пока нет задач, которые можно сохранить.</string>
+    <plurals name="save_what">
+        <item quantity="one">%1$d задача попадёт в один файл. Открыть его можно только паролем.</item>
+        <item quantity="few">%1$d задачи попадут в один файл. Открыть его можно только паролем.</item>
+        <item quantity="many">%1$d задач попадут в один файл. Открыть его можно только паролем.</item>
+        <item quantity="other">%1$d задачи попадут в один файл. Открыть его можно только паролем.</item>
+    </plurals>
+    <string name="save_password">Пароль для файла</string>
+    <string name="save_note">Не меньше %1$d знаков. Запишите его: восстановить пароль не сможет никто, даже мы.</string>
+    <string name="save_busy">Файл закрывается паролем. Это займёт пару секунд.</string>
+    <string name="save_go">Сохранить файл</string>
+    <string name="save_failed">Туда файл не сохранился. Выберите другое место.</string>
+
+    <string name="load_title">Загрузить задачи из файла</string>
+    <string name="load_what">Выберите файл, который вы сохранили раньше. Само ничего не запустится, и сначала вы увидите каждый шаг.</string>
+    <string name="load_pick">Выбрать файл</string>
+    <string name="load_password">Пароль от файла</string>
+    <string name="load_password_ask">Какой у него пароль?</string>
+    <string name="load_password_wrong">Этот пароль не подходит. Попробуйте ещё раз.</string>
+    <string name="load_open">Открыть</string>
+    <string name="load_busy">Файл открывается. Это займёт пару секунд.</string>
+    <string name="load_broken">Не могу прочитать этот файл.</string>
+    <string name="load_newer">Этот файл сделан в более новой версии приложения. Сначала обновите приложение.</string>
+    <plurals name="load_found">
+        <item quantity="one">В нём %1$d задача.</item>
+        <item quantity="few">В нём %1$d задачи.</item>
+        <item quantity="many">В нём %1$d задач.</item>
+        <item quantity="other">В нём %1$d задачи.</item>
+    </plurals>
+    <string name="load_note">Берите только знакомые задачи. В первый раз каждая из них идёт медленно, чтобы её можно было остановить.</string>
+    <plurals name="load_left_out">
+        <item quantity="one">%1$d задачу не беру: в ней есть то, чего я никогда не записываю.</item>
+        <item quantity="few">%1$d задачи не беру: в них есть то, чего я никогда не записываю.</item>
+        <item quantity="many">%1$d задач не беру: в них есть то, чего я никогда не записываю.</item>
+        <item quantity="other">%1$d задачи не беру: в них есть то, чего я никогда не записываю.</item>
+    </plurals>
+    <string name="load_take">Взять</string>
+
+    <string name="report_title">Сообщить о проблеме</string>
+    <string name="report_what">Здесь всё, что уйдёт. Без имён, без текстов, ничего из других приложений. Сначала прочитайте, потом отправьте сами.</string>
+    <string name="report_share">Поделиться</string>
+
+    <string name="contact_write">Написать письмо</string>
+
+    <string name="lock_title">Закрыто</string>
+    <string name="lock_open">Открыть</string>
+
+    <string name="no_open">Сейчас не получается открыть мои записи. Ничего не потеряно.</string>
+    <string name="no_open_note">Если это не проходит, сначала перезагрузите телефон. «Начать заново» удаляет все задачи.</string>
+    <string name="no_open_again">Ещё раз</string>
+    <string name="no_open_over">Начать заново</string>
+
+    <!-- The name of a kind of notification, in the settings of the phone. -->
+    <string name="channel_times">Задачи по времени</string>
+</resources>

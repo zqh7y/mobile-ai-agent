@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the debug build: lets the test scripts talk to the app. The finished app has no such door. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".TestDoor"
+            android:exported="true" />
+    </application>
+</manifest>

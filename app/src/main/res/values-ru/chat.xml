@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Всё, что говорит чат. Коротко, спокойно, без восклицательных знаков, на «вы», и ни слова о том, мужчина это или женщина. -->
+<resources>
+    <!-- First start -->
+    <string name="hello">Привет. Покажите мне что-нибудь один раз. Дальше я сделаю это за вас.</string>
+    <string name="accept">Продолжая, вы принимаете %1$s. Вот %2$s.</string>
+    <string name="terms_changed">%1$s изменились. Продолжая, вы их принимаете.</string>
+    <string name="terms">Условия</string>
+    <string name="privacy_policy">Политика конфиденциальности</string>
+    <string name="try_it">Попробовать</string>
+    <string name="practice_ask">Нажмите эти три точки. В любом порядке.</string>
+    <string name="practice_watch">А теперь просто смотрите.</string>
+    <string name="practice_done">Те же точки, тот же порядок. Вот и всё приложение.</string>
+    <string name="in_my_apps">Попробовать в моих приложениях</string>
+    <string name="again">Ещё раз</string>
+
+    <!-- The page Google reads word by word. Change it only together with docs/legal -->
+    <string name="disclosure_title">Прежде чем включить</string>
+    <string name="disclosure_why">Приложению %1$s нужен доступ к специальным возможностям Android (AccessibilityService API). Вот для чего:</string>
+    <string name="disclosure_show">Пока вы показываете задачу, я вижу, какое приложение открыто, читаю экран и запоминаю, какие кнопки вы нажимаете и что вводите. Так я учу задачу.</string>
+    <string name="disclosure_repeat">Пока я повторяю задачу, я читаю экран, нахожу те же кнопки и нажимаю их за вас.</string>
+    <string name="disclosure_rest">В остальное время я не смотрю.</string>
+    <string name="disclosure_stays">Пароли я никогда не сохраняю. Всё остаётся на этом телефоне. У %1$s нет доступа в интернет, поэтому передать ваши данные кому-либо невозможно.</string>
+    <string name="agree">Разрешаю, включить</string>
+    <string name="not_now">Не сейчас</string>
+
+    <!-- Switching on and off -->
+    <string name="wait_for_switch">Найдите %1$s в списке и включите. Я жду здесь.</string>
+    <string name="still_off">Пока выключено. Попробовать ещё раз?</string>
+    <string name="it_wont_turn_on">Не включается</string>
+    <string name="wont_turn_on_help">Не видно, что мешает. Перезагрузите телефон и попробуйте включить ещё раз.</string>
+    <string name="on_first">Всё включено. Покажете первую настоящую задачу?</string>
+    <string name="idea_alarm">Поставить будильник</string>
+    <string name="idea_message">Написать «Уже еду»</string>
+    <string name="idea_hotspot">Включить раздачу интернета</string>
+    <string name="on_again">Снова всё включено.</string>
+    <string name="declined">Хорошо. Пока можно только тренироваться. Включить можно в любой момент.</string>
+    <string name="turn_on">Включить</string>
+    <string name="practise">Тренировка</string>
+    <string name="restricted">Android не даёт включить это приложениям, установленным из файла. Откройте сведения о приложении, нажмите три точки вверху и разрешите настройки с ограниченным доступом. Потом попробуйте снова.</string>
+    <string name="open_app_info">Открыть сведения</string>
+    <string name="protected_phone">Включена усиленная защита Android, и она блокирует такие приложения. Пока она включена, я здесь не работаю.</string>
+    <string name="work_phone">Правила вашей компании не разрешают такие приложения на этом телефоне. Изменить это я не могу.</string>
+    <string name="needs_switch">Для этого меня сначала нужно включить.</string>
+    <string name="switched_off">Телефон меня отключил. Включить снова?</string>
+    <string name="keep_on">Чтобы это не повторялось, разрешите мне работать в фоне: сведения о приложении, батарея, без ограничений.</string>
+    <string name="keep_on_xiaomi">Чтобы это не повторялось на Xiaomi, откройте сведения о приложении. Включите «Автозапуск», а в «Контроле активности» выберите «Нет ограничений».</string>
+    <string name="keep_on_samsung">Чтобы это не повторялось на Samsung, откройте настройки, батарею и ограничения работы в фоне. Добавьте меня в приложения, которые никогда не засыпают.</string>
+    <string name="pause_all_q">Выключить меня? Тогда ничего не запустится, даже по времени, пока вы снова меня не включите.</string>
+    <string name="turn_off">Выключить</string>
+    <string name="paused_all">Всё выключено. Я ничего не вижу и ничего не делаю.</string>
+
+    <!-- Home, help, small talk -->
+    <string name="home">Что сделать?</string>
+    <string name="home_empty">Пока пусто. Выберите то, что делаете каждый день: то же приложение, те же кнопки.</string>
+    <string name="show_new">Показать новое</string>
+    <string name="all_tasks">Все задачи</string>
+    <string name="more">ещё</string>
+    <plurals name="your_tasks">
+        <item quantity="one">У вас %1$s задача:</item>
+        <item quantity="few">У вас %1$s задачи:</item>
+        <item quantity="many">У вас %1$s задач:</item>
+        <item quantity="other">У вас %1$s задачи:</item>
+    </plurals>
+    <string name="input_hint">Напишите или выберите</string>
+    <string name="unknown">Я понимаю только короткие команды. Выберите:</string>
+    <string name="help">Покажите что-нибудь один раз, и я повторю это, когда захотите.</string>
+    <string name="help_examples">Можно написать «запусти %1$s», «%1$s каждый день в 8», «удали %1$s», «токены» или «настройки».</string>
+    <string name="help_word">Помощь</string>
+    <string name="not_ai">Я не искусственный интеллект. Я повторяю ровно то, что вы показали.</string>
+    <string name="privacy">Я смотрю, только пока вы показываете задачу или пока я её выполняю. Всё остаётся на этом телефоне, доступа в интернет у меня нет.</string>
+    <string name="read_all">Прочитать всё</string>
+    <string name="clear_q">Очистить чат? Задачи останутся.</string>
+    <string name="clear">Очистить</string>
+    <string name="cleared">Чат очищен. Задачи на месте.</string>
+    <string name="language_set">Хорошо. Теперь на русском.</string>
+    <string name="look_set">Хорошо. Теперь выглядит так.</string>
+    <string name="here">Вот, пожалуйста.</string>
+    <string name="settings_word">Настройки</string>
+    <string name="save_word">Сохранить в файл</string>
+    <string name="load_word">Загрузить из файла</string>
+    <string name="report_word">Сообщить о проблеме</string>
+    <string name="report_intro">Я напишу, что пошло не так, без имён и текстов. Сначала вы прочитаете, потом отправите сами.</string>
+    <string name="ok">Хорошо</string>
+
+    <!-- Which task? -->
+    <string name="just_name">%1$s</string>
+    <string name="which_task">Какую задачу?</string>
+    <string name="did_you_mean">Вы имеете в виду «%1$s»?</string>
+    <string name="no_such_task">Задачи «%1$s» у меня нет.</string>
+    <string name="gone">Этой задачи больше нет.</string>
+    <string name="outdated">Это уже неактуально: с тех пор кое-что изменилось.</string>
+
+    <!-- Showing -->
+    <string name="nothing_seen">Ни одного шага не видно. Ещё раз?</string>
+    <string name="nothing_kept">Хорошо, ничего не сохранено.</string>
+    <string name="bank">Похоже на банк или кошелёк. Здесь я не смотрю.</string>
+    <string name="hidden_screen">Это приложение скрывает от меня экран, поэтому здесь я ничему не научусь.</string>
+    <string name="danger_app">Кнопки экстренных вызовов и медицинских приборов я не нажимаю.</string>
+    <string name="too_long">Это больше %1$s шагов. Разделите на две задачи.</string>
+    <string name="cut_off">Нас прервали. Всё, что уже показано, сохранено.</string>
+    <string name="show_broke">У меня что-то не получилось. Покажите, пожалуйста, ещё раз.</string>
+    <string name="show_rest">Показать остальное</string>
+    <string name="keep_so_far">Это всё</string>
+    <string name="throw_away">Не сохранять</string>
+    <string name="cut_off_change">Нас прервали, поэтому задача осталась прежней.</string>
+    <string name="other_rules">Некоторые приложения не любят автоматизацию и могут заблокировать аккаунт. Используйте это для своих обычных дел, а не для рассылок.</string>
+
+    <!-- After the show -->
+    <plurals name="got_it">
+        <item quantity="one">Готово, %1$s шаг:</item>
+        <item quantity="few">Готово, %1$s шага:</item>
+        <item quantity="many">Готово, %1$s шагов:</item>
+        <item quantity="other">Готово, %1$s шага:</item>
+    </plurals>
+    <string name="q_text">Вы написали «%1$s». Каждый раз одно и то же?</string>
+    <string name="same_text">Одно и то же</string>
+    <string name="ask_me">Спрашивать меня</string>
+    <string name="q_list">Вы нажали «%1$s». Всегда «%1$s» или то, что первое в списке?</string>
+    <string name="always">Всегда «%1$s»</string>
+    <string name="the_first">Первое в списке</string>
+    <string name="q_switch_on">«%1$s»: каждый раз включать или переключать?</string>
+    <string name="q_switch_off">«%1$s»: каждый раз выключать или переключать?</string>
+    <string name="switch_on">Включать</string>
+    <string name="switch_off">Выключать</string>
+    <string name="flip">Переключать</string>
+    <string name="q_date">Вы выбрали %1$s. Всегда %2$s или всегда сегодня?</string>
+    <string name="always_day">Всегда %1$s</string>
+    <string name="today">Сегодня</string>
+    <string name="q_delete">«%1$s» что-то удаляет. Нажимать мне или вам?</string>
+    <string name="q_delete_nameless">Одна кнопка что-то удаляет. Нажимать мне или вам?</string>
+    <string name="app_presses">Нажимать за меня</string>
+    <string name="user_presses">Буду нажимать я</string>
+    <string name="money">«%1$s» нажимаете вы. Я остановлюсь прямо перед этой кнопкой.</string>
+    <string name="money_nameless">Кнопку оплаты нажимаете вы. Я остановлюсь прямо перед ней.</string>
+    <string name="name_it">Пусть называется «%1$s».</string>
+    <string name="rename">Переименовать</string>
+    <string name="new_name">Как назвать?</string>
+    <string name="name_taken">Задача «%1$s» уже есть. Другое название?</string>
+    <string name="name_set">Хорошо, «%1$s».</string>
+    <string name="rename_q">Переименовать «%1$s» в «%2$s»?</string>
+    <string name="try_now">Проверим сейчас?</string>
+    <string name="try_free">Проверим сейчас? Первый раз бесплатно.</string>
+    <string name="try_sends">Проверим сейчас? Первый раз бесплатно, но всё произойдёт ещё раз по-настоящему.</string>
+    <string name="later">Позже</string>
+    <string name="ok_q">Всё вышло как надо?</string>
+    <string name="saved">Сохранено. Теперь хватит одного нажатия.</string>
+    <string name="which">Какой шаг пошёл не так?</string>
+
+    <!-- A run and how it ended -->
+    <string name="ask_text">Что написать в поле «%1$s»?</string>
+    <string name="ask_text_nameless">Что написать?</string>
+    <plurals name="finished">
+        <item quantity="one">Готово. %1$s секунда.</item>
+        <item quantity="few">Готово. %1$s секунды.</item>
+        <item quantity="many">Готово. %1$s секунд.</item>
+        <item quantity="other">Готово. %1$s секунды.</item>
+    </plurals>
+    <plurals name="finished_minutes">
+        <item quantity="one">Готово. %1$s минута.</item>
+        <item quantity="few">Готово. %1$s минуты.</item>
+        <item quantity="many">Готово. %1$s минут.</item>
+        <item quantity="other">Готово. %1$s минуты.</item>
+    </plurals>
+    <string name="already_on">«%1$s» уже включено, пропускаю.</string>
+    <string name="already_off">«%1$s» уже выключено, пропускаю.</string>
+    <string name="already">«%1$s» уже сделано, пропускаю.</string>
+    <string name="already_step">Шаг %1$s уже сделан, пропускаю.</string>
+    <string name="skipped">Сегодня в списке нет: %1$s. Пропускаю.</string>
+    <string name="skipped_many">Сегодня в списке нет: %1$s. Пропускаю.</string>
+    <string name="wrong_chat">Нужный чат не нашёлся: %1$s. Там ничего не отправлено.</string>
+    <string name="occupied">В чате уже был текст: %1$s. Там ничего не отправлено.</string>
+    <string name="stopped">Остановка на шаге %1$s.</string>
+    <string name="stopped_early">Остановка до первого шага.</string>
+    <string name="cut_short">Задача «%1$s» прервалась на середине. Посмотрите, пожалуйста, в приложении, что уже сделано.</string>
+    <string name="stopped_screen">Экран погас. Остановка на шаге %1$s.</string>
+    <string name="stopped_call">Был звонок. Остановка на шаге %1$s.</string>
+    <string name="stopped_no_press">На шаге %1$s был ваш ход, но нажатия не было. Остановка.</string>
+    <string name="stopped_no_answer">На шаге %1$s был вопрос, но ответа не было. Остановка.</string>
+    <string name="stopped_at">Остановка на шаге %1$s: «%2$s» нет на экране. Токены не потрачены.</string>
+    <string name="stopped_at_nameless">Остановка на шаге %1$s: нужной кнопки нет на экране. Токены не потрачены.</string>
+    <string name="not_opened">%1$s не открывается. Токены не потрачены.</string>
+    <string name="stopped_wrong_chat">Это не чат с «%1$s». Ничего не отправлено.</string>
+    <string name="stopped_danger">На шаге %1$s кнопка, которую я никогда не нажимаю. Остановка прямо перед ней.</string>
+    <string name="stopped_bank">На шаге %1$s открылось приложение, которого я не касаюсь. Остановка.</string>
+    <string name="stopped_hidden">На шаге %1$s приложение скрывает от меня экран. Остановка.</string>
+    <string name="sent_already">Уже отправлено: %1$s. Второй раз не уйдёт.</string>
+    <string name="sent_part">Кое-что уже отправлено. Второй раз это не уйдёт.</string>
+    <string name="unfinished">Задача «%1$s» сегодня остановилась на полпути. Продолжить оттуда?</string>
+    <string name="from_start">С начала</string>
+    <string name="try_again">Ещё раз</string>
+    <string name="show_step_again">Показать шаг %1$s заново</string>
+    <string name="step_was_wrong">Шаг был не тот</string>
+
+    <!-- Why it doesn’t even start -->
+    <string name="locked">Телефон заблокирован. Сначала разблокируйте его.</string>
+    <string name="in_call">Идёт звонок. Запустите ещё раз после него.</string>
+    <string name="split">Сначала закройте разделённый экран.</string>
+    <string name="not_installed">%1$s больше нет на этом телефоне.</string>
+    <string name="not_installed_nameless">Приложения для этой задачи больше нет на телефоне.</string>
+    <string name="changed_app">%1$s теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
+    <string name="changed_app_nameless">Одно из приложений теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
+    <string name="busy">Сейчас выполняется другая задача. Попробуйте чуть позже.</string>
+    <string name="too_many_today">«%1$s»: сегодня уже %2$s запусков. Завтра снова можно.</string>
+    <string name="no_steps">В «%1$s» нет шагов, которые я могу сделать.</string>
+    <string name="from_file">Эта задача из файла, поэтому в первый раз я иду медленно. Если что-то не так, нажмите «Стоп».</string>
+
+    <!-- Changing a task -->
+    <string name="steps_of">«%1$s» по шагам:</string>
+    <string name="changed">Хорошо, изменено.</string>
+    <string name="go_there">Сначала я дойду до этого места. Потом покажете вы.</string>
+    <string name="only_open">Я только открою нужную страницу и ничего не отправлю по пути.</string>
+    <string name="it_counts">Всё, что вы отправите при показе, действительно уйдёт.</string>
+    <string name="there_failed">Дойти не получилось. Остановка на шаге %1$s.</string>
+    <string name="added_person">Теперь в задаче есть и %1$s.</string>
+    <string name="already_in">%1$s уже есть в этой задаче.</string>
+    <string name="nothing_new">Ничего нового не видно, поэтому задача осталась прежней.</string>
+    <string name="show_this_again">Показать этот шаг заново</string>
+    <string name="add_after">Добавить после этого</string>
+    <string name="add_someone">Добавить кого-то</string>
+    <string name="i_do_this">Это сделаю я</string>
+    <string name="you_do_this">Делать это за меня</string>
+    <string name="remove">Убрать</string>
+    <string name="remove_name">Убрать: %1$s</string>
+    <string name="remove_step_q">Убрать этот шаг? %1$s</string>
+    <string name="remove_person_q">Убрать из задачи: %1$s?</string>
+    <string name="only_step">Это единственный шаг. Удалить всю задачу?</string>
+    <string name="change_text">Изменить текст</string>
+    <string name="new_text">Что написать вместо этого?</string>
+    <string name="ask_each_time">Спрашивать каждый раз</string>
+    <string name="delete">Удалить</string>
+    <string name="delete_q">Удалить «%1$s»? Вернуть не получится.</string>
+    <string name="deleted">Задача «%1$s» удалена.</string>
+
+    <!-- Time -->
+    <string name="when_q">Когда?</string>
+    <string name="when_word">Когда</string>
+    <string name="once">Один раз</string>
+    <string name="every_day">Каждый день</string>
+    <string name="pick_days">Выбрать дни</string>
+    <string name="which_day">В какой день?</string>
+    <string name="tomorrow">Завтра</string>
+    <string name="which_days">В какие дни?</string>
+    <string name="what_time">Во сколько? Например, 8:30</string>
+    <string name="morning_or_evening">Утром или вечером?</string>
+    <string name="morning">Утром</string>
+    <string name="evening">Вечером</string>
+    <string name="once_or_weekly">Один раз (%1$s) или каждую неделю?</string>
+    <string name="every_week">Каждую неделю</string>
+    <string name="time_set_daily">Хорошо. «%1$s», каждый день в %2$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
+    <string name="time_set_days">Хорошо. «%1$s», %2$s в %3$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
+    <string name="time_set_once">Хорошо. «%1$s», один раз: %2$s в %3$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
+    <string name="other_days">Другие дни</string>
+    <string name="time_over">Это время уже прошло. Другое?</string>
+    <string name="time_removed">«%1$s» больше не запускается по времени.</string>
+    <string name="no_time">Для «%1$s» время не задано.</string>
+    <string name="remove_time">Убрать время</string>
+    <string name="missed_time">«%1$s»: было назначено на %2$s, но телефон был заблокирован или выключен.</string>
+    <string name="missed_day">«%1$s»: было назначено на %2$s, %3$s, но телефон был заблокирован или выключен.</string>
+    <string name="missed">«%1$s»: в назначенное время запуска не было.</string>
+    <string name="its_time_texts">Пора: «%1$s». Сначала нужен текст от вас.</string>
+    <string name="planned">Вот что запланировано:</string>
+    <string name="planned_for">Запланировано на %1$s:</string>
+    <string name="nothing_planned">Ничего не запланировано.</string>
+    <string name="nothing_for">На %1$s ничего не запланировано.</string>
+
+    <!-- The small note on a yellow stripe: “6 steps, every day 8:00” -->
+    <plurals name="note_steps">
+        <item quantity="one">%1$s шаг</item>
+        <item quantity="few">%1$s шага</item>
+        <item quantity="many">%1$s шагов</item>
+        <item quantity="other">%1$s шага</item>
+    </plurals>
+    <string name="note_daily">каждый день %1$s</string>
+    <string name="note_days">%1$s %2$s</string>
+    <string name="note_once">один раз, %1$s %2$s</string>
+
+    <!-- Tokens -->
+    <plurals name="tokens">
+        <item quantity="one">Остался %1$s токен. Полный запас снова в %2$s.</item>
+        <item quantity="few">Осталось %1$s токена. Полный запас снова в %2$s.</item>
+        <item quantity="many">Осталось %1$s токенов. Полный запас снова в %2$s.</item>
+        <item quantity="other">Осталось %1$s токена. Полный запас снова в %2$s.</item>
+    </plurals>
+    <plurals name="tokens_full">
+        <item quantity="one">%1$s токен на месте. Один шаг стоит один токен.</item>
+        <item quantity="few">Все %1$s токена на месте. Один шаг стоит один токен.</item>
+        <item quantity="many">Все %1$s токенов на месте. Один шаг стоит один токен.</item>
+        <item quantity="other">Все %1$s токена на месте. Один шаг стоит один токен.</item>
+    </plurals>
+    <string name="no_limit">Без лимита</string>
+    <string name="out">Токены закончились. Новые %1$s будут в %2$s.</string>
+    <plurals name="not_enough">
+        <item quantity="one">Для «%1$s» нужен %2$s токен, а осталось %3$s. Снова можно в %4$s.</item>
+        <item quantity="few">Для «%1$s» нужно %2$s токена, а осталось %3$s. Снова можно в %4$s.</item>
+        <item quantity="many">Для «%1$s» нужно %2$s токенов, а осталось %3$s. Снова можно в %4$s.</item>
+        <item quantity="other">Для «%1$s» нужно %2$s токена, а осталось %3$s. Снова можно в %4$s.</item>
+    </plurals>
+    <string name="wait">Подожду</string>
+
+    <!-- Plans. Only while Google Play sells them -->
+    <string name="see_plans">Тарифы</string>
+    <string name="plan_free">Бесплатно. %1$s токенов каждые 5 часов.</string>
+    <string name="plan_plus">Plus. %1$s токенов каждые 5 часов. %2$s в месяц.</string>
+    <string name="plan_forever">Навсегда. Без лимита токенов. %1$s, один раз.</string>
+    <string name="plan_note">Plus продлевается каждый месяц, пока вы не отмените его в Google Play.</string>
+    <string name="plan_fair">Чтобы не было спама, задача, которая отправляет, публикует или звонит, выполняется не больше %1$s раз в день.</string>
+    <string name="plan_refund">Передумали в течение 14 дней после первой покупки? Напишите нам, и мы вернём всё.</string>
+    <string name="get_plus">Взять Plus</string>
+    <string name="get_forever">Взять навсегда</string>
+    <string name="restore">Покупка уже есть</string>
+    <string name="pending">Google Play ещё обрабатывает платёж. Всё включится само.</string>
+    <string name="store_off">Google Play не отвечает. Попробуйте позже.</string>
+    <string name="bought_plus">Спасибо. Теперь у вас Plus: %1$s токенов каждые 5 часов.</string>
+    <string name="bought_forever">Спасибо. Лимита токенов больше нет.</string>
+    <string name="plus_goes_on">Plus по-прежнему продлевается каждый месяц. Отмените его, чтобы не платить за лишнее.</string>
+    <string name="nothing_bought">Google Play не видит покупки. Это тот аккаунт?</string>
+    <string name="plan_ended">Plus закончился. Снова %1$s токенов каждые 5 часов.</string>
+    <string name="cancel_plus">Отменить Plus</string>
+    <string name="open_play">Открыть Google Play</string>
+
+    <!-- Files -->
+    <plurals name="loaded">
+        <item quantity="one">Загружена %1$s задача. Первый запуск медленный, чтобы за ним можно было следить.</item>
+        <item quantity="few">Загружены %1$s задачи. Первый запуск каждой медленный, чтобы за ним можно было следить.</item>
+        <item quantity="many">Загружено %1$s задач. Первый запуск каждой медленный, чтобы за ним можно было следить.</item>
+        <item quantity="other">Загружены %1$s задачи. Первый запуск каждой медленный, чтобы за ним можно было следить.</item>
+    </plurals>
+    <string name="times_off">Время запуска тоже загружено, но выключено, пока вы его не включите.</string>
+    <string name="file_password">Неверный пароль.</string>
+    <string name="file_broken">Этот файл не читается.</string>
+    <string name="file_newer">Этот файл из более новой версии приложения. Сначала обновите приложение.</string>
+    <string name="file_saved">Сохранено. Берегите пароль: без него файл не откроет никто.</string>
+
+    <!-- When the phone doesn’t keep it -->
+    <string name="not_saved">Телефон не смог это сохранить, возможно, нет места. Освободите место, и я попробую снова. До этого последнее изменение может пропасть.</string>
+    <string name="lost_all">Телефон больше не может открыть сохранённое, поэтому всё начинается с нуля. Если вы сохраняли задачи в файл, загрузите их.</string>
+    <plurals name="lost_tasks">
+        <item quantity="one">%1$s задача больше не читается. Её придётся показать заново.</item>
+        <item quantity="few">%1$s задачи больше не читаются. Их придётся показать заново.</item>
+        <item quantity="many">%1$s задач больше не читаются. Их придётся показать заново.</item>
+        <item quantity="other">%1$s задачи больше не читаются. Их придётся показать заново.</item>
+    </plurals>
+    <string name="lost_times">Пропало время хотя бы у одной задачи. Проверьте, что запланировано.</string>
+    <string name="lost_settings">Настройки пропали, и ваше разрешение тоже. Пока вы снова не разрешите, я ничего не делаю.</string>
+    <plurals name="left_out">
+        <item quantity="one">%1$s задача не вошла в файл.</item>
+        <item quantity="few">%1$s задачи не вошли в файл.</item>
+        <item quantity="many">%1$s задач не вошло в файл.</item>
+        <item quantity="other">%1$s задачи не вошли в файл.</item>
+    </plurals>
+
+    <!-- Several days in a row: “Mon to Fri”, and the days before today -->
+    <string name="days_range">%1$s–%2$s</string>
+    <string name="day_today">сегодня</string>
+    <string name="day_tomorrow">завтра</string>
+    <string name="day_yesterday">вчера</string>
+</resources>

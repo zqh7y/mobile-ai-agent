@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the pages around the chat. What the chat itself says is in chat.xml. -->
+<resources>
+    <string name="page_back">Back</string>
+    <string name="page_open">open</string>
+    <string name="page_closed">closed</string>
+    <string name="page_dot">Dot %1$d</string>
+    <string name="page_you_wrote">You: %1$s</string>
+    <string name="page_send">Send</string>
+
+    <string name="tasks_search">Search</string>
+    <string name="tasks_none_found">Nothing with this name.</string>
+    <string name="task_last_runs">The last times</string>
+    <plurals name="run_done">
+        <item quantity="one">%1$s · done, %2$d second</item>
+        <item quantity="other">%1$s · done, %2$d seconds</item>
+    </plurals>
+    <plurals name="run_done_minutes">
+        <item quantity="one">%1$s · done, %2$d minute</item>
+        <item quantity="other">%1$s · done, %2$d minutes</item>
+    </plurals>
+    <plurals name="run_stopped">
+        <item quantity="one">%1$s · stopped after %2$d step</item>
+        <item quantity="other">%1$s · stopped after %2$d steps</item>
+    </plurals>
+    <string name="run_stopped_early">%1$s · stopped before the first step</string>
+
+    <string name="tokens_title">Tokens</string>
+    <string name="tokens_what">Every step I do for you takes one token.</string>
+    <string name="tokens_free">Showing, waiting and your own steps are free. So is the first try of a new task, and every run that didn’t work out.</string>
+    <string name="tokens_stop">I never stop in the middle because of tokens. I look before I start.</string>
+    <string name="tokens_all_there">Full.</string>
+    <string name="tokens_full_at">Full again at %1$s.</string>
+    <string name="tokens_each">One stroke stands for %1$d tokens.</string>
+    <plurals name="tokens_left">
+        <item quantity="one">%1$d token left of %2$d</item>
+        <item quantity="other">%1$d tokens left of %2$d</item>
+    </plurals>
+
+    <string name="plans_title">Plans</string>
+    <string name="plans_yours">This is yours.</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_english" translatable="false">English</string>
+    <string name="settings_russian" translatable="false">Русский</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_like_phone">Like the phone</string>
+    <string name="settings_light">Light</string>
+    <string name="settings_dark">Dark</string>
+    <string name="settings_speed">Speed</string>
+    <string name="settings_careful">Careful</string>
+    <string name="settings_normal">Normal</string>
+    <string name="settings_fast">Fast</string>
+    <string name="settings_vibration">Vibration</string>
+    <string name="settings_lock">Lock this app</string>
+    <string name="settings_lock_note">Asks for the screen lock of your phone before it opens.</string>
+    <string name="settings_no_touch">Apps I never touch</string>
+    <string name="settings_no_touch_note">I don’t watch there and don’t press anything there.</string>
+    <string name="settings_choose">Choose</string>
+    <string name="settings_file">Tasks in a file</string>
+    <string name="settings_file_note">For a new phone, or to be safe.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_load">Load</string>
+    <string name="settings_read">To read</string>
+    <string name="settings_what_i_see">What I can see</string>
+    <string name="settings_privacy">Privacy policy</string>
+    <string name="settings_terms">Terms</string>
+    <string name="settings_accessibility">Accessibility</string>
+    <string name="settings_licences">Licenses</string>
+    <string name="settings_help">Help</string>
+    <string name="settings_contact">Contact</string>
+    <string name="settings_report">Report a problem</string>
+    <string name="settings_delete">Delete everything</string>
+    <string name="settings_delete_note">All tasks, texts, times and results on this phone.</string>
+    <string name="settings_delete_word">Delete everything</string>
+    <string name="settings_delete_q">Delete all of it? This can’t be undone.</string>
+    <string name="settings_delete_yes">Delete</string>
+    <string name="settings_version">%1$s %2$s</string>
+
+    <string name="no_touch_what">Pick the apps that are none of my business. Banks, wallets and password apps are off limits anyway.</string>
+
+    <string name="save_title">Save tasks to a file</string>
+    <string name="save_nothing">There are no tasks to save yet.</string>
+    <plurals name="save_what">
+        <item quantity="one">%1$d task goes into one file. Only the password opens it.</item>
+        <item quantity="other">%1$d tasks go into one file. Only the password opens it.</item>
+    </plurals>
+    <string name="save_password">Password for the file</string>
+    <string name="save_note">At least %1$d characters. Write it down: nobody can get it back for you, not even we.</string>
+    <string name="save_busy">Locking the file. This takes a moment.</string>
+    <string name="save_go">Save the file</string>
+    <string name="save_failed">The file couldn’t be saved there. Try another place.</string>
+
+    <string name="load_title">Load tasks from a file</string>
+    <string name="load_what">Pick the file you saved before. Nothing runs by itself, and you see every step first.</string>
+    <string name="load_pick">Pick the file</string>
+    <string name="load_password">Password of the file</string>
+    <string name="load_password_ask">Which password did you give it?</string>
+    <string name="load_password_wrong">This password doesn’t open the file. Try again.</string>
+    <string name="load_open">Open</string>
+    <string name="load_busy">Opening the file. This takes a moment.</string>
+    <string name="load_broken">I can’t read this file.</string>
+    <string name="load_newer">This file comes from a newer version of the app. Update the app first.</string>
+    <plurals name="load_found">
+        <item quantity="one">%1$d task is in it.</item>
+        <item quantity="other">%1$d tasks are in it.</item>
+    </plurals>
+    <string name="load_note">Only take tasks you know. The first time each of them runs slowly, so you can stop it.</string>
+    <plurals name="load_left_out">
+        <item quantity="one">%1$d task has something in it that I never write, so I leave it out.</item>
+        <item quantity="other">%1$d tasks have something in them that I never write, so I leave them out.</item>
+    </plurals>
+    <string name="load_take">Take them</string>
+
+    <string name="report_title">Report a problem</string>
+    <string name="report_what">This is all of it. No names, no texts, nothing from other apps. Read it first, then share it yourself.</string>
+    <string name="report_share">Share</string>
+
+    <string name="contact_write">Write an e-mail</string>
+
+    <string name="lock_title">Locked</string>
+    <string name="lock_open">Unlock</string>
+
+    <string name="no_open">I can’t open my notes right now. Nothing is lost.</string>
+    <string name="no_open_note">If this doesn’t go away, restart the phone first. Starting over deletes all tasks.</string>
+    <string name="no_open_again">Try again</string>
+    <string name="no_open_over">Start over</string>
+
+    <!-- The name of a kind of notification, in the settings of the phone. -->
+    <string name="channel_times">Planned tasks</string>
+</resources>

@@ -1,0 +1,130 @@
+package com.zqh7y.showonce.look
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zqh7y.showonce.pen.Ink
+import com.zqh7y.showonce.service.R as ServiceR
+
+/** The one place for colours, letters and distances of all pages. */
+object Look {
+    /** From the edge of the screen to the words. */
+    val side = 20.dp
+
+    /** From one thing that was said to the next. */
+    val between = 26.dp
+
+    /** From words to what belongs to them: a note, the choices of a question. */
+    val near = 14.dp
+
+    /** Between two choices, and between two lines of a list. */
+    val gap = 12.dp
+
+    /** Everything that can be pressed is at least that big. */
+    val finger = 48.dp
+
+    /** Longer lines are hard to read on a tablet. */
+    val line = 640.dp
+
+    /** How far words stay away from the edges, a camera hole and the bars of the phone. Stripes don't. */
+    val sides: PaddingValues
+        @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).add(WindowInsets(left = side, right = side)).asPaddingValues()
+
+    val ink: Ink
+        @Composable @ReadOnlyComposable
+        get() = LocalInk.current
+}
+
+private val LocalInk = staticCompositionLocalOf { Ink.LIGHT }
+
+/** All kinds of text there are. [READS] is only for texts of several pages. */
+enum class Type(private val size: Int, private val line: Int, private val weight: Int) {
+    SAYS(22, 30, 400),
+    WROTE(22, 30, 500),
+    CHOICE(20, 26, 500),
+    TASK(24, 30, 500),
+    READS(17, 25, 400),
+    NOTE(15, 20, 400),
+    TOKENS(72, 76, 700),
+    ;
+
+    fun style(color: Color, align: TextAlign = TextAlign.Start) = TextStyle(
+        color = color,
+        fontFamily = rubik,
+        fontWeight = FontWeight(weight),
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+        textAlign = align,
+    )
+
+    private companion object {
+        @OptIn(ExperimentalTextApi::class)
+        val rubik = FontFamily(
+            listOf(400, 500, 700).map { w ->
+                Font(ServiceR.font.rubik, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+            },
+        )
+    }
+}
+
+/** An empty page in the colours of [ink]. */
+@Composable
+fun Paper(ink: Ink, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    CompositionLocalProvider(LocalInk provides ink) {
+        Box(modifier.fillMaxSize().background(Color(ink.page)), content = content)
+    }
+}
+
+/** Something to read. Black on the page unless [color] says otherwise. */
+@Composable
+fun Writing(text: String, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink, align: TextAlign = TextAlign.Start) {
+    BasicText(text, modifier, splitting(type.style(Color(color), align)))
+}
+
+/** The same with words in it that open something. */
+@Composable
+fun Writing(text: AnnotatedString, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink) {
+    BasicText(text, modifier, splitting(type.style(Color(color))))
+}
+
+/** In very big letters a long word may not fit into one line of a small phone. Then it is split where it may be split. */
+@Composable
+private fun splitting(style: TextStyle): TextStyle {
+    if (LocalDensity.current.fontScale <= BIG_LETTERS) return style
+    val language = LocalConfiguration.current.locales[0].toLanguageTag()
+    return remember(style, language) { style.copy(hyphens = Hyphens.Auto, localeList = LocaleList(language)) }
+}
+
+private const val BIG_LETTERS = 1.3f

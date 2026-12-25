@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything the chat says. Short, calm, at most two sentences, no exclamation marks. Which text is said when: core/chat, Text.kt. -->
+<resources>
+    <!-- First start -->
+    <string name="hello">Hi. Show me something once. Next time I’ll do it.</string>
+    <string name="accept">By going on you accept the %1$s. Here is the %2$s.</string>
+    <string name="terms_changed">The %1$s have changed. By going on you accept them.</string>
+    <string name="terms">Terms</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="try_it">Try it</string>
+    <string name="practice_ask">Press these three dots. Any order you like.</string>
+    <string name="practice_watch">Now hands off. Watch.</string>
+    <string name="practice_done">Same dots, same order. That’s the whole app.</string>
+    <string name="in_my_apps">Do it in my real apps</string>
+    <string name="again">Again</string>
+
+    <!-- The page Google reads word by word. Change it only together with docs/legal -->
+    <string name="disclosure_title">Before you turn this on</string>
+    <string name="disclosure_why">%1$s needs Android’s accessibility permission (AccessibilityService API). This is what it is used for:</string>
+    <string name="disclosure_show">While you show me a task, I see which app is open, I read the screen, and I remember which buttons you press and what you type. That is how I learn the task.</string>
+    <string name="disclosure_repeat">While I repeat a task, I read the screen to find the same buttons, and I press them for you.</string>
+    <string name="disclosure_rest">The rest of the time I don’t look.</string>
+    <string name="disclosure_stays">I never save passwords. Everything stays on this phone. %1$s has no internet access, so it can’t send your data to anyone.</string>
+    <string name="agree">Agree and turn on</string>
+    <string name="not_now">Not now</string>
+
+    <!-- Switching on and off -->
+    <string name="wait_for_switch">Find %1$s in the list and switch it on. I’ll wait here.</string>
+    <string name="still_off">It’s still off. Try again?</string>
+    <string name="it_wont_turn_on">It won’t turn on</string>
+    <string name="wont_turn_on_help">I can’t see what is stopping it. Restart the phone, then try the switch again.</string>
+    <string name="on_first">I’m on. Show me the first real one?</string>
+    <string name="idea_alarm">Set my alarm</string>
+    <string name="idea_message">Write “I’m on my way”</string>
+    <string name="idea_hotspot">Turn on the hotspot</string>
+    <string name="on_again">I’m on again.</string>
+    <string name="declined">OK. Here we can only practice. You can turn me on any time.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="practise">Practice</string>
+    <string name="restricted">Android blocks this switch for apps that came as a file. Open the app info, press the three dots at the top and choose “Allow restricted settings”. Then try the switch again.</string>
+    <string name="open_app_info">Open app info</string>
+    <string name="protected_phone">Advanced Protection is on, and it blocks apps like me. While it’s on, I can’t work here.</string>
+    <string name="work_phone">The rules of your company don’t allow apps like me on this phone. I can’t change that.</string>
+    <string name="needs_switch">For that I have to be turned on first.</string>
+    <string name="switched_off">Your phone switched me off. Turn me back on?</string>
+    <string name="keep_on">To stop that, let me work in the background: app info, battery, no restrictions.</string>
+    <string name="keep_on_xiaomi">To stop that on a Xiaomi phone, open the app info. Turn on “Autostart” and set “Battery saver” to “No restrictions”.</string>
+    <string name="keep_on_samsung">To stop that on a Samsung phone, open Settings, Battery, Background usage limits. Add me to the apps that never sleep.</string>
+    <string name="pause_all_q">Turn me off? Then nothing runs, not even at its time, until you turn me on again.</string>
+    <string name="turn_off">Turn off</string>
+    <string name="paused_all">I’m off. I see nothing and do nothing.</string>
+
+    <!-- Home, help, small talk -->
+    <string name="home">What should I do?</string>
+    <string name="home_empty">Nothing here yet. Pick something you do every day: same app, same buttons.</string>
+    <string name="show_new">Show something new</string>
+    <string name="all_tasks">All tasks</string>
+    <string name="more">more</string>
+    <plurals name="your_tasks">
+        <item quantity="one">You have %1$s task:</item>
+        <item quantity="other">You have %1$s tasks:</item>
+    </plurals>
+    <string name="input_hint">Write or pick</string>
+    <string name="unknown">I only know short commands. Pick one:</string>
+    <string name="help">Show me something once, and I’ll do it again whenever you like.</string>
+    <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>
+    <string name="help_word">Help</string>
+    <string name="not_ai">I’m not an AI. I repeat exactly what you show me.</string>
+    <string name="privacy">I only look while you show me a task or while I do one. Everything stays on this phone, and I have no internet access.</string>
+    <string name="read_all">Read it all</string>
+    <string name="clear_q">Clear the chat? Your tasks stay.</string>
+    <string name="clear">Clear</string>
+    <string name="cleared">The chat is empty. Your tasks are still here.</string>
+    <string name="language_set">OK. English from now on.</string>
+    <string name="look_set">OK. It looks like this now.</string>
+    <string name="here">Here it is.</string>
+    <string name="settings_word">Settings</string>
+    <string name="save_word">Save to a file</string>
+    <string name="load_word">Load from a file</string>
+    <string name="report_word">Report a problem</string>
+    <string name="report_intro">I’ll write down what went wrong, without names and texts. You read it first, then you share it yourself.</string>
+    <string name="ok">OK</string>
+
+    <!-- Which task? -->
+    <string name="just_name">%1$s</string>
+    <string name="which_task">Which one do you mean?</string>
+    <string name="did_you_mean">Do you mean “%1$s”?</string>
+    <string name="no_such_task">I don’t know a task called “%1$s”.</string>
+    <string name="gone">This task isn’t there any more.</string>
+    <string name="outdated">That was a while ago. Things have changed since.</string>
+
+    <!-- Showing -->
+    <string name="nothing_seen">I didn’t see any steps. Again?</string>
+    <string name="nothing_kept">OK, nothing was saved.</string>
+    <string name="bank">This looks like a bank or a wallet. I don’t watch here.</string>
+    <string name="hidden_screen">This app hides its screen from me, so I can’t learn anything here.</string>
+    <string name="danger_app">I don’t press buttons for emergencies or medical devices.</string>
+    <string name="too_long">That’s more than %1$s steps. Make two tasks out of it.</string>
+    <string name="cut_off">We were interrupted. I kept the steps so far.</string>
+    <string name="show_broke">Something went wrong on my side. Please show it once more.</string>
+    <string name="show_rest">Show the rest</string>
+    <string name="keep_so_far">That’s all of it</string>
+    <string name="throw_away">Throw it away</string>
+    <string name="cut_off_change">We were interrupted, so I left the task as it was.</string>
+    <string name="other_rules">Some apps don’t like automation and can block an account for it. Use this for your own everyday things, not for mass messages.</string>
+
+    <!-- After the show -->
+    <plurals name="got_it">
+        <item quantity="one">Got it. %1$s step:</item>
+        <item quantity="other">Got it. %1$s steps:</item>
+    </plurals>
+    <string name="q_text">You typed “%1$s”. The same every time?</string>
+    <string name="same_text">Same every time</string>
+    <string name="ask_me">Ask me</string>
+    <string name="q_list">You pressed “%1$s”. Always “%1$s”, or whatever is first in the list?</string>
+    <string name="always">Always “%1$s”</string>
+    <string name="the_first">The first one</string>
+    <string name="q_switch_on">“%1$s”: turn it on every time, or flip it?</string>
+    <string name="q_switch_off">“%1$s”: turn it off every time, or flip it?</string>
+    <string name="switch_on">Turn on</string>
+    <string name="switch_off">Turn off</string>
+    <string name="flip">Flip</string>
+    <string name="q_date">You picked %1$s. Always %2$s, or always today?</string>
+    <string name="always_day">Always %1$s</string>
+    <string name="today">Today</string>
+    <string name="q_delete">“%1$s” deletes something. Shall I press it, or will you?</string>
+    <string name="q_delete_nameless">One button deletes something. Shall I press it, or will you?</string>
+    <string name="app_presses">Press it for me</string>
+    <string name="user_presses">I’ll press it</string>
+    <string name="money">“%1$s” stays yours. I’ll stop right before it and you press it.</string>
+    <string name="money_nameless">The button for paying stays yours. I’ll stop right before it and you press it.</string>
+    <string name="name_it">Let’s call it “%1$s”.</string>
+    <string name="rename">Rename</string>
+    <string name="new_name">What should it be called?</string>
+    <string name="name_taken">There is a task called “%1$s” already. Another name?</string>
+    <string name="name_set">OK, “%1$s”.</string>
+    <string name="rename_q">Rename “%1$s” to “%2$s”?</string>
+    <string name="try_now">Try it now?</string>
+    <string name="try_free">Try it now? The first time is free.</string>
+    <string name="try_sends">Try it now? The first time is free, but everything really happens once more.</string>
+    <string name="later">Later</string>
+    <string name="ok_q">Did that do what you wanted?</string>
+    <string name="saved">Saved. From now on it takes one press.</string>
+    <string name="which">Which step went wrong?</string>
+
+    <!-- A run and how it ended -->
+    <string name="ask_text">What should I type in “%1$s”?</string>
+    <string name="ask_text_nameless">What should I type?</string>
+    <plurals name="finished">
+        <item quantity="one">Done. %1$s second.</item>
+        <item quantity="other">Done. %1$s seconds.</item>
+    </plurals>
+    <plurals name="finished_minutes">
+        <item quantity="one">Done. %1$s minute.</item>
+        <item quantity="other">Done. %1$s minutes.</item>
+    </plurals>
+    <string name="already_on">“%1$s” was already on, so I left it.</string>
+    <string name="already_off">“%1$s” was already off, so I left it.</string>
+    <string name="already">“%1$s” was already done, so I left it.</string>
+    <string name="already_step">Step %1$s was already done, so I left it.</string>
+    <string name="skipped">%1$s isn’t in the list today, so I skipped that one.</string>
+    <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>
+    <string name="wrong_chat">I didn’t find the right chat for %1$s, so I sent nothing there.</string>
+    <string name="occupied">There was already a text in the chat with %1$s, so I left it.</string>
+    <string name="stopped">Stopped at step %1$s.</string>
+    <string name="stopped_early">Stopped before the first step.</string>
+    <string name="cut_short">“%1$s” broke off in the middle. Please look in the app how far it got.</string>
+    <string name="stopped_screen">The screen went off, so I stopped at step %1$s.</string>
+    <string name="stopped_call">A call came in, so I stopped at step %1$s.</string>
+    <string name="stopped_no_press">Step %1$s was your turn, but nothing was pressed. So I stopped.</string>
+    <string name="stopped_no_answer">I asked something at step %1$s and got no answer, so I stopped.</string>
+    <string name="stopped_at">I stopped at step %1$s. “%2$s” isn’t there. No tokens used.</string>
+    <string name="stopped_at_nameless">I stopped at step %1$s. The button isn’t there. No tokens used.</string>
+    <string name="not_opened">%1$s didn’t open. No tokens used.</string>
+    <string name="stopped_wrong_chat">This isn’t the chat with %1$s. I didn’t send anything.</string>
+    <string name="stopped_danger">Step %1$s has a button I never press. I stopped right before it.</string>
+    <string name="stopped_bank">At step %1$s there was an app I don’t touch, so I stopped.</string>
+    <string name="stopped_hidden">At step %1$s the app hid its screen from me, so I stopped.</string>
+    <string name="sent_already">Already sent to %1$s. That won’t go out twice.</string>
+    <string name="sent_part">Something went out already. It won’t go out twice.</string>
+    <string name="unfinished">“%1$s” stopped halfway today. Go on from there?</string>
+    <string name="from_start">From the start</string>
+    <string name="try_again">Try again</string>
+    <string name="show_step_again">Show step %1$s again</string>
+    <string name="step_was_wrong">A step was wrong</string>
+
+    <!-- Why it doesn’t even start -->
+    <string name="locked">The phone is locked. Unlock it first.</string>
+    <string name="in_call">You’re in a call. Start it again afterwards.</string>
+    <string name="split">Close the split screen first.</string>
+    <string name="not_installed">%1$s isn’t on this phone any more.</string>
+    <string name="not_installed_nameless">An app for this task isn’t on this phone any more.</string>
+    <string name="changed_app">%1$s comes from somebody else now, so I don’t touch it.</string>
+    <string name="changed_app_nameless">One of the apps comes from somebody else now, so I don’t touch it.</string>
+    <string name="busy">I’m still busy with something else. Try again in a moment.</string>
+    <string name="too_many_today">“%1$s” already ran %2$s times today. It works again tomorrow.</string>
+    <string name="no_steps">“%1$s” has no steps I could do.</string>
+    <string name="from_file">This one came from a file, so I go slowly the first time. Press Stop if something looks wrong.</string>
+
+    <!-- Changing a task -->
+    <string name="steps_of">“%1$s”, step by step:</string>
+    <string name="changed">OK, changed.</string>
+    <string name="go_there">I’ll go to that place first. Then you show me the rest.</string>
+    <string name="only_open">I’ll only open the right page and send nothing on the way.</string>
+    <string name="it_counts">What you send while showing really goes out.</string>
+    <string name="there_failed">I couldn’t get there. I stopped at step %1$s.</string>
+    <string name="added_person">%1$s is in it now, too.</string>
+    <string name="already_in">%1$s was in it already.</string>
+    <string name="nothing_new">I didn’t see anything new, so the task stays as it was.</string>
+    <string name="show_this_again">Show this step again</string>
+    <string name="add_after">Add something after it</string>
+    <string name="add_someone">Add somebody</string>
+    <string name="i_do_this">I’ll do this one</string>
+    <string name="you_do_this">Do this one for me</string>
+    <string name="remove">Remove</string>
+    <string name="remove_name">Remove %1$s</string>
+    <string name="remove_step_q">Remove this step? %1$s</string>
+    <string name="remove_person_q">Take %1$s out of it?</string>
+    <string name="only_step">That’s the only step. Delete the whole task?</string>
+    <string name="change_text">Change the text</string>
+    <string name="new_text">What should I type instead?</string>
+    <string name="ask_each_time">Ask me each time</string>
+    <string name="delete">Delete</string>
+    <string name="delete_q">Delete “%1$s”? This can’t be undone.</string>
+    <string name="deleted">“%1$s” is gone.</string>
+
+    <!-- Time -->
+    <string name="when_q">When?</string>
+    <string name="when_word">When</string>
+    <string name="once">Once</string>
+    <string name="every_day">Every day</string>
+    <string name="pick_days">Pick days</string>
+    <string name="which_day">Which day?</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="which_days">Which days?</string>
+    <string name="what_time">What time? For example 8:30</string>
+    <string name="morning_or_evening">In the morning or in the evening?</string>
+    <string name="morning">Morning</string>
+    <string name="evening">Evening</string>
+    <string name="once_or_weekly">Once (%1$s), or every week?</string>
+    <string name="every_week">Every week</string>
+    <string name="time_set_daily">OK. “%1$s”, every day at %2$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
+    <string name="time_set_days">OK. “%1$s”, %2$s at %3$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
+    <string name="time_set_once">OK. “%1$s”, once: %2$s at %3$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
+    <string name="other_days">Other days</string>
+    <string name="time_over">That time is already over. Another one?</string>
+    <string name="time_removed">“%1$s” doesn’t run by itself any more.</string>
+    <string name="no_time">“%1$s” has no time.</string>
+    <string name="remove_time">No time any more</string>
+    <string name="missed_time">“%1$s” was planned for %2$s, but the phone was locked or off.</string>
+    <string name="missed_day">“%1$s” was planned for %2$s, %3$s, but the phone was locked or off.</string>
+    <string name="missed">“%1$s” didn’t run at its time.</string>
+    <string name="its_time_texts">It’s time for “%1$s”. I need a text from you first.</string>
+    <string name="planned">This is planned:</string>
+    <string name="planned_for">Planned for %1$s:</string>
+    <string name="nothing_planned">Nothing is planned.</string>
+    <string name="nothing_for">Nothing is planned for %1$s.</string>
+
+    <!-- The small note on a yellow stripe: “6 steps, every day 8:00” -->
+    <plurals name="note_steps">
+        <item quantity="one">%1$s step</item>
+        <item quantity="other">%1$s steps</item>
+    </plurals>
+    <string name="note_daily">every day %1$s</string>
+    <string name="note_days">%1$s %2$s</string>
+    <string name="note_once">once, %1$s %2$s</string>
+
+    <!-- Tokens -->
+    <plurals name="tokens">
+        <item quantity="one">%1$s token left. Full again at %2$s.</item>
+        <item quantity="other">%1$s tokens left. Full again at %2$s.</item>
+    </plurals>
+    <plurals name="tokens_full">
+        <item quantity="one">%1$s token is ready. One step costs one token.</item>
+        <item quantity="other">All %1$s tokens are ready. One step costs one token.</item>
+    </plurals>
+    <string name="no_limit">No limit</string>
+    <string name="out">Out of tokens. %1$s new ones at %2$s.</string>
+    <plurals name="not_enough">
+        <item quantity="one">“%1$s” needs %2$s token and you have %3$s. It works again at %4$s.</item>
+        <item quantity="other">“%1$s” needs %2$s tokens and you have %3$s. It works again at %4$s.</item>
+    </plurals>
+    <string name="wait">I’ll wait</string>
+
+    <!-- Plans. Only while Google Play sells them -->
+    <string name="see_plans">See plans</string>
+    <string name="plan_free">Free. %1$s tokens every 5 hours.</string>
+    <string name="plan_plus">Plus. %1$s tokens every 5 hours. %2$s a month.</string>
+    <string name="plan_forever">Forever. No token limit. %1$s, once.</string>
+    <string name="plan_note">Plus renews every month until you cancel it in Google Play.</string>
+    <string name="plan_fair">To stop spam, a task that sends, posts or calls runs at most %1$s times a day.</string>
+    <string name="plan_refund">Changed your mind within 14 days of your first purchase? Write to us and get it all back.</string>
+    <string name="get_plus">Get Plus</string>
+    <string name="get_forever">Get Forever</string>
+    <string name="restore">I already have a purchase</string>
+    <string name="pending">Google Play is still working on the payment. It turns on by itself.</string>
+    <string name="store_off">Google Play isn’t answering. Try again later.</string>
+    <string name="bought_plus">Thank you. You have Plus now: %1$s tokens every 5 hours.</string>
+    <string name="bought_forever">Thank you. No token limit from now on.</string>
+    <string name="plus_goes_on">Plus still renews every month. Cancel it, or you pay for something you no longer need.</string>
+    <string name="nothing_bought">Google Play doesn’t know of a purchase. Is it the right account?</string>
+    <string name="plan_ended">Plus has ended. You have %1$s tokens every 5 hours again.</string>
+    <string name="cancel_plus">Cancel Plus</string>
+    <string name="open_play">Open Google Play</string>
+
+    <!-- Files -->
+    <plurals name="loaded">
+        <item quantity="one">%1$s task is here now. Its first run is slow, so you can follow it.</item>
+        <item quantity="other">%1$s tasks are here now. The first run of each is slow, so you can follow it.</item>
+    </plurals>
+    <string name="times_off">Their times came along, but they stay off until you turn them on.</string>
+    <string name="file_password">Wrong password.</string>
+    <string name="file_broken">I can’t read this file.</string>
+    <string name="file_newer">This file comes from a newer version of the app. Update the app first.</string>
+    <string name="file_saved">Saved. Keep the password: without it nobody can open the file.</string>
+
+    <!-- When the phone doesn’t keep it -->
+    <string name="not_saved">Your phone couldn’t save that, maybe it’s full. Free some space, and I’ll try again. Until then the last change isn’t safe.</string>
+    <string name="lost_all">Your phone can’t open what I saved, so we start from zero. If you saved your tasks to a file, load them here.</string>
+    <plurals name="lost_tasks">
+        <item quantity="one">%1$s task can’t be read any more. Please show it again.</item>
+        <item quantity="other">%1$s tasks can’t be read any more. Please show them again.</item>
+    </plurals>
+    <string name="lost_times">At least one planned time is gone. Have a look at what’s planned.</string>
+    <string name="lost_settings">My settings are gone, and your yes with them. Until you agree again, I do nothing.</string>
+    <plurals name="left_out">
+        <item quantity="one">%1$s task didn’t fit into the file.</item>
+        <item quantity="other">%1$s tasks didn’t fit into the file.</item>
+    </plurals>
+
+    <!-- Several days in a row: “Mon to Fri”, and the days before today -->
+    <string name="days_range">%1$s to %2$s</string>
+    <string name="day_today">today</string>
+    <string name="day_tomorrow">tomorrow</string>
+    <string name="day_yesterday">yesterday</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See values/colours.xml. -->
+<resources>
+    <color name="page">#121212</color>
+    <color name="ink">#F4F4F0</color>
+</resources>

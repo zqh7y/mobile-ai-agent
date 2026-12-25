@@ -1,0 +1,165 @@
+package com.zqh7y.showonce.talk
+
+import android.app.Application
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.MemorySafe
+import com.zqh7y.showonce.chat.Body
+import com.zqh7y.showonce.chat.Chat
+import com.zqh7y.showonce.chat.Conversation
+import com.zqh7y.showonce.chat.Effect
+import com.zqh7y.showonce.chat.Event
+import com.zqh7y.showonce.chat.Text
+import com.zqh7y.showonce.chat.World
+import com.zqh7y.showonce.data.Store
+import com.zqh7y.showonce.model.Language
+import com.zqh7y.showonce.model.RunRecord
+import com.zqh7y.showonce.model.Settings
+import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.TaskState
+import com.zqh7y.showonce.tokens.Moment
+import com.zqh7y.showonce.tokens.Tier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.LooperMode
+import java.io.File
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+/** The app is ended and started again, the phone is full, the key is gone: the chat knows it and says it. */
+@RunWith(AndroidJUnit4::class)
+@LooperMode(LooperMode.Mode.INSTRUMENTATION_TEST)
+class TalkTest {
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val safe = MemorySafe()
+    private val file = File(app.noBackupFilesDir, "store.db")
+    private var now = ZonedDateTime.of(2026, 12, 25, 9, 0, 0, 0, ZoneId.of("Europe/Berlin"))
+    private var life = Life()
+
+    /** The app from one start to the next. */
+    private inner class Life {
+        val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
+        val store = Store(app, safe)
+        val done = ArrayList<Effect>()
+        val talk = Talk(scope, store, ::world, Conversation::on) { e, _ -> done += e }
+
+        init {
+            talk.start()
+        }
+
+        private fun world(runs: List<RunRecord>) = World(
+            now = now,
+            moment = Moment(now.toInstant().toEpochMilli(), 0, 1),
+            salt = "s",
+            tasks = store.tasks.value,
+            plans = store.plans.value,
+            runs = runs,
+            tokens = store.tokens.value,
+            tier = Tier.FREE,
+            on = true,
+            language = Language.ENGLISH,
+            settings = store.settings.value,
+        )
+
+        /** What came out of the file, before anything happened. */
+        suspend fun read(): Chat = talk.chat.filterNotNull().first()
+
+        /** Everything the chat says, from the top. */
+        val said: List<Text> get() = talk.chat.value?.messages.orEmpty().mapNotNull { (it.body as? Body.Said)?.words?.text }
+    }
+
+    private fun startAgain() {
+        life.scope.cancel()
+        life = Life()
+    }
+
+    @After
+    fun end() = life.scope.cancel()
+
+    private val task = Task("t1", "Morning", emptyList(), state = TaskState.WORKS)
+
+    /** Somebody who has used the app for a while. */
+    private suspend fun lives() {
+        life.store.change {
+            keep(task)
+            keep(task.copy(id = "t2", name = "Evening"))
+            settings { Settings(agreedAt = 1) }
+        }
+        life.talk.told(Event.SwitchedOn)
+        life.talk.told(Event.Opened)
+    }
+
+    /** Somebody else holds the file, so nothing can be written. For the app that looks like a full phone. */
+    private suspend fun whileFull(what: suspend () -> Unit) = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { other ->
+        other.beginTransaction()
+        other.execSQL("DELETE FROM Value WHERE name = 'nothing'")
+        try {
+            what()
+        } finally {
+            other.endTransaction()
+        }
+    }
+
+    private fun damage(sql: String) = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(sql) }
+
+    @Test
+    fun `a full phone is told once, and the whole chat is there after the next start`() = runBlocking<Unit> {
+        lives()
+        whileFull {
+            life.talk.told(Event.Typed("help"))
+            life.talk.told(Event.Typed("help"))
+        }
+        assertThat(life.said.count { it == Text.NOT_SAVED }).isEqualTo(1)
+        val before = life.talk.chat.value
+        now = now.plusMinutes(1)
+        life.talk.told(Event.Typed("help"))
+        val after = checkNotNull(life.talk.chat.value)
+        assertThat(after.messages.size).isGreaterThan(checkNotNull(before).messages.size)
+
+        startAgain()
+        assertThat(life.read().messages).isEqualTo(after.messages)
+    }
+
+    @Test
+    fun `nothing of a chat that couldn't be saved comes back half`() = runBlocking<Unit> {
+        lives()
+        val before = checkNotNull(life.talk.chat.value)
+        whileFull { life.talk.told(Event.Typed("help")) }
+        startAgain()
+        assertThat(life.read().messages).isEqualTo(before.messages)
+    }
+
+    @Test
+    fun `after a start it says which tasks can't be read any more, and only once`() = runBlocking<Unit> {
+        lives()
+        life.scope.cancel()
+        damage("UPDATE Task SET content = x'0102' WHERE id = 't2'")
+        startAgain()
+        life.talk.told(Event.Opened)
+        assertThat(life.said.count { it == Text.LOST_TASKS }).isEqualTo(1)
+        assertThat(life.store.tasks.value).containsExactly(task)
+        startAgain()
+        life.talk.told(Event.Opened)
+        assertThat(life.said.count { it == Text.LOST_TASKS }).isEqualTo(1)
+    }
+
+    @Test
+    fun `without its key the app begins anew, and says why`() = runBlocking<Unit> {
+        lives()
+        safe.delete()
+        startAgain()
+        life.talk.told(Event.Opened)
+        assertThat(life.said.first()).isEqualTo(Text.LOST_ALL)
+        assertThat(life.store.tasks.value).isEmpty()
+        assertThat(life.said).contains(Text.HELLO)
+    }
+}
