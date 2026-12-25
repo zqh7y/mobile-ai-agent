@@ -47,7 +47,7 @@ jobs:
           api-level: ${{ inputs.api }}
           arch: x86_64
           target: google_apis
-          profile: pixel_7a
+          profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: ./gradlew ${{ inputs.what }} --console=plain
