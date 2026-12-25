@@ -29,6 +29,7 @@ import kotlinx.serialization.json.Json
  * Everything that happens in the app comes here, one after the other: the conversation answers, its answer is shown and
  * kept, and then the rest of the app does what it says. All of it on the main thread, only the file is read and written
  * elsewhere.
+ * @param typed what a typed line is in this chat: a word of the question at the bottom, or something new.
  * @param does everything that is not about data. It also hears what happened before.
  */
 class Talk(
@@ -36,6 +37,7 @@ class Talk(
     private val store: Store,
     private val facts: suspend (List<RunRecord>) -> World,
     private val answer: (Event, Chat, World) -> Reply,
+    private val typed: (String, Chat) -> Event,
     private val does: (Effect, Event) -> Unit,
 ) {
     private val jobs = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -96,8 +98,9 @@ class Talk(
         handle(Event.Opened)
     }
 
-    private suspend fun handle(event: Event) {
+    private suspend fun handle(said: Event) {
         val before = _chat.value ?: return
+        val event = if (said is Event.Typed) typed(said.text, before) else said
         val world = facts(runs)
         val reply = answer(event, before, world)
         _chat.value = reply.chat

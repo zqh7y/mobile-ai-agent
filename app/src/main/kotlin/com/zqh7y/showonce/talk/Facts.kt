@@ -11,6 +11,7 @@ import com.zqh7y.showonce.phone.speech
 import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.tokens.Moment
 import com.zqh7y.showonce.tokens.Tier
+import java.time.LocalDate
 
 /** Collects what the conversation has to know at this moment. */
 class Facts(
@@ -46,11 +47,15 @@ class Facts(
             settings = settings,
             mayNotify = phone.mayNotify,
             terms = TERMS,
+            termsFrom = TERMS_FROM,
         )
     }
 
     private companion object {
         /** Goes up whenever the terms in `docs/legal` change in a way that matters. Then the user reads about it once. */
         const val TERMS = 1
+
+        /** The day from which changed terms count for whoever has accepted older ones: at least 30 days after the update. */
+        val TERMS_FROM: LocalDate? = null
     }
 }

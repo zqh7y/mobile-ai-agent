@@ -34,7 +34,7 @@ internal object Samples {
     }
 
     fun steps(ru: Boolean): List<String> = if (ru) {
-        listOf("Открыть Wolt Courier", "Нажать «Начать смену»", "Включить «Уведомления о заказах»", "Написать «Доброе утро, я на линии»", "Нажать кнопку справа внизу", "На главный экран")
+        listOf("Открыть «Wolt Courier»", "Нажать «Начать смену»", "Включить «Уведомления о заказах»", "Написать «Доброе утро, я на линии»", "Нажать кнопку справа внизу", "На главный экран")
     } else {
         listOf("Open Wolt Courier", "Press “Go online”", "Turn on “Order alerts”", "Type “Good morning, I’m online”", "Press the button at the bottom right", "Go to the home screen")
     }

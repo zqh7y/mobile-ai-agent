@@ -93,7 +93,7 @@ class ChatWords(private val context: Context, private val hours24: Boolean) {
     /** "Mon" */
     fun short(day: Int): String = DayOfWeek.of(day).getDisplayName(TextStyle.SHORT, locale)
 
-    fun step(line: TaskLine): String = steps.of(line)
+    fun step(line: TaskLine, whole: Boolean = false): String = steps.of(line, whole)
 
     // ---- Inside -----------------------------------------------------------------------------------------------------
 
@@ -152,6 +152,7 @@ private val Text.id: Int get() = when (this) {
     Text.HELLO -> R.string.hello
     Text.ACCEPT -> R.string.accept
     Text.TERMS_CHANGED -> R.string.terms_changed
+    Text.TERMS_CHANGE_ON -> R.string.terms_change_on
     Text.TERMS -> R.string.terms
     Text.PRIVACY_POLICY -> R.string.privacy_policy
     Text.TRY_IT -> R.string.try_it
@@ -305,6 +306,7 @@ private val Text.id: Int get() = when (this) {
     Text.MAYBE_SENT_NAMELESS -> R.string.maybe_sent_nameless
     Text.SENT_ALREADY -> R.string.sent_already
     Text.SENT_PART -> R.string.sent_part
+    Text.GOT_TODAY -> R.string.got_today
     Text.UNFINISHED -> R.string.unfinished
     Text.NOTHING_LEFT -> R.string.nothing_left
     Text.GO_ON -> ServiceR.string.choice_go_on
@@ -405,6 +407,7 @@ private val Text.id: Int get() = when (this) {
     Text.PLUS_GOES_ON -> R.string.plus_goes_on
     Text.NOTHING_BOUGHT -> R.string.nothing_bought
     Text.PLAN_ENDED -> R.string.plan_ended
+    Text.FOREVER_ENDED -> R.string.forever_ended
     Text.CANCEL_PLUS -> R.string.cancel_plus
     Text.OPEN_PLAY -> R.string.open_play
     Text.LOADED -> R.plurals.loaded

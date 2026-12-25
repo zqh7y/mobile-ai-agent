@@ -6,6 +6,8 @@ import com.zqh7y.showonce.billing.GooglePlay
 import com.zqh7y.showonce.billing.Shelf
 import com.zqh7y.showonce.billing.Shop
 import com.zqh7y.showonce.billing.ShopNews
+import com.zqh7y.showonce.chat.Chat
+import com.zqh7y.showonce.chat.ChatWords
 import com.zqh7y.showonce.chat.Conversation
 import com.zqh7y.showonce.chat.Event
 import com.zqh7y.showonce.chat.Offers
@@ -35,6 +37,7 @@ import com.zqh7y.showonce.tokens.Tier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -62,7 +65,7 @@ class AppGraph(
     val shop: Shop = Shop(scope, GooglePlay(app), clock::wall, known = { store.tokens.value.plan }, ::keepPlan) { tell(event(it)) }
     val facts = Facts(store, clock, phone, tier = { shop.tier }, connected = { Link.since }) { offers(shop.shelf.value) }
     val hands = Hands(app, scope, places, phone, store, shop, TimeNotice(app), ::phoneNow) { tell(it) }
-    val talk: Talk = Talk(scope, store, facts::now, Conversation::on, hands::does)
+    val talk: Talk = Talk(scope, store, facts::now, Conversation::on, ::typed, hands::does)
     val files = Files(app, scope, store, TaskFile(app.packageName, phone::appName), clock::wall, tell = ::tell)
     private val _notDeleted = MutableStateFlow(false)
 
@@ -90,7 +93,24 @@ class AppGraph(
         if (store.opening.value?.how == Opening.How.NOT_NOW) again()
         tell(Event.Opened)
         timed.look()
+        scope.launch { asksAgain() }
         shop.look()
+    }
+
+    /** The keyboard of the app before may still be closing, and nobody is asked while a keyboard is open. */
+    private suspend fun asksAgain() {
+        repeat(LOOKS) {
+            delay(LOOK_MILLIS)
+            if (hands.front == null || !hands.isDue) return
+            timed.looked()
+        }
+    }
+
+    /** Only here it is known how the words of the choices look in the language of this phone. */
+    private fun typed(line: String, chat: Chat): Event {
+        val words = ChatWords(Link.host?.texts() ?: app, phone.hours24)
+        val today = clock.here().toLocalDate()
+        return Conversation.typed(line, chat) { words.say(it, today) }
     }
 
     /** The phone didn't give out the file. The next time it may. */
@@ -157,7 +177,8 @@ class AppGraph(
     }
 
     /** The notification "It's time for ..." is only there as long as it is true. */
-    private suspend fun followDue() {
+    private suspend fun followDue() = coroutineScope {
+        launch { talk.chat.filterNotNull().map { chat -> chat.memory.due.mapTo(HashSet()) { it.taskId } }.distinctUntilChanged().collect(hands::onlyDue) }
         combine(talk.chat.filterNotNull(), store.tasks) { chat, tasks ->
             val due = chat.memory.due.filter { it.asks }.mapTo(HashSet()) { it.taskId }
             tasks.filter { it.id in due }.map { it.name }
@@ -202,6 +223,9 @@ class AppGraph(
     }
 
     private companion object {
+        /** About as long as somebody looks at the page before he does something. */
+        const val LOOKS = 5
+        const val LOOK_MILLIS = 1_500L
         const val MOST_RUNS = 100
         const val ANSWERS_MILLIS = 3_000L
         const val DAY_MILLIS = 24 * 60 * 60 * 1000L

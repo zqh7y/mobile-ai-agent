@@ -51,7 +51,7 @@ class TalkTest {
         val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
         val store = Store(app, safe)
         val done = ArrayList<Effect>()
-        val talk = Talk(scope, store, ::world, Conversation::on) { e, _ -> done += e }
+        val talk = Talk(scope, store, ::world, Conversation::on, { line, chat -> Conversation.typed(line, chat) { it.text.name } }) { e, _ -> done += e }
 
         init {
             talk.start()
@@ -129,6 +129,16 @@ class TalkTest {
 
         startAgain()
         assertThat(life.read().messages).isEqualTo(after.messages)
+    }
+
+    @Test
+    fun `typing the word on a choice is as good as pressing it`() = runBlocking<Unit> {
+        lives()
+        life.talk.told(Event.Typed("delete morning"))
+        val question = checkNotNull(life.talk.chat.value).messages.last { it.choices.isNotEmpty() }
+        assertThat(life.store.tasks.value).hasSize(2)
+        life.talk.told(Event.Typed(question.choices.first().word.text.name.lowercase()))
+        assertThat(life.store.tasks.value.map { it.name }).containsExactly("Evening")
     }
 
     @Test

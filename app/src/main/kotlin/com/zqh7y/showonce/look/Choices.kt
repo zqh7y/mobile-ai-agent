@@ -169,7 +169,7 @@ private fun InCircle(
     val circled = Modifier.drawWithCache {
         val air = LINE.toPx()
         val at = Offset(air, air)
-        val circle = PenCircle.around(word, size.width - 2 * air, size.height - 2 * air)
+        val circle = PenCircle.around(word, size.width - 2 * air, size.height - 2 * air, BESIDE.toPx() - 2 * air, AIR.toPx() - 2 * air)
         val whole = circle.path(at = at)
         onDrawBehind {
             if (inside != null) drawPath(whole, Color(inside))
@@ -182,13 +182,14 @@ private fun InCircle(
     // On something yellow the words are black, also at night.
     val letters = if (line == ink.onWorks) ink.onWorks else strong
     Box(
-        modifier.defaultMinSize(minWidth = 60.dp, minHeight = Look.finger).then(circled).padding(horizontal = 20.dp, vertical = AIR),
+        modifier.defaultMinSize(minWidth = 60.dp, minHeight = Look.finger).then(circled).padding(horizontal = BESIDE, vertical = AIR),
         contentAlignment = Alignment.Center,
     ) { Writing(word, Type.CHOICE, color = letters, align = TextAlign.Center) }
 }
 
 private val LINE = 2.dp
 private val AIR = 9.dp
+private val BESIDE = 20.dp
 private const val AGAIN_MILLIS = 180
 
 /** Nobody reads a question faster than this. */

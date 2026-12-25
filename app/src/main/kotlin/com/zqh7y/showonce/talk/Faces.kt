@@ -36,6 +36,9 @@ class Faces(private val context: Context, private val words: ChatWords) {
         StepFace(number(t, line), words.step(line), choices)
     }
 
+    /** Everything a task from a file does, with every text to its end, because somebody else wrote it. */
+    fun all(t: Task): List<String> = Sentences.inFull(t).map { words.step(it, whole = true) }
+
     /** "3 of 6" and "I stopped at step 3" count like this. What only pops up sometimes has no number. */
     private fun number(t: Task, line: TaskLine): Int? {
         val first = t.steps[

@@ -11,7 +11,7 @@
 
     <string name="tasks_search">Search</string>
     <string name="tasks_none_found">Nothing with this name.</string>
-    <string name="task_last_runs">The last times</string>
+    <string name="task_last_runs">Last few times</string>
     <plurals name="run_done">
         <item quantity="one">%1$s · done, %2$d second</item>
         <item quantity="other">%1$s · done, %2$d seconds</item>
@@ -28,7 +28,7 @@
 
     <string name="tokens_title">Tokens</string>
     <string name="tokens_what">Every step I do for you takes one token.</string>
-    <string name="tokens_free">Showing, waiting and your own steps are free. So is the first try of a new task, and every run that didn’t work out.</string>
+    <string name="tokens_free">Showing, waiting and your own steps are free. So is the first try of a new task, and every run that fails because of me. If a run is stopped, the steps done so far count.</string>
     <string name="tokens_stop">I never stop in the middle because of tokens. I look before I start.</string>
     <string name="tokens_all_there">Full.</string>
     <string name="tokens_full_at">Full again at %1$s.</string>
@@ -84,7 +84,7 @@
     <string name="settings_delete_yes">Delete</string>
     <string name="settings_version">%1$s %2$s</string>
 
-    <string name="no_touch_what">Pick the apps that are none of my business. Banks, wallets and password apps are off limits anyway.</string>
+    <string name="no_touch_what">Pick the apps that are none of my business. I stay out of banks, wallets and password apps anyway when I recognize them. To be sure, pick yours too.</string>
 
     <string name="save_title">Save tasks to a file</string>
     <string name="save_nothing">There are no tasks to save yet.</string>
@@ -93,7 +93,7 @@
         <item quantity="other">%1$d tasks go into one file. Only the password opens it.</item>
     </plurals>
     <string name="save_password">Password for the file</string>
-    <string name="save_note">At least %1$d characters. Write it down: nobody can get it back for you, not even we.</string>
+    <string name="save_note">At least %1$d characters. Write it down: nobody can get it back for you, not even us. Whoever has the file and the password can read your tasks.</string>
     <string name="save_busy">Locking the file. This takes a moment.</string>
     <string name="save_go">Save the file</string>
     <string name="save_failed">The file couldn’t be saved there. Try another place.</string>
@@ -120,7 +120,7 @@
     <string name="load_take">Take them</string>
 
     <string name="report_title">Report a problem</string>
-    <string name="report_what">This is all of it. No names, no texts, nothing from other apps. Read it first, then share it yourself.</string>
+    <string name="report_what">This is all of it. No names, no texts, nothing from other apps. It’s in English, for the people who repair the app. Read it first, then share it yourself.</string>
     <string name="report_share">Share</string>
 
     <string name="contact_write">Write an e-mail</string>

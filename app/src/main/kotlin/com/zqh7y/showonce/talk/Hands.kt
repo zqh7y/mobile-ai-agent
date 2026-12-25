@@ -26,6 +26,7 @@ import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.phone.PhoneFacts
 import com.zqh7y.showonce.service.Link
+import com.zqh7y.showonce.service.over.TimeAnswer
 import com.zqh7y.showonce.time.TimeNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -81,7 +82,7 @@ class Hands(
 
     private fun countDown(taskId: String) {
         val name = store.task(taskId)?.name ?: return
-        Link.service.value?.countDown(name) { answer(listOf(taskId), it) }
+        if (Link.service.value?.countDown(name) { answer(listOf(taskId), it) } == true) announced = setOf(taskId)
     }
 
     /** On top of whatever is in front. If the user is in the middle of something, only a quiet notification comes. */
@@ -91,8 +92,20 @@ class Hands(
             val now = phone()
             if (names.isEmpty() || now == PhoneNow.LOCKED) return@launch
             val asked = now == PhoneNow.FREE && Link.service.value?.askToRun(names) { answer(taskIds, it) } == true
+            if (asked) announced = taskIds.toSet()
             if (asked) notice.take() else notice.show(speech(), names)
         }
+    }
+
+    /** A notification says that it is time for something, and nobody has answered yet. */
+    val isDue: Boolean get() = notice.isThere
+
+    /** What the bar on top of the other app is about. */
+    private var announced = emptySet<String>()
+
+    /** Whoever takes a time away, or runs the task by hand, isn't counted down for it any more. */
+    fun onlyDue(taskIds: Set<String>) {
+        if (announced.isNotEmpty() && announced.none { it in taskIds }) Link.service.value?.announceNoMore()
     }
 
     /** [names] are the tasks that still wait for a yes or a no. The notification says nothing else. */
@@ -105,8 +118,9 @@ class Hands(
     }
 
     /** When something came in between, nobody said anything. Then the time is still open and comes up again. */
-    private fun answer(taskIds: List<String>, run: Boolean?) {
-        if (run != null) tell(Event.TimeAnswered(taskIds, run))
+    private fun answer(taskIds: List<String>, said: TimeAnswer?) {
+        announced = emptySet()
+        if (said != null) tell(Event.TimeAnswered(taskIds, run = said != TimeAnswer.NOT_TODAY, counted = said == TimeAnswer.RAN_OUT))
     }
 
     private fun speech(): Context = Link.host?.texts() ?: app

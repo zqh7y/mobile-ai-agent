@@ -5,6 +5,7 @@
     <string name="hello">Привет. Покажите мне что-нибудь один раз. Дальше я сделаю это за вас.</string>
     <string name="accept">Продолжая, вы принимаете %1$s. Вот %2$s.</string>
     <string name="terms_changed">%1$s изменились. Продолжая, вы их принимаете.</string>
+    <string name="terms_change_on">%1$s изменятся %2$s. Продолжая с этого дня, вы их принимаете.</string>
     <string name="terms">Условия</string>
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="try_it">Попробовать</string>
@@ -19,7 +20,7 @@
     <string name="disclosure_why">Приложению %1$s нужен доступ к специальным возможностям Android (AccessibilityService API). Вот для чего:</string>
     <string name="disclosure_show">Пока вы показываете задачу, я вижу, какое приложение открыто, читаю экран и запоминаю, какие кнопки вы нажимаете и что вводите. Так я учу задачу.</string>
     <string name="disclosure_repeat">Пока я повторяю задачу, я читаю экран, нахожу те же кнопки и нажимаю их за вас.</string>
-    <string name="disclosure_rest">В остальное время я не смотрю.</string>
+    <string name="disclosure_rest">В остальное время я не смотрю. Только когда пора запускать задачу, я проверяю, какое приложение открыто и не вводите ли вы текст.</string>
     <string name="disclosure_stays">Пароли я никогда не сохраняю. Всё остаётся на этом телефоне. У %1$s нет доступа в интернет, поэтому передать ваши данные кому-либо невозможно.</string>
     <string name="agree">Разрешаю, включить</string>
     <string name="not_now">Не сейчас</string>
@@ -68,7 +69,7 @@
     <string name="help_examples">Можно написать «запусти %1$s», «%1$s каждый день в 8», «удали %1$s», «токены» или «настройки».</string>
     <string name="help_word">Помощь</string>
     <string name="not_ai">Я не искусственный интеллект. Я повторяю ровно то, что вы показали.</string>
-    <string name="privacy">Я смотрю, только пока вы показываете задачу или пока я её выполняю. Всё остаётся на этом телефоне, доступа в интернет у меня нет.</string>
+    <string name="privacy">Я смотрю, только пока вы показываете задачу или пока я её выполняю, и на мгновение, когда пора запускать задачу по времени. Всё остаётся на этом телефоне, доступа в интернет у меня нет.</string>
     <string name="read_all">Прочитать всё</string>
     <string name="clear_q">Очистить чат? Задачи останутся.</string>
     <string name="clear">Очистить</string>
@@ -94,7 +95,7 @@
     <!-- Showing -->
     <string name="nothing_seen">Ни одного шага не видно. Ещё раз?</string>
     <string name="nothing_kept">Хорошо, ничего не сохранено.</string>
-    <string name="bank">Похоже на банк или кошелёк. Здесь я не смотрю.</string>
+    <string name="bank">В этом приложении я не смотрю. Похоже, это банк, кошелёк или приложение для паролей, либо оно в вашем списке.</string>
     <string name="hidden_screen">Это приложение скрывает от меня экран, поэтому здесь я ничему не научусь.</string>
     <string name="danger_app">Кнопки экстренных вызовов и медицинских приборов я не нажимаю.</string>
     <string name="too_long">Это больше %1$s шагов. Разделите на две задачи.</string>
@@ -169,7 +170,7 @@
     <string name="skipped">Сегодня в списке нет: %1$s. Пропускаю.</string>
     <string name="skipped_many">Сегодня в списке нет: %1$s. Пропускаю.</string>
     <string name="wrong_chat">Нужный чат не нашёлся: %1$s. Там ничего не отправлено.</string>
-    <string name="occupied">В чате уже был текст: %1$s. Там ничего не отправлено.</string>
+    <string name="occupied">%1$s: в поле сообщения уже что-то было написано. Туда ничего не отправлено.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
     <string name="cut_short">Задача «%1$s» прервалась на середине.</string>
@@ -182,14 +183,15 @@
     <string name="stopped_no_answer">На шаге %1$s был вопрос, но ответа не было. Остановка.</string>
     <string name="stopped_at">Остановка на шаге %1$s: «%2$s» нет на экране. Токены не потрачены.</string>
     <string name="stopped_at_nameless">Остановка на шаге %1$s: нужной кнопки нет на экране. Токены не потрачены.</string>
-    <string name="not_opened">%1$s не открывается. Токены не потрачены.</string>
-    <string name="stopped_wrong_chat">Это не чат с «%1$s». Ничего не отправлено.</string>
+    <string name="not_opened">Приложение «%1$s» не открылось. Токены не потрачены.</string>
+    <string name="stopped_wrong_chat">Это не чат с «%1$s». Туда ничего не отправлено.</string>
     <string name="stopped_danger">На шаге %1$s кнопка, которую я никогда не нажимаю. Остановка прямо перед ней.</string>
     <string name="stopped_bank">На шаге %1$s открылось приложение, которого я не касаюсь. Остановка.</string>
     <string name="stopped_hidden">На шаге %1$s приложение скрывает от меня экран. Остановка.</string>
     <string name="sent_already">Уже отправлено: %1$s. Второй раз не уйдёт.</string>
     <string name="sent_part">Кое-что уже отправлено. Второй раз это не уйдёт.</string>
-    <string name="unfinished">Задача «%1$s» сегодня остановилась на полпути. Продолжить оттуда?</string>
+    <string name="got_today">Сегодня уже отправлено: %1$s.</string>
+    <string name="unfinished">Задача «%1$s» сегодня остановилась на полпути. «С начала» сделает всё ещё раз, и то, что уже отправлено.</string>
     <string name="from_start">С начала</string>
     <string name="try_again">Ещё раз</string>
     <string name="show_step_again">Показать шаг %1$s заново</string>
@@ -199,9 +201,9 @@
     <string name="locked">Телефон заблокирован. Сначала разблокируйте его.</string>
     <string name="in_call">Идёт звонок. Запустите ещё раз после него.</string>
     <string name="split">Сначала закройте разделённый экран.</string>
-    <string name="not_installed">%1$s больше нет на этом телефоне.</string>
+    <string name="not_installed">Приложения «%1$s» больше нет на этом телефоне.</string>
     <string name="not_installed_nameless">Приложения для этой задачи больше нет на телефоне.</string>
-    <string name="changed_app">%1$s теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
+    <string name="changed_app">Приложение «%1$s» теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
     <string name="changed_app_nameless">Одно из приложений теперь от другого разработчика, поэтому там я ничего не нажимаю.</string>
     <string name="busy">Сейчас выполняется другая задача. Попробуйте чуть позже.</string>
     <string name="too_many_today">«%1$s»: сегодня уже %2$s запусков. Завтра снова можно.</string>
@@ -225,7 +227,7 @@
     <string name="you_do_this">Делать это за меня</string>
     <string name="remove">Убрать</string>
     <string name="remove_name">Убрать: %1$s</string>
-    <string name="remove_step_q">Убрать этот шаг? %1$s</string>
+    <string name="remove_step_q">Этот шаг: %1$s. Убрать его?</string>
     <string name="remove_person_q">Убрать из задачи: %1$s?</string>
     <string name="only_step">Это единственный шаг. Удалить всю задачу?</string>
     <string name="change_text">Изменить текст</string>
@@ -250,9 +252,9 @@
     <string name="evening">Вечером</string>
     <string name="once_or_weekly">Один раз (%1$s) или каждую неделю?</string>
     <string name="every_week">Каждую неделю</string>
-    <string name="time_set_daily">Хорошо. «%1$s», каждый день в %2$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
-    <string name="time_set_days">Хорошо. «%1$s», %2$s в %3$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
-    <string name="time_set_once">Хорошо. «%1$s», один раз: %2$s в %3$s. Если телефон будет заблокирован, спрошу сразу после разблокировки.</string>
+    <string name="time_set_daily">Хорошо. «%1$s», каждый день в %2$s. Если телефон будет заблокирован, спрошу после разблокировки, но не позже чем через 3 часа.</string>
+    <string name="time_set_days">Хорошо. «%1$s», %2$s в %3$s. Если телефон будет заблокирован, спрошу после разблокировки, но не позже чем через 3 часа.</string>
+    <string name="time_set_once">Хорошо. «%1$s», один раз: %2$s в %3$s. Если телефон будет заблокирован, спрошу после разблокировки, но не позже чем через 3 часа.</string>
     <string name="other_days">Другие дни</string>
     <string name="time_over">Это время уже прошло. Другое?</string>
     <string name="time_removed">«%1$s» больше не запускается по времени.</string>
@@ -319,6 +321,7 @@
     <string name="plus_goes_on">Plus по-прежнему продлевается каждый месяц. Отмените его, чтобы не платить за лишнее.</string>
     <string name="nothing_bought">Google Play не видит покупки. Это тот аккаунт?</string>
     <string name="plan_ended">Plus закончился. Снова %1$s токенов каждые 5 часов.</string>
+    <string name="forever_ended">Forever больше не действует. Сейчас у вас %1$s токенов каждые 5 часов.</string>
     <string name="cancel_plus">Отменить Plus</string>
     <string name="open_play">Открыть Google Play</string>
 

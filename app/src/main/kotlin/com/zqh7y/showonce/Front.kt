@@ -264,7 +264,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
         Page.LOAD -> {
             val found by graph.files.found.collectAsStateWithLifecycle()
             val file = remember(found, faces) {
-                FileFace(found.tasks.map { t -> faces.of(t, null, today) to faces.steps(t, today) {}.map { it.words } }, found.leftOut)
+                FileFace(found.tasks.map { t -> faces.of(t, null, today) to faces.all(t) }, found.leftOut)
             }
             LoadPage(found.state, file, activity::pickFile, graph.files::open, graph.files::take, back)
         }

@@ -5,6 +5,7 @@
     <string name="hello">Hi. Show me something once. Next time I’ll do it.</string>
     <string name="accept">By going on you accept the %1$s. Here is the %2$s.</string>
     <string name="terms_changed">The %1$s have changed. By going on you accept them.</string>
+    <string name="terms_change_on">The %1$s change on %2$s. By going on after that you accept them.</string>
     <string name="terms">Terms</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="try_it">Try it</string>
@@ -19,7 +20,7 @@
     <string name="disclosure_why">%1$s needs Android’s accessibility permission (AccessibilityService API). This is what it is used for:</string>
     <string name="disclosure_show">While you show me a task, I see which app is open, I read the screen, and I remember which buttons you press and what you type. That is how I learn the task.</string>
     <string name="disclosure_repeat">While I repeat a task, I read the screen to find the same buttons, and I press them for you.</string>
-    <string name="disclosure_rest">The rest of the time I don’t look.</string>
+    <string name="disclosure_rest">The rest of the time I don’t look. Only when a planned task is due, I check which app is open and whether you are typing.</string>
     <string name="disclosure_stays">I never save passwords. Everything stays on this phone. %1$s has no internet access, so it can’t send your data to anyone.</string>
     <string name="agree">Agree and turn on</string>
     <string name="not_now">Not now</string>
@@ -66,7 +67,7 @@
     <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>
     <string name="help_word">Help</string>
     <string name="not_ai">I’m not an AI. I repeat exactly what you show me.</string>
-    <string name="privacy">I only look while you show me a task or while I do one. Everything stays on this phone, and I have no internet access.</string>
+    <string name="privacy">I only look while you show me a task or while I do one, and for a moment when a planned one is due. Everything stays on this phone, and I have no internet access.</string>
     <string name="read_all">Read it all</string>
     <string name="clear_q">Clear the chat? Your tasks stay.</string>
     <string name="clear">Clear</string>
@@ -92,7 +93,7 @@
     <!-- Showing -->
     <string name="nothing_seen">I didn’t see any steps. Again?</string>
     <string name="nothing_kept">OK, nothing was saved.</string>
-    <string name="bank">This looks like a bank or a wallet. I don’t watch here.</string>
+    <string name="bank">I don’t watch in this app. It looks like a bank, a wallet or an app for passwords, or it’s on your list.</string>
     <string name="hidden_screen">This app hides its screen from me, so I can’t learn anything here.</string>
     <string name="danger_app">I don’t press buttons for emergencies or medical devices.</string>
     <string name="too_long">That’s more than %1$s steps. Make two tasks out of it.</string>
@@ -161,7 +162,7 @@
     <string name="skipped">%1$s isn’t in the list today, so I skipped that one.</string>
     <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>
     <string name="wrong_chat">I didn’t find the right chat for %1$s, so I sent nothing there.</string>
-    <string name="occupied">There was already a text in the chat with %1$s, so I left it.</string>
+    <string name="occupied">Something was already written in the message field for %1$s, so I sent nothing there.</string>
     <string name="stopped">Stopped at step %1$s.</string>
     <string name="stopped_early">Stopped before the first step.</string>
     <string name="cut_short">“%1$s” broke off in the middle.</string>
@@ -175,13 +176,14 @@
     <string name="stopped_at">I stopped at step %1$s. “%2$s” isn’t there. No tokens used.</string>
     <string name="stopped_at_nameless">I stopped at step %1$s. The button isn’t there. No tokens used.</string>
     <string name="not_opened">%1$s didn’t open. No tokens used.</string>
-    <string name="stopped_wrong_chat">This isn’t the chat with %1$s. I didn’t send anything.</string>
+    <string name="stopped_wrong_chat">This isn’t the chat with %1$s. I didn’t send anything there.</string>
     <string name="stopped_danger">Step %1$s has a button I never press. I stopped right before it.</string>
     <string name="stopped_bank">At step %1$s there was an app I don’t touch, so I stopped.</string>
     <string name="stopped_hidden">At step %1$s the app hid its screen from me, so I stopped.</string>
     <string name="sent_already">Already sent to %1$s. That won’t go out twice.</string>
     <string name="sent_part">Something went out already. It won’t go out twice.</string>
-    <string name="unfinished">“%1$s” stopped halfway today. Go on from there?</string>
+    <string name="got_today">Already got it today: %1$s.</string>
+    <string name="unfinished">“%1$s” stopped halfway today. “From the start” does everything again, also what went out already.</string>
     <string name="from_start">From the start</string>
     <string name="try_again">Try again</string>
     <string name="show_step_again">Show step %1$s again</string>
@@ -217,7 +219,7 @@
     <string name="you_do_this">Do this one for me</string>
     <string name="remove">Remove</string>
     <string name="remove_name">Remove %1$s</string>
-    <string name="remove_step_q">Remove this step? %1$s</string>
+    <string name="remove_step_q">This step: %1$s. Remove it?</string>
     <string name="remove_person_q">Take %1$s out of it?</string>
     <string name="only_step">That’s the only step. Delete the whole task?</string>
     <string name="change_text">Change the text</string>
@@ -242,9 +244,9 @@
     <string name="evening">Evening</string>
     <string name="once_or_weekly">Once (%1$s), or every week?</string>
     <string name="every_week">Every week</string>
-    <string name="time_set_daily">OK. “%1$s”, every day at %2$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
-    <string name="time_set_days">OK. “%1$s”, %2$s at %3$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
-    <string name="time_set_once">OK. “%1$s”, once: %2$s at %3$s. If the phone is locked then, I’ll ask right after you unlock it.</string>
+    <string name="time_set_daily">OK. “%1$s”, every day at %2$s. If the phone is locked then, I’ll ask when you unlock it, up to 3 hours later.</string>
+    <string name="time_set_days">OK. “%1$s”, %2$s at %3$s. If the phone is locked then, I’ll ask when you unlock it, up to 3 hours later.</string>
+    <string name="time_set_once">OK. “%1$s”, once: %2$s at %3$s. If the phone is locked then, I’ll ask when you unlock it, up to 3 hours later.</string>
     <string name="other_days">Other days</string>
     <string name="time_over">That time is already over. Another one?</string>
     <string name="time_removed">“%1$s” doesn’t run by itself any more.</string>
@@ -253,7 +255,7 @@
     <string name="missed_time">“%1$s” was planned for %2$s, but the phone was locked or off.</string>
     <string name="missed_day">“%1$s” was planned for %2$s, %3$s, but the phone was locked or off.</string>
     <string name="missed">“%1$s” didn’t run at its time.</string>
-    <string name="its_time_texts">It’s time for “%1$s”. I need a text from you first.</string>
+    <string name="its_time_texts">It’s time for “%1$s”. First tell me what to write.</string>
     <string name="planned">This is planned:</string>
     <string name="planned_for">Planned for %1$s:</string>
     <string name="nothing_planned">Nothing is planned.</string>
@@ -303,6 +305,7 @@
     <string name="plus_goes_on">Plus still renews every month. Cancel it, or you pay for something you no longer need.</string>
     <string name="nothing_bought">Google Play doesn’t know of a purchase. Is it the right account?</string>
     <string name="plan_ended">Plus has ended. You have %1$s tokens every 5 hours again.</string>
+    <string name="forever_ended">Forever has ended. You have %1$s tokens every 5 hours now.</string>
     <string name="cancel_plus">Cancel Plus</string>
     <string name="open_play">Open Google Play</string>
 

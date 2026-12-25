@@ -27,5 +27,7 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnit()
+    // Test classes don't know each other, so two of them can run at once.
+    maxParallelForks = if (Runtime.getRuntime().availableProcessors() >= 4) 2 else 1
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
