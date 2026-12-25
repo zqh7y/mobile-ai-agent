@@ -4,6 +4,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.UntrackedTask
+import java.io.File
 import java.util.Locale
 
 /** A table of the days on which a task was repeated in the practice app. */
@@ -20,6 +21,7 @@ abstract class EmulatorDays : OnVirtualPhone() {
     override fun test(problems: Problems) {
         for (c in others.get()) play(problems, c)
         val lines = liveThrough(problems)
+        fetchNotes(File(home, "build/phone").apply { mkdirs() })
         val report = report("days-${days.get()}")
         report.writeText("```text\n${table(lines)}```\n")
         logger.lifecycle(report.readText())
@@ -73,7 +75,7 @@ abstract class EmulatorDays : OnVirtualPhone() {
 
     private fun brief(l: Map<*, *>): String {
         val day = listOf("n", "screen", "kit", "change", "seed", "lang").joinToString(" ") { "${l[it]}" }
-        return "$day: ${l["outcome"]}, asked \"${l["asked"] ?: ""}\", pressed ${l["pressed"] ?: ""} ${l["trouble"] ?: ""}".trimEnd()
+        return "$day: ${l["outcome"]}, asked \"${l["asked"] ?: ""}\", pressed ${l["pressed"] ?: ""}, ended ${l["result"] ?: ""} ${l["trouble"] ?: ""}".trimEnd()
     }
 
     private companion object {
