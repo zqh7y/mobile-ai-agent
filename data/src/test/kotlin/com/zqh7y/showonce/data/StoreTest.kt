@@ -98,8 +98,10 @@ class StoreTest {
 
     @Test
     fun `a forgotten task takes everything along that belongs to it`() = runBlocking<Unit> {
-        val any = Anything(seed = 3)
-        val (first, second) = List(2) { any.task("task-$it") }
+        // Every new field changes what comes out of a seed. This takes the first one that has something for every table.
+        val (any, made) = generateSequence(3) { it + 1 }.map { seed -> Anything(seed).let { any -> any to List(2) { any.task("task-$it") } } }
+            .first { (_, two) -> two.any { t -> t.steps.any { it.learned.isNotEmpty() } } && two.any { t -> t.groups.any { it.members.isNotEmpty() } } }
+        val (first, second) = made
         for (t in listOf(first, second)) {
             bench.keep(t)
             bench.store.change {

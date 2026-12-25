@@ -526,6 +526,20 @@ class DistrustTest {
     // ---- What sends, posts or deletes -------------------------------------------------------------------------------
 
     @Test
+    fun `nothing can be read the other way round`() {
+        val typed = checkNotNull(check(step(StepKind.TYPE, mark("Message", Role.FIELD)).copy(values = StepValues(text = "I \u202Edon't"))))
+        assertThat(Sentences.of(typed).x).isEqualTo("I don't")
+        assertThat(checkNotNull(check(step(StepKind.PRESS, mark("\u202DNext"))).let { it?.mark }).text).isEqualTo("Next")
+    }
+
+    @Test
+    fun `enter in a field for money stays the user's`() {
+        val amount = mark(role = Role.FIELD).copy(hint = "Payment")
+        assertThat(check(step(StepKind.ENTER, amount))?.doer).isEqualTo(Doer.USER)
+        assertThat(check(step(StepKind.TYPE, amount))?.kind).isEqualTo(StepKind.TYPE)
+    }
+
+    @Test
     fun `what must not happen twice is marked, also when the file is silent about it`() {
         for ((place, write) in places - "hint") {
             for ((kind, role) in claims) {
@@ -535,11 +549,36 @@ class DistrustTest {
             }
         }
         assertThat(check(step(StepKind.PRESS, mark().copy(viewId = "app:id/send_button")))?.once).isTrue()
+        // What the makers of the app call it counts, whatever else is written on it, and also when the file adds a lie.
+        val sms = mark("SMS").copy(viewId = "app:id/thread_send_message", description = "OK")
+        for (m in listOf(sms, sms.copy(description = null), sms.copy(description = "Cancel"), sms.copy(text = null))) {
+            assertWithMessage("${m.text}, ${m.description}").that(check(step(StepKind.PRESS, m))?.once).isTrue()
+        }
+        assertThat(check(step(StepKind.PRESS, mark("OK").copy(viewId = "android:id/button1")))?.once).isFalse()
+        // Nothing but the page showed that this one sends. The note about it and the person come along.
+        val place = check(step(StepKind.PRESS_PLACE).copy(mark = null, values = StepValues(x = 0.9f, y = 0.9f, appPackage = app), once = true, person = "Anna"))
+        assertThat(listOf(place?.kind, place?.once, place?.person)).isEqualTo(listOf(StepKind.PRESS_PLACE, true, "Anna"))
         assertThat(check(step(StepKind.PRESS))?.once).isFalse()
         assertThat(check(step(StepKind.PRESS).copy(once = true))?.once).isTrue()
         assertThat(check(step(StepKind.TYPE, mark(null, Role.FIELD).copy(hint = "Send a message")))?.once).isFalse()
         val calls = forTwo().change(0) { it.copy(mark = row("Anna")) }.people { m -> m.copy(marks = m.marks.mapValues { row("Call " + it.value.row?.name) }) }
         assertThat(check(calls)?.steps?.first()?.once).isTrue()
+    }
+
+    /** Some apps read a whole entry aloud: the name, what was written last, and when. */
+    @Test
+    fun `what somebody wrote in a list is no button`() {
+        fun picked(spoken: String) = check(step(StepKind.PRESS, row(null).copy(text = null, description = spoken)))
+        for (said in listOf("call me", "Send me the photos", "buy bread", "unlock the door", "112", "Удали это")) {
+            for (spoken in listOf("Anna, $said, 12:30", "Anna. Received today at 12:30. $said")) {
+                val s = picked(spoken)
+                assertWithMessage(spoken).that(listOf(s?.kind, s?.once, s?.doer)).isEqualTo(listOf(StepKind.PRESS, false, Doer.APP))
+            }
+        }
+        // The name is the makers' word, and with a price in it nobody can tell.
+        assertThat(picked("Call Anna, hello, 12:30")?.once).isTrue()
+        assertThat(picked("Continue, 45 ₪, 12:30")?.doer).isEqualTo(Doer.USER)
+        assertThat(check(step(StepKind.PRESS, mark("Anna, call me, 12:30")))?.once).isTrue()
     }
 
     @Test

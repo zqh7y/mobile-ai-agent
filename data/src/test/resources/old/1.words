@@ -124,6 +124,7 @@ YourTurnReason.EMERGENCY
 YourTurnReason.HEALTH
 YourTurnReason.CHOSEN
 YourTurnReason.KEYBOARD
+StepValues.signer: String?
 Step.wait: WaitProfile
 WaitProfile.shownMillis: Long
 Step.expected: Expected

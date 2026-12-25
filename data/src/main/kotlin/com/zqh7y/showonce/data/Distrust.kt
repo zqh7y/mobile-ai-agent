@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.data
 
+import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Danger
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
@@ -66,7 +67,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             .mapIndexed { i, (old, new) -> old to new.copy(id = "s${i + 1}", group = ids[old.group]) }
         return Task(
             id = Secrets.newId(),
-            name = t.name.filterNot { it.isISOControl() || it in TURNS_LETTERS_AROUND }.trim().take(LONGEST_NAME).trimEnd(Char::isHighSurrogate),
+            name = t.name.filterNot { it.isISOControl() }.let(Clean::upright).trim().take(LONGEST_NAME).trimEnd(Char::isHighSurrogate),
             steps = steps.map { it.second },
             groups = groups.map { g -> StepGroup(ids.getValue(g.id), g.members.map { m -> member(m, steps.filter { it.first.group == g.id }) }) },
             state = TaskState.UNTESTED,
@@ -86,7 +87,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         val v = if (group == null) s.values else s.values.copy(byPosition = false)
         val mark = s.mark?.takeIf { s.kind in onButtons || s.kind == StepKind.YOUR_TURN }?.let(::mark)
         val people = if (s.kind == StepKind.PICK_IN_LIST) group?.members.orEmpty().mapNotNull { it.marks[s.id] } else emptyList()
-        val rules = mark?.let { rules(it, s.kind) }.orEmpty() + listOfNotNull(v.appPackage?.let { Guard.press(alone(app(it), null), 0) })
+        val rules = mark?.let { rules(it, s.kind) }.orEmpty() + listOfNotNull(v.appPackage?.let { rule(alone(app(it), null)) })
         // At these the show ends. And a person whose name is a danger never gets into a group.
         insist(rules.all { it.yourTurn != null } && people.all { rules(it, s.kind).isEmpty() })
         val turn = v.yourTurn?.takeIf { y -> rules.isEmpty() || rules.any { it.yourTurn == y } }
@@ -110,7 +111,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         return Step(
             id = s.id,
             kind = kind,
-            mark = mark,
+            // Only a field asks for something. On a button nobody would look for it, but the user would read it.
+            mark = if (kind in writing || mark?.role == Role.FIELD) mark else mark?.copy(hint = null),
             values = values(kind, v).copy(yourTurn = turn),
             wait = WaitProfile(s.wait.shownMillis.coerceIn(0, LONGEST_WAIT)),
             expected = s.expected,
@@ -128,7 +130,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
     /** Only what this kind of step needs. A password that somebody left behind in here ends here, too. */
     private fun values(kind: StepKind, v: StepValues): StepValues = when (kind) {
         // The name could say something else than the app that really opens.
-        StepKind.OPEN_APP -> StepValues(appPackage = app(v.appPackage), appName = appName(app(v.appPackage)))
+        StepKind.OPEN_APP -> StepValues(appPackage = app(v.appPackage), appName = appName(app(v.appPackage)), signer = v.signer?.let(::text))
 
         StepKind.TYPE -> StepValues(text = v.text?.let(::text).takeUnless { v.askText }, askText = v.askText || v.text == null, intoEmpty = v.intoEmpty)
 
@@ -202,7 +204,12 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         insist(listOf(m.away, m.lineAway, m.doubles).all { it in 0..Screen.MAX_NODES } && m.doublesFit in 0f..1f)
         return m.copy(
             // It is what the user reads, so it has to be what is looked for.
-            title = m.title.takeIf { it == (m.text ?: m.description) },
+            title = m.title.takeIf { it == (m.text ?: m.description) }?.let(::upright),
+            text = m.text?.let(::upright),
+            description = m.description?.let(::upright),
+            hint = m.hint?.let(::upright),
+            label = m.label?.let(::upright),
+            row = m.row?.let { it.copy(name = it.name?.let(::upright)) },
             // The app only learns this from the user of this phone. It means that the words don't matter.
             textVaries = false,
             // Whatever lies on top of more windows than this is hidden by something.
@@ -223,21 +230,27 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         val asButton = m.role != Role.FIELD || kind in pressing
         return names.flatMap { name ->
             listOfNotNull(
-                if (asField) Guard.press(alone(m.packageName, name, m.viewId, field = true), 0) else null,
-                if (asButton) Guard.press(alone(m.packageName, name, m.viewId), 0) else null,
+                if (asField) rule(alone(m.packageName, name, m.viewId, field = true), enter = kind == StepKind.ENTER) else null,
+                if (asButton) rule(alone(m.packageName, name, m.viewId, inList = m.row?.whole == true)) else null,
             )
         }
     }
 
-    private fun isOnce(m: Mark): Boolean =
-        listOfNotNull(m.text, m.description, m.label, m.rowName).ifEmpty { listOf(null) }.any { Danger.isOnce(alone(m.packageName, it, m.viewId), 0) }
+    private fun isOnce(m: Mark): Boolean = listOfNotNull(m.text, m.description, m.label, m.rowName).ifEmpty { listOf(null) }
+        .any { name -> alone(m.packageName, name, m.viewId, inList = m.row?.whole == true).let { Danger.isOnce(it, it.screen.nodes.lastIndex) } }
 
-    /** The brain only knows screens. So here is one with nothing on it but this button. */
-    private fun alone(app: String, name: String?, viewId: String? = null, field: Boolean = false): Look {
+    private fun rule(alone: Look, enter: Boolean = false): Rule? = Guard.press(alone, alone.screen.nodes.lastIndex, enter)
+
+    /**
+     * The brain only knows screens. So here is one with nothing on it but this button.
+     * @param inList an entry of a list, where a name may be followed by what somebody wrote
+     */
+    private fun alone(app: String, name: String?, viewId: String? = null, field: Boolean = false, inList: Boolean = false): Look {
         goOn()
         // Looking for prices in a number of many thousand digits takes minutes, and such a number says nothing.
         val words = name?.let { longNumbers.replace(it) { number -> number.value.takeLast(9) } }
         val button = Node(
+            parent = if (inList) 0 else -1,
             role = if (field) Role.FIELD else Role.BUTTON,
             viewId = viewId,
             text = words.takeUnless { field },
@@ -247,12 +260,16 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             clickable = true,
             editable = field,
         )
-        return Look(Screen(app, width = 100, height = 100, nodes = listOf(button)))
+        val list = Node(role = Role.LIST, box = Box(0, 0, 100, 100)).takeIf { inList }
+        return Look(Screen(app, width = 100, height = 100, nodes = listOfNotNull(list, button)))
     }
 
     // ---- Small things -----------------------------------------------------------------------------------------------
 
     private fun text(s: String): String = s.also { insist(it.length <= LONGEST_TEXT) }
+
+    /** Phones write such signs around numbers, so they are no reason to refuse a task. A button is found without them. */
+    private fun upright(s: String): String = Clean.upright(s)
 
     private fun texts(vararg all: String?) = all.forEach { it?.let(::text) }
 
@@ -285,13 +302,12 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             StepKind.PICK_IN_LIST,
             StepKind.PICK_DATE,
         )
-        val pressing = onButtons - StepKind.TYPE - StepKind.ENTER
+        val writing = setOf(StepKind.TYPE, StepKind.ENTER)
+        val pressing = onButtons - writing
         val thePhone = setOf("android", "com.android.systemui")
         val packages = Regex("[A-Za-z0-9_.]{1,255}")
         val longNumbers = Regex("[^\\p{L}\\p{Sc}]{20,}")
 
-        /** With these "on" can be made to look like "no". */
-        const val TURNS_LETTERS_AROUND = "\u202D\u202E"
         const val LONGEST_NAME = 100
         const val LONGEST_TEXT = 20_000
         const val LONGEST_WAIT = 60_000L

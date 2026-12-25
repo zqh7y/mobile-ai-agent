@@ -66,9 +66,13 @@ class Changes internal constructor(private val rows: Rows?, private val contents
         if (new != old) keep(new)
     }
 
-    /** With everything that belongs to it: steps, learned marks, people, its time and its runs. */
+    /** With everything that belongs to it: steps, learned marks, people, its time, its runs, and how far the last one came. */
     fun forget(task: String) {
-        inFile { rows, _ -> rows.deleteTask(task) }
+        inFile { rows, contents ->
+            rows.deleteTask(task)
+            val row = rows.value(ValueRow.RUNNING)
+            if (row != null && contents.open(row, SoFar.serializer(), ValueRow.spot(ValueRow.RUNNING)).taskId == task) rows.deleteValue(ValueRow.RUNNING)
+        }
         tasks = tasks.filter { it.id != task }
         plans = plans.filter { it.taskId != task }
         runsChanged = true
