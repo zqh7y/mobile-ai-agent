@@ -75,6 +75,7 @@ import com.zqh7y.showonce.service.R as ServiceR
  * @param face what stands on the stripe of a task, or null when the task is gone.
  * @param watches a show is going on right now.
  * @param typed only for pictures of the page.
+ * @param finish the red dot ends the show, here as everywhere else.
  */
 @Composable
 fun ChatPage(
@@ -84,6 +85,7 @@ fun ChatPage(
     face: (TaskName) -> TaskFace?,
     watches: Boolean = false,
     typed: String = "",
+    finish: () -> Unit = {},
     tell: (Event) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -111,7 +113,7 @@ fun ChatPage(
                 }
             }
         }
-        InputLine(typed, watches, tell)
+        InputLine(typed, watches, finish, tell)
     }
 }
 
@@ -132,7 +134,9 @@ private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFa
         is Body.Said -> {
             val text = b.words.let { w -> words.pieces(w, on).annotated { page -> tell(Event.Did(Act.Open(page))) } }
             val type = if (b.small) Type.NOTE else Type.SAYS
-            Writing(text, type, said.padding(Look.sides).widthIn(max = Look.line), color = if (b.small) Look.ink.soft else Look.ink.ink)
+            val color = if (b.small) Look.ink.soft else Look.ink.ink
+            // Two links right under each other are hard to hit.
+            Writing(text, type, said.padding(Look.sides).widthIn(max = Look.line), color, apart = b.small && text.hasLinks)
         }
 
         is Body.Wrote -> Wrote(b.text)
@@ -201,7 +205,7 @@ private fun TaskInChat(t: TaskName, face: TaskFace?, fresh: Boolean, tell: (Even
 }
 
 @Composable
-private fun InputLine(typed: String, watches: Boolean, tell: (Event) -> Unit) {
+private fun InputLine(typed: String, watches: Boolean, finish: () -> Unit, tell: (Event) -> Unit) {
     val text = rememberTextFieldState(typed)
     val writes = text.text.isNotBlank()
     val send = {
@@ -212,11 +216,22 @@ private fun InputLine(typed: String, watches: Boolean, tell: (Event) -> Unit) {
     Row(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
         WriteLine(text, stringResource(R.string.input_hint), Modifier.weight(1f), action = ImeAction.Send, done = send)
         Spacer(Modifier.width(16.dp))
-        BlackDot(stringResource(if (writes) R.string.page_send else R.string.show_new), sends = writes, watches = watches) {
-            if (writes) send() else tell(Event.Did(Act.Show))
+        val label = when {
+            writes -> R.string.page_send
+            watches -> R.string.page_finish
+            else -> R.string.show_new
+        }
+        BlackDot(stringResource(label), sends = writes, watches = watches) {
+            when {
+                writes -> send()
+                watches -> finish()
+                else -> tell(Event.Did(Act.Show))
+            }
         }
     }
 }
+
+private val AnnotatedString.hasLinks: Boolean get() = hasLinkAnnotations(0, length)
 
 private fun List<Piece>.annotated(open: (Page) -> Unit): AnnotatedString = buildAnnotatedString {
     for (p in this@annotated) {

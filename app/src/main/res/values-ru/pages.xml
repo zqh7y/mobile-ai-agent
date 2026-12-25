@@ -5,6 +5,7 @@
     <string name="page_closed">закрыто</string>
     <string name="page_dot">Точка %1$d</string>
     <string name="page_you_wrote">Вы: %1$s</string>
+    <string name="page_finish">Закончить показ</string>
     <string name="page_send">Отправить</string>
 
     <string name="tasks_search">Поиск</string>
@@ -48,6 +49,8 @@
     <string name="plans_yours">Это у вас есть.</string>
 
     <string name="settings_title">Настройки</string>
+    <string name="settings_works">Смотреть и работать</string>
+    <string name="settings_works_note">Выключено: я ничего не вижу и не делаю, даже в назначенное время.</string>
     <string name="settings_on">Да</string>
     <string name="settings_off">Нет</string>
     <string name="settings_language">Язык</string>
@@ -82,6 +85,7 @@
     <string name="settings_delete_note">Все задачи, тексты, время и результаты на этом телефоне.</string>
     <string name="settings_delete_word">Удалить всё</string>
     <string name="settings_delete_q">Удалить всё это? Вернуть не получится.</string>
+    <string name="settings_delete_not">Не получилось удалить всё. Попробуйте, пожалуйста, ещё раз.</string>
     <string name="settings_delete_yes">Удалить</string>
     <string name="settings_version">%1$s %2$s</string>
 

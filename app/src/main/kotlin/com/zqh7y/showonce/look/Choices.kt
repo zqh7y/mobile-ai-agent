@@ -16,14 +16,20 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -83,10 +89,30 @@ fun Circled(
     val does = if (open) Modifier.clickable(touch, null, role = Role.Button, onClick = pressed) else Modifier.semantics { selected = true }
     // Yellow is what the app can do now. What it has done is a word with a line around it.
     val yellow = acts && open
-    InCircle(word, modifier.then(does), touch, line = if (yellow) ink.onWorks else color, inside = if (yellow) ink.works else null, drawn = { again.value })
+    InCircle(word, modifier.notAtOnce(word).then(does), touch, line = if (yellow) ink.onWorks else color, inside = if (yellow) ink.works else null, drawn = {
+        again.value
+    })
 }
 
-/** One of several things that can be chosen. The one that is chosen has a thick line, the others a pale one. */
+/**
+ * A finger that comes down twice must not answer the next question, which stands where the last one stood and which nobody
+ * has read yet. So a new word doesn't feel fingers for a moment. Screen readers and keyboards don't have to wait.
+ */
+private fun Modifier.notAtOnce(word: String): Modifier = composed {
+    // Pictures and fingers come with the same clock, so this counts exactly, also on a phone that is busy.
+    val seen = remember(word) { mutableLongStateOf(Long.MAX_VALUE) }
+    LaunchedEffect(word) { seen.longValue = withFrameMillis { it } }
+    pointerInput(word) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                e.changes.forEach { if (it.uptimeMillis < seen.longValue || it.uptimeMillis - seen.longValue < UNREAD_MILLIS) it.consume() }
+            }
+        }
+    }
+}
+
+/** One of several things that can be chosen. The one that is chosen has a thick line, the others a thin one. */
 @Composable
 fun Option(word: String, chosen: Boolean, modifier: Modifier = Modifier, choose: () -> Unit) {
     val touch = remember { MutableInteractionSource() }
@@ -103,7 +129,7 @@ fun Tick(word: String, on: Boolean, modifier: Modifier = Modifier, change: (Bool
 @Composable
 private fun OptionCircle(word: String, on: Boolean, modifier: Modifier, touch: MutableInteractionSource) {
     val ink = Look.ink
-    InCircle(word, modifier, touch, line = if (on) ink.ink else ink.pale, thick = if (on) LINE * 1.5f else LINE)
+    InCircle(word, modifier, touch, line = if (on) ink.ink else ink.soft, thick = if (on) LINE * 2 else LINE)
 }
 
 /** Exactly one of a few short words. */
@@ -164,3 +190,6 @@ private fun InCircle(
 private val LINE = 2.dp
 private val AIR = 9.dp
 private const val AGAIN_MILLIS = 180
+
+/** Nobody reads a question faster than this. */
+private const val UNREAD_MILLIS = 500L

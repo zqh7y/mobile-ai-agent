@@ -85,8 +85,9 @@ class Files(
         job = scope.launch {
             // Android may have ended the app while its window was open. Then there is nothing to write any more.
             val done = withContext(slow) { write(where, what?.bytes) }
-            _saving.value = if (done) Saving.ASKS else Saving.FAILED
+            // First the news, then the page is free again: whoever waits for the page knows it by then.
             if (what != null && done) tell(Event.FileSaved(what.leftOut))
+            _saving.value = if (done) Saving.ASKS else Saving.FAILED
         }
     }
 

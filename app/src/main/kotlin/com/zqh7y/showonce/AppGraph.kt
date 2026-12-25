@@ -36,7 +36,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -55,10 +60,14 @@ class AppGraph(
     val places = Places()
     val lock = Lock(clock::running)
     val shop: Shop = Shop(scope, GooglePlay(app), clock::wall, known = { store.tokens.value.plan }, ::keepPlan) { tell(event(it)) }
-    val facts = Facts(store, clock, phone, tier = { shop.tier }) { offers(shop.shelf.value) }
+    val facts = Facts(store, clock, phone, tier = { shop.tier }, connected = { Link.since }) { offers(shop.shelf.value) }
     val hands = Hands(app, scope, places, phone, store, shop, TimeNotice(app), ::phoneNow) { tell(it) }
     val talk: Talk = Talk(scope, store, facts::now, Conversation::on, hands::does)
     val files = Files(app, scope, store, TaskFile(app.packageName, phone::appName), clock::wall, tell = ::tell)
+    private val _notDeleted = MutableStateFlow(false)
+
+    /** Everything should be deleted, but the phone didn't let go of something. */
+    val notDeleted: StateFlow<Boolean> = _notDeleted.asStateFlow()
     val timed = TimedTasks(app, scope, store, clock, ::phoneNow) { talk.told(it) }
 
     fun tell(e: Event) = talk.tell(e)
@@ -70,6 +79,8 @@ class AppGraph(
         scope.launch { followWork() }
         timed.start()
         scope.launch { cleanDaily() }
+        scope.launch { followDue() }
+        scope.launch { followPlan() }
         scope.launch { followLook() }
     }
 
@@ -91,7 +102,7 @@ class AppGraph(
     fun startOver() {
         scope.launch {
             Link.service.value?.switchOff()
-            store.deleteEverything()
+            _notDeleted.value = !store.deleteEverything()
         }
     }
 
@@ -145,10 +156,28 @@ class AppGraph(
         store.settings.map { it.theme }.distinctUntilChanged().collect(app::look)
     }
 
+    /** The notification "It's time for ..." is only there as long as it is true. */
+    private suspend fun followDue() {
+        combine(talk.chat.filterNotNull(), store.tasks) { chat, tasks ->
+            val due = chat.memory.due.filter { it.asks }.mapTo(HashSet()) { it.taskId }
+            tasks.filter { it.id in due }.map { it.name }
+        }.distinctUntilChanged().collect(hands::stillDue)
+    }
+
     /** Old runs and old messages go away (docs/legal/data-table.md). */
     private suspend fun cleanDaily() {
         while (true) {
             store.clean(clock.wall())
+            delay(DAY_MILLIS)
+        }
+    }
+
+    /** Whoever plans tasks and never opens the app has paid all the same. Before the file was read nobody knows for what. */
+    private suspend fun followPlan() {
+        store.opening.first { it != null && it.how != Opening.How.NOT_NOW }
+        while (true) {
+            shop.check()
+            if (hands.front == null) shop.rest()
             delay(DAY_MILLIS)
         }
     }
@@ -158,8 +187,8 @@ class AppGraph(
     /** Afterwards the app is as new, and that includes the switch: whoever wants it again agrees again. */
     fun deleteEverything() = talk.then {
         Link.service.value?.switchOff()
-        store.deleteEverything()
-        places.home()
+        _notDeleted.value = !store.deleteEverything()
+        if (!_notDeleted.value) places.home()
         talk.begin()
     }
 

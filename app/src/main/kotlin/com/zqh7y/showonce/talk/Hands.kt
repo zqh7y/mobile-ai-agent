@@ -91,6 +91,15 @@ class Hands(
         }
     }
 
+    /** [names] are the tasks that still wait for a yes or a no. The notification says nothing else. */
+    fun stillDue(names: List<String>) {
+        if (names.isEmpty()) {
+            notice.take()
+        } else if (notice.isThere) {
+            notice.show(speech(), names)
+        }
+    }
+
     /** When something came in between, nobody said anything. Then the time is still open and comes up again. */
     private fun answer(taskIds: List<String>, run: Boolean?) {
         if (run != null) tell(Event.TimeAnswered(taskIds, run))

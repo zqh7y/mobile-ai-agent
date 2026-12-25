@@ -12,6 +12,7 @@ import com.zqh7y.showonce.data.Opening
 import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.data.StoredMessage
 import com.zqh7y.showonce.model.RunRecord
+import com.zqh7y.showonce.model.SoFar
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -97,10 +98,11 @@ class Talk(
 
     private suspend fun handle(event: Event) {
         val before = _chat.value ?: return
-        val reply = answer(event, before, facts(runs))
+        val world = facts(runs)
+        val reply = answer(event, before, world)
         _chat.value = reply.chat
         for (e in reply.effects) if (e is Effect.Remember) runs = (listOf(e.run) + runs).take(MOST_RUNS)
-        val saved = keep(before, reply)
+        val saved = keep(before, reply, over = world.far?.takeIf { it == reply.chat.memory.noted?.far })
         for (e in reply.effects) if (!e.isData) does(e, event)
         // What couldn't be saved goes into the file with the next answer, see [Store.change]. This may already be the next one.
         if (!saved && event != Event.NotSaved) handle(Event.NotSaved)
@@ -108,21 +110,23 @@ class Talk(
 
     /**
      * The answer and everything it changes come into the file together, or not at all.
+     * @param over the note about a run whose end is known now. It goes away together with that.
      * @return false when the phone couldn't write.
      */
-    private suspend fun keep(before: Chat, reply: Reply): Boolean {
+    private suspend fun keep(before: Chat, reply: Reply, over: SoFar?): Boolean {
         val old = before.messages.associateBy { it.id }
         val now = reply.chat.messages
         val fresh = now.filter { old[it.id] != it }
         val gone = now.count { it.id in old } < old.size
         val data = reply.effects.filter { it.isData }
         val remembers = reply.chat.memory != before.memory
-        if (fresh.isEmpty() && !gone && data.isEmpty() && !remembers) return true
+        if (fresh.isEmpty() && !gone && data.isEmpty() && !remembers && over == null) return true
         return store.change {
             if (gone) clearMessages()
             for (m in if (gone) now else fresh) put(StoredMessage(m.id.toString(), m.at, json.encodeToString(Message.serializer(), m)))
             if (remembers) memory(json.encodeToString(Memory.serializer(), reply.chat.memory))
             for (e in data) carryOut(e)
+            over?.let(::isOver)
         }
     }
 

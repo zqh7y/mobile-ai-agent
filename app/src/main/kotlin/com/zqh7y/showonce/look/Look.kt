@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.look
 
+import android.os.Build
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -102,7 +106,10 @@ enum class Type(private val size: Int, private val line: Int, private val weight
 /** An empty page in the colours of [ink]. */
 @Composable
 fun Paper(ink: Ink, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    CompositionLocalProvider(LocalInk provides ink) {
+    val marks = remember(ink) { TextSelectionColors(handleColor = Color(ink.ink), backgroundColor = Color(ink.pale)) }
+    // Up to Android 11 lists glow at their end. Later they give way a little, and that is fine.
+    val end = LocalOverscrollFactory.current.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+    CompositionLocalProvider(LocalInk provides ink, LocalTextSelectionColors provides marks, LocalOverscrollFactory provides end) {
         Box(modifier.fillMaxSize().background(Color(ink.page)), content = content)
     }
 }
@@ -113,10 +120,11 @@ fun Writing(text: String, type: Type, modifier: Modifier = Modifier, color: Int 
     BasicText(text, modifier, splitting(type.style(Color(color), align)))
 }
 
-/** The same with words in it that open something. */
+/** The same with words in it that open something. @param apart the lines lie so far from each other that a finger hits the right one. */
 @Composable
-fun Writing(text: AnnotatedString, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink) {
-    BasicText(text, modifier, splitting(type.style(Color(color))))
+fun Writing(text: AnnotatedString, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink, apart: Boolean = false) {
+    val style = type.style(Color(color))
+    BasicText(text, modifier, splitting(if (apart) style.copy(lineHeight = APART) else style))
 }
 
 /** In very big letters a long word may not fit into one line of a small phone. Then it is split where it may be split. */
@@ -128,3 +136,4 @@ private fun splitting(style: TextStyle): TextStyle {
 }
 
 private const val BIG_LETTERS = 1.3f
+private val APART = 40.sp

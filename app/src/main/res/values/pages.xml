@@ -6,6 +6,7 @@
     <string name="page_closed">closed</string>
     <string name="page_dot">Dot %1$d</string>
     <string name="page_you_wrote">You: %1$s</string>
+    <string name="page_finish">Finish showing</string>
     <string name="page_send">Send</string>
 
     <string name="tasks_search">Search</string>
@@ -41,6 +42,8 @@
     <string name="plans_yours">This is yours.</string>
 
     <string name="settings_title">Settings</string>
+    <string name="settings_works">Watching and working</string>
+    <string name="settings_works_note">Off: I see nothing and do nothing, not even at a planned time.</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_language">Language</string>
@@ -77,6 +80,7 @@
     <string name="settings_delete_note">All tasks, texts, times and results on this phone.</string>
     <string name="settings_delete_word">Delete everything</string>
     <string name="settings_delete_q">Delete all of it? This can’t be undone.</string>
+    <string name="settings_delete_not">I couldn’t delete everything. Please try again.</string>
     <string name="settings_delete_yes">Delete</string>
     <string name="settings_version">%1$s %2$s</string>
 

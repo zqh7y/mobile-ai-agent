@@ -30,6 +30,8 @@ import com.zqh7y.showonce.service.R as ServiceR
 
 /**
  * Plain lines. Everything counts at once, there is no "Save".
+ * @param isOn the phone lets the app watch and work.
+ * @param notDeleted the phone didn't let go of something the last time.
  * @param canLock the phone has a screen lock that can be asked for.
  * @param asks only for pictures of the page: the question about deleting everything is open.
  */
@@ -39,6 +41,9 @@ fun SettingsPage(
     version: String,
     canLock: Boolean,
     asks: Boolean = false,
+    isOn: Boolean = true,
+    notDeleted: Boolean = false,
+    turn: (Boolean) -> Unit = {},
     change: (Settings) -> Unit,
     go: (Page) -> Unit,
     deleteAll: () -> Unit,
@@ -49,6 +54,7 @@ fun SettingsPage(
     val no = stringResource(R.string.settings_off)
     WholePage(bottom = { Circled(stringResource(R.string.page_back), press = back) }) {
         Title(stringResource(R.string.settings_title))
+        Setting(R.string.settings_works, R.string.settings_works_note) { Pick(listOf(true to yes, false to no), isOn, choose = turn) }
         Setting(R.string.settings_language) {
             // Every language in its own words, so that everybody finds the way back.
             val all = listOf(
@@ -105,6 +111,7 @@ fun SettingsPage(
             }
         }
         Setting(R.string.settings_delete, R.string.settings_delete_note) {
+            if (notDeleted) Says(stringResource(R.string.settings_delete_not), Modifier.padding(bottom = Look.near))
             if (asking) {
                 Says(stringResource(R.string.settings_delete_q), Modifier.padding(bottom = Look.near))
                 Choices {

@@ -17,6 +17,7 @@ import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.model.Language
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Settings
+import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TaskState
 import com.zqh7y.showonce.tokens.Moment
@@ -56,13 +57,14 @@ class TalkTest {
             talk.start()
         }
 
-        private fun world(runs: List<RunRecord>) = World(
+        private suspend fun world(runs: List<RunRecord>) = World(
             now = now,
             moment = Moment(now.toInstant().toEpochMilli(), 0, 1),
             salt = "s",
             tasks = store.tasks.value,
             plans = store.plans.value,
             runs = runs,
+            far = store.running(),
             tokens = store.tokens.value,
             tier = Tier.FREE,
             on = true,
@@ -98,9 +100,9 @@ class TalkTest {
         life.talk.told(Event.Opened)
     }
 
-    /** Somebody else holds the file, so nothing can be written. For the app that looks like a full phone. */
+    /** Somebody else is writing, so we can read but not write. For the app that looks like a full phone. */
     private suspend fun whileFull(what: suspend () -> Unit) = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use { other ->
-        other.beginTransaction()
+        other.beginTransactionNonExclusive()
         other.execSQL("DELETE FROM Value WHERE name = 'nothing'")
         try {
             what()
@@ -161,5 +163,36 @@ class TalkTest {
         assertThat(life.said.first()).isEqualTo(Text.LOST_ALL)
         assertThat(life.store.tasks.value).isEmpty()
         assertThat(life.said).contains(Text.HELLO)
+    }
+
+    @Test
+    fun `a run that broke off is told once, and its note goes away`() = runBlocking<Unit> {
+        lives()
+        val far = SoFar("t1", at = 0, steps = 3, millis = 9_000, sent = setOf("s1/0", "s1/1"))
+        life.store.change { running(far) }
+        startAgain()
+        now = now.plusMinutes(5)
+        life.talk.told(Event.SwitchedOn)
+        assertThat(life.said).contains(Text.CUT_SHORT)
+        assertThat(life.store.running()).isNull()
+        startAgain()
+        now = now.plusMinutes(5)
+        life.talk.told(Event.SwitchedOn)
+        assertThat(life.said.count { it == Text.CUT_SHORT }).isEqualTo(1)
+    }
+
+    @Test
+    fun `when the phone is full, the note stays until the end of the run is written down`() = runBlocking<Unit> {
+        lives()
+        life.store.change { running(SoFar("t1", at = 0, steps = 3, millis = 9_000, sent = setOf("s1/0"))) }
+        startAgain()
+        now = now.plusMinutes(5)
+        life.read()
+        whileFull { life.talk.told(Event.SwitchedOn) }
+        startAgain()
+        now = now.plusMinutes(5)
+        life.talk.told(Event.SwitchedOn)
+        assertThat(life.said).contains(Text.CUT_SHORT)
+        assertThat(life.store.running()).isNull()
     }
 }

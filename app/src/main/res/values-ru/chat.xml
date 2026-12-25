@@ -172,7 +172,10 @@
     <string name="occupied">В чате уже был текст: %1$s. Там ничего не отправлено.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
-    <string name="cut_short">Задача «%1$s» прервалась на середине. Посмотрите, пожалуйста, в приложении, что уже сделано.</string>
+    <string name="cut_short">Задача «%1$s» прервалась на середине.</string>
+    <string name="maybe_sent">Неизвестно, дошло ли: %1$s. Посмотрите, пожалуйста, там.</string>
+    <string name="maybe_sent_nameless">Неизвестно, сработал ли последний шаг. Посмотрите, пожалуйста, сами.</string>
+    <string name="nothing_left">По задаче «%1$s» на сегодня всё сделано. Выполнить всё ещё раз?</string>
     <string name="stopped_screen">Экран погас. Остановка на шаге %1$s.</string>
     <string name="stopped_call">Был звонок. Остановка на шаге %1$s.</string>
     <string name="stopped_no_press">На шаге %1$s был ваш ход, но нажатия не было. Остановка.</string>

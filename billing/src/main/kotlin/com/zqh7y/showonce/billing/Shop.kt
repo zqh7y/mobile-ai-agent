@@ -68,6 +68,9 @@ class Shop(
     /** The app came to the front. */
     fun look() = ask(Why.LOOK)
 
+    /** The same without a page, and it comes back with the answer. */
+    suspend fun check() = turn.withLock { answer(Why.LOOK) }
+
     /** "I already have a purchase". */
     fun restore() = ask(Why.RESTORE)
 

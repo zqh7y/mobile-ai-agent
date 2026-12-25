@@ -11,6 +11,7 @@ import com.zqh7y.showonce.chat.Event
 import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.service.Clock
+import com.zqh7y.showonce.tokens.Moment
 import com.zqh7y.showonce.tokens.Timely
 import com.zqh7y.showonce.tokens.Timetable
 import kotlinx.coroutines.CompletableDeferred
@@ -47,8 +48,14 @@ class TimedTasks(
     private var timer: Job? = null
     private var listens = false
 
+    /** When somebody began to use the phone. Before the service was there nobody could know it. */
+    private var since: ZonedDateTime? = null
+
     private val used = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) = look()
+        override fun onReceive(c: Context, i: Intent) {
+            since = clock.here()
+            look()
+        }
     }
 
     fun start() {
@@ -82,6 +89,7 @@ class TimedTasks(
         if (on == listens) return
         listens = on
         if (on) {
+            since = clock.here()
             val what = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
             ContextCompat.registerReceiver(app, used, what, ContextCompat.RECEIVER_NOT_EXPORTED)
             look()
@@ -93,11 +101,14 @@ class TimedTasks(
     private suspend fun lookNow() {
         store.open()
         val plans = store.plans.value
-        if (plans.none { it.on }) return wait(null)
         val now = clock.here()
-        val last = store.lastRuns()
+        val moment = Moment(clock.wall(), clock.running(), clock.boot())
+        if (plans.none { Timetable.isOn(it, now, moment) }) return wait(null)
+        val ran = store.doneSince(now.minusDays(2).toInstant().toEpochMilli())
         val tasks = store.tasks.value.associateBy { it.id }
-        fun at(state: PhoneNow) = Timetable.look(plans, now, state, lastDone = { last[it]?.done }, sends = { tasks[it]?.warnBeforeRun == true })
+        val done = { id: String -> ran[id].orEmpty() }
+
+        fun at(state: PhoneNow) = Timetable.look(plans, now, state, done, sends = { tasks[it]?.warnBeforeRun == true }, moment, since)
         val wish = at(PhoneNow.FREE)
         val state = if (wish.wantsToStart) phone() else PhoneNow.FREE
         val timely = if (state == PhoneNow.FREE) wish else at(state)

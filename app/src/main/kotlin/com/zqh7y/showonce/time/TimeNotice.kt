@@ -43,6 +43,8 @@ class TimeNotice(private val app: Context) {
         manager.notify(NUMBER, n)
     }
 
+    val isThere: Boolean get() = manager.activeNotifications.any { it.id == NUMBER }
+
     fun take() = manager.cancel(NUMBER)
 
     private companion object {

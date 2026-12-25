@@ -164,7 +164,10 @@
     <string name="occupied">There was already a text in the chat with %1$s, so I left it.</string>
     <string name="stopped">Stopped at step %1$s.</string>
     <string name="stopped_early">Stopped before the first step.</string>
-    <string name="cut_short">“%1$s” broke off in the middle. Please look in the app how far it got.</string>
+    <string name="cut_short">“%1$s” broke off in the middle.</string>
+    <string name="maybe_sent">I don’t know whether it reached %1$s. Please look there yourself.</string>
+    <string name="maybe_sent_nameless">I don’t know whether the last step went through. Please look there yourself.</string>
+    <string name="nothing_left">Nothing is left to do for “%1$s” today. Send everything once more?</string>
     <string name="stopped_screen">The screen went off, so I stopped at step %1$s.</string>
     <string name="stopped_call">A call came in, so I stopped at step %1$s.</string>
     <string name="stopped_no_press">Step %1$s was your turn, but nothing was pressed. So I stopped.</string>

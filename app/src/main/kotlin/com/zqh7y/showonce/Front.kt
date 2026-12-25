@@ -88,8 +88,13 @@ fun Front(graph: AppGraph, activity: MainActivity) {
             // Nothing is shown before it is clear whether it may be shown.
             val how = opening?.how ?: return@Paper
             when {
-                how == Opening.How.NOT_NOW -> NotNowPage(graph::again, graph::startOver)
+                how == Opening.How.NOT_NOW -> {
+                    val notDeleted by graph.notDeleted.collectAsStateWithLifecycle()
+                    NotNowPage(notDeleted, graph::again, graph::startOver)
+                }
+
                 settings.appLock && !open -> Locked(activity)
+
                 else -> Pages(graph, activity)
             }
         }
@@ -143,6 +148,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
                 words,
                 face = { t -> tasks.firstOrNull { it.id == t.id }?.let { faces.of(it, plan(it.id), today) } },
                 watches = doing == Doing.WATCHING,
+                finish = { Link.service.value?.finishShow() },
                 tell = graph::tell,
             )
         }
@@ -191,11 +197,16 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
         }
 
         Page.SETTINGS -> {
+            val service by Link.service.collectAsStateWithLifecycle()
+            val notDeleted by graph.notDeleted.collectAsStateWithLifecycle()
             val settings by graph.store.settings.collectAsStateWithLifecycle()
             SettingsPage(
                 settings,
                 graph.phone.version,
                 activity.canLock,
+                isOn = service != null,
+                notDeleted = notDeleted,
+                turn = { on -> graph.tell(if (on) Event.Did(Act.TurnOn) else Event.TurnedOff) },
                 change = { new -> graph.talk.then { graph.store.change { settings { new } } } },
                 go = ::open,
                 deleteAll = graph::deleteEverything,

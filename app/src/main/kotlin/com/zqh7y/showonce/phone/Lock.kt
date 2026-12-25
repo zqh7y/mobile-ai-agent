@@ -24,16 +24,22 @@ class Lock(private val clock: () -> Long) {
 
     /** The app comes to the front. */
     fun arrive() {
-        val since = left ?: return
-        if (!isWorking && clock() - since > SHORT_MILLIS) _isOpen.value = false
+        if (!isWorking && isLongAgo()) _isOpen.value = false
         left = null
     }
+
+    private fun isLongAgo(): Boolean = left?.let { clock() - it > SHORT_MILLIS } == true
 
     fun leave() {
         left = clock()
     }
 
     fun works(now: Boolean) {
+        // Something planned has begun long after the owner went away. Whoever holds the phone now may be somebody else.
+        if (now && !isWorking && isLongAgo()) {
+            _isOpen.value = false
+            left = null
+        }
         if (isWorking && !now && left != null) left = clock()
         isWorking = now
     }

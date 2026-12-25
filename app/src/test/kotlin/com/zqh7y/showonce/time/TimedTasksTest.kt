@@ -236,4 +236,16 @@ class TimedTasksTest {
         testScheduler.runCurrent()
         assertThat(d.alarm).isNull()
     }
+
+    @Test
+    fun `whoever picks the phone up right after the planned time is asked`() = runTest {
+        val d = Day(this, at("2026-12-25T07:00"))
+        d.plan(daily("morning", 8 * 60))
+        d.phone = PhoneNow.LOCKED
+        d.begin()
+        d.pass(Duration.ofSeconds(60 * 60 + 20))
+        assertThat(d.heard).isEmpty()
+        d.unlock()
+        assertThat(d.heard).containsExactly("ask morning 08:00:20")
+    }
 }

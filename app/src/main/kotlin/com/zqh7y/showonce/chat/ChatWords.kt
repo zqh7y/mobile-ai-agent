@@ -301,9 +301,12 @@ private val Text.id: Int get() = when (this) {
     Text.STOPPED_BANK -> R.string.stopped_bank
     Text.STOPPED_HIDDEN -> R.string.stopped_hidden
     Text.CUT_SHORT -> R.string.cut_short
+    Text.MAYBE_SENT -> R.string.maybe_sent
+    Text.MAYBE_SENT_NAMELESS -> R.string.maybe_sent_nameless
     Text.SENT_ALREADY -> R.string.sent_already
     Text.SENT_PART -> R.string.sent_part
     Text.UNFINISHED -> R.string.unfinished
+    Text.NOTHING_LEFT -> R.string.nothing_left
     Text.GO_ON -> ServiceR.string.choice_go_on
     Text.FROM_START -> R.string.from_start
     Text.TRY_AGAIN -> R.string.try_again

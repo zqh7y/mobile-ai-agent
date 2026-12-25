@@ -18,6 +18,7 @@ class Facts(
     private val clock: Clock,
     private val phone: PhoneFacts,
     private val tier: () -> Tier,
+    private val connected: () -> Long?,
     private val offers: () -> Offers?,
 ) {
     val moment: Moment get() = Moment(clock.wall(), clock.running(), clock.boot())
@@ -31,10 +32,12 @@ class Facts(
             tasks = store.tasks.value,
             plans = store.plans.value,
             runs = runs,
+            far = store.running(),
             tokens = store.tokens.value,
             tier = tier(),
             offers = offers(),
             on = phone.isOn(),
+            connected = connected(),
             blocked = phone.blocked,
             brand = phone.brand,
             language = if (speech(settings.language).language == "ru") Language.RUSSIAN else Language.ENGLISH,

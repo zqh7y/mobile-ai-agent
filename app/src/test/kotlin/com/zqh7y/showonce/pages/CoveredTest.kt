@@ -9,6 +9,9 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -18,6 +21,7 @@ import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.billing.Shelf
 import com.zqh7y.showonce.look.Paper
+import com.zqh7y.showonce.model.Settings
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.tokens.Tier
 import org.junit.Test
@@ -26,6 +30,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 /** Another app that lies on top of a page can't lead the finger to "Agree" or "Get Plus". */
 @RunWith(RobolectricTestRunner::class)
@@ -36,7 +41,11 @@ class CoveredTest {
     private fun shows(page: @Composable () -> Unit) {
         activity.setContent { Paper(Ink.LIGHT) { page() } }
         idle()
+        read()
     }
+
+    /** So long that somebody can have read what is new. */
+    private fun read() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -96,5 +105,33 @@ class CoveredTest {
         shows { TokensPage(com.zqh7y.showonce.tokens.TokensNow(1, 100, 1), null, null, back = { pressed++ }) }
         press(activity.getString(R.string.page_back), isCovered = true)
         assertThat(pressed).isEqualTo(1)
+    }
+
+    @Test
+    fun `a finger that comes down twice answers only one question`() {
+        var deleted = 0
+        shows { NotNowPage(again = {}, startOver = { deleted++ }) }
+        press(activity.getString(R.string.no_open_over), isCovered = false)
+        press(activity.getString(R.string.settings_delete_yes), isCovered = false)
+        assertThat(deleted).isEqualTo(0)
+        read()
+        press(activity.getString(R.string.settings_delete_yes), isCovered = false)
+        assertThat(deleted).isEqualTo(1)
+    }
+
+    @Test
+    fun `one press in the settings turns the app on or off`() {
+        val turned = ArrayList<Boolean>()
+        var isOn by mutableStateOf(true)
+        shows {
+            val say = Settings()
+            SettingsPage(say, "1", canLock = false, isOn = isOn, turn = {
+                turned += it
+                isOn = it
+            }, change = {}, go = {}, deleteAll = {}, back = {})
+        }
+        press(activity.getString(R.string.settings_off), isCovered = false)
+        press(activity.getString(R.string.settings_on), isCovered = false)
+        assertThat(turned).containsExactly(false, true).inOrder()
     }
 }

@@ -29,7 +29,7 @@ fun LockedPage(open: () -> Unit) {
 
 /** The phone doesn't give out the file with the tasks. Nothing may look like a new app now, because everything is still there. */
 @Composable
-fun NotNowPage(again: () -> Unit, startOver: () -> Unit) {
+fun NotNowPage(notDeleted: Boolean = false, again: () -> Unit, startOver: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     WholePage(bottom = {
         if (asking) {
@@ -43,6 +43,10 @@ fun NotNowPage(again: () -> Unit, startOver: () -> Unit) {
         Says(stringResource(if (asking) R.string.settings_delete_q else R.string.no_open))
         Air(Look.near)
         Note(stringResource(R.string.no_open_note))
+        if (notDeleted) {
+            Air(Look.near)
+            Says(stringResource(R.string.settings_delete_not))
+        }
     }
 }
 

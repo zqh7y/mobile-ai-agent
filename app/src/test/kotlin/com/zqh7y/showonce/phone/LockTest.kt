@@ -64,4 +64,17 @@ class LockTest {
         lock.arrive()
         assertThat(lock.isOpen.value).isFalse()
     }
+
+    @Test
+    fun `a planned task doesn't open the door for whoever holds the phone`() {
+        lock.opened()
+        lock.leave()
+        now += 3 * 60 * 60_000
+        lock.works(true)
+        lock.arrive()
+        assertThat(lock.isOpen.value).isFalse()
+        lock.works(false)
+        lock.arrive()
+        assertThat(lock.isOpen.value).isFalse()
+    }
 }
