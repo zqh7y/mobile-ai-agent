@@ -1,0 +1,78 @@
+package com.zqh7y.showonce.service.over
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.util.TypedValue
+import android.widget.TextView
+import com.zqh7y.showonce.pen.Ink
+import com.zqh7y.showonce.pen.Stroke
+import com.zqh7y.showonce.service.R
+
+/** Colours, typeface and sizes of everything that is drawn on top of other apps. */
+class Paper(
+    /** Speaks the language of our app, which may be another one than the phone's. */
+    val context: Context,
+    val ink: Ink,
+) {
+    private val metrics = context.resources.displayMetrics
+    val letters: Typeface = context.resources.getFont(R.font.rubik)
+
+    fun dp(v: Float): Float = v * metrics.density
+    fun px(v: Float): Int = Math.round(dp(v))
+
+    /** Simple black text. Sizes and weights are the ones from the look of the app. */
+    fun text(size: Float, line: Float, bold: Boolean, color: Int): TextView = TextView(context).apply {
+        typeface = letters
+        fontVariationSettings = if (bold) "'wght' 500" else "'wght' 400"
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
+        setTextColor(color)
+        includeFontPadding = false
+        val wanted = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, line, metrics)
+        setLineSpacing(wanted - paint.fontMetrics.let { it.descent - it.ascent }, 1f)
+    }
+
+    fun pen(color: Int, width: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = dp(width)
+        this.color = color
+    }
+
+    fun fill(color: Int): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        this.color = color
+    }
+
+    companion object {
+        /** The user may have switched off all movement in the phone. Then everything simply appears. */
+        val moves: Boolean get() = ValueAnimator.areAnimatorsEnabled()
+    }
+}
+
+/** Puts a pen stroke onto Android's canvas. */
+internal fun Stroke.into(path: Path, dx: Float = 0f, dy: Float = 0f, scale: Float = 1f): Path {
+    path.rewind()
+    path.moveTo(from.x * scale + dx, from.y * scale + dy)
+    for (b in bends) {
+        path.cubicTo(
+            b.c1.x * scale + dx,
+            b.c1.y * scale + dy,
+            b.c2.x * scale + dx,
+            b.c2.y * scale + dy,
+            b.to.x * scale + dx,
+            b.to.y * scale + dy,
+        )
+    }
+    return path
+}
+
+/** A yellow line with a black edge. It can be seen on every background. */
+internal fun Canvas.marker(path: Path, edge: Paint, line: Paint) {
+    drawPath(path, edge)
+    drawPath(path, line)
+}

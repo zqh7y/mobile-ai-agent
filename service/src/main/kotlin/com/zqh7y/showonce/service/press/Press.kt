@@ -1,0 +1,339 @@
+package com.zqh7y.showonce.service.press
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.view.accessibility.AccessibilityNodeInfo
+import com.zqh7y.showonce.brain.Guard
+import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.run.Outcome
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.service.Clock
+import com.zqh7y.showonce.service.read.Snapshot
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Who wants this press. */
+enum class Reason {
+    /** A step of a task the user started. */
+    RUN,
+
+    /** The user pressed it himself, and the glass passes it on. */
+    PASSED_ON,
+
+    /** The user pressed "Show something new": then the show begins on the home screen. */
+    ASKED,
+}
+
+/** One finger on its way. A finger that stands still has one point. */
+class Track(val points: List<Pair<Float, Float>>, val startsAfter: Long, val millis: Long)
+
+/** Everything that can be pressed. */
+sealed interface Target {
+    class Thing(val at: Snapshot, val look: Look, val node: Int, val hold: Boolean = false, val byFinger: Boolean = false) : Target
+    class Field(val at: Snapshot, val look: Look, val node: Int, val text: String) : Target
+    class EnterKey(val at: Snapshot, val look: Look, val node: Int) : Target
+    class Scroller(val at: Snapshot, val look: Look, val node: Int, val forward: Boolean) : Target
+
+    /** Just a place, in an app that has no buttons. */
+    class Place(val look: Look, val x: Float, val y: Float) : Target
+
+    /** @param look the page it is on. Only what the user did himself is passed on without one. */
+    class Fingers(val tracks: List<Track>, val look: Look? = null) : Target
+    data object Back : Target
+    data object Home : Target
+}
+
+/**
+ * The only place in the whole app that presses anything. Everything is checked here once more, in the last
+ * moment: is the run still going, is it still the same button, does a rule forbid it. `verify` fails when there is a
+ * second way.
+ */
+class Press(
+    private val service: AccessibilityService,
+    private val main: Handler,
+    private val clock: Clock,
+    /** Is the run still going? False from the moment the user presses Stop or puts a finger on the screen. */
+    private val mayPress: () -> Boolean,
+    /** Apps the user told us never to touch. */
+    private val noTouch: () -> Set<String>,
+    /** Moves our own bar out of the way of a finger. */
+    private val makeRoom: (Box) -> Unit,
+) {
+    /** How many things were pressed since the service started. */
+    @Volatile
+    var count = 0L
+        private set
+
+    @Volatile
+    private var ownTouchUntil = 0L
+
+    /** Our own finger is heard once. If one more is heard, it was the user. */
+    @Volatile
+    private var stillToHear = false
+
+    @Volatile
+    private var echoUntil = 0L
+
+    /**
+     * Was this touch ours, and not the user's? Comes on the main thread.
+     * @param finger true when it surely was a finger.
+     */
+    fun isOwnTouch(at: Long, finger: Boolean): Boolean {
+        if (finger) return false
+        if (at <= ownTouchUntil && stillToHear) {
+            stillToHear = false
+            return true
+        }
+        // When a button is pressed without a finger, Android makes up one touch for everybody who listens for touches.
+        if (at > echoUntil) return false
+        echoUntil = 0
+        return true
+    }
+
+    /** Waits until it is done. Never call it on the main thread. */
+    fun press(target: Target, reason: Reason): Outcome {
+        if (reason == Reason.RUN && (!mayPress() || isOffLimits(target))) return Outcome.CHANGED
+        return when (target) {
+            is Target.Thing -> thing(target, reason)
+            is Target.Field -> field(target, reason)
+            is Target.EnterKey -> enter(target, reason)
+            is Target.Scroller -> scroll(target, reason)
+            is Target.Place -> place(target, reason)
+            is Target.Fingers -> fingers(target.tracks, reason)
+            Target.Back -> global(AccessibilityService.GLOBAL_ACTION_BACK, reason)
+            Target.Home -> global(AccessibilityService.GLOBAL_ACTION_HOME, reason)
+        }
+    }
+
+    // ---- The last look ----------------------------------------------------------------------------------------------
+
+    /** Banks, wallets, whatever the user told us never to touch, and pages that hide from us. */
+    private fun isOffLimits(t: Target): Boolean {
+        val look = when (t) {
+            is Target.Thing -> t.look
+            is Target.Field -> t.look
+            is Target.EnterKey -> t.look
+            is Target.Scroller -> t.look
+            is Target.Place -> t.look
+            is Target.Fingers -> t.look ?: return true
+            Target.Back, Target.Home -> return false
+        }
+        return Guard.screen(look.screen, noTouch()) != null
+    }
+
+    /** Android's own thing for this node, if it is still the one we looked at and no rule forbids it. */
+    private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason): AccessibilityNodeInfo? {
+        if (reason == Reason.RUN && Guard.press(look, node) != null) return null
+        val live = at.live(node) ?: return null
+        val old = look.screen.nodes[node]
+        val still = try {
+            live.refresh() && isSame(live, old)
+        } catch (_: RuntimeException) {
+            false
+        }
+        if (!still) return null
+        return if (reason == Reason.RUN && !mayPress()) null else live
+    }
+
+    private fun isSame(live: AccessibilityNodeInfo, old: Node): Boolean {
+        val r = Rect().also(live::getBoundsInScreen)
+        val moved = r.left != old.box.left || r.top != old.box.top || r.right != old.box.right || r.bottom != old.box.bottom
+        if (moved || !live.isVisibleToUser || live.isEnabled != old.enabled || live.viewIdResourceName != old.viewId) return false
+        if (old.password || live.isPassword) return old.password == live.isPassword
+        return old.editable || !live.isShowingHintText && live.text?.toString() == old.text && live.contentDescription?.toString() == old.description
+    }
+
+    // ---- Pressing ---------------------------------------------------------------------------------------------------
+
+    private fun thing(t: Target.Thing, reason: Reason): Outcome {
+        val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        if (t.byFinger) {
+            val (x, y) = free(t.look, t.node) ?: return Outcome.REFUSED
+            return fingers(listOf(Track(listOf(x to y), 0, if (t.hold) HOLD_MILLIS else TAP_MILLIS)), reason)
+        }
+        val action = if (t.hold) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+        return act(live, action, null, reason)
+    }
+
+    private fun act(live: AccessibilityNodeInfo, action: Int, with: Bundle?, reason: Reason): Outcome {
+        if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
+        count++
+        if (action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK) echoUntil = clock.running() + ECHO
+        val from = clock.running()
+        val done = try {
+            live.performAction(action, with)
+        } catch (_: RuntimeException) {
+            false
+        }
+        return when {
+            done -> Outcome.DONE
+
+            // Android waits five seconds for the app and then says "no". The app may still do it.
+            clock.running() - from >= NO_ANSWER -> Outcome.UNSURE
+
+            else -> Outcome.REFUSED
+        }
+    }
+
+    /** A place inside the button where nothing else lies on top. The middle, if possible. */
+    private fun free(look: Look, node: Int): Pair<Float, Float>? {
+        val s = look.screen
+        val box = s.nodes[node].box.intersect(look.area) ?: return null
+        val window = look.windowBox(node)
+        val seen = box.intersect(window) ?: return null
+        for ((fx, fy) in places) {
+            val x = seen.left + (seen.width * fx).toInt()
+            val y = seen.top + (seen.height * fy).toInt()
+            val hit = look.at(x, y) ?: continue
+            val covered = s.windows.any { w -> w.kind == com.zqh7y.showonce.model.WindowKind.KEYBOARD && w.box.contains(x, y) }
+            if (!covered && (hit == node || s.isAbove(node, hit) || s.isAbove(hit, node))) return x.toFloat() to y.toFloat()
+        }
+        return null
+    }
+
+    // ---- Typing -----------------------------------------------------------------------------------------------------
+
+    private fun field(t: Target.Field, reason: Reason): Outcome {
+        val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        val text = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, t.text) }
+        write(live, text, t.text, reason)?.let { return it }
+        // Some fields only take a text after they were pressed.
+        if (act(live, AccessibilityNodeInfo.ACTION_CLICK, null, reason) == Outcome.REFUSED) act(live, AccessibilityNodeInfo.ACTION_FOCUS, null, reason)
+        pause(AFTER_FOCUS)
+        return write(live, text, t.text, reason) ?: Outcome.REFUSED
+    }
+
+    /** Null when the field didn't take the text. */
+    private fun write(live: AccessibilityNodeInfo, bundle: Bundle, text: String, reason: Reason): Outcome? =
+        when (val how = act(live, AccessibilityNodeInfo.ACTION_SET_TEXT, bundle, reason)) {
+            Outcome.DONE, Outcome.UNSURE -> Outcome.DONE.takeIf { arrived(live, text) }
+            Outcome.CHANGED -> how
+            else -> null
+        }
+
+    /** Is the text really there? */
+    private fun arrived(live: AccessibilityNodeInfo, text: String): Boolean {
+        repeat(TEXT_LOOKS) {
+            if (live.refresh() && live.text?.toString().orEmpty().filterNot(Char::isWhitespace) == text.filterNot(Char::isWhitespace)) return true
+            pause(TEXT_PAUSE)
+        }
+        return false
+    }
+
+    private fun enter(t: Target.EnterKey, reason: Reason): Outcome {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Outcome.REFUSED
+        val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        return act(live, AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id, null, reason)
+    }
+
+    // ---- Scrolling and swiping --------------------------------------------------------------------------------------
+
+    private fun scroll(t: Target.Scroller, reason: Reason): Outcome {
+        val live = t.at.live(t.node) ?: return Outcome.CHANGED
+        val action = if (t.forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        val how = act(live, action, null, reason)
+        if (how != Outcome.REFUSED) return how
+        val b = t.look.screen.nodes[t.node].box.intersect(t.look.area) ?: return Outcome.REFUSED
+        val x = b.centerX.toFloat()
+        val low = b.top + b.height * 0.75f
+        val high = b.top + b.height * 0.3f
+        return fingers(listOf(Track(if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low), 0, SCROLL_MILLIS)), reason)
+    }
+
+    private fun global(action: Int, reason: Reason): Outcome {
+        if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
+        count++
+        return if (service.performGlobalAction(action)) Outcome.DONE else Outcome.REFUSED
+    }
+
+    // ---- Fingers ----------------------------------------------------------------------------------------------------
+
+    /** The rules also count for a place: today there may be a "Buy" where yesterday was nothing. */
+    private fun place(t: Target.Place, reason: Reason): Outcome {
+        val x = t.x.toInt()
+        val y = t.y.toInt()
+        val under = generateSequence(t.look.at(x, y)) { t.look.screen.parentOf(it).takeIf { p -> p >= 0 } }
+        val forbidden = under.any { n -> (t.look.screen.nodes[n].clickable || t.look.screen.children(n).isEmpty()) && Guard.press(t.look, n) != null }
+        if (forbidden) return Outcome.CHANGED
+        return fingers(listOf(Track(listOf(t.x to t.y), 0, TAP_MILLIS)), reason)
+    }
+
+    private fun fingers(tracks: List<Track>, reason: Reason): Outcome {
+        if (reason == Reason.RUN) {
+            tracks.forEach { t -> t.points.first().let { (x, y) -> makeRoom(Box(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1)) } }
+        }
+        val gesture = GestureDescription.Builder().apply {
+            for (t in tracks) addStroke(GestureDescription.StrokeDescription(path(t), t.startsAfter, t.millis.coerceAtLeast(1)))
+        }.build()
+        val whole = tracks.maxOf { it.startsAfter + it.millis }
+        val end = CountDownLatch(1)
+        var result = Outcome.REFUSED
+        val callback = object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) {
+                result = Outcome.DONE
+                end.countDown()
+            }
+
+            override fun onCancelled(g: GestureDescription?) {
+                result = Outcome.CANCELLED
+                end.countDown()
+            }
+        }
+        if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
+        ownTouchUntil = Long.MAX_VALUE
+        stillToHear = true
+        count++
+        if (!service.dispatchGesture(gesture, callback, main)) {
+            ownTouchUntil = 0
+            return Outcome.REFUSED
+        }
+        try {
+            // The phone is busy. The finger may still come.
+            if (!end.await(whole + LATE_MILLIS, TimeUnit.MILLISECONDS)) result = Outcome.UNSURE
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        ownTouchUntil = clock.running() + AFTER_TOUCH
+        return result
+    }
+
+    private fun path(t: Track): Path = Path().apply {
+        val (x, y) = t.points.first()
+        moveTo(x.coerceAtLeast(0f), y.coerceAtLeast(0f))
+        t.points.drop(1).forEach { (a, b) -> lineTo(a.coerceAtLeast(0f), b.coerceAtLeast(0f)) }
+    }
+
+    private fun pause(millis: Long) {
+        try {
+            Thread.sleep(millis)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    companion object {
+        const val TAP_MILLIS = 60L
+        const val HOLD_MILLIS = 750L
+        private const val SCROLL_MILLIS = 320L
+
+        /** Android tells about a touch a little later than it happens. */
+        private const val AFTER_TOUCH = 120L
+        private const val LATE_MILLIS = 1_500L
+
+        /** Android gives up after five seconds. A real "no" of an app never takes so long. */
+        private const val NO_ANSWER = 4_500L
+        private const val ECHO = 3_000L
+        private const val AFTER_FOCUS = 250L
+        private const val TEXT_LOOKS = 6
+        private const val TEXT_PAUSE = 60L
+        private val places = listOf(0.5f, 0.25f, 0.75f, 0.1f, 0.9f).let { l -> l.flatMap { y -> l.map { x -> x to y } } }.sortedBy { (x, y) ->
+            (x - 0.5f) * (x - 0.5f) + (y - 0.5f) * (y - 0.5f)
+        }
+    }
+}

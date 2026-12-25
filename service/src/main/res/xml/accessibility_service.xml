@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No event types here: the service sleeps until the user shows something or starts a task. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canPerformGestures="true"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/disclosure_service"
+    android:notificationTimeout="0"
+    android:settingsActivity="com.zqh7y.showonce.MainActivity"
+    android:summary="@string/service_summary" />

@@ -1,0 +1,107 @@
+package com.zqh7y.showonce.service.over
+
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.pen.Ink
+import com.zqh7y.showonce.service.TestService
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowWindowManagerImpl
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w360dp-h640dp-xhdpi")
+class AnnouncementTest {
+    private val service = Robolectric.buildService(TestService::class.java).create().get()
+    private val overlays = Overlays(service, Paper(service, Ink.LIGHT))
+    private val answers = ArrayList<Boolean?>()
+    private var dark = false
+    private val it = Announcement(overlays, service, Handler(Looper.getMainLooper()), { dark }) { answers += it }
+
+    private val windows: List<View>
+        get() = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java)).views
+
+    private fun all(v: View): List<View> = if (v is ViewGroup) listOf(v) + (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else listOf(v)
+    private fun words() = windows.flatMap(::all).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
+    private fun press(word: String) = windows.flatMap(::all).filterIsInstance<ChoiceView>().first { it.text.toString() == word }.performClick()
+
+    /** And a moment more, because a phone is never exactly on time. */
+    private fun later(seconds: Long) = ShadowLooper.idleMainLooper(seconds * 1_000 + 300, TimeUnit.MILLISECONDS)
+
+    @Test
+    fun `counts down from ten and starts by itself`() {
+        it.countDown("Morning")
+        assertThat(words()).containsExactly("“Morning” starts in 10", "Now", "Not today")
+        later(4)
+        assertThat(words()).contains("“Morning” starts in 6")
+        assertThat(answers).isEmpty()
+        later(6)
+        assertThat(answers).containsExactly(true)
+        assertThat(windows).isEmpty()
+        later(20)
+        assertThat(answers).hasSize(1)
+    }
+
+    @Test
+    fun `not today`() {
+        it.countDown("Morning")
+        later(3)
+        press("Not today")
+        later(30)
+        assertThat(answers).containsExactly(false)
+        assertThat(windows).isEmpty()
+    }
+
+    @Test
+    fun `now`() {
+        it.countDown("Morning")
+        press("Now")
+        later(30)
+        assertThat(answers).containsExactly(true)
+    }
+
+    @Test
+    fun `one question for several tasks, and nothing starts without an answer`() {
+        it.ask(listOf("Morning", "Plants"))
+        assertThat(words()).containsExactly("It’s time for “Morning”, “Plants”. Run it?", "Run it", "Not today")
+        later(600)
+        assertThat(answers).isEmpty()
+        press("Run it")
+        assertThat(answers).containsExactly(true)
+        assertThat(windows).isEmpty()
+    }
+
+    @Test
+    fun `starts nothing in the dark, even when nobody told that the light went out`() {
+        it.countDown("Morning")
+        later(8)
+        dark = true
+        later(1)
+        assertThat(answers).containsExactly(null)
+        assertThat(windows).isEmpty()
+        dark = false
+        later(30)
+        assertThat(answers).hasSize(1)
+    }
+
+    @Test
+    fun `goes away without an answer when the screen goes off`() {
+        it.countDown("Morning")
+        later(2)
+        it.end(null)
+        later(30)
+        assertThat(answers).containsExactly(null)
+        assertThat(windows).isEmpty()
+        assertThat(shadowOf(Looper.getMainLooper()).isIdle).isTrue()
+    }
+}

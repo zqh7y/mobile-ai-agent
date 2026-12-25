@@ -1,0 +1,271 @@
+package com.zqh7y.showonce.service.watch
+
+import com.zqh7y.showonce.brain.Sentences
+import com.zqh7y.showonce.brain.ShowContext
+import com.zqh7y.showonce.brain.WatchStop
+import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.brain.watch.ShowEnd
+import com.zqh7y.showonce.brain.watch.ShowRequest
+import com.zqh7y.showonce.brain.watch.Shown
+import com.zqh7y.showonce.brain.watch.WatchMind
+import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.YourTurnReason
+import com.zqh7y.showonce.service.Body
+import com.zqh7y.showonce.service.Events
+import com.zqh7y.showonce.service.Link
+import com.zqh7y.showonce.service.R
+import com.zqh7y.showonce.service.over.Answer
+import com.zqh7y.showonce.service.press.Reason
+import com.zqh7y.showonce.service.press.Target
+
+/** One show, from "Go ahead" to "Done". The dot and its choices are here, the thinking is in [WatchMind]. */
+internal class Show(private val body: Body, private val request: ShowRequest, way: Way = Way.BOTH, private val over: (Shown) -> Unit) {
+    private val words = body.words.context
+    private val mind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way)
+
+    @Volatile
+    var watcher: Watcher? = null
+        private set
+    private var ended = false
+
+    // Only used on the main thread.
+    private var count = 0
+    private var paused = false
+    private var menu = false
+
+    /** Not answered yet. */
+    private var question: Order.Which? = null
+    private var pausedAt = 0L
+    private val told = HashSet<Int>()
+
+    fun start() {
+        body.worker.now {
+            if (request.fromHome) {
+                body.press.press(Target.Home, Reason.ASKED)
+                body.worker.later(UNTIL_HOME, BEGIN) { watch { note(R.string.go, LONG) } }
+            } else {
+                watch { note(R.string.go, LONG) }
+            }
+            body.worker.later(CHECK, CHECKS, ::check)
+        }
+    }
+
+    /** The red frame is a promise: what is pressed now is seen. So it comes only when that is true. */
+    private fun watch(then: () -> Unit = {}) {
+        if (ended || watcher != null) return
+        body.worker.later(TOO_SLOW, NOT_READY) { end(ShowEnd.BROKEN) }
+        watcher = Watcher(body, mind, ::told).also { w ->
+            w.start {
+                body.worker.forget(NOT_READY)
+                body.listener?.invoke(READY)
+                body.main.post {
+                    if (ended || paused || menu) return@post
+                    body.overlays.watching(count, ::dot)
+                    then()
+                }
+            }
+        }
+    }
+
+    private fun told(o: Order) {
+        when (o) {
+            is Order.Count -> {
+                val last = mind.steps.lastOrNull()
+                body.main.post { counted(o.steps, last) }
+            }
+
+            Order.Missed -> {
+                body.buzz.missed()
+                body.main.post { note(R.string.missed_press, SHORT) }
+            }
+
+            is Order.Which -> {
+                body.buzz.missed()
+                body.main.post {
+                    question = o
+                    if (!menu && !paused) which(o)
+                }
+            }
+
+            is Order.Hides -> body.main.post {
+                Link.host?.hides(o.packageName)
+                if (told.add(R.string.slow_app)) note(R.string.slow_app, LONG)
+            }
+
+            is Order.Stop -> end(
+                when (o.why) {
+                    WatchStop.OFF_LIMITS -> ShowEnd.OFF_LIMITS
+                    WatchStop.HIDDEN_SCREEN -> ShowEnd.HIDDEN_SCREEN
+                    WatchStop.DANGER -> ShowEnd.DANGER
+                    WatchStop.TOO_LONG -> ShowEnd.TOO_LONG
+                },
+            )
+
+            else -> Unit
+        }
+    }
+
+    // ---- The dot ----------------------------------------------------------------------------------------------------
+
+    private fun counted(steps: Int, last: Step?) {
+        if (steps > count) {
+            body.buzz.tick()
+            val say = when {
+                last?.kind == StepKind.YOUR_TURN && last.values.yourTurn == YourTurnReason.PASSWORD -> R.string.password_seen
+                last?.kind == StepKind.PRESS_PLACE -> R.string.only_place
+                else -> null
+            }
+            if (say != null && told.add(say)) note(say, LONG)
+        }
+        count = steps
+        if (!paused) body.overlays.watching(count, ::dot)
+    }
+
+    private fun dot() {
+        if (menu) {
+            close()
+            return
+        }
+        menu = true
+        body.overlays.unnote()
+        val answers = listOfNotNull(
+            Answer(words.getString(R.string.choice_done), acts = true) { finish(ShowEnd.DONE) },
+            if (paused) Answer(words.getString(R.string.choice_go_on), pressed = ::goOn) else null,
+            if (count > 0) Answer(words.getString(R.string.choice_undo), pressed = ::undo) else null,
+            if (paused) null else Answer(words.getString(R.string.choice_pause), pressed = ::pause),
+            Answer(words.getString(R.string.choice_cancel)) { finish(ShowEnd.CANCELLED) },
+        )
+        val text = if (paused) words.getString(R.string.paused_watching) else words.resources.getQuantityString(R.plurals.so_far, count, count)
+        body.overlays.ask(text, answers, watches = !paused, quiet = paused)
+    }
+
+    private fun close() {
+        menu = false
+        body.overlays.unask()
+        if (paused) body.overlays.paused(count) else body.overlays.watching(count, ::dot)
+        if (!paused) question?.let(::which)
+    }
+
+    // ---- "What did you press?" --------------------------------------------------------------------------------------
+
+    private fun which(o: Order.Which) {
+        body.overlays.unnote()
+        val answers = o.nodes.zip(o.names) { node, name -> Answer(short(name)) { chosen(node) } }
+        body.overlays.ask(words.getString(R.string.what_pressed), answers + Answer(words.getString(R.string.choice_other)) { chosen(null) }, watches = true)
+    }
+
+    private fun chosen(node: Int?) {
+        question = null
+        body.overlays.unask()
+        body.overlays.watching(count, ::dot)
+        body.worker.now { if (!ended) mind.answer(node).forEach(::told) }
+    }
+
+    private fun short(name: String) = if (name.length <= LONGEST_NAME) name else name.take(LONGEST_NAME - 1).trimEnd() + "…"
+
+    private fun undo() {
+        question = null
+        close()
+        body.worker.now {
+            if (ended) return@now
+            val gone = mind.steps.lastOrNull() ?: return@now
+            mind.undo().forEach(::told)
+            val name = body.words.of(Sentences.of(gone))
+            body.main.post { note(words.getString(R.string.undone, name), SHORT) }
+        }
+    }
+
+    private fun pause() {
+        paused = true
+        pausedAt = body.clock.running()
+        close()
+        body.worker.now {
+            body.listen(Events.NONE)
+            watcher?.end()
+            watcher = null
+        }
+    }
+
+    private fun goOn() {
+        paused = false
+        menu = false
+        body.overlays.unask()
+        body.worker.now { watch() }
+    }
+
+    private fun note(text: Int, millis: Long) = note(words.getString(text), millis)
+
+    private fun note(text: String, millis: Long) {
+        if (menu) return
+        body.overlays.note(text)
+        body.main.removeCallbacks(unnote)
+        body.main.postDelayed(unnote, millis)
+    }
+
+    private val unnote = Runnable { body.overlays.unnote() }
+
+    // ---- The end ----------------------------------------------------------------------------------------------------
+
+    /** Things that end a show by themselves. */
+    private fun check() {
+        if (ended) return
+        val quietSince = watcher?.lastTouch ?: pausedAt
+        when {
+            body.phone.inCall() -> end(ShowEnd.CALL)
+            body.phone.isLocked() -> end(ShowEnd.LOCKED)
+            quietSince > 0 && body.clock.running() - quietSince > QUIET -> end(ShowEnd.QUIET)
+            else -> body.worker.later(CHECK, CHECKS, ::check)
+        }
+    }
+
+    /** Comes on the main thread. From now on nothing is watched. */
+    fun finish(why: ShowEnd) {
+        body.main.removeCallbacks(unnote)
+        body.overlays.clear()
+        body.worker.now { end(why) }
+    }
+
+    private fun end(why: ShowEnd) {
+        if (ended) return
+        ended = true
+        body.listen(Events.NONE)
+        watcher?.end()
+        body.worker.forgetAll()
+        val steps = if (why == ShowEnd.CANCELLED) emptyList() else mind.finish()
+        body.main.post {
+            body.main.removeCallbacks(unnote)
+            body.overlays.clear()
+            over(Shown(steps, why))
+        }
+    }
+
+    companion object {
+        /** Tells the listener of a test that the red frame may come. */
+        const val READY = "ready"
+        private const val BEGIN = "begin"
+        private const val NOT_READY = "not ready"
+        private const val TOO_SLOW = 20_000L
+        private const val CHECKS = "checks"
+        private const val UNTIL_HOME = 350L
+        private const val CHECK = 2_000L
+        private const val QUIET = 10 * 60_000L
+        private const val SHORT = 2_600L
+        private const val LONG = 4_500L
+        private const val LONGEST_NAME = 28
+
+        fun context(body: Body): ShowContext {
+            body.phone.looksAround()
+            return ShowContext(
+                ownPackage = body.words.context.packageName,
+                launchers = body.phone.launchers,
+                today = body.clock.here().toLocalDate(),
+                noTouch = body.settings.noTouch,
+                appName = body.phone::name,
+                signer = body.phone::signer,
+            )
+        }
+    }
+}

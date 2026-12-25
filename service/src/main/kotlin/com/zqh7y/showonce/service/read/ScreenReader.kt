@@ -1,0 +1,306 @@
+package com.zqh7y.showonce.service.read
+
+import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
+import android.os.Build
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import com.zqh7y.showonce.brain.Roles
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
+
+/** The screen at one moment, and Android's own things behind it. Only the newest one is kept, because those get old. */
+class Snapshot(
+    val screen: Screen,
+    private val live: List<AccessibilityNodeInfo>,
+    /** When reading began, and when it was over. */
+    val at: Long,
+    val until: Long,
+    /** Pages like this don't tell about presses. */
+    val hides: Boolean,
+    /** The app was too slow to tell everything in time. */
+    val late: Boolean,
+    val split: Boolean,
+) {
+    fun live(node: Int): AccessibilityNodeInfo? = live.getOrNull(node)
+
+    /** The index of something an event talks about. Null when that isn't clear. */
+    fun find(source: AccessibilityNodeInfo): Int? {
+        val same = live.indexOf(source)
+        if (same >= 0) return same
+        val r = Rect().also(source::getBoundsInScreen)
+        val box = Box(r.left, r.top, r.right, r.bottom)
+        val id = source.viewIdResourceName
+        val nodes = screen.nodes
+        nodes.indices.firstOrNull { nodes[it].box == box && nodes[it].viewId == id }?.let { return it }
+        val text = source.text?.toString()
+        // Rows of a list are all alike. The nearest one could be somebody else.
+        return nodes.indices.filter { nodes[it].viewId == id && nodes[it].text == text && (id != null || text != null) }.singleOrNull()
+    }
+
+    /**
+     * What was pressed. The event still says what stood on it: the words inside in their order, and its description. That
+     * helps when the button is gone already. And it is needed when the page changed since it was read ([changed]): then the
+     * same row can show somebody else by now.
+     */
+    fun pressed(e: AccessibilityEvent, source: AccessibilityNodeInfo?, changed: Boolean): Int? {
+        val said = e.text.mapNotNull { it?.toString() }.filter { it.isNotBlank() }
+        val description = e.contentDescription?.toString()
+        val nodes = screen.nodes
+        source?.let(::find)?.takeIf { !changed || nodes[it].description == description && says(it, said) }?.let { return it }
+        val role = Roles.of(e.className?.toString(), role = null, checkable = false, editable = false, rows = null, columns = null)
+        val same = nodes.indices.filter { i ->
+            val n = nodes[i]
+            n.clickable && n.visible && !n.password && n.description == description && says(i, said) &&
+                screen.windows.getOrNull(n.window)?.packageName == e.packageName
+        }
+        return same.singleOrNull() ?: same.filter { nodes[it].role == role }.singleOrNull()
+    }
+
+    /** Does all of this stand on the node, and nothing else? Of a picture an event may or may not tell the description. */
+    private fun says(node: Int, said: List<String>): Boolean {
+        var next = 0
+        for (i in inside(node)) {
+            val n = screen.nodes[i]
+            val text = n.text?.takeIf { it.isNotBlank() }
+            when {
+                text != null -> if (said.getOrNull(next++) != text) return false
+                n.description != null && n.description == said.getOrNull(next) -> next++
+            }
+        }
+        return next == said.size
+    }
+
+    /** The node and what is visible inside of it, in the order it is drawn. */
+    private fun inside(node: Int): List<Int> = listOf(node) + screen.children(node).filter { screen.nodes[it].visible }.flatMap(::inside)
+}
+
+/**
+ * Copies what is on the screen into a [Screen]. This is the only place that reads other apps, and it is only called
+ * while the app watches or works. What stands in a password field is never read.
+ */
+class ScreenReader(
+    private val service: AccessibilityService,
+    private val clock: () -> Long,
+    /** Makes Android throw away its own copy of the page. */
+    private val forget: () -> Unit,
+) {
+    /** How many screens were read since the service started. A test proves that it stands still while the app sleeps. */
+    @Volatile
+    var count = 0L
+        private set
+
+    fun read(): Snapshot {
+        count++
+        // Android keeps a copy of every page and renews only what the app reports. Web pages forget to report, and then the copy
+        // still shows a page that is long gone.
+        forget()
+        val at = clock()
+        val all = try {
+            service.windows.orEmpty()
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+        val metrics = service.resources.displayMetrics
+        val out = Reading(at, metrics.widthPixels.toLong() * metrics.heightPixels)
+        val active = all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }
+            ?: all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
+            ?: all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        var split = false
+        // The highest window first, so that the limit never cuts off a dialog.
+        for (w in all.sortedByDescending { it.layer }) {
+            when (w.type) {
+                AccessibilityWindowInfo.TYPE_APPLICATION -> out.app(w, isActive = w.id == active?.id, below = active)
+                AccessibilityWindowInfo.TYPE_INPUT_METHOD -> out.window(w, WindowKind.KEYBOARD, null)
+                AccessibilityWindowInfo.TYPE_SYSTEM -> out.system(w, metrics.heightPixels)
+                AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY -> out.window(w, WindowKind.OURS, null)
+                AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER -> split = true
+                else -> Unit
+            }
+        }
+        val whole = wholeScreen(all) ?: Box(0, 0, metrics.widthPixels, metrics.heightPixels)
+        return out.done(whole, split, service.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+    }
+
+    private fun wholeScreen(all: List<AccessibilityWindowInfo>): Box? {
+        val r = Rect()
+        var right = 0
+        var bottom = 0
+        for (w in all) {
+            w.getBoundsInScreen(r)
+            right = maxOf(right, r.right)
+            bottom = maxOf(bottom, r.bottom)
+        }
+        return if (right > 0 && bottom > 0) Box(0, 0, right, bottom) else null
+    }
+
+    private inner class Reading(private val at: Long, private val screen: Long) {
+        private val nodes = ArrayList<Node>()
+        private val live = ArrayList<AccessibilityNodeInfo>()
+        private val windows = ArrayList<WindowInfo>()
+        private val panes = ArrayList<String>()
+        private var front: String? = null
+        private var title: String? = null
+        private var hidden = false
+        private var cut = false
+        private var hides = false
+        private var late = false
+        private val rect = Rect()
+
+        fun window(w: AccessibilityWindowInfo, kind: WindowKind, packageName: String?, active: Boolean = false): Int {
+            w.getBoundsInScreen(rect)
+            windows += WindowInfo(kind, packageName, w.title?.toString(), Box(rect.left, rect.top, rect.right, rect.bottom), w.layer, active)
+            return windows.lastIndex
+        }
+
+        fun app(w: AccessibilityWindowInfo, isActive: Boolean, below: AccessibilityWindowInfo?) {
+            val root = rootOf(w)
+            val pkg = root?.packageName?.toString()
+            // Suggestions under a text field float over the page without taking it over.
+            val floats = !isActive && !w.isFocused && below != null && w.layer > below.layer
+            val index = window(w, if (floats) WindowKind.OTHER else WindowKind.APP, pkg, isActive)
+            if (isActive) {
+                front = pkg
+                title = w.title?.toString()
+                if (root == null) hidden = true
+            }
+            if (root != null) copy(root, index)
+        }
+
+        /** Notification shade, volume panel, a question of the system. The bars at the edges are only noted. */
+        fun system(w: AccessibilityWindowInfo, height: Int) {
+            w.getBoundsInScreen(rect)
+            val big = rect.height() * 4 > height
+            val root = if (big) rootOf(w) else null
+            window(w, WindowKind.SYSTEM, root?.packageName?.toString() ?: SYSTEM_UI)
+        }
+
+        private fun rootOf(w: AccessibilityWindowInfo): AccessibilityNodeInfo? = try {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> w.getRoot(AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_HYBRID)
+
+                // Older versions keep what comes along with it only when it is asked for in this way. Otherwise everything is
+                // fetched twice.
+                w.isActive -> service.rootInActiveWindow?.takeIf { it.windowId == w.id } ?: w.root
+
+                else -> w.root
+            }
+        } catch (_: RuntimeException) {
+            null
+        }
+
+        /** Parents before children, children in the order they are drawn. */
+        private fun copy(root: AccessibilityNodeInfo, window: Int) {
+            class Todo(val info: AccessibilityNodeInfo, val parent: Int, val child: Int)
+
+            val todo = ArrayDeque<Todo>()
+            todo.addLast(Todo(root, -1, 0))
+            while (todo.isNotEmpty()) {
+                late = late || clock() - at > MOST_MILLIS
+                if (late || nodes.size >= Screen.MAX_NODES) {
+                    cut = true
+                    return
+                }
+                val t = todo.removeLast()
+                nodes += node(t.info, t.parent, t.child, window)
+                live += t.info
+                val me = nodes.lastIndex
+                for (i in t.info.childCount - 1 downTo 0) {
+                    val c = try {
+                        t.info.getChild(i)
+                    } catch (_: RuntimeException) {
+                        null
+                    }
+                    if (c != null) todo.addLast(Todo(c, me, i))
+                }
+            }
+        }
+
+        private fun node(n: AccessibilityNodeInfo, parent: Int, child: Int, window: Int): Node {
+            n.getBoundsInScreen(rect)
+            val className = n.className?.toString()
+            if (className != null && hidingViews.any { it in className }) hides = true
+            // Web pages often replace what was pressed, and then nobody tells. A small one is only an ad.
+            if (className != null && "WebView" in className && rect.width() * rect.height() * 5L > screen * 2) hides = true
+            // A big thing that says nothing about itself is a drawing: a game, a map, a chart. Nobody tells where it is pressed.
+            val silent = className == PLAIN && n.childCount == 0 && !n.isClickable && n.text == null && n.contentDescription == null
+            if (silent && n.isVisibleToUser && rect.width() * rect.height() * 5L > screen) hides = true
+            val rows = n.collectionInfo
+            val row = n.collectionItemInfo
+            val password = n.isPassword
+            val hint = n.hintText?.toString()
+            val shown = if (password) null else n.text?.toString()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) n.paneTitle?.let { panes += it.toString() }
+            val role = Roles.of(
+                className,
+                n.extras?.getCharSequence(ROLE)?.toString(),
+                n.isCheckable,
+                n.isEditable,
+                rows?.rowCount,
+                rows?.columnCount,
+                hasRange = n.rangeInfo != null,
+            )
+            return Node(
+                parent = parent,
+                child = child,
+                window = window,
+                role = role,
+                viewId = n.viewIdResourceName,
+                text = shown.takeUnless { n.isShowingHintText },
+                description = n.contentDescription?.toString(),
+                hint = hint ?: shown.takeIf { n.isShowingHintText },
+                state = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) n.stateDescription?.toString() else null,
+                box = Box(rect.left, rect.top, rect.right, rect.bottom),
+                visible = n.isVisibleToUser,
+                enabled = n.isEnabled,
+                clickable = n.isClickable,
+                longClickable = n.isLongClickable,
+                checkable = n.isCheckable,
+                checked = isChecked(n),
+                selected = n.isSelected,
+                editable = n.isEditable,
+                password = password,
+                focused = n.isFocused,
+                scrollable = n.isScrollable,
+                row = row?.rowIndex?.takeIf { it >= 0 },
+                rows = rows?.rowCount?.takeIf { it > 0 && (role == Role.LIST || role == Role.GRID) },
+            )
+        }
+
+        fun done(whole: Box, split: Boolean, rtl: Boolean): Snapshot {
+            val screen = Screen(
+                packageName = front ?: windows.filter { it.kind == WindowKind.SYSTEM }.maxByOrNull { it.box.area }?.packageName.orEmpty(),
+                title = title,
+                paneTitles = panes.distinct(),
+                windows = windows,
+                width = whole.right,
+                height = whole.bottom,
+                rtl = rtl,
+                nodes = nodes,
+                hidden = hidden,
+                cut = cut,
+            )
+            return Snapshot(screen, live, at, clock(), hides, late, split)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun isChecked(n: AccessibilityNodeInfo): Boolean = n.isChecked
+
+    private companion object {
+        const val SYSTEM_UI = "com.android.systemui"
+        const val ROLE = "AccessibilityNodeInfo.roleDescription"
+        const val PLAIN = "android.view.View"
+
+        /** An app that is stuck must not take us with it. */
+        const val MOST_MILLIS = 1_500L
+
+        /** Compose draws its buttons itself and doesn't say when a finger presses one. */
+        val hidingViews = listOf("ComposeView", "FlutterView", "ReactRootView", "UnityPlayer", "GLSurfaceView", "SurfaceView")
+    }
+}

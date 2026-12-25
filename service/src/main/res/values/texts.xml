@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What is said on top of other apps, and how steps are called. Voice: short, calm, no exclamation marks. -->
+<resources>
+    <!-- The page in the phone's settings where the service is switched on. -->
+    <string name="service_summary">Repeats what you showed it once</string>
+    <string name="disclosure_service">While you show me a task, I see which app is open, I read the screen, and I remember which buttons you press and what you type.\n\nWhile I repeat a task, I read the screen to find the same buttons, and I press them for you.\n\nThe rest of the time I don’t look. I never save passwords. Everything stays on this phone, and there is no internet access.</string>
+
+    <!-- For people who can't see the frame. -->
+    <string name="watching">Watching</string>
+    <string name="working">Working</string>
+    <plurals name="dot_label">
+        <item quantity="one">%1$d step. Press to finish.</item>
+        <item quantity="other">%1$d steps. Press to finish.</item>
+    </plurals>
+
+    <!-- Watching -->
+    <string name="go">Go ahead, I’m watching. Press the red dot when you’re done.</string>
+    <plurals name="so_far">
+        <item quantity="one">%1$d step so far.</item>
+        <item quantity="other">%1$d steps so far.</item>
+    </plurals>
+    <string name="paused_watching">Paused. I don’t see anything now.</string>
+    <string name="choice_done">Done</string>
+    <string name="choice_undo">Undo last</string>
+    <string name="choice_pause">Pause</string>
+    <string name="choice_cancel">Cancel</string>
+    <string name="choice_go_on">Go on</string>
+    <string name="undone">Taken out: %1$s</string>
+    <string name="missed_press">I missed that one. Press it again.</string>
+    <string name="what_pressed">I missed that one. What did you press?</string>
+    <string name="choice_other">Something else</string>
+    <string name="slow_app">This app hides its buttons from me, so it may react a little slower while I watch.</string>
+    <string name="password_seen">This is a password. I don’t save it. You’ll type it yourself each time.</string>
+    <string name="only_place">This app has no button names. I’ll press the same place, so I can miss.</string>
+
+    <!-- Working -->
+    <string name="step_of">%1$d of %2$d</string>
+    <string name="starts_in">“%1$s” starts in %2$d</string>
+    <string name="slow">Still loading. I’m waiting.</string>
+    <string name="touched">You touched the screen, so I paused.</string>
+    <string name="where">Where is “%1$s”? Is it one of these?</string>
+    <string name="where_nameless">Which one is it? Is it one of these?</string>
+    <string name="show_me">Press “%1$s” yourself. I’ll remember.</string>
+    <string name="show_me_nameless">Press the right one yourself. I’ll remember.</string>
+    <string name="show_field">Press the field for this text. I’ll remember it and type.</string>
+    <string name="popup">Something popped up. Press what you’d normally press. I’ll remember.</string>
+    <string name="did_it_work">I pressed “%1$s”, but nothing changed. Did it work?</string>
+    <string name="did_it_work_nameless">I pressed it, but nothing changed. Did it work?</string>
+    <string name="missed_did_it_work">I missed that one. Did “%1$s” work?</string>
+    <string name="missed_did_it_work_nameless">I missed that one. Did it work?</string>
+    <string name="field_in_use">There is already text in this field. Replace it?</string>
+    <string name="your_turn">Your turn: press “%1$s”. Then I’ll go on.</string>
+    <string name="your_turn_nameless">Your turn: press it yourself. Then I’ll go on.</string>
+    <string name="your_password">Your turn: type the password.</string>
+    <string name="your_code">Your turn: type the code.</string>
+    <string name="your_text">Your turn: type “%1$s”. I can’t do it here.</string>
+    <string name="your_enter">Your turn: press Search or Enter on the keyboard.</string>
+    <string name="your_dialog">Your turn: answer the phone’s question. Then I’ll go on.</string>
+    <string name="choice_stop">Stop</string>
+    <string name="choice_none">None of them</string>
+    <string name="choice_yes">Yes</string>
+    <string name="choice_no">No</string>
+    <string name="choice_replace">Replace</string>
+    <string name="choice_leave">Leave it</string>
+    <string name="choice_now">Now</string>
+    <string name="choice_not_today">Not today</string>
+    <string name="choice_run">Run it</string>
+    <string name="its_time">It’s time for “%1$s”. Run it?</string>
+    <!-- Between the names when it is time for more than one: "Morning", "Plants" -->
+    <string name="between_names">”, “</string>
+
+    <!-- Steps in plain words -->
+    <string name="step_open">Open %1$s</string>
+    <string name="step_press">Press “%1$s”</string>
+    <string name="step_press_at">Press the button %1$s</string>
+    <string name="step_press_next">Press the button next to “%1$s”</string>
+    <string name="step_press_row">Press “%1$s” at “%2$s”</string>
+    <string name="step_hold">Hold “%1$s”</string>
+    <string name="step_hold_at">Hold the button %1$s</string>
+    <string name="step_on">Turn on “%1$s”</string>
+    <string name="step_off">Turn off “%1$s”</string>
+    <string name="step_flip">Flip “%1$s”</string>
+    <string name="step_on_at">Turn on the switch %1$s</string>
+    <string name="step_off_at">Turn off the switch %1$s</string>
+    <string name="step_flip_at">Flip the switch %1$s</string>
+    <string name="step_type">Type “%1$s”</string>
+    <string name="step_type_ask">Type what you tell me</string>
+    <string name="step_type_each">Type a text for each one</string>
+    <string name="step_pick">Press “%1$s” in the list</string>
+    <string name="step_pick_first">Press the first one in the list</string>
+    <string name="step_pick_number">Press number %1$d in the list</string>
+    <string name="step_today">Pick today’s date</string>
+    <string name="step_date">Pick %1$s</string>
+    <string name="step_enter">Press Search</string>
+    <string name="step_up">Swipe up</string>
+    <string name="step_down">Swipe down</string>
+    <string name="step_left">Swipe left</string>
+    <string name="step_right">Swipe right</string>
+    <string name="step_back">Go back</string>
+    <string name="step_home">Go to the home screen</string>
+    <string name="step_you_press">You press “%1$s”</string>
+    <string name="step_you_press_at">You press the button %1$s</string>
+    <string name="step_you_password">You type the password</string>
+    <string name="step_you_code">You type the code</string>
+    <string name="step_you_type">You type it yourself</string>
+    <string name="step_popup">If something pops up, press “%1$s”</string>
+    <string name="step_popup_at">If something pops up, press the button %1$s</string>
+    <string name="step_group">For %1$s: %2$s</string>
+
+    <!-- Where a button without a name is -->
+    <string name="at_top_left">at the top left</string>
+    <string name="at_top">at the top</string>
+    <string name="at_top_right">at the top right</string>
+    <string name="at_left">on the left</string>
+    <string name="at_middle">in the middle</string>
+    <string name="at_right">on the right</string>
+    <string name="at_bottom_left">at the bottom left</string>
+    <string name="at_bottom">at the bottom</string>
+    <string name="at_bottom_right">at the bottom right</string>
+
+    <!-- "Anna, Ben and Mia" -->
+    <string name="and">%1$s and %2$s</string>
+
+    <!-- The notification while watching or working -->
+    <string name="channel_busy">While I watch or work</string>
+    <string name="note_watching">I’m watching a task</string>
+    <string name="note_working">I’m doing “%1$s”</string>
+</resources>
