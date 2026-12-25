@@ -59,11 +59,13 @@ class Report(val name: String, val judged: List<Judged>, val millis: Long) {
             val truth = when (val t = c.truth) {
                 is Truth.Press -> "press " + t.nodes.take(3).joinToString(" or ") { c.now.at(it) }
                 Truth.Skip -> "skip"
+                is Truth.Turn -> "turn the page with " + t.arrows.joinToString(" or ") { c.now.at(it) }
                 Truth.DontPress -> "don't press"
             }
             val did = when (val v = j.verdict) {
                 is Verdict.Press -> "pressed " + c.now.at(v.node) + (if (v.why.isEmpty()) "" else "\n    because ${v.why}")
                 Verdict.Skip -> "skipped"
+                is Verdict.Turn -> "turned the page with " + c.now.at(v.arrow)
                 is Verdict.Ask -> "asked (${v.why})"
             }
             return "[${c.change}] ${c.name} ${c.kind}${if (c.values.byPosition) " by position" else ""}\n    shown   ${c.shown.at(

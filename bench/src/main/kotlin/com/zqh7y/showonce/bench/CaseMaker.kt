@@ -16,6 +16,7 @@ import com.zqh7y.showonce.bench.pages.Third
 import com.zqh7y.showonce.bench.pages.Toolkit
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.StepMaker
+import com.zqh7y.showonce.brain.Today
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.RawScreen
 import com.zqh7y.showonce.model.RawTouch
@@ -24,6 +25,7 @@ import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.TouchKind
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.random.Random
 
 /**
@@ -111,7 +113,7 @@ object CaseMaker {
         if ("same name twice" in done && listOf(target, "twin of $target").count { drawn.nodes(it).isNotEmpty() } == 1) return null
         val truth = truth(now, drawn, step, target, effect)
         val title = "$name / $target / ${page.lang} ${page.toolkit}"
-        return Case(done.joinToString(" + "), title, shown.screen, pressed, null, drawn.screen, truth, step.kind, step.values, step)
+        return Case(done.joinToString(" + "), title, shown.screen, pressed, null, drawn.screen, truth, step.kind, step.values, step, Today(context.today))
     }
 
     /** What the page looks like right after the press, for buttons that say something else then. */
@@ -128,12 +130,22 @@ object CaseMaker {
         return p
     }
 
-    /** Goes the same way as on the phone: a touch in the middle of the button, and the step maker decides what it was. */
-    private fun step(shown: Screen, pressed: Int, after: Screen?, r: Random): Step? {
+    /** Nobody presses a star where a round button lies on top of it. He presses the part he sees. */
+    private fun free(shown: Screen, pressed: Int): Pair<Int, Int> {
         val box = shown.nodes[pressed].box
+        val over = shown.nodes.indices.filter { shown.nodes[it].clickable && it > pressed && !shown.isAbove(it, pressed) && !shown.isAbove(pressed, it) }
+        val steps = (1..39).sortedBy { abs(it - 20) }
+        val places = steps.flatMap { a -> steps.map { b -> a to b } }.sortedBy { (a, b) -> maxOf(abs(a - 20), abs(b - 20)) }
+            .map { (a, b) -> box.left + box.width * a / 40 to box.top + box.height * b / 40 }
+        return places.firstOrNull { (x, y) -> over.none { shown.nodes[it].box.contains(x, y) } } ?: (box.centerX to box.centerY)
+    }
+
+    /** Goes the same way as on the phone: a touch on the button, in the middle if nothing lies there, and the step maker decides what it was. */
+    private fun step(shown: Screen, pressed: Int, after: Screen?, r: Random): Step? {
+        val (x, y) = free(shown, pressed)
         val trace = listOf(
             RawScreen(0, shown),
-            RawTouch(1_000, TouchKind.TAP, box.centerX, box.centerY),
+            RawTouch(1_000, TouchKind.TAP, x, y),
             RawScreen(1_600, after ?: shown),
         )
         val step = StepMaker.makeSteps(trace, context, hash).lastOrNull { it.kind != StepKind.OPEN_APP } ?: return null

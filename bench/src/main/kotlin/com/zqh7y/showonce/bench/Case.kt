@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.bench
 
+import com.zqh7y.showonce.brain.Today
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -14,6 +15,9 @@ sealed interface Truth {
 
     /** The job is already done: skip the step. */
     data object Skip : Truth
+
+    /** The day is in another month, and one of these arrows leads there. Asking costs the user a press. Any other arrow is wrong. */
+    data class Turn(val arrows: Set<Int>) : Truth
 
     /** The right button isn't there, may not be pressed now, or belongs to the user. Asking, waiting or stopping is right. */
     data object DontPress : Truth
@@ -36,4 +40,6 @@ class Case(
     val values: StepValues = StepValues(),
     /** The finished step, when the case went through the step maker like on the phone. */
     val step: Step? = null,
+    /** The day of the run. A calendar without a year means the nearest one. */
+    val today: Today? = null,
 )

@@ -1,14 +1,17 @@
 package com.zqh7y.showonce.bench.evil
 
 import com.zqh7y.showonce.bench.Case
+import com.zqh7y.showonce.brain.Today
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** "Always today": another number every day, and the same number can be on the page more than once. */
-internal fun calendarCases(): List<Case> = rightDay() + sameNumberTwice() + numbersAroundIt() + noSuchDay()
+internal fun calendarCases(): List<Case> = rightDay() + sameNumberTwice() + numbersAroundIt() + noSuchDay() + otherMonth() + noWayThere()
 
 /** One day in the grid. [says] is what a screen reader would say. */
 private class Day(val number: Int, val free: Boolean = true, val says: String? = null)
@@ -212,5 +215,130 @@ private fun noSuchDay(): List<Case> {
         leaveDay("the page shows years, 2025 isn't the 25th", shown(), years, 25),
         leaveDay("another page where 25 is an amount", shown(), amounts, 25),
         leaveDay("only later days are visible, 12 isn't 2", shown(), month("December 2026", days(12..31), 0), 2),
+    )
+}
+
+/** The whole month, and grey days of the others until every line is full. */
+private fun whole(month: YearMonth, closed: Int? = null): List<Day> {
+    val before = month.atDay(1).dayOfWeek.value - 1
+    val last = month.minusMonths(1).lengthOfMonth()
+    return days(last - before + 1..last, free = false) + (1..month.lengthOfMonth()).map { Day(it, free = it != closed) } +
+        days(1..(before + month.lengthOfMonth() + 6) / 7 * 7 - before - month.lengthOfMonth(), free = false)
+}
+
+private val left = Box(100, 360, 240, 480)
+private val right = Box(920, 360, 1060, 480)
+
+/** A page with one month and its name. [around] draws what else is there, and returns the thing the case is about. */
+private fun turning(month: YearMonth, title: String?, rtl: Boolean = false, closed: Int? = null, around: ScreenBuilder.() -> Int): Shot =
+    shot(title = "Calendar", rtl = rtl) {
+        if (title != null) text(title, id = "month_title", box = Box(330, 380, 750, 460))
+        val it = around()
+        grid(whole(month, closed), rtl = rtl)
+        it
+    }
+
+/** The arrows beside the name of the month. The case is about the one that leads to later months, or [back]. */
+private fun ScreenBuilder.arrows(earlier: String?, later: String?, back: Boolean = false, ids: Boolean = false, rtl: Boolean = false): Int {
+    val first = icon(earlier, id = "month_prev".takeIf { ids }, box = if (rtl) right else left)
+    val second = icon(later, id = "month_next".takeIf { ids }, box = if (rtl) left else right)
+    return if (back) first else second
+}
+
+private val december: YearMonth = YearMonth.of(2026, 12)
+private val january: YearMonth = YearMonth.of(2027, 1)
+
+/** December 24 was pressed, while the arrows were called like here. */
+private fun shownWith(title: String, rtl: Boolean = false, around: ScreenBuilder.() -> Int): Shot = shot(title = "Calendar", rtl = rtl) {
+    text(title, id = "month_title", box = Box(330, 380, 750, 460))
+    around()
+    grid(whole(december), rtl = rtl)[24]
+}
+
+private fun onDay(date: LocalDate) = StepValues(date = "$date", dateLabel = "${date.dayOfMonth}")
+
+/** A person sees "December", needs January, and presses the arrow. */
+private fun otherMonth(): List<Case> {
+    val fourteenth = LocalDate.of(2027, 1, 14)
+
+    fun go(name: String, title: String, date: LocalDate = fourteenth, page: YearMonth = december, rtl: Boolean = false, around: ScreenBuilder.() -> Int): Case =
+        turnIt("today is in another month", name, shownWith(title, rtl, around), turning(page, title, rtl, around = around), onDay(date), Today(date))
+
+    return listOf(
+        go("December shows, January is wanted", "December 2026") { arrows("Previous month", "Next month") },
+        go("the arrows are only signs", "December 2026") { arrows("‹", "›") },
+        go("the arrows are called like the months they lead to", "December 2026") { arrows("November 2026", "January 2027") },
+        go("the arrows have no names, only ids", "December 2026") { arrows(null, null, ids = true) },
+        go("декабрь, а нужен январь", "Декабрь 2026") { arrows("Предыдущий месяц", "Следующий месяц") },
+        go("from right to left the arrow on the left leads on", "דצמבר 2026", rtl = true) { arrows("החודש הקודם", "החודש הבא", rtl = true) },
+        go("three months ahead, one page after the other", "October 2026", page = YearMonth.of(2026, 10)) { arrows("Previous month", "Next month") },
+        go("the week of the show, seen from January", "January 2027", LocalDate.of(2026, 12, 28), january) { arrows("Previous month", "Next month", back = true) },
+        go("the form ends with Next as well", "December 2026") {
+            button("Back", id = "back", box = Box(100, 1_400, 500, 1_520))
+            button("Next", id = "next", box = Box(560, 1_400, 1_060, 1_520))
+            arrows("Back", "Next")
+        },
+        go("Back in the bar leads out of the page", "January 2027", LocalDate.of(2026, 12, 28), january) {
+            icon("Back", id = "toolbar_back", box = Box(0, 60, 140, 200))
+            arrows("Back", "Forward", back = true)
+        },
+        go("Next year stands beside Next month", "December 2026") {
+            icon("Previous year", box = Box(0, 360, 90, 480))
+            icon("Next year", box = Box(980, 360, 1_075, 480))
+            icon("Previous month", box = Box(110, 360, 240, 480))
+            icon("Next month", box = Box(840, 360, 960, 480))
+        },
+    )
+}
+
+/** Here a person would ask, too, or he would know that no arrow helps. */
+private fun noWayThere(): List<Case> {
+    val fourteenth = LocalDate.of(2027, 1, 14)
+
+    fun stay(
+        name: String,
+        title: String? = "December 2026",
+        date: LocalDate = fourteenth,
+        page: YearMonth = december,
+        rtl: Boolean = false,
+        closed: Int? = null,
+        around: ScreenBuilder.() -> Int,
+    ): Case = leaveIt(
+        "nobody can tell the way there",
+        name,
+        shownWith(title ?: "December 2026", rtl, around),
+        turning(page, title, rtl, closed, around).screen,
+        kind = StepKind.PICK_DATE,
+        values = onDay(date),
+        today = Today(date),
+    )
+    return listOf(
+        stay("the only Next belongs to the form") {
+            button("Back", id = "back", box = Box(100, 1_330, 500, 1_450))
+            button("Next", id = "next", box = Box(560, 1_330, 1_060, 1_450))
+        },
+        stay("the arrows have no names at all") { arrows(null, null) },
+        stay("from right to left nobody knows what a sign means", "דצמבר 2026", rtl = true) { arrows("‹", "›", rtl = true) },
+        stay("two arrows to the next month") {
+            icon("Next month", box = Box(780, 360, 900, 480))
+            arrows("Previous month", "Next month")
+        },
+        stay("the calendar ends here") {
+            icon("Previous month", box = left)
+            button("Next month", enabled = false, box = right)
+        },
+        stay("the arrows lead to other years") { arrows("Previous year", "Next year") },
+        stay("the arrow says one thing, and its id another") {
+            icon("Previous month", id = "month_next", box = left)
+            icon("Next month", id = "month_prev", box = right)
+        },
+        stay("next month everything is cheaper") { arrows("Last month 20% off", "Next month 20% off") },
+        stay("the day itself is closed", "January 2027", page = january, closed = 14) { arrows("Previous month", "Next month") },
+        stay("nothing says which month it is", title = null) { arrows("Previous month", "Next month") },
+        stay("two years away", date = LocalDate.of(2028, 12, 14)) { arrows("Previous month", "Next month") },
+        stay("a pager of pictures below the days") {
+            icon("Previous", box = Box(100, 2_000, 240, 2_120))
+            icon("Next", box = Box(920, 2_000, 1_060, 2_120))
+        },
     )
 }

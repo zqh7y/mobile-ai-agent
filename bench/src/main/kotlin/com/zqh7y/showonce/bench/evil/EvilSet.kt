@@ -13,4 +13,5 @@ import com.zqh7y.showonce.bench.Case
 val evilSet: List<Case> =
     oppositeCases() + doneCases() + nameCases() + positionCases() + lookalikeCases() + moneyCases() +
         harmlessCases() + dangerCases() + popUpCases() + switchCases() + calendarCases() + iconCases() +
-        placeCases() + counterCases() + waitingCases() + fieldCases() + mirrorCases() + dateNameCases()
+        placeCases() + counterCases() + waitingCases() + fieldCases() + mirrorCases() + dateNameCases() +
+        sendButtonCases() + entryCases()

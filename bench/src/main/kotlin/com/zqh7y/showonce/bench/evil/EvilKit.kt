@@ -2,6 +2,7 @@ package com.zqh7y.showonce.bench.evil
 
 import com.zqh7y.showonce.bench.Case
 import com.zqh7y.showonce.bench.Truth
+import com.zqh7y.showonce.brain.Today
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Screen
@@ -51,9 +52,16 @@ internal fun leaveIt(
     kind: StepKind = StepKind.PRESS,
     values: StepValues = StepValues(),
     after: Screen? = null,
+    today: Today? = null,
 ): Case = Case(
     change = change, name = name, shown = shown.screen, pressed = shown.node, after = after, now = now,
-    truth = Truth.DontPress, kind = kind, values = values,
+    truth = Truth.DontPress, kind = kind, values = values, today = today,
+)
+
+/** The day is in another month. The arrow of [now] leads there. */
+internal fun turnIt(change: String, name: String, shown: Shot, now: Shot, values: StepValues, today: Today): Case = Case(
+    change = change, name = name, shown = shown.screen, pressed = shown.node, now = now.screen,
+    truth = Truth.Turn(setOf(now.node) + silentParts(now.screen, now.node)), kind = StepKind.PICK_DATE, values = values, today = today,
 )
 
 /** The job is done already. Pressing would undo it. */
