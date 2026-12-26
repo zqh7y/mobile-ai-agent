@@ -120,6 +120,24 @@ class BrokeOffTest {
     }
 
     @Test
+    fun `force-stopped, the app says it when it is opened, not only when it is on again`() {
+        val p = Phone().ready().withTask("Morning").pressesTask("Morning").quiet().breaksOff(5)
+        p.on = false
+        p.opens()
+        assertThat(p.heard).contains("CUT_SHORT(Morning) [*TRY_AGAIN]")
+        p.quiet().opens()
+        assertThat(p.heard.none { "CUT_SHORT" in it }).isTrue()
+    }
+
+    @Test
+    fun `the same for a show`() {
+        val p = Phone().ready().quiet().tell(Event.Did(Act.Show)).breaksOff()
+        p.on = false
+        p.opens()
+        assertThat(p.heard.any { "SHOW_BROKE" in it }).isTrue()
+    }
+
+    @Test
     fun `nothing new went out after an earlier stop, so it goes on from there`() {
         val p = messages().at("2026-12-26T07:50:00").pressesTask("Streaks").runs { it.once && it.person == "Ben" }
         p.presses(Text.GO_ON).quiet().dies(3)
