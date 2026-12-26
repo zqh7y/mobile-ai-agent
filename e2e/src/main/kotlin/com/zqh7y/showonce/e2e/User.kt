@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
 
 /**
@@ -30,6 +31,8 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
 
     fun opensTheApp() {
         val open = checkNotNull(Phone.context.packageManager.getLaunchIntentForPackage(Phone.context.packageName))
+        // Between two tests the runner closes the pages of the one before. It must be done with it, or it closes the new page too.
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {}
         Phone.context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 

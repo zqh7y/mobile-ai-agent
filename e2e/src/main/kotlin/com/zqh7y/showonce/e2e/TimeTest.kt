@@ -178,7 +178,8 @@ class TimeTest {
             clock(at(7))
             plan(at(8))
             user.opensTheApp()
-            user.presses(task.name)
+            // On the main screen a task is a bubble. It says that it runs the task, its name and its time.
+            user.presses(user.sees("${user.text("choice_run")}: ${task.name}").text)
             runs()
             clock(at(7, 59, 55))
             nothingFor(20)

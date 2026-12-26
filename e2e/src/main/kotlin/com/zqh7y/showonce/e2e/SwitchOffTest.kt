@@ -80,7 +80,12 @@ class SwitchOffTest {
         if (Link.service.value != null) return
         page()
         toggle(on = true)
-        check(Phone.until(60_000) { Link.service.value != null }) { "the switch in the settings doesn't start the service. ${reads()}" }
+        check(
+            Phone.until(60_000) {
+                understood()
+                Link.service.value != null
+            },
+        ) { "the switch in the settings doesn't start the service. ${reads()}" }
         Phone.home()
     }
 
@@ -142,10 +147,26 @@ class SwitchOffTest {
         }
         check(done) { "nothing happens after the switch was pressed. ${reads()}" }
         button?.let { Phone.tap(it.box.centerX(), it.box.centerY()) }
+        if (on) Phone.until(5_000) { understood() }
     }
 
-    /** It has another name in every version of Android. */
-    private fun switch(): Phone.Word? = words().let { all -> SWITCHES.firstNotNullOfOrNull { id -> all.firstOrNull { it.id == id && it.pressable } } }
+    /** Android 11 explains its accessibility button in a dialog, which stays until somebody says so. */
+    private fun understood(): Boolean {
+        val button = words().firstOrNull { it.pressable && it.text.equals(UNDERSTOOD, ignoreCase = true) } ?: return false
+        Phone.tap(button.box.centerX(), button.box.centerY())
+        return true
+    }
+
+    /**
+     * It has another name in every version of Android. On Android 11 the switch itself has no words and no name: there its row
+     * is pressed, the first one that names our app in a longer title. The other switch there is that of the shortcut.
+     */
+    private fun switch(): Phone.Word? {
+        val all = words()
+        val name = user.text("app_name")
+        val row = { all.firstOrNull { it.id == "title" && it.pressable && name in it.text && it.text != name } }
+        return SWITCHES.firstNotNullOfOrNull { id -> all.firstOrNull { it.id == id && it.pressable } } ?: row()
+    }
 
     private fun words() = Phone.words().flatten().filter { it.app == SETTINGS }
 
@@ -158,7 +179,8 @@ class SwitchOffTest {
         const val BROKE = "SHOW_BROKE"
         const val SETTINGS = "com.android.settings"
         val ASKING = listOf(SETTINGS, "android", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")
-        val SWITCHES = listOf("main_switch_bar", "switch_bar", "main_switch_text", "switch_text", "switch_widget", "switchWidget")
+        val SWITCHES = listOf("main_switch_bar", "switch_bar", "main_switch_text", "switch_text", "switch_widget")
+        const val UNDERSTOOD = "Got it"
         val ALLOWS = listOf("Allow", "OK")
         val STOPS = listOf("Stop", "Turn off", "OK")
     }

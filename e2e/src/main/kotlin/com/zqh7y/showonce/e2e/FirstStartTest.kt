@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.e2e
 
 import android.os.SystemClock
+import android.provider.Settings
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.ShowOnceService
@@ -39,8 +40,14 @@ class FirstStartTest {
             presses(text("turn_on"))
             sees(text("disclosure_title"))
             presses(text("agree"))
+            // The app says what to do and opens the settings itself. On a slow phone they cover the words before anybody
+            // has read them, so the user looks back into the app, and then goes to the settings again.
+            check(Phone.until(60_000) { Phone.isInFront(SETTINGS) }) { "the app doesn't open the settings" }
+            opensTheApp()
             sees(text("wait_for_switch", text("app_name")))
             picture("switch")
+            Phone.shell("am start -a ${Settings.ACTION_ACCESSIBILITY_SETTINGS}")
+            check(Phone.until(60_000) { Phone.isInFront(SETTINGS) }) { "the settings don't open" }
             turnOn()
             // The app comes back by itself.
             sees(text("on_first"))
@@ -110,4 +117,8 @@ class FirstStartTest {
 
     /** The red dot, as somebody hears it who can't see it. */
     private fun dot(steps: Int) = user.many("dot_label", steps, steps)
+
+    private companion object {
+        const val SETTINGS = "com.android.settings"
+    }
 }

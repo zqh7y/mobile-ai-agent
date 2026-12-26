@@ -116,12 +116,17 @@ class Finger(private val app: String) {
         return answer.lines().map(String::trim).filter(String::isNotEmpty)
     }
 
-    /** Moves the page up until it is there, like people do. */
+    /**
+     * Moves the page up until it is there, like people do. And then back down: what comes late at the top of a slow page is
+     * gone past already.
+     */
     fun finds(what: String) {
-        repeat(MOST_PAGES) {
-            if (sees(what, 1_500)) return
-            Phone.swipe(Phone.size.x / 2, Phone.size.y * 3 / 4, Phone.size.x / 2, Phone.size.y / 4, 500)
-            if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
+        for ((from, to) in listOf(3 to 1, 1 to 3)) {
+            repeat(MOST_PAGES) {
+                if (sees(what, 1_500)) return
+                Phone.swipe(Phone.size.x / 2, Phone.size.y * from / 4, Phone.size.x / 2, Phone.size.y * to / 4, 500)
+                if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
+            }
         }
         check(sees(what)) { "\"$what\" is nowhere on this page: ${reads()}" }
     }
