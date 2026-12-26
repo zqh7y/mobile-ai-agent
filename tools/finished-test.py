@@ -61,6 +61,10 @@ def install(apk):
         sys.exit(f"Couldn't install {apk}: {said[-300:]}")
 
 
+def starts(when):
+    print(f"{when}:\n{run(sys.executable, ROOT / 'tools/start-time.py', '6', seconds=900)}", flush=True)
+
+
 def play(name, *orders):
     """Pictures are taken by the finger itself, between two orders."""
     packed = base64.b64encode(json.dumps(orders).encode()).decode()
@@ -80,7 +84,16 @@ def main():
     install(ROOT / "gym/build/outputs/apk/debug/gym-debug.apk")
     # A folder of its own: the pictures of the run before would be taken for new ones.
     sh("rm -rf /data/local/tmp/finished; mkdir -p /data/local/tmp/finished")
-    print(run(sys.executable, ROOT / "tools/start-time.py", seconds=900))
+    starts("as it is installed")
+    # A phone does this by itself after some days, while it is charging.
+    sh(f"cmd package compile -m speed -f {APP}", seconds=600)
+    starts("after the phone has prepared it")
+    # The same phone with a page that has nothing but a few buttons, to know how slow this phone is.
+    times = []
+    for _ in range(6):
+        said = sh(f"am force-stop {GYM}; sleep 2; am start -S -W -n {GYM}/.GymActivity --es screen tabs --es kit views")
+        times += [int(n) for n in re.findall(r"TotalTime: (\d+)", said)]
+    print(f"the practice app on this phone: {sorted(times)} ms")
 
     def picture(name):
         return ["shell", f"screencap -p /data/local/tmp/finished/{name}.png"]

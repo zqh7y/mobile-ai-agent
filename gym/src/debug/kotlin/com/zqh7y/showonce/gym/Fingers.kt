@@ -28,7 +28,6 @@ class Fingers : Instrumentation() {
 
     override fun onStart() {
         ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-        ui.serviceInfo = ui.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         val began = SystemClock.uptimeMillis()
         var lost: String? = null
         for (i in 0 until orders.length()) {
@@ -78,8 +77,11 @@ class Fingers : Instrumentation() {
     }
 
     /** The words of every window, the topmost window last. */
-    private fun words(): List<Pair<String, Rect>> =
-        ArrayList<Pair<String, Rect>>().also { all -> ui.windows.reversed().forEach { w -> w.root?.let { collect(it, all) } } }
+    private fun words(): List<Pair<String, Rect>> {
+        // Setting anything makes Android forget its copies of the pages.
+        ui.serviceInfo = ui.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        return ArrayList<Pair<String, Rect>>().also { all -> ui.windows.reversed().forEach { w -> w.root?.let { collect(it, all) } } }
+    }
 
     private fun collect(n: AccessibilityNodeInfo, into: MutableList<Pair<String, Rect>>) {
         if (n.isVisibleToUser) {
