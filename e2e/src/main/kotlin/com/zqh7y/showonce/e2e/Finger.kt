@@ -1,6 +1,10 @@
 package com.zqh7y.showonce.e2e
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.SystemClock
+import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.brain.watch.Sign
 import java.util.Locale
 
 /**
@@ -11,7 +15,15 @@ class Finger(private val app: String) {
     /** What was pressed and written since [forget], in words. */
     val did = ArrayList<String>()
 
-    fun forget() = did.clear()
+    /** How often the app asked "What did you press?" and the right answer wasn't among the choices. After that it wants the press again. */
+    var others = 0
+        private set
+
+    fun forget() {
+        did.clear()
+        others = 0
+        press = null
+    }
 
     fun opens() {
         val at = Phone.shell("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $app").trim().lines().last()
@@ -73,25 +85,79 @@ class Finger(private val app: String) {
                 (now != null && now.box == w.box).also { w = now ?: w }
             },
         ) { "\"$what\" doesn't stand still" }
+        // On a real phone the page is read, and the glass lies on it, long before anybody presses. Here both can take many seconds.
+        if (Rerun.isShown) {
+            Phone.until(FIRST_LOOK) { wasRead(w) && glassLies() }
+            SystemClock.sleep(STILL)
+            answers()
+        }
         val x = w.box.centerX()
         val y = w.box.centerY()
-        val orders = Rerun.orderCount
+        press = Press(Rerun.orderCount, x, y)
         how(x, y)
         did += what
         if (Rerun.isShown) {
-            Rerun.seenAfter(SystemClock.elapsedRealtime())
-            Rerun.answer(orders, x, y)
+            Rerun.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
+            Phone.until(QUESTION) { Rerun.ordersSince(press?.orders ?: 0).lastOrNull() !is Order.Again }
+            answers()
         } else {
             SystemClock.sleep(STILL)
         }
     }
 
+    private class Press(val orders: Int, val x: Int, val y: Int)
+
+    /** The last press, as long as nobody asked about it. */
+    private var press: Press? = null
+
+    /**
+     * "What did you press?" On this phone the question can take many seconds. It is always about the last press, also when the finger
+     * is on its way to the next one already.
+     */
+    private fun answers() {
+        val p = press ?: return
+        if (!Rerun.answer(p.orders, p.x, p.y)) return
+        press = null
+        val choices = Rerun.ordersSince(p.orders).filterIsInstance<Order.Which>().last()
+        if (choices.nodes.none { choices.look.screen.nodes[it].box.contains(p.x, p.y) }) others++
+    }
+
+    /** People don't touch a list before it is there. */
+    fun waitsFor(what: String) = check(sees(what, PATIENT)) { "\"$what\" doesn't come: ${reads()}" }
+
+    /** Does the watcher know this place from its last look? */
+    private fun wasRead(w: Phone.Word): Boolean {
+        val last = synchronized(Rerun.signs) { Rerun.signs.filterIsInstance<Sign.Seen>().lastOrNull() } ?: return false
+        val b = w.box
+        return last.screen.packageName == w.app &&
+            last.screen.nodes.any { it.box.left == b.left && it.box.top == b.top && it.box.right == b.right && it.box.bottom == b.bottom }
+    }
+
+    /** True when no glass is wanted, or when every glass that was wanted so far has come. */
+    private fun glassLies(): Boolean {
+        val wanted = Rerun.ordersSince(0).filterIsInstance<Order.Glass>()
+        if (wanted.lastOrNull()?.on != true) return true
+        val covers = synchronized(Rerun.signs) { Rerun.signs.filterIsInstance<Sign.Covered>() }
+        return covers.count { it.on } - covers.count { !it.on } >= wanted.count { it.on }
+    }
+
     /** Writes into the field that has the cursor. */
     fun write(text: String) {
         SystemClock.sleep(STILL)
-        Phone.write(text)
+        if (text.all { it in ' '..'~' }) Phone.write(text) else pastes(text)
         did += "=$text"
         if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
+    }
+
+    /**
+     * The command of Android only knows English letters. Changing the whole text of a field at once is no way out: Android tells
+     * nobody about it, and no keyboard does it like that. People paste.
+     */
+    private fun pastes(text: String) {
+        val board = Phone.context.getSystemService(ClipboardManager::class.java)
+        board.setPrimaryClip(ClipData.newPlainText("", text))
+        Phone.shell("input keyevent KEYCODE_PASTE")
+        check(sees(text, PATIENT)) { "\"$text\" doesn't arrive in the field" }
     }
 
     fun back() {
@@ -121,11 +187,20 @@ class Finger(private val app: String) {
      * gone past already.
      */
     fun finds(what: String) {
+        if (Rerun.isShown) answers()
         for ((from, to) in listOf(3 to 1, 1 to 3)) {
             repeat(MOST_PAGES) {
                 if (sees(what, 1_500)) return
+                val orders = Rerun.orderCount
                 Phone.swipe(Phone.size.x / 2, Phone.size.y * from / 4, Phone.size.x / 2, Phone.size.y * to / 4, 500)
-                if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
+                if (Rerun.isShown) {
+                    Rerun.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
+                    Phone.until(QUESTION) { Rerun.ordersSince(orders).lastOrNull() !is Order.Again }
+                    // Nothing was pressed, so none of the choices is right. A question would lie on top of the list.
+                    Rerun.answer(orders, NOWHERE, NOWHERE)
+                } else {
+                    SystemClock.sleep(STILL)
+                }
             }
         }
         check(sees(what)) { "\"$what\" is nowhere on this page: ${reads()}" }
@@ -140,7 +215,7 @@ class Finger(private val app: String) {
             w = look(what)
             w != null
         }
-        return checkNotNull(w) { "\"$what\" isn't there. The page says: ${reads()}" }
+        return checkNotNull(w) { "\"$what\" isn't there. The page says: ${reads()}. Windows: ${Phone.windows()}" }
     }
 
     private fun look(what: String, pressable: Boolean = true): Phone.Word? {
@@ -156,7 +231,25 @@ class Finger(private val app: String) {
     fun learns(database: String, change: String) {
         closes()
         val file = "/data/data/$app/$database"
-        Sms.script("sqlite3 $file \"$change\"; chown --reference=$file $file-*; restorecon -R ${file.substringBeforeLast('/')}")
+        Sms.script("sqlite3 $file \"$change\"; chown $(stat -c %u:%g $file) $file*; restorecon -R ${file.substringBeforeLast('/')}")
+    }
+
+    /** What is in one of the files of the app, like its settings. */
+    fun saved(file: String): String = Phone.shell("cat /data/data/$app/$file")
+
+    /** A setting that nobody would change by hand in a test, like the first page of a browser. The app has to be closed. */
+    fun sets(file: String, key: String, value: String) {
+        val f = "/data/data/$app/$file"
+        check(Phone.until(PATIENT) { "</map>" in saved(file) }) { "$app has no settings yet" }
+        closes()
+        Sms.script("sed -i '/name=\"$key\"/d; s|</map>|<string name=\"$key\">$value</string></map>|' $f; restorecon $f")
+    }
+
+    /** Puts a file of ours among those of the app, as if it had made it itself. */
+    fun gets(from: String, file: String) {
+        val to = "/data/data/$app/$file"
+        val folder = to.substringBeforeLast('/')
+        Sms.script("mkdir -p $folder; cp $from $to; chown $(stat -c %u:%g /data/data/$app) $folder $to; restorecon -R $folder")
     }
 
     companion object {
@@ -166,7 +259,12 @@ class Finger(private val app: String) {
         /** Real apps take their time on a phone without a processor of its own. */
         private const val PATIENT = 60_000L
         private const val STILL = 700L
+        private const val FIRST_LOOK = 20_000L
+
+        /** The longest that a question was seen to take was 11 seconds after the press. */
+        private const val QUESTION = 25_000L
         private const val MOST_PAGES = 8
+        private const val NOWHERE = -1
         private const val KEPT = "/data/local/tmp/kept"
         private const val COPY = "/data/local/tmp/copy"
     }

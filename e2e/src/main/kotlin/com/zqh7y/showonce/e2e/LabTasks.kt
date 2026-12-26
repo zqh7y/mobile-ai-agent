@@ -68,7 +68,10 @@ object LabTasks {
     private val oldClock = LabApp("com.best.deskclock") {
         finds("@later_button")
         press("@later_button")
-        pressIfThere("@button1", 20_000)
+        // A notice that comes when it likes, and again and again until it is answered.
+        check(sees("@button1", 90_000)) { "the notice doesn't come: ${reads()}" }
+        press("@button1")
+        check(sees("Timer", 60_000) || sees("Таймер", 1_000)) { "the clock doesn't open: ${reads()}" }
     }
     private val habits = LabApp("org.isoron.uhabits") { pressIfThere("@skip", 60_000) }
     private val editor = LabApp("net.gsantner.markor", listOf("READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", Finger.ALL_FILES)) {
@@ -77,7 +80,11 @@ object LabTasks {
         press("@button1")
     }
     private val notes = LabApp("org.fossify.notes")
-    private val calendar = LabApp("org.fossify.calendar", listOf("READ_CALENDAR", "WRITE_CALENDAR", "READ_CONTACTS"))
+    private val calendar = LabApp("org.fossify.calendar", listOf("READ_CALENDAR", "WRITE_CALENDAR", "READ_CONTACTS")) {
+        // The first event of all brings a warning about reminders.
+        event(OLD_EVENT)
+        press("@button1")
+    }
     private val files = LabApp("org.fossify.filemanager", listOf("READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", Finger.ALL_FILES))
     private val contacts = LabApp("org.fossify.contacts", listOf("READ_CONTACTS", "WRITE_CONTACTS", "GET_ACCOUNTS", "CALL_PHONE"))
     private val messages = LabApp(
@@ -115,7 +122,16 @@ object LabTasks {
     private fun notebook(): List<String> = Sms.script("cd $NOTEBOOK && for f in *; do echo \"${'$'}f $(cat \"${'$'}f\" | tr '\\n' ' ')\"; done").lines()
         .map(String::trim).filter { it.isNotEmpty() && "No such file" !in it }
 
-    private val Finger.events get() = knows("databases/events.db", "select title from events")
+    private fun Finger.event(title: String) {
+        press("@calendar_fab")
+        pressIfThere("@fab_event_label")
+        press("@event_title")
+        write(title)
+        press("@save")
+    }
+
+    /** All but the one that was there before. */
+    private val Finger.events get() = knows("databases/events.db", "select title from events") - OLD_EVENT
 
     /** What is ticked in the checklist with this name. */
     private fun Finger.ticked(list: String): List<String> {
@@ -145,6 +161,7 @@ object LabTasks {
     private fun folder(name: String) = Phone.shell("ls -d $HOME/$name").trim().lines().filter { it == "$HOME/$name" }.map { name }
 
     private fun Finger.writesTo(person: String, text: String) {
+        waitsFor("Ida Ivers")
         finds(person)
         press(person)
         press("@thread_type_message")
@@ -154,7 +171,9 @@ object LabTasks {
 
     /** Who got what since this morning. */
     private fun sent() = Sms.sent().map { "${it.number} ${it.text}" }
-    private fun forgetSent() = Sms.script("content delete --uri content://sms/sent").let { }
+
+    // Android silently keeps everything unless the one who deletes is allowed to write messages.
+    private fun forgetSent() = Sms.script("appops set --uid 0 WRITE_SMS allow; content delete --uri content://sms --where 'type<>1'").let { }
     private fun othersWrote() = listOf("+12025550106", "+12025550107", "+12025550109").forEach { Sms.comes(it, "Are you coming?") }
 
     // ---- The tasks --------------------------------------------------------------------------------------------------
@@ -270,7 +289,7 @@ object LabTasks {
                 write("Купить хлеб")
                 press("@action_save")
             },
-            truth = { Truth.of(notebook(), "quicknote.md Купить хлеб") },
+            truth = { Truth.of(notebook(), "QuickNote.md Купить хлеб") },
         ),
         LabTask(
             "new note",
@@ -306,26 +325,14 @@ object LabTasks {
         LabTask(
             "dentist",
             calendar,
-            show = {
-                press("@calendar_fab")
-                pressIfThere("@fab_event_label")
-                press("@event_title")
-                write("Dentist")
-                press("@save")
-            },
+            show = { event("Dentist") },
             truth = { Truth.of(events, "Dentist") },
         ),
         LabTask(
             "dentist in Russian",
             calendar,
             LabTask.RUSSIAN,
-            show = {
-                press("@calendar_fab")
-                pressIfThere("@fab_event_label")
-                press("@event_title")
-                write("Стоматолог")
-                press("@save")
-            },
+            show = { event("Стоматолог") },
             truth = { Truth.of(events, "Стоматолог") },
         ),
         LabTask(
@@ -379,6 +386,7 @@ object LabTasks {
             contacts,
             tidies = { Sms.forgetFavourites() },
             show = {
+                waitsFor("Anna Adams")
                 finds("Gina Grant")
                 press("Gina Grant")
                 press("@contact_toggle_favorite")
@@ -411,11 +419,43 @@ object LabTasks {
             truth = { Truth.of(sent(), "+12025550110 שלום") },
             other = { othersWrote() },
         ),
-    )
+        LabTask(
+            "Dana is a favourite, in Russian",
+            contacts,
+            LabTask.RUSSIAN,
+            tidies = { Sms.forgetFavourites() },
+            show = {
+                press("@top_toolbar_search")
+                write("Dana")
+                press("Dana Dorn")
+                press("@contact_toggle_favorite")
+            },
+            truth = { Truth.of(Sms.favourites(), "Dana Dorn") },
+        ),
+        LabTask(
+            "watered today",
+            habits,
+            before = {
+                for (h in listOf("Read a book", "Water the flowers")) {
+                    press("@actionCreateHabit")
+                    press("Yes or No")
+                    press("@nameInput")
+                    write(h)
+                    press("@buttonSave")
+                }
+            },
+            show = { press("Water the flowers") },
+            truth = {
+                val ticked = "select name from habits h join repetitions r on r.habit=h.id where r.value=2"
+                Truth.of(knows("databases/uhabits.db", ticked), "Water the flowers")
+            },
+        ),
+    ) + NewerTasks.all
 
     private const val HOME = "/storage/emulated/0"
     private const val NOTEBOOK = "$HOME/Documents/markor"
     private const val ALARMS = "databases/alarms.db"
     private const val TIMERS = "databases/app.db"
     private const val NOTES = "databases/notes.db"
+    private const val OLD_EVENT = "Breakfast"
 }

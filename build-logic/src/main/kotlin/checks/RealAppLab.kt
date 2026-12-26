@@ -2,10 +2,14 @@ package checks
 
 import org.gradle.api.GradleException
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.UntrackedTask
+import org.gradle.api.tasks.options.Option
 import java.io.File
 import java.io.IOException
 import java.net.URI
@@ -22,6 +26,11 @@ abstract class RealAppLab : OnVirtualPhone() {
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val apps: RegularFileProperty
 
+    @get:Input
+    @get:Optional
+    @get:Option(option = "tests", description = "Only a part, without the streaks: \"part=2/3 only=Notes days=135\"")
+    abstract val which: Property<String>
+
     override fun test(problems: Problems) {
         for (l in apps.get().asFile.readLines()) {
             if (l.isBlank() || l.startsWith("#")) continue
@@ -36,12 +45,14 @@ abstract class RealAppLab : OnVirtualPhone() {
         adb("root")
         adb("wait-for-device")
 
+        val settings = which.getOrElse("").split(' ').filter(String::isNotEmpty).map { it.substringBefore('=') to it.substringAfter('=') }
         forgetNotes(STREAKS)
-        play(problems, "StreaksTest", minutes = 240)
+        if (settings.isEmpty()) play(problems, "StreaksTest", minutes = 240)
         val streaks = notes(STREAKS)
         forgetNotes(LAB)
-        play(problems, "LabTest", minutes = 600)
+        play(problems, "LabTest", *settings.toTypedArray(), minutes = 600)
         val lab = notes(LAB)
+        fetchNotes(File(home, "build/phone").apply { mkdirs() })
 
         val report = report("lab")
         report.writeText("```text\n${page(streaks, lab)}```\n")

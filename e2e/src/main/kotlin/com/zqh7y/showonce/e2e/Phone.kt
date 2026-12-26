@@ -135,16 +135,26 @@ object Phone {
         return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, all) } } }
     }
 
+    /** Why nothing can be read: which windows there are, whether their app answers, and how long all of it takes. */
+    fun windows(): String {
+        val at = SystemClock.uptimeMillis()
+        val all = ui.windows.map { w -> "${w.type} ${w.title} ${w.root?.let { "${it.packageName} ${it.childCount} visible=${it.isVisibleToUser}" }}" }
+        return "$all in ${SystemClock.uptimeMillis() - at} ms, ${words().map { it.size }} words in ${SystemClock.uptimeMillis() - at} ms"
+    }
+
     // Its successor only exists since Android 16.
     @Suppress("DEPRECATION")
     private fun collect(n: AccessibilityNodeInfo, pressable: Boolean, into: MutableList<Word>) {
-        if (!n.isVisibleToUser) return
+        // Compose sometimes says of a part of the page that nobody sees it, although everything inside is there to see.
+        val isSeen = n.isVisibleToUser
         val can = pressable || n.isClickable && n.isEnabled
+        // The grey words in an empty field are words as well.
+        val first = sequenceOf(n.text, n.contentDescription, n.hintText).firstOrNull { !it.isNullOrBlank() }
         // On our bubble stands "1", and whoever hears it is told "1 step".
-        val both = if (n.packageName == context.packageName) setOfNotNull(n.text, n.contentDescription) else setOfNotNull(n.text ?: n.contentDescription)
+        val both = if (n.packageName == context.packageName) listOfNotNull(first, n.contentDescription) else listOfNotNull(first)
         val text = both.map { it.toString() }.distinct().joinToString(" ")
         val id = n.viewIdResourceName.orEmpty().substringAfter('/')
-        if (text.isNotBlank() || n.isEditable || id.isNotEmpty() && n.isClickable) {
+        if (isSeen && (text.isNotBlank() || n.isEditable || id.isNotEmpty() && n.isClickable)) {
             into += Word(text, id, Rect().also(n::getBoundsInScreen), can, n.isEditable, n.isChecked, "${n.packageName}")
         }
         for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, can, into) }

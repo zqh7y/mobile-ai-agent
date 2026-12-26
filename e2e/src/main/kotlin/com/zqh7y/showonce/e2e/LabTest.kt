@@ -1,15 +1,21 @@
 package com.zqh7y.showonce.e2e
 
+import android.app.UiAutomation
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.model.Task
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * What people really do, in real apps. A task is shown once with a finger and then repeated on five days: again at
@@ -27,8 +33,21 @@ class LabTest {
     private val ready = HashSet<String>()
     private val realTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
+    /** What Android itself tells about every press. When the watcher loses one, this shows why. */
+    private val clicks = CopyOnWriteArrayList<String>()
+    private val ears = InstrumentationRegistry.getInstrumentation().getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+
+    @Before
+    fun listen() = ears.setOnAccessibilityEventListener { e ->
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            val from = e.source?.let { "${it.viewIdResourceName} ${it.text} ${it.contentDescription}" }
+            clicks += "${e.eventTime} ${e.className} says ${e.text} ${e.contentDescription}, comes from $from"
+        }
+    }
+
     @After
     fun tidy() {
+        ears.setOnAccessibilityEventListener(null)
         if (Rerun.isBusy) Rerun.stop()
         turnBack()
         Looks.usual()
@@ -62,7 +81,10 @@ class LabTest {
     fun tasks() {
         val only = Phone.args.getString("only")?.toRegex()
         val wrong = ArrayList<String>()
-        for (t in LabTasks.all.filter { only?.containsMatchIn("$it") != false }) {
+        // "2/3": the second of three parts, so that three phones can share the work.
+        val (part, parts) = Phone.args.getString("part", "1/1").split('/').map(String::toInt)
+        val mine = LabTasks.all.filterIndexed { i, t -> i % parts == part - 1 && only?.containsMatchIn("$t") != false }
+        for (t in mine) {
             val finger = Finger(t.app.packageName)
             val shown = show(t, finger) ?: continue
             for (d in days) {
@@ -77,29 +99,42 @@ class LabTest {
 
     private class Known(val task: Task, val did: List<String>, val names: List<String>)
 
+    /**
+     * When the app says "I missed that one", people begin again. Every time is written down, because every time is one that somebody
+     * is annoyed about.
+     */
     private fun show(t: LabTask, finger: Finger): Known? {
-        val line = JSONObject().put("show", t.name).put("app", t.app.packageName).put("language", t.language)
-        val known = try {
-            reset(t, finger)
-            Phone.home()
-            finger.forget()
-            Rerun.show(fromHome = true)
-            finger.opens()
-            t.show(finger)
-            val task = Rerun.done(t.name)
-            val truth = t.truth(finger)
-            check(truth == Truth.DONE) { "by hand it is $truth. The page says ${finger.reads()}" }
-            Known(task, finger.did.toList(), Rerun.words(task))
-        } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
-            Phone.picture("lab-${t.name}-show")
-            line.put("trouble", e.message)
-            null
+        for (n in 1..MOST_SHOWS) {
+            val line = JSONObject().put("show", t.name).put("app", t.app.packageName).put("language", t.language).put("time", n)
+            var missed = 0
+            val known = try {
+                reset(t, finger)
+                Phone.home()
+                finger.forget()
+                clicks.clear()
+                // The app remembers which apps don't tell their presses.
+                Rerun.settings = Rerun.settings.copy(hiding = Rerun.hiding.toSet())
+                Rerun.show(fromHome = true)
+                finger.opens()
+                t.show(finger)
+                val task = Rerun.done(t.name)
+                missed = Rerun.ordersSince(0).count { it is Order.Missed } + finger.others
+                val truth = t.truth(finger)
+                check(truth == Truth.DONE) { "by hand it is $truth. The page says ${finger.reads()}" }
+                Known(task, finger.did.toList(), Rerun.words(task))
+            } catch (e: IllegalStateException) {
+                if (Rerun.isBusy) Rerun.stop()
+                Phone.picture("lab-${t.name}-show")
+                line.put("trouble", e.message)
+                null
+            }
+            line.put("did", "${known?.did}").put("steps", "${known?.names}").put("missed", missed)
+            if (missed > 0) line.put("clicks", "$clicks")
+            println("LAB $line")
+            out.appendText("$line\n")
+            if (known == null || missed == 0) return known
         }
-        line.put("did", "${known?.did}").put("steps", "${known?.names}")
-        println("LAB $line")
-        out.appendText("$line\n")
-        return known
+        return null
     }
 
     private fun day(t: LabTask, finger: Finger, known: Known, day: Int): JSONObject {
@@ -141,7 +176,9 @@ class LabTest {
     /** What a press of the app stood on: its words and its id, as in "Save @button_save". */
     private fun name(e: RunEffect.Act): String? = when (val a = e.action) {
         is Action.Press -> e.look?.let { l ->
-            listOfNotNull(l.face(a.node).name, l.screen.nodes[a.node].viewId?.let { "@" + it.substringAfter('/') }).joinToString(" ")
+            val n = l.screen.nodes[a.node]
+            // The letter of an icon and what it is called can both be there.
+            listOfNotNull(l.face(a.node).name, n.description, n.viewId?.let { "@" + it.substringAfter('/') }).distinct().joinToString(" ")
         }?.ifEmpty { null } ?: "?"
 
         is Action.Write -> "=${a.text}"
@@ -161,5 +198,6 @@ class LabTest {
     private companion object {
         const val DAY = 24 * 60 * 60L
         const val FIRST_SAVE = 5_000L
+        const val MOST_SHOWS = 3
     }
 }
