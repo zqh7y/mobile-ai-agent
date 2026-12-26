@@ -125,7 +125,12 @@ abstract class OnVirtualPhone : DefaultTask() {
         // A new Android says that it has started before it can install anything.
         val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
         while ("package:" !in adb("shell", "pm", "path", "android") && System.nanoTime() < end) Thread.sleep(2_000)
-        val said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
+        var said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
+        // The part of Android that installs apps can start anew just then. That says nothing about the app.
+        while (listOf("Broken pipe", "Can't find service").any { it in said } && System.nanoTime() < end) {
+            Thread.sleep(10_000)
+            said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
+        }
         if ("Success" !in said) throw GradleException("Couldn't install ${apk.name}: ${said.trim().take(500)}")
         // A phone does this by itself after an app came from the store. Without it a slow virtual phone needs seconds for the first page.
         if (apk == app.get().asFile) adb("shell", "cmd", "package", "compile", "-m", "speed", "-f", APP, seconds = 600)

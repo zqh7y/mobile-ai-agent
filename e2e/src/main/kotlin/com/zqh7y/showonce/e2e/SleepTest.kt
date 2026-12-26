@@ -38,7 +38,8 @@ class SleepTest {
         val read = s.screensRead
         Rerun.show()
         use(5_000)
-        Rerun.done()
+        // Fingers that hit anything at random don't make a task. Only waking up and falling asleep counts here.
+        Rerun.endAnyhow()
         assertWithMessage("events during a show").that(s.events).isGreaterThan(events)
         assertWithMessage("screens read during a show").that(s.screensRead).isGreaterThan(read)
         SystemClock.sleep(1_000)

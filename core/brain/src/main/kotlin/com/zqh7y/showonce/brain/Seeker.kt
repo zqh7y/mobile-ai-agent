@@ -325,7 +325,7 @@ class Seeker(
         val limit = limit(look)
         if (reason == NotHere.DISABLED) return askWhenLate(look, now)
 
-        if (reason != NotHere.OTHER_APP) {
+        if (reason != NotHere.OTHER_APP && !(scrolling == null && isBehindOurList(look))) {
             val known = sameAs(step.mark?.screen, look)
             val rows = reason == NotHere.ROW_NOT_SEEN
             val ours = if (rows) ourRows(look) else emptyList()
@@ -373,6 +373,14 @@ class Seeker(
         }
         return Move.AskShow
     }
+
+    /** Many apps open where they were left, for example in the last chat. The list is one page back, and waiting here won't bring it. */
+    private fun isBehindOurList(look: Look): Boolean =
+        step.kind == StepKind.PICK_IN_LIST && !look.isLoading && ourRows(look).isEmpty() && !isOpen(look) &&
+            sameAs(step.expected.screen, look).let { it >= KNOWN_SCREEN && sameAs(step.mark?.screen, look) < it - 0.3 }
+
+    /** The chat that is open belongs to the very person this step is about. */
+    private fun isOpen(look: Look): Boolean = step.mark?.row?.name?.let { Persons.isOpen(look, it) } == true
 
     /** Nobody is in the list so far. It is still coming, so every change gives it new time. Nobody is left out because of it. */
     private fun askWhenEmpty(look: Look, now: Long): Move =

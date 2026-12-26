@@ -69,7 +69,10 @@ object Hand {
                 it.enabled && (id == "message_action" || message == null || it.box.centerY() !in message.top..message.bottom)
             }?.let { return it }
             val popup = page["popup.no"]
-            if (popup != null) {
+            if (page[id] != null && message != null) {
+                // Nobody swipes at a message that is about to go away.
+                tries = 0
+            } else if (popup != null) {
                 Phone.tap(popup.box.centerX(), popup.box.centerY())
             } else if (page.things.isNotEmpty() && ++tries > 2) {
                 // On a small phone most of the screen is keyboard, and a finger on the keys moves no page.

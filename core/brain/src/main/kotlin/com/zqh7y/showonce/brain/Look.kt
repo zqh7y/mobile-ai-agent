@@ -804,6 +804,10 @@ class Look(private val raw: Screen) {
     private fun isSystemDialog(w: WindowInfo): Boolean =
         w.kind == WindowKind.SYSTEM && w.box.height * 100 > screen.height * 14 && w.box.width * 100 > screen.width * 30
 
+    /** The page the app was on before. Android can keep it in the list for a while: same title, same size, and nothing in it any more. */
+    fun isLeftOver(w: WindowInfo): Boolean = w.kind == WindowKind.OTHER && w.packageName == null && !w.active && w.title != null &&
+        screen.windows.any { it.active && it.kind == WindowKind.APP && it.title == w.title && it.box == w.box }
+
     val hasSystemDialog: Boolean get() = screen.windows.any(::isSystemDialog)
 
     /**
@@ -861,7 +865,7 @@ class Look(private val raw: Screen) {
         val y = b.centerY
         val mine = screen.windows.getOrNull(nodes[i].window)
         for ((index, w) in screen.windows.withIndex()) {
-            if (index == nodes[i].window || w.kind == WindowKind.OURS || w.kind == WindowKind.SYSTEM && !isSystemDialog(w)) continue
+            if (index == nodes[i].window || w.kind == WindowKind.OURS || isLeftOver(w) || w.kind == WindowKind.SYSTEM && !isSystemDialog(w)) continue
             if (mine != null && w.layer > mine.layer && w.box.contains(x, y)) {
                 return if (w.kind == WindowKind.KEYBOARD) Cover.Keyboard else Cover.Window(index)
             }

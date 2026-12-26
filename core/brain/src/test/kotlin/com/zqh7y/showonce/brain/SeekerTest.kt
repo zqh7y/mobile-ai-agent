@@ -3,11 +3,14 @@ package com.zqh7y.showonce.brain
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WaitProfile
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
 
@@ -171,6 +174,42 @@ class SeekerTest {
             assertThat(p.now).isIn(8_000L..50_000L)
             assertThat(p.moves.filterIsInstance<Move.Scroll>()).isEmpty()
         }
+    }
+
+    private fun chat(name: String, written: String? = null): Screen = screen("com.chat", title = "Chat") {
+        button("Back", id = "back")
+        text(name, id = "person")
+        list(id = "letters") { row(id = "letter") { text("Good morning", id = "body") } }
+        button("Attach a file", id = "attach")
+        field("Write something", id = "input", text = written)
+        button("Send", id = "send")
+    }
+
+    private fun opensChat(name: String) = pick(name).let { it.copy(expected = Expected(newScreen = true, screen = Look(chat(name)).print(hash))) }
+
+    @Test
+    fun `an app that opens in somebody else's chat is brought back to the list`() {
+        val p = Play(Seeker(opensChat("Zoe"), hash)) { if (it.backs == 0) chat("Boris") else chats(people.take(4) + "Zoe") }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.moves.first()).isEqualTo(Move.Back)
+        assertThat(p.backs).isEqualTo(1)
+    }
+
+    @Test
+    fun `a chat that somebody is writing in is never left for the list`() {
+        val p = Play(Seeker(opensChat("Zoe"), hash)) { chat("Boris", written = "Dear Boris, about") }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.moves).containsExactly(Move.AskShow)
+    }
+
+    @Test
+    fun `the empty window of the page before is no pop-up`() {
+        val list = chats(people.take(4) + "Zoe")
+        val app = WindowInfo(WindowKind.APP, "com.chat", "Messages", Box(0, 0, list.width, list.height), active = true)
+        fun with(top: WindowInfo) = list.copy(windows = listOf(app, top), nodes = list.nodes.map { it.copy(window = 0) })
+        val before = WindowInfo(WindowKind.OTHER, title = "Messages", box = app.box, layer = 1)
+        assertThat(Play(Seeker(pick("Zoe"), hash)) { with(before) }.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(Play(Seeker(pick("Zoe"), hash)) { with(before.copy(title = "News")) }.play()).isInstanceOf(Move.AskPopup::class.java)
     }
 
     /** Small lists at the top, and the chats below them come later. */
