@@ -36,9 +36,13 @@ import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
 import com.zqh7y.showonce.service.Worker
-import com.zqh7y.showonce.service.over.DotView
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
+import com.zqh7y.showonce.service.over.bubbles
+import com.zqh7y.showonce.service.over.button
+import com.zqh7y.showonce.service.over.placeOf
+import com.zqh7y.showonce.service.over.said
+import com.zqh7y.showonce.service.over.seen
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
 import com.zqh7y.showonce.service.read.Snapshot
@@ -140,7 +144,7 @@ class ShowTest {
 
     private fun word(w: String): TextView? = onScreen().singleOrNull { it.text.toString() == w }
 
-    private fun dot(): DotView = overlays.views.filterIsInstance<DotView>().single()
+    private fun bubble() = overlays.bubbles.single()
 
     private fun View.isYellow(): Boolean {
         val picture = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -156,25 +160,27 @@ class ShowTest {
     @Test
     fun `none of the choices is yellow, because the phone presses nothing`() {
         started()
-        dot().performClick()
+        for (w in listOf("Done", "Pause")) assertWithMessage(w).that(checkNotNull(bubble().button(w)).isYellow()).isFalse()
+        checkNotNull(bubble().button("More choices")).performClick()
         pass(100)
-        for (w in listOf("Done", "Pause", "Cancel")) assertWithMessage(w).that(checkNotNull(word(w)).isYellow()).isFalse()
+        for (w in listOf("Start again", "Cancel", "Go on")) assertWithMessage(w).that(checkNotNull(bubble().button(w)).isYellow()).isFalse()
     }
 
     @Test
-    fun `next to the dot stands that it watches, and the finger goes through that word`() {
+    fun `next to the bubble stands that it watches, and the finger goes through that word`() {
         started()
-        val watching = checkNotNull(word("Watching"))
+        overlays.note("Go ahead, I’m watching.")
+        val watching = onScreen().single { it.text.startsWith("Go ahead, I’m watching") }
         fun at(v: View) = v.layoutParams as WindowManager.LayoutParams
         fun apart(): Boolean {
-            val (w, d) = at(watching) to at(dot())
-            return w.y >= d.y + d.height || w.y + watching.measuredHeight <= d.y
+            val (w, d) = overlays.placeOf(watching) to overlays.placeOf(bubble())
+            return w.top >= d.bottom || w.bottom <= d.top
         }
         assertThat(at(watching).flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).isNotEqualTo(0)
         assertThat(apart()).isTrue()
         assertThat(at(watching).x + watching.measuredWidth).isAtMost(720)
         // The keyboard comes up, and both of them stay above it.
-        val top = at(dot()).y + 60
+        val top = overlays.placeOf(bubble()).bottom + watching.measuredHeight + 30
         overlays.keepAbove(top)
         assertThat(apart()).isTrue()
         assertThat(at(watching).y + watching.measuredHeight).isAtMost(top)
@@ -185,17 +191,17 @@ class ShowTest {
     @Test
     fun `whoever hears the screen is told that it is paused, and Go on brings everything back`() {
         started()
-        dot().performClick()
-        pass(100)
-        checkNotNull(word("Pause")).performClick()
+        checkNotNull(bubble().button("Pause")).performClick()
         pass(500)
-        assertThat(word("Watching")).isNull()
-        assertThat(dot().contentDescription.toString()).startsWith("Paused.")
-        checkNotNull(word("Go on")).performClick()
+        fun said() = overlays.views.flatMap { it.said() }.joinToString()
+        assertThat(said()).contains("Paused.")
+        assertThat(bubble().button("Pause")).isNull()
+        checkNotNull(bubble().button("Go on")).performClick()
         pass(3_000)
-        assertThat(word("Paused")).isNull()
-        assertThat(word("Watching")).isNotNull()
-        assertThat(dot().contentDescription.toString()).isEqualTo("1 step. Press to finish.")
+        assertThat(said()).doesNotContain("Paused")
+        assertThat(bubble().button("Pause")).isNotNull()
+        assertThat(bubble().button("Done")).isNotNull()
+        assertThat(bubble().seen().mapNotNull { it.contentDescription?.toString() }).contains("1 step")
     }
 
     @Test

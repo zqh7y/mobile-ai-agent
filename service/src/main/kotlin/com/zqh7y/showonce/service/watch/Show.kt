@@ -24,15 +24,19 @@ import com.zqh7y.showonce.service.press.Target
 /** Tells the listener of a test that "Done" waits for an answer to "What did you press?". */
 class Asks(val names: List<String>)
 
-/** One show, from "Go ahead" to "Done". The dot and its choices are here, the thinking is in [WatchMind]. */
+/** One show, from "Go ahead" to "Done". The bubble and its choices are here, the thinking is in [WatchMind]. */
 internal class Show(
     private val body: Body,
     private val request: ShowRequest,
-    way: Way = Way.BOTH,
-    private val mind: WatchMind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way),
+    private val way: Way = Way.BOTH,
+    mind: WatchMind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way),
     private val over: (Shown) -> Unit,
 ) {
     private val words = body.words.context
+
+    /** Another one after "Start again". Whatever the old one still says or notices counts no more. */
+    @Volatile
+    private var mind = mind
 
     @Volatile
     var watcher: Watcher? = null
@@ -54,13 +58,17 @@ internal class Show(
 
     fun start() {
         body.worker.now {
-            if (request.fromHome) {
-                body.press.press(Target.Home, Reason.ASKED)
-                body.worker.later(UNTIL_HOME, BEGIN) { watch { note(R.string.go, LONG) } }
-            } else {
-                watch { note(R.string.go, LONG) }
-            }
+            begin()
             body.worker.later(CHECK, CHECKS, ::check)
+        }
+    }
+
+    private fun begin() {
+        if (request.fromHome) {
+            body.press.press(Target.Home, Reason.ASKED)
+            body.worker.later(UNTIL_HOME, BEGIN) { watch { note(R.string.go, LONG) } }
+        } else {
+            watch { note(R.string.go, LONG) }
         }
     }
 
@@ -68,40 +76,48 @@ internal class Show(
     private fun watch(then: () -> Unit = {}) {
         if (ended || watcher != null) return
         body.worker.later(TOO_SLOW, NOT_READY) { end(ShowEnd.BROKEN) }
-        watcher = Watcher(body, mind, ::told).also { w ->
+        val m = mind
+        watcher = Watcher(body, m) { told(it, m) }.also { w ->
             w.start {
                 body.worker.forget(NOT_READY)
                 body.listener?.invoke(READY)
                 body.main.post {
-                    if (ended || paused || menu) return@post
-                    body.overlays.watching(count, ::dot)
+                    if (ended || paused || menu || m !== mind) return@post
+                    watching()
+                    question?.let(::which)
                     then()
                 }
             }
         }
     }
 
-    private fun told(o: Order) {
+    /** On the main thread, but nothing any more from before "Start again". */
+    private fun main(m: WatchMind, what: () -> Unit) {
+        body.main.post { if (m === mind) what() }
+    }
+
+    private fun told(o: Order, m: WatchMind) {
+        if (m !== mind) return
         when (o) {
             is Order.Count -> {
-                val last = mind.steps.lastOrNull()
-                body.main.post { counted(o.steps, last) }
+                val last = m.steps.lastOrNull()
+                main(m) { counted(o.steps, last) }
             }
 
             Order.Missed -> {
                 body.buzz.missed()
-                body.main.post { note(R.string.missed_press, SHORT) }
+                main(m) { note(R.string.missed_press, SHORT) }
             }
 
             is Order.Which -> {
                 body.buzz.missed()
-                body.main.post {
+                main(m) {
                     question = o
                     if (!menu && !paused) which(o)
                 }
             }
 
-            is Order.Hides -> body.main.post {
+            is Order.Hides -> main(m) {
                 Link.host?.hides(o.packageName)
                 if (told.add(R.string.slow_app)) note(R.string.slow_app, LONG)
             }
@@ -119,7 +135,7 @@ internal class Show(
         }
     }
 
-    // ---- The dot ----------------------------------------------------------------------------------------------------
+    // ---- The bubble -------------------------------------------------------------------------------------------------
 
     private fun counted(steps: Int, last: Step?) {
         if (steps > count) {
@@ -132,26 +148,49 @@ internal class Show(
             if (say != null && told.add(say)) note(say, LONG)
         }
         count = steps
-        if (!paused) body.overlays.watching(count, ::dot)
+        // A question stays until he answers it. What was counted meanwhile is there afterwards.
+        if (!paused && !menu && question == null) watching()
     }
 
-    private fun dot() {
-        if (menu) {
-            close()
-            return
-        }
+    private fun watching() = body.overlays.watching(count, ::pause, ::more, ::done)
+
+    /** The arrow. "Done" and "Pause" are on the bubble itself. */
+    private fun more() {
         menu = true
         ending = false
         body.overlays.unnote()
         val answers = listOfNotNull(
-            Answer(words.getString(R.string.choice_done), pressed = ::done),
-            if (paused) Answer(words.getString(R.string.choice_go_on), pressed = ::goOn) else null,
             if (count > 0) Answer(words.getString(R.string.choice_undo), pressed = ::undo) else null,
-            if (paused) null else Answer(words.getString(R.string.choice_pause), pressed = ::pause),
+            Answer(words.getString(R.string.bubble_again), pressed = ::again),
             Answer(words.getString(R.string.choice_cancel)) { finish(ShowEnd.CANCELLED) },
+            Answer(words.getString(R.string.choice_go_on), pressed = ::close),
         )
-        val text = if (paused) words.getString(R.string.paused_watching) else words.resources.getQuantityString(R.plurals.so_far, count, count)
-        body.overlays.ask(text, answers, watches = !paused, quiet = paused)
+        body.overlays.ask(words.resources.getQuantityString(R.plurals.so_far, count, count), answers, watches = true)
+    }
+
+    /** The steps are thrown away, and it begins like a new show. It asks nothing, for nothing was kept yet. */
+    private fun again() {
+        if (ended) return
+        body.main.removeCallbacks(unnote)
+        // From here on the old one is a stranger.
+        mind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way)
+        count = 0
+        paused = false
+        menu = false
+        question = null
+        ending = false
+        pausedAt = 0L
+        told.clear()
+        body.overlays.clear()
+        body.worker.now {
+            if (ended) return@now
+            body.worker.forget(BEGIN)
+            body.worker.forget(NOT_READY)
+            body.listen(Events.NONE)
+            watcher?.end()
+            watcher = null
+            begin()
+        }
     }
 
     /** "Done", wherever it was pressed. Comes on the main thread. */
@@ -166,12 +205,8 @@ internal class Show(
     private fun close() {
         menu = false
         body.overlays.unask()
-        if (paused) {
-            body.overlays.paused(count, words.getString(R.string.paused), Answer(words.getString(R.string.choice_go_on), pressed = ::goOn))
-        } else {
-            body.overlays.watching(count, ::dot)
-        }
-        if (!paused) question?.let(::which)
+        watching()
+        question?.let(::which)
     }
 
     // ---- "What did you press?" --------------------------------------------------------------------------------------
@@ -187,9 +222,10 @@ internal class Show(
     private fun chosen(node: Int?) {
         question = null
         body.overlays.unask()
-        body.overlays.watching(count, ::dot)
+        watching()
+        val m = mind
         body.worker.now {
-            if (!ended) mind.answer(node).forEach(::told)
+            if (!ended && m === mind) m.answer(node).forEach { told(it, m) }
             body.main.post { if (ending) done() }
         }
     }
@@ -199,19 +235,22 @@ internal class Show(
     private fun undo() {
         question = null
         close()
+        val m = mind
         body.worker.now {
-            if (ended) return@now
-            mind.undo().forEach(::told)
-            val gone = mind.undone ?: return@now
+            if (ended || m !== mind) return@now
+            m.undo().forEach { told(it, m) }
+            val gone = m.undone ?: return@now
             val name = body.words.of(Sentences.of(gone))
-            body.main.post { note(words.getString(R.string.undone, name), SHORT) }
+            main(m) { note(words.getString(R.string.undone, name), SHORT) }
         }
     }
 
     private fun pause() {
         paused = true
         pausedAt = body.clock.running()
-        close()
+        body.overlays.paused(count, ::goOn, ::done)
+        // Not only the colour has to say it.
+        note(R.string.paused_watching, LONG)
         body.worker.now {
             body.listen(Events.NONE)
             watcher?.end()
@@ -221,9 +260,7 @@ internal class Show(
 
     private fun goOn() {
         paused = false
-        menu = false
-        body.overlays.unask()
-        body.overlays.unpause()
+        body.overlays.unnote()
         body.worker.now { watch() }
     }
 

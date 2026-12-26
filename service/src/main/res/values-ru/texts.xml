@@ -20,7 +20,7 @@
         <item quantity="other">Пауза. Пока %1$d шага. Нажмите, чтобы выбрать.</item>
     </plurals>
 
-    <string name="go">Показывайте, я смотрю. В конце нажмите красную точку.</string>
+    <string name="go">Показывайте, я смотрю. В конце нажмите квадрат.</string>
     <plurals name="so_far">
         <item quantity="one">Пока %1$d шаг.</item>
         <item quantity="few">Пока %1$d шага.</item>
@@ -30,7 +30,7 @@
     <string name="paused">Пауза</string>
     <string name="paused_watching">Пауза. Сейчас я ничего не вижу.</string>
     <string name="choice_done">Готово</string>
-    <string name="choice_undo">Убрать последнее</string>
+    <string name="choice_undo">Убрать последний шаг</string>
     <string name="choice_pause">Пауза</string>
     <string name="choice_cancel">Отмена</string>
     <string name="choice_go_on">Продолжить</string>
@@ -134,6 +134,7 @@
     <string name="move_to_bottom">Переместить вниз</string>
     <!-- The bubble -->
     <string name="bubble_again">Начать заново</string>
+    <string name="bubble_more">Другие действия</string>
     <string name="bubble_of">%1$d\u00A0из\u00A0%2$d</string>
     <plurals name="bubble_steps">
         <item quantity="one">%1$d шаг</item>

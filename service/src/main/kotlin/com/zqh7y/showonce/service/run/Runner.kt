@@ -22,11 +22,9 @@ import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
-import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
-import com.zqh7y.showonce.pen.TaskPicture
 import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.R
@@ -57,7 +55,6 @@ internal class Runner(
     private val words = body.words.context
     private val machine = RunMachine()
     private val task by lazy { body.phone.signed(request.task) }
-    private val picture = TaskPicture.of(request.task)
     private val todo = ArrayDeque<RunEffect>()
     private var busy = false
     private var seen: Pair<Snapshot, Look>? = null
@@ -222,12 +219,12 @@ internal class Runner(
             is RunEffect.Act -> act(e)
 
             is RunEffect.Progress -> {
-                progress = words.getString(R.string.step_of, e.done, e.total)
-                share = picture.stops.getOrNull(machine.stepIndex - 1) ?: 0f
-                main { body.overlays.working(picture, progress, share, listOf(stop())) }
+                progress = words.getString(R.string.bubble_of, e.done, e.total)
+                share = e.done.toFloat() / maxOf(e.total, 1)
+                main { body.overlays.working(progress, share, ::stopped) }
             }
 
-            RunEffect.StillLoading -> main { body.overlays.bar(picture, words.getString(R.string.slow), share, listOf(stop())) }
+            RunEffect.StillLoading -> main { body.overlays.working(words.getString(R.string.slow), share, ::stopped) }
 
             is RunEffect.Ask -> ask(e.question)
 
@@ -253,7 +250,7 @@ internal class Runner(
         body.main.post { if (going) draw() }
     }
 
-    private fun stop() = Answer(words.getString(R.string.choice_stop)) { stop(StopReason.USER) }
+    private fun stopped() = stop(StopReason.USER)
 
     private fun check() {
         wasInCall = body.phone.inCall()
@@ -269,11 +266,11 @@ internal class Runner(
             return
         }
         val text = words.getString(R.string.starts_in, request.task.name, left)
-        main { body.overlays.working(picture, text, 0f, listOf(stop())) }
+        main { body.overlays.bar(text, emptyList(), works = true, stop = ::stopped) }
         body.worker.later(SECOND, TICK, ::tick)
     }
 
-    /** Whoever has a finger on the bar aims at "Stop", so the time stands still. */
+    /** Whoever has a finger on the bubble aims at "Stop", so the time stands still. */
     private fun tick() {
         if (held) body.worker.later(AGAIN, TICK, ::tick) else give(RunEvent.Tick)
     }
@@ -282,7 +279,7 @@ internal class Runner(
 
     private fun look() {
         if (!going) return
-        // Whoever has a finger on the bar thinks about "Stop". Until he knows, nothing goes on.
+        // Whoever has a finger on the bubble thinks about "Stop". Until he knows, nothing goes on.
         if (held) {
             body.worker.later(AGAIN, LOOK, ::look)
             return
@@ -303,7 +300,7 @@ internal class Runner(
         give(RunEvent.Looked(l, now()))
     }
 
-    /** The keyboard came, or the page went up with it. The bar must not lie on the field, and not on the keys. */
+    /** The keyboard came, or the page went up with it. The bubble must not lie on the field, and not on the keys. */
     private fun makeRoomToType(s: Screen) {
         val turn = machine.state as? RunState.YourTurn ?: return
         if (!turn.reason.isTyping) return
@@ -424,7 +421,7 @@ internal class Runner(
                 val numbers = q.nodes.indices.map { i -> Answer("${i + 1}", acts = true) { answer(RunEvent.Chosen(i, now())) } }
                 val none = Answer(words.getString(R.string.choice_none)) { answer(RunEvent.Chosen(null, now())) }
                 // "Is it one of these?" can also be answered by pressing it.
-                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none + stop(), boxes, watches = true, onPage = true) }
+                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none, ::stopped, boxes, watches = true, onPage = true) }
             }
 
             is Question.Show -> {
@@ -435,10 +432,12 @@ internal class Runner(
                     name != null -> words.getString(R.string.show_me, name)
                     else -> words.getString(R.string.show_me_nameless)
                 }
-                watchOnePress(Way.GLASS) { body.overlays.ask(text, listOf(stop()), watches = true, onPage = true, types = typing) }
+                watchOnePress(Way.GLASS) { body.overlays.ask(text, emptyList(), ::stopped, watches = true, onPage = true) }
             }
 
-            Question.Popup -> watchOnePress(Way.GLASS) { body.overlays.ask(words.getString(R.string.popup), listOf(stop()), watches = true, onPage = true) }
+            Question.Popup -> watchOnePress(Way.GLASS) {
+                body.overlays.ask(words.getString(R.string.popup), emptyList(), ::stopped, watches = true, onPage = true)
+            }
 
             is Question.DidItWork -> {
                 val name = body.words.name(q.step)
@@ -448,14 +447,14 @@ internal class Runner(
                     name != null -> words.getString(R.string.did_it_work, name)
                     else -> words.getString(R.string.did_it_work_nameless)
                 }
-                main { body.overlays.ask(text, listOf(yesNo(R.string.choice_yes, true), yesNo(R.string.choice_no, false), stop())) }
+                main { body.overlays.ask(text, listOf(yesNo(R.string.choice_yes, true), yesNo(R.string.choice_no, false)), ::stopped) }
             }
 
             is Question.FieldInUse -> {
                 val box = seen?.second?.screen?.nodes?.getOrNull(q.node)?.box
-                val answers = listOf(yesNo(R.string.choice_replace, true), yesNo(R.string.choice_leave, false), stop())
+                val answers = listOf(yesNo(R.string.choice_replace, true), yesNo(R.string.choice_leave, false))
                 main {
-                    body.overlays.ask(words.getString(R.string.field_in_use), answers, near = listOfNotNull(box))
+                    body.overlays.ask(words.getString(R.string.field_in_use), answers, ::stopped, near = listOfNotNull(box))
                     box?.let { body.overlays.ring(it, 0) }
                 }
             }
@@ -500,7 +499,7 @@ internal class Runner(
         main {
             keyboard(false)
             body.overlays.unask()
-            body.overlays.working(picture, text, share, listOfNotNull(goOn, stop()))
+            body.overlays.bar(text, listOfNotNull(goOn), works = true, stop = ::stopped)
             if (typing) body.overlays.ringToType(box) else box?.let { body.overlays.ring(it, 0) }
         }
         if (!typing) watchOnePress(Way.EVENTS) {}
@@ -515,17 +514,8 @@ internal class Runner(
             keyboard(false)
             body.overlays.clean()
             body.overlays.noFrame()
-            body.overlays.bar(
-                picture,
-                text,
-                share,
-                listOf(
-                    Answer(words.getString(R.string.choice_go_on), acts = true) {
-                        answer(RunEvent.GoOn(now()))
-                    },
-                    stop(),
-                ),
-            )
+            val goOn = Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) }
+            body.overlays.bar(text, listOf(goOn), works = false, stop = ::stopped)
         }
     }
 
@@ -534,7 +524,7 @@ internal class Runner(
         val text = progress
         main {
             body.overlays.unask()
-            body.overlays.working(picture, text, share, listOf(stop()))
+            body.overlays.working(text, share, ::stopped)
         }
     }
 

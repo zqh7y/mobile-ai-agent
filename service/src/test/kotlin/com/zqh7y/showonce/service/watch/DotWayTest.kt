@@ -31,9 +31,11 @@ import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
 import com.zqh7y.showonce.service.Worker
-import com.zqh7y.showonce.service.over.DotView
+import com.zqh7y.showonce.service.over.BubbleView
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
+import com.zqh7y.showonce.service.over.bubbles
+import com.zqh7y.showonce.service.over.placeOf
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
 import com.zqh7y.showonce.service.read.Snapshot
@@ -52,7 +54,7 @@ import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 
-/** The red dot goes out of the way of what the user wants to press or write in, and doesn't jump about. */
+/** The bubble goes out of the way of what the user wants to press or write in, and doesn't jump about. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], qualifiers = DotWayTest.SMALL)
 class DotWayTest {
@@ -152,7 +154,7 @@ class DotWayTest {
             Thread.sleep(0, 100_000)
         }
         shadowOf(Looper.getMainLooper()).idle()
-        if (overlays.views.any { it is DotView }) place().let { if (it != places.lastOrNull()) places += it }
+        if (overlays.views.any { it is BubbleView }) place().let { if (it != places.lastOrNull()) places += it }
     }
 
     private fun pass(millis: Long) = repeat((millis / 10).toInt()) {
@@ -163,7 +165,7 @@ class DotWayTest {
     private fun begins() {
         watcher.start {}
         pass(1_000)
-        overlays.watching(1) {}
+        overlays.watching(1, {}, {}, {})
         pass(1_000)
         places.clear()
         places += place()
@@ -194,7 +196,7 @@ class DotWayTest {
         pass(2_500)
     }
 
-    private val dot get() = overlays.views.filterIsInstance<DotView>().single()
+    private val dot get() = overlays.bubbles.single()
 
     /** Where it lies on the glass of the phone. Android counts from below the status bar when a window doesn't ask for the whole screen. */
     @Suppress("DEPRECATION")
@@ -202,7 +204,8 @@ class DotWayTest {
         val p = dot.layoutParams as LayoutParams
         val whole = if (Build.VERSION.SDK_INT >= 30) p.fitInsetsTypes == 0 else p.flags and LayoutParams.FLAG_LAYOUT_IN_SCREEN != 0
         val (x, y) = if (whole) 0 to 0 else area.left to area.top
-        return Box(p.x + x, p.y + y, p.x + x + p.width, p.y + y + p.height)
+        val at = overlays.placeOf(dot)
+        return Box(p.x + x, p.y + y, p.x + x + at.width, p.y + y + at.height)
     }
 
     private fun drag(to: Box) {
@@ -241,16 +244,18 @@ class DotWayTest {
     private fun moves() = places.size - 1
 
     /** The user presses the field, the keyboard comes, and "Send" goes up with it. */
-    private fun writes() {
+    private fun writes(isLow: Boolean = false) {
         page = { chat(false) }
         begins()
+        // He has put it just where "Send" and the field will be.
+        if (isLow) drag(Box(wide / 2 - dp(40), keys - dp(60), wide / 2 + dp(40), keys - dp(12)))
         assertFree()
         opens { chat(true) }
     }
 
     @Test
     fun `on a small phone Send is free when the keyboard is open`() {
-        writes()
+        writes(isLow = true)
         assertFree()
         assertThat(moves()).isEqualTo(1)
         // Nothing of this is a step.
@@ -306,7 +311,7 @@ class DotWayTest {
     fun `with letters of 200 percent Send is bigger, and free`() {
         RuntimeEnvironment.setFontScale(2f)
         letters = 2f
-        writes()
+        writes(isLow = true)
         assertFree()
         assertThat(moves()).isEqualTo(1)
     }
@@ -454,8 +459,8 @@ class DotWayTest {
     @Config(sdk = [28, 36], qualifiers = SMALL)
     @Suppress("DEPRECATION")
     fun `its place is counted from the corner of the screen`() {
-        overlays.watching(1) {}
-        for (view in overlays.views.filter { it is DotView || it is android.widget.TextView }) {
+        overlays.watching(1, {}, {}, {})
+        for (view in overlays.views.filter { it is BubbleView || it is android.widget.TextView }) {
             val p = view.layoutParams as LayoutParams
             if (Build.VERSION.SDK_INT >= 30) {
                 assertThat(p.fitInsetsTypes).isEqualTo(0)

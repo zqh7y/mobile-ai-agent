@@ -3,7 +3,6 @@ package com.zqh7y.showonce.service.over
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.pen.Ink
@@ -32,9 +31,8 @@ class AnnouncementTest {
     private val windows: List<View>
         get() = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java)).views
 
-    private fun all(v: View): List<View> = if (v is ViewGroup) listOf(v) + (0 until v.childCount).flatMap { all(v.getChildAt(it)) } else listOf(v)
-    private fun words() = windows.flatMap(::all).filterIsInstance<android.widget.TextView>().map { it.text.toString() }
-    private fun press(word: String) = windows.flatMap(::all).filterIsInstance<ChoiceView>().first { it.text.toString() == word }.performClick()
+    private fun words() = windows.flatMap { it.said() }
+    private fun press(word: String) = windows.firstNotNullOf { it.button(word) }.performClick()
 
     /** And a moment more, because a phone is never exactly on time. */
     private fun later(seconds: Long) = ShadowLooper.idleMainLooper(seconds * 1_000 + 300, TimeUnit.MILLISECONDS)
@@ -93,6 +91,20 @@ class AnnouncementTest {
         dark = false
         later(30)
         assertThat(answers).hasSize(1)
+    }
+
+    @Test
+    fun `the time stands still while a finger is on it`() {
+        it.countDown("Morning")
+        later(8)
+        val now = android.os.SystemClock.uptimeMillis()
+        fun finger(action: Int) = overlays.bubbles.single().dispatchTouchEvent(android.view.MotionEvent.obtain(now, now, action, 1f, 1f, 0))
+        finger(android.view.MotionEvent.ACTION_DOWN)
+        later(20)
+        assertThat(answers).isEmpty()
+        finger(android.view.MotionEvent.ACTION_UP)
+        later(5)
+        assertThat(answers).containsExactly(TimeAnswer.RAN_OUT)
     }
 
     /** A call, a keyboard, a map: what that is, the service knows. */

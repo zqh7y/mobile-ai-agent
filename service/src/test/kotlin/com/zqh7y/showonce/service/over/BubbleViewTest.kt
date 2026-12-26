@@ -75,7 +75,7 @@ class BubbleViewTest {
     @Test
     fun `everything in it says the moment it is pressed what was pressed`() {
         shows(watching(3))
-        for (word in listOf("Pause", "Start again", "Done")) press(word)
+        for (word in listOf("Pause", "More choices", "Done")) press(word)
         shows(Bubble.Paused(3, { done += "go on" }, { done += "finish" }))
         for (word in listOf("Go on", "Done")) press(word)
         shows(working("4 of 6"))
@@ -137,6 +137,42 @@ class BubbleViewTest {
                 if (v.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO) assertThat(name.toString()).isNotEmpty()
             }
         }
+    }
+
+    @Test
+    fun `while it only counts down the answers can be pressed all the time`() {
+        fun left(n: Int) = Bubble.Asking("Starts in $n", listOf(Answer("Not today") { done += "no $n" }), aloud = n == 10, stop = {})
+        shows(left(10))
+        later(600)
+        shows(left(9))
+        press("Not today")
+        assertThat(done).contains("no 9")
+    }
+
+    /** Four long names and "Something else" need more room than there is, so they get a little smaller. */
+    @Test
+    @Config(sdk = [26, 36], fontScale = 2f)
+    fun `all long answers are on a small screen in very big letters`() {
+        val names = List(4) { "Заказы и доставка на сегодня" } + "Другое"
+        val high = (568 * page.resources.displayMetrics.density).toInt()
+        bubble.most = high
+        shows(Bubble.Asking("Я не увидел нажатия. Что вы нажали?", names.map { Answer(it) {} }, stop = {}))
+        assertThat(bubble.height).isAtMost(high)
+        for (v in buttons) {
+            val at = android.graphics.Rect(0, 0, v.width, v.height).also { bubble.offsetDescendantRectToMyCoords(v, it) }
+            assertThat(at.bottom).isAtMost(bubble.height)
+            if (v is android.widget.TextView) assertThat(v.height).isAtLeast(v.layout.height)
+        }
+        assertThat(buttons.size).isEqualTo(6)
+    }
+
+    /** With the phone on its side and the keyboard open there is hardly any room. */
+    @Test
+    fun `without room for the words the answers and stop are still there`() {
+        bubble.most = (118 * page.resources.displayMetrics.density).toInt()
+        shows(asking("Your turn: type the password."))
+        assertThat(bubble.height).isAtMost(bubble.most)
+        for (word in listOf("Yes", "No", "Stop")) assertThat(button(word).height).isAtLeast((48 * page.resources.displayMetrics.density).toInt())
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.service.over
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
@@ -9,9 +10,10 @@ import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.TextView
 import com.zqh7y.showonce.model.Box
-import com.zqh7y.showonce.pen.TaskPicture
+import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.R
+import kotlin.math.hypot
 
 /**
  * All windows this app puts on top of others. Only used on the main thread. Every window goes through [put] and [take],
@@ -25,30 +27,64 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     private val name = service.applicationInfo.loadLabel(service.packageManager)
 
     private var frame: FrameView? = null
-    private var dot: DotView? = null
 
-    /** "Watching", next to the dot. Not everybody can tell red from yellow. */
-    private var word: TextView? = null
+    /** What watches, works and asks. One view in one window for all of it, so that a finger on "Stop" never loses it. */
+    private var bubble: BubbleView? = null
+    private var now: Bubble? = null
+
+    /** What it shows again after a question. */
+    private var calm: Bubble? = null
+
+    /** It shows [now] only when the finger on it is gone. */
+    private var late = false
+
+    /** It lies below the glass for so long. */
+    private var sunk = false
+
+    /** Some words nobody has to answer. */
+    private var note: TextView? = null
     private var keyboard: Int? = null
 
     /** What the user may want to press or write in on the page below. */
     private var wanted = emptyList<Wanted>()
 
-    /** The dot moves by itself at most once for each page, or it would jump about. */
+    /** The bubble never lies on this: the next press, the field, what a question is about. */
+    private var must = emptyList<Box>()
+
+    /** The bubble moves by itself at most once for each page, or it would jump about. */
     private var mayMove = true
-    private var bar: BarView? = null
 
-    /** "Paused", while nothing of a show is seen. */
-    private var strip: BarView? = null
-    private var sheet: SheetView? = null
-    private var note: SheetView? = null
-    private var barOnTop = true
+    /** Left plus right of the bubble, for it grows to both sides. */
+    private var middle = 0
+    private var placedIn: Box? = null
 
-    /** Where the bar begins when it lies at neither end, because he types. */
-    private var barAt: Int? = null
+    /** Where it lies when it asks nothing, as [middle] and top. Null means at home. */
+    private var spot: Pair<Int, Int>? = null
 
-    /** Hears when a finger comes down on the bar. */
+    /** He put it at [spot] himself. When it has to go away from there, it stays near that place. */
+    private var isHis = false
+    private var pulled = 0f
+    private var restX = 0f
+    private var restY = 0f
+
+    /** Hears when a finger comes down on the bubble. */
     var hand: Hand? = null
+
+    /** Somebody is about to press something on the bubble. */
+    val isHeld: Boolean get() = bubble?.isHeld == true
+
+    private val finger = object : Hand {
+        override fun down() {
+            pulled = 0f
+            hand?.down()
+        }
+
+        override fun up(chose: Boolean) {
+            // Whoever pulled it away wanted just that. A finger that only slipped off "Stop" didn't.
+            hand?.up(chose || pulled >= paper.dp(BubbleView.FINGER))
+            bubble?.post(::free)
+        }
+    }
 
     /** For the tests that nothing stays behind, and to press something in them. */
     val count: Int get() = shown.size
@@ -89,179 +125,193 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         }
     }
 
+    // ---- The bubble -------------------------------------------------------------------------------------------------
+
+    private fun say(new: Bubble) {
+        val asked = now is Bubble.Asking
+        now = new
+        if (new !is Bubble.Asking) calm = new
+        if (isHeld) {
+            late = true
+            return
+        }
+        late = false
+        val b = bubble ?: BubbleView(paper, finger, ::toEnd, ::drag).also { bubble = it }
+        b.show(new)
+        val isFirst = b !in shown
+        place(fresh = isFirst || asked != new is Bubble.Asking, wanted = if (isFirst) wanted else emptyList())
+    }
+
+    /** The finger is gone, so everything that had to wait for it happens now. */
+    private fun free() {
+        if (isHeld) return
+        if (sunk) raise()
+        if (late) now?.let(::say)
+    }
+
+    /** An answer counts only for the question that he saw. */
+    private fun asking(text: String, answers: List<Answer>, works: Boolean, aloud: Boolean, stop: (() -> Unit)?): Bubble {
+        var mine: Bubble? = null
+        val safe = answers.map { a -> Answer(a.word, a.acts) { if (now === mine || (now as? Bubble.Asking)?.aloud == false) a.pressed() } }
+        return Bubble.Asking(text, safe, works, aloud, stop).also { mine = it }
+    }
+
+    /** The screen without the bars of the system and without the keyboard. */
+    private fun room(area: Box) = Box(area.left, area.top, area.right, maxOf(area.top + 1, minOf(area.bottom, keyboard ?: area.bottom)))
+
+    /**
+     * Looks whether it lies in the way, and only then moves it.
+     * @param fresh it is seen for the first time in this size, so where it is right now doesn't count.
+     * @return true when it has another place now.
+     */
+    private fun place(fresh: Boolean = false, wanted: List<Wanted> = emptyList()): Boolean {
+        val b = bubble ?: return false
+        val area = area()
+        val isTurned = area != placedIn
+        if (isTurned) {
+            spot = null
+            isHis = false
+        }
+        placedIn = area
+        val room = room(area)
+        b.most = room.height
+        b.measure(
+            View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST),
+        )
+        fun at(middle: Int, top: Int): Box = ((middle - b.measuredWidth) / 2).let { Box(it, top, it + b.measuredWidth, top + b.measuredHeight) }
+        val air = paper.px(AIR)
+        val home = at(area.left + area.right, area.top + air)
+        val old = shown[b]
+        val here = if (fresh || isTurned || old == null) spot?.let { (x, y) -> at(x, y) } ?: home else at(middle, old.y)
+        val to = DotPlace.near(if (isHis) here else home, here, room, must, wanted, air)
+        if (here != to || old == null || isTurned) middle = to.left + to.right
+        if (now !is Bubble.Asking) spot = middle to to.top
+        val p = old ?: fromCorner(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, 0)
+        val moved = old == null || p.x != to.left || p.y != to.top
+        p.x = to.left
+        p.y = to.top
+        if (old == null) {
+            put(b, p)
+        } else if (moved) {
+            move(b)
+        }
+        placeNote()
+        return moved
+    }
+
+    /** His finger pulls it. Where he puts it, it stays until the page is another one. */
+    private fun drag(dx: Float, dy: Float) {
+        val b = bubble ?: return
+        val p = shown[b] ?: return
+        pulled += hypot(dx, dy)
+        restX += dx
+        restY += dy
+        val x = restX.toInt()
+        val y = restY.toInt()
+        restX -= x
+        restY -= y
+        put(b, p, p.x + x, p.y + y)
+    }
+
+    /** The same for TalkBack. */
+    private fun toEnd(top: Boolean) {
+        val b = bubble ?: return
+        shown[b]?.let { put(b, it, it.x, if (top) 0 else Int.MAX_VALUE / 2) }
+    }
+
+    private fun put(b: BubbleView, p: LayoutParams, x: Int, y: Int) {
+        val room = room(area())
+        p.x = x.coerceIn(room.left, maxOf(room.left, room.right - b.measuredWidth))
+        p.y = y.coerceIn(room.top, maxOf(room.top, room.bottom - b.measuredHeight))
+        middle = 2 * p.x + b.measuredWidth
+        spot = middle to p.y
+        isHis = true
+        mayMove = false
+        move(b)
+        placeNote()
+    }
+
     // ---- Watching ---------------------------------------------------------------------------------------------------
 
-    fun watching(steps: Int, pressed: () -> Unit) {
-        unpause()
+    /** @param more opens the question with everything else he can do. */
+    fun watching(steps: Int, pause: () -> Unit, more: () -> Unit, done: () -> Unit) {
         frame(FrameView.Kind.WATCHES)
-        val d = dot ?: DotView(paper, pressed, ::drag).also {
-            dot = it
-            val p = fromCorner(paper.px(DotView.SIZE), paper.px(DotView.SIZE), 0)
-            val area = area()
-            p.x = area.right - paper.px(DotView.SIZE + EDGE)
-            p.y = minOf(area.top + area.height * 2 / 5, lowest(area))
-            place(p, mayMove = true)
-            put(it, p)
-        }
-        d.paused = false
-        d.count = steps
-        word()
+        say(Bubble.Watching(steps, pause, more, done))
     }
 
-    /** Below the dot, or above it when there is no room. The finger goes through it. */
-    private fun word() {
-        val at = dot?.let { shown[it] } ?: return
-        val w = word ?: paper.text(14f, 18f, bold = true, color = paper.ink.onWatches).also {
-            word = it
-            it.setText(R.string.watching)
-            it.setBackgroundColor(paper.ink.watches)
-            it.setPadding(paper.px(6f), paper.px(2f), paper.px(6f), paper.px(2f))
-            // TalkBack hears it from the frame already.
-            it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        w.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-        val p = shown[w] ?: fromCorner(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, LayoutParams.FLAG_NOT_TOUCHABLE)
-        val area = area()
-        val size = paper.px(DotView.SIZE)
-        val air = paper.px(2f)
-        val old = p.x to p.y
-        p.x = (at.x + (size - w.measuredWidth) / 2).coerceIn(area.left, maxOf(area.left, area.right - w.measuredWidth))
-        val below = at.y + size + air
-        p.y = if (below + w.measuredHeight <= minOf(area.bottom, keyboard ?: area.bottom)) below else at.y - air - w.measuredHeight
-        if (w !in shown) {
-            put(w, p)
-        } else if (p.x to p.y != old) {
-            move(w)
-        }
-    }
-
-    /** The frame is gone, and a word says why. Otherwise somebody goes on showing, and nothing is remembered. */
-    fun paused(steps: Int, text: String, goOn: Answer) {
+    /** The frame is gone, and the bubble says why. Otherwise somebody goes on showing, and nothing is remembered. */
+    fun paused(steps: Int, goOn: () -> Unit, done: () -> Unit) {
         frame(FrameView.Kind.NONE)
-        take(word)
-        word = null
         // Nobody looks any more, so nobody would say when it goes away.
         keyboard = null
         wanted = emptyList()
-        dot?.paused = true
-        dot?.count = steps
-        val s = strip ?: BarView(paper, null, works = false).also {
-            strip = it
-            put(it, across(top = true))
-        }
-        s.say(text, listOf(goOn))
-        uncover(s)
-    }
-
-    /** "Done" is only behind the dot, so the strip must not hide it. */
-    private fun uncover(strip: View) {
-        val d = dot ?: return
-        val p = shown[d] ?: return
-        val area = area()
-        strip.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-        val free = minOf(area.top + strip.measuredHeight, lowest(area))
-        if (p.y >= free) return
-        p.y = free
-        move(d)
-    }
-
-    fun unpause() {
-        take(strip)
-        strip = null
-    }
-
-    private fun drag(dx: Float, dy: Float) {
-        val d = dot ?: return
-        val p = shown[d] ?: return
-        val area = area()
-        p.x = (p.x + dx.toInt()).coerceIn(area.left, area.right - d.width)
-        p.y = (p.y + dy.toInt()).coerceIn(area.top, lowest(area))
-        move(d)
-        // Where he puts it, it stays until the page is another one.
-        mayMove = false
-        if (word != null) word()
-    }
-
-    /** The lowest place for the dot: the end of the screen, or a little above the keyboard. */
-    private fun lowest(area: Box): Int {
-        val end = area.bottom - paper.px(DotView.SIZE)
-        return maxOf(area.top, minOf(end, keyboard?.let { it - paper.px(DotView.SIZE + 8f) } ?: end))
+        say(Bubble.Paused(steps, goOn, done))
+        @Suppress("DEPRECATION")
+        bubble?.announceForAccessibility(paper.context.getString(R.string.paused_watching))
     }
 
     /** What lies on the page below. Moves nothing. */
     internal fun below(wanted: List<Wanted>, keyboardTop: Int?) {
-        if (dot?.paused == true) return
+        if (now is Bubble.Paused) return
         this.wanted = wanted
         if (keyboardTop != keyboard) mayMove = true
         keyboard = keyboardTop
     }
 
-    /** Whatever changes on the page now, the user did it. So the dot may go out of the way once more. */
+    /** Whatever changes on the page now, the user did it. So the bubble may go out of the way once more. */
     fun newPage() {
         mayMove = true
     }
 
     /**
-     * The dot never covers the keyboard, and nothing that can be pressed as long as there is another place. Nothing moves
-     * while a finger is on it, or while its choices are open.
+     * The bubble never covers the keyboard, and nothing that can be pressed as long as there is another place. Nothing moves
+     * while a finger is on it, and a question only when the keyboard comes.
      */
     fun keepAbove(keyboardTop: Int?) {
         below(wanted, keyboardTop)
-        val d = dot ?: return
-        val p = shown[d] ?: return
-        if (d.paused || d.isHeld || sheet != null) return
-        if (place(p, mayMove)) {
+        val b = bubble ?: return
+        val p = shown[b] ?: return
+        if (now is Bubble.Paused || isHeld) return
+        if (now is Bubble.Asking) {
+            if (p.y + b.measuredHeight > room(area()).bottom) place()
+        } else if (place(wanted = if (mayMove) wanted else emptyList())) {
             mayMove = false
-            move(d)
         }
-        if (word != null) word()
-    }
-
-    /** @return true when it has another place now. */
-    private fun place(p: LayoutParams, mayMove: Boolean): Boolean {
-        val area = area()
-        val size = paper.px(DotView.SIZE)
-        val x = p.x.coerceIn(area.left, area.right - size)
-        val y = p.y.coerceIn(area.top, lowest(area))
-        val at = Box(x, y, x + size, y + size)
-        val hasTo = x != p.x || y != p.y
-        val room = Box(area.left, area.top, area.right, lowest(area) + size)
-        val to = if (mayMove || hasTo) DotPlace.of(at, room, wanted, edge = paper.px(EDGE), air = paper.px(8f)) else at
-        if (to == at && !hasTo) return false
-        p.x = to.left
-        p.y = to.top
-        return true
     }
 
     // ---- Working ----------------------------------------------------------------------------------------------------
 
-    fun working(picture: TaskPicture?, text: String, share: Float, answers: List<Answer>) {
+    /** @param text a few words, like "4 of 6". */
+    fun working(text: String, share: Float, stop: () -> Unit) {
         frame(FrameView.Kind.WORKS)
-        bar(picture, text, share, answers)
+        Link.asks(false)
+        // Nobody types while the app presses.
+        keyboard = null
+        // A whole sentence has no room between the slime and "Stop".
+        if (text.length > SHORT) return say(asking(text, emptyList(), works = true, aloud = true, stop))
+        say(Bubble.Working(text, share, stop = stop))
     }
 
-    fun bar(picture: TaskPicture?, text: String, share: Float, answers: List<Answer>, aloud: Boolean = true) {
-        val b = bar ?: BarView(paper, picture, hand).also {
-            bar = it
-            barOnTop = true
-            barAt = null
-            put(it, across(top = true))
-        }
-        b.say(text, answers, aloud)
-        b.share = share
-        // The phone may have been turned, and then the bars of the system are as high as they are there.
-        shown[b]?.let { p ->
-            val old = p.y
-            barAt?.let { at(p, it) } ?: edge(p, barOnTop)
-            if (p.y != old) move(b)
-        }
+    /**
+     * A whole sentence, with words to press or without.
+     * @param works it is part of a run that goes on, so the frame is there.
+     * @param aloud false when it only counts down.
+     */
+    fun bar(text: String, answers: List<Answer>, works: Boolean, aloud: Boolean = true, stop: () -> Unit) {
+        if (works) frame(FrameView.Kind.WORKS)
+        Link.asks(false)
+        say(asking(text, answers, works, aloud, stop))
     }
 
     fun noFrame() = frame(FrameView.Kind.NONE)
 
-    /** The ring, and the bar on the side that is farther away. */
+    /** The ring, and the bubble somewhere else. */
     fun ring(box: Box, millis: Long) {
-        keepFree(box)
+        if (!isHeld) {
+            must += box.wider()
+            place()
+        }
         frame?.ring(box, millis)
     }
 
@@ -271,72 +321,50 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     }
 
     /**
-     * He has to type now, so the bar is at the top. When the field is there, it goes below it, but never onto the keys and,
-     * if there is room, not onto a button either. Comes again whenever the page was read.
+     * He has to type now. So it lies neither on the field nor on the keys and, if there is room, not on a button either.
+     * Comes again whenever the page was read.
      */
     internal fun typing(field: Box?, wanted: List<Wanted> = emptyList(), keyboardTop: Int? = null) {
-        val b = bar ?: return
-        val p = shown[b] ?: return
-        if (b.isHeld) return
-        val area = area()
-        val room = Box(area.left, area.top, area.right, maxOf(area.top + 1, minOf(area.bottom, keyboardTop ?: area.bottom)))
-        val high = height(b, area)
-        val must = listOfNotNull(field)
-        // Without any room it still leaves the keys alone. What he writes can also be read there.
-        val y = DotPlace.across(high, room, must, wanted, topFirst = true) ?: maxOf(room.top, room.bottom - high)
-        if (y == (barAt ?: if (barOnTop) area.top else area.bottom - high)) return
-        barOnTop = y == area.top
-        barAt = y.takeIf { !barOnTop && y + high != area.bottom }
-        if (barAt == null) edge(p, barOnTop) else at(p, y)
-        move(b)
+        if (isHeld) return
+        must = listOfNotNull(field)
+        keyboard = keyboardTop
+        place(fresh = true, wanted = wanted)
     }
 
-    /** How high it will be on this phone, before it is on the screen. */
-    private fun height(view: View, area: Box): Int {
-        val most = View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST)
-        view.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), most)
-        return view.measuredHeight
-    }
-
-    /** Moves the bar to the other edge when it lies near this place. Returns true when it had to move. */
+    /** No press of ours may land on the bubble, so it goes away from there. Returns true when it had to move. */
     fun keepFree(box: Box): Boolean {
-        val area = area()
-        return bar(top = box.centerY > area.top + area.height / 2)
+        if (isHeld) return false
+        // Only this counts now. Another thing next to it must not push the bubble onto it.
+        must = listOf(box.wider())
+        return place()
     }
 
-    private fun bar(top: Boolean): Boolean {
-        val b = bar ?: return false
-        if (b.isHeld || top == barOnTop && barAt == null) return false
-        barOnTop = top
-        barAt = null
-        shown[b]?.let { edge(it, top) }
-        move(b)
-        return true
-    }
+    private fun Box.wider() = paper.px(AIR).let { Box(left - it, top - it, right + it, bottom + it) }
 
     fun clean() {
+        must = emptyList()
         frame?.clean()
     }
 
     // ---- Questions --------------------------------------------------------------------------------------------------
 
     /**
-     * A question at the bottom, or wherever it doesn't cover what it is about. He can move it with his finger, too.
+     * A question, where it doesn't cover what it is about. He can move it with his finger, too.
+     * @param stop has to be there in every question of a run.
      * @param about these get numbers. [near] has to be seen as well, but gets none.
      * @param onPage the answer is a press on the page, so as much as possible of that has to stay free.
-     * @param types he has to write something, so the keyboard stays free as well.
      */
     fun ask(
         text: String,
         answers: List<Answer>,
+        stop: (() -> Unit)? = null,
         about: List<Box> = emptyList(),
         watches: Boolean = false,
         quiet: Boolean = false,
         near: List<Box> = emptyList(),
         onPage: Boolean = false,
-        types: Boolean = false,
     ) {
-        unask()
+        frame?.clean()
         frame(
             if (quiet) {
                 FrameView.Kind.NONE
@@ -347,55 +375,59 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
             },
         )
         frame?.number(about)
-        take(bar)
-        bar = null
-        unpause()
-        val area = area()
-        // Pressing the dot again closes its choices.
-        val his = dot?.let { shown[it] }?.let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
-        val end = keyboard?.takeIf { types && it > area.top } ?: area.bottom
-        val room = Box(area.left, area.top, area.right, minOf(end, area.bottom))
-        val s = SheetView(paper, text, answers, ::pull, ::toEnd)
-        s.most = area.height
-        sheet = s
-        val high = height(s, area)
-        val page = if (onPage) wanted else emptyList()
-        val y = DotPlace.across(high, room, about + near + listOfNotNull(his), page, topFirst = false)
-            ?: DotPlace.across(high, room, about + near, page, topFirst = false)
-            ?: maxOf(room.top, room.bottom - high)
+        must = about + near
         Link.asks(true)
-        put(s, across(top = y == area.top).also { if (y != area.top && y + high != area.bottom) at(it, y) })
+        say(asking(text, answers, works = stop != null, aloud = true, stop))
+        if (!isHeld) place(fresh = true, wanted = if (onPage) wanted else emptyList())
     }
 
-    /** His finger pulls the question away from what he wants to see. */
-    private fun pull(dy: Float) {
-        val s = sheet ?: return
-        val p = shown[s] ?: return
-        val area = area()
-        at(p, (top(p, s.height, area) + dy.toInt()).coerceIn(area.top, maxOf(area.top, area.bottom - s.height)))
-        move(s)
-    }
-
-    /** The same for TalkBack. */
-    private fun toEnd(top: Boolean) {
-        val s = sheet ?: return
-        shown[s]?.let { edge(it, top) }
-        move(s)
-    }
-
+    /** Back to what it was before the question. A run always keeps its "Stop". */
     fun unask() {
         Link.asks(false)
-        take(sheet)
-        sheet = null
-        frame?.clean()
+        clean()
+        val question = now as? Bubble.Asking ?: return
+        val next = calm ?: question.stop?.let { Bubble.Working(paper.context.getString(R.string.working), 0f, stop = it) }
+        if (next != null) return say(next)
+        val b = bubble
+        bubble = null
+        now = null
+        take(b)
     }
 
     /** Some words nobody has to answer. The finger goes through them. */
     fun note(text: String) {
         unnote()
-        note = SheetView(paper, text, emptyList()).also {
-            put(it, across(top = true, LayoutParams.FLAG_NOT_TOUCHABLE))
+        note = paper.text(16f, 23f, bold = false, color = Ink.ON_NIGHT).also {
+            it.text = text
+            it.background = GradientDrawable().apply {
+                setColor(Ink.NIGHT)
+                cornerRadius = paper.dp(20f)
+            }
+            it.setPadding(paper.px(18f), paper.px(12f), paper.px(18f), paper.px(12f))
+            it.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        placeNote()
+    }
+
+    /** Next to the bubble, and never on it. */
+    private fun placeNote() {
+        val n = note ?: return
+        val area = area()
+        val room = room(area)
+        val air = paper.px(AIR)
+        n.maxWidth = minOf(area.width - 2 * paper.px(BubbleView.BESIDE), paper.px(420f))
+        n.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val b = bubble?.let { v -> shown[v]?.let { Box(it.x, it.y, it.x + v.measuredWidth, it.y + v.measuredHeight) } }
+        val left = ((b?.let { it.left + it.right } ?: (area.left + area.right)) - n.measuredWidth) / 2
+        val top = (b?.bottom ?: area.top) + air
+        val home = Box(left, top, left + n.measuredWidth, top + n.measuredHeight)
+        val to = DotPlace.near(home, home, room, listOfNotNull(b) + must, emptyList(), air)
+        val old = shown[n]
+        if (old != null && old.x == to.left && old.y == to.top) return
+        val p = old ?: fromCorner(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, LayoutParams.FLAG_NOT_TOUCHABLE)
+        p.x = to.left
+        p.y = to.top
+        if (old == null) put(n, p) else move(n)
     }
 
     fun unnote() {
@@ -408,15 +440,21 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     /** A window that belongs to the watcher: the glass or the sensor. */
     fun add(view: View, p: LayoutParams): Boolean = put(view, p)
 
-    /** The glass covers the app, but never our own dot, bar or questions. Whatever is added last lies on top. */
+    /** The glass covers the app, but never our own bubble. Whatever is added last lies on top. */
     fun addBelow(view: View, p: LayoutParams): Boolean {
         if (!put(view, p)) return false
-        for (v in listOf(note, word, dot, bar, sheet)) {
+        // A window that is taken away loses its finger, and perhaps that one is on "Stop". It keeps it below the glass, too.
+        if (isHeld) sunk = true else raise()
+        return true
+    }
+
+    private fun raise() {
+        sunk = false
+        for (v in listOf(note, bubble)) {
             val old = v?.let { shown[it] } ?: continue
             take(v)
             put(v, old)
         }
-        return true
     }
 
     fun change(view: View, how: (LayoutParams) -> Unit) {
@@ -442,17 +480,21 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     /** Everything is gone after this, whatever was there before. */
     fun clear() {
         Link.asks(false)
+        bubble = null
+        now = null
+        calm = null
+        late = false
+        sunk = false
         shown.keys.toList().asReversed().forEach(::take)
         frame = null
-        dot = null
-        word = null
+        note = null
         keyboard = null
         wanted = emptyList()
+        must = emptyList()
         mayMove = true
-        bar = null
-        strip = null
-        sheet = null
-        note = null
+        placedIn = null
+        spot = null
+        isHis = false
         hand = null
     }
 
@@ -472,7 +514,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
                 FrameView.Kind.NONE -> null
             }
             // For people who can't see the frame.
-            (dot ?: f).announce(words)
+            (bubble ?: f).announce(words)
         }
         // While something is pressed the screen must not go off, and not while a run listens for his answer.
         shown[f]?.let { p ->
@@ -518,34 +560,6 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     private fun fromCorner(width: Int, height: Int, flags: Int) =
         window(width, height, flags or LayoutParams.FLAG_LAYOUT_IN_SCREEN, whole = true).apply { gravity = Gravity.TOP or Gravity.LEFT }
 
-    /** A window from side to side, at the top or at the bottom, but not on the bars of the system. */
-    private fun across(top: Boolean, flags: Int = 0) =
-        window(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, flags, whole = byHand).also { edge(it, top) }
-
-    private fun edge(p: LayoutParams, top: Boolean) {
-        p.gravity = if (top) Gravity.TOP else Gravity.BOTTOM
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            p.y = 0
-            return
-        }
-        val whole = windows.maximumWindowMetrics.bounds
-        val area = area()
-        p.y = if (top) area.top - whole.top else whole.bottom - area.bottom
-    }
-
-    /** At any height, counted from the corner of the screen. */
-    private fun at(p: LayoutParams, y: Int) {
-        p.gravity = Gravity.TOP
-        p.y = y - if (byHand) windows.maximumWindowMetrics.bounds.top else area().top
-    }
-
-    /** Where such a window begins. */
-    private fun top(p: LayoutParams, height: Int, area: Box): Int = when {
-        p.gravity == Gravity.BOTTOM -> area.bottom - height
-        byHand -> windows.maximumWindowMetrics.bounds.top + p.y
-        else -> area.top + p.y
-    }
-
     /**
      * Where apps get their fingers, for the glass: everything except the bars of the system that can be seen right now. Null
      * where Android keeps the glass off them by itself, up to version 11.
@@ -575,7 +589,10 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     }
 
     private companion object {
-        /** Between the dot and the side of the screen, in dp. */
-        const val EDGE = 12f
+        /** "112 of 112" is short. */
+        const val SHORT = 14
+
+        /** Between the bubble and what it must not cover, and above it at home, in dp. */
+        const val AIR = 8f
     }
 }

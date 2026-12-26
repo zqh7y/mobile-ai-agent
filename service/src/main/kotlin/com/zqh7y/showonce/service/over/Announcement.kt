@@ -15,7 +15,7 @@ enum class TimeAnswer {
 }
 
 /**
- * A planned time has come: a bar that counts down, or a question. Presses nothing and reads nothing.
+ * A planned time has come: a bubble that counts down, or a question. Presses nothing and reads nothing.
  * The answer comes once, null when it went away before anybody answered.
  */
 internal class Announcement(
@@ -53,9 +53,14 @@ internal class Announcement(
     }
 
     private fun countOn() {
+        // Whoever has a finger on it is just answering, so the time stands still.
+        if (overlays.isHeld) {
+            main.postDelayed(next, HELD)
+            return
+        }
         if (left == 0) return end(TimeAnswer.RAN_OUT)
         val now = Answer(words.getString(R.string.choice_now)) { end(TimeAnswer.RUN) }
-        overlays.bar(null, words.getString(R.string.starts_in, name, left), 0f, listOf(now, notToday), aloud = left == SECONDS)
+        overlays.bar(words.getString(R.string.starts_in, name, left), listOf(now, notToday), works = false, aloud = left == SECONDS, stop = notToday.pressed)
         left--
         main.postDelayed(next, SECOND)
     }
@@ -77,5 +82,6 @@ internal class Announcement(
     private companion object {
         const val SECONDS = 10
         const val SECOND = 1_000L
+        const val HELD = 200L
     }
 }

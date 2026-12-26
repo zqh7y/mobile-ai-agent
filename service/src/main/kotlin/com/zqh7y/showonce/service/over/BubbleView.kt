@@ -5,10 +5,12 @@ import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
 import androidx.core.graphics.withClip
@@ -30,19 +32,29 @@ sealed interface Bubble {
     /**
      * Something the user should read, with words to press. [works] false when nothing goes on meanwhile.
      * @property stop stays where it is while the app works, so a finger that is just pressing it doesn't lose it.
+     * @property aloud false when only the time in it has changed. Then it is nothing new to read.
      */
-    class Asking(val words: String, val answers: List<Answer>, val works: Boolean = true, val stop: (() -> Unit)? = null) : Bubble
+    class Asking(val words: String, val answers: List<Answer>, val works: Boolean = true, val aloud: Boolean = true, val stop: (() -> Unit)? = null) :
+        Bubble
 }
 
 /**
  * The small dark bubble at the top of the screen, with the slime in it. It only draws and says what was pressed. Where it
  * is, others decide. Nothing on it moves except when something changes, for every picture of it is a change for other apps.
  * @param hand hears when a finger comes down on it.
+ * @param toEnd TalkBack wants it at the top, or at the bottom.
  * @param dragged a finger moves it by so much.
  */
 @SuppressLint("ViewConstructor")
-class BubbleView(private val paper: Paper, private val hand: Hand? = null, private val dragged: (Float, Float) -> Unit = { _, _ -> }) :
-    LinearLayout(paper.context) {
+class BubbleView(
+    private val paper: Paper,
+    private val hand: Hand? = null,
+    private val toEnd: (top: Boolean) -> Unit = {},
+    private val dragged: (Float, Float) -> Unit = { _, _ -> },
+) : LinearLayout(paper.context) {
+    /** So much height is there for it, for example above the keyboard. */
+    var most = Int.MAX_VALUE
+
     private var now: Bubble? = null
     private val face = FaceView(paper)
     private val count = CountView(paper)
@@ -89,7 +101,7 @@ class BubbleView(private val paper: Paper, private val hand: Hand? = null, priva
         addView(head, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         card.orientation = VERTICAL
         card.setPadding(paper.px(20f), 0, paper.px(16f), paper.px(12f))
-        words.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+        words.accessibilityDelegate = Mover()
         scroller.addView(words)
         card.addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         card.addView(answers, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = paper.px(4f) })
@@ -119,22 +131,23 @@ class BubbleView(private val paper: Paper, private val hand: Hand? = null, priva
     private fun watching(b: Bubble.Watching, before: Bubble?) {
         face.wear(Ink.WATCHES_NIGHT, awake = true, name = context.getString(R.string.choice_pause)) { (now as? Bubble.Watching)?.pause?.invoke() }
         steps(b.steps, Ink.WATCHES_NIGHT, pops = before is Bubble.Watching && before.steps != b.steps)
-        first.become(SignView.Sign.AGAIN, Ink.ON_NIGHT, context.getString(R.string.bubble_again)) { (now as? Bubble.Watching)?.again?.invoke() }
+        first.become(SignView.Sign.AGAIN, Ink.ON_NIGHT, context.getString(R.string.bubble_more)) { (now as? Bubble.Watching)?.again?.invoke() }
         last.become(SignView.Sign.STOP, Ink.WATCHES_NIGHT, context.getString(R.string.choice_done)) { (now as? Bubble.Watching)?.done?.invoke() }
     }
 
     private fun paused(b: Bubble.Paused) {
         val goOn = { (now as? Bubble.Paused)?.goOn?.invoke() ?: Unit }
         face.wear(Ink.SOFT_NIGHT, awake = false, name = null, press = goOn)
-        steps(b.steps, Ink.SOFT_NIGHT, pops = false)
+        // Whoever comes back later must be able to read it, too. A sleeping slime alone doesn't say it.
+        steps(b.steps, Ink.SOFT_NIGHT, pops = false, instead = context.getString(R.string.paused))
         first.become(SignView.Sign.GO_ON, Ink.NIGHT, context.getString(R.string.choice_go_on), goOn)
         last.become(SignView.Sign.STOP, Ink.SOFT_NIGHT, context.getString(R.string.choice_done)) { (now as? Bubble.Paused)?.done?.invoke() }
     }
 
-    private fun steps(n: Int, color: Int, pops: Boolean) {
+    private fun steps(n: Int, color: Int, pops: Boolean, instead: String? = null) {
         count.visibility = VISIBLE
         going.visibility = GONE
-        count.say(n, color)
+        count.say(n, color, instead)
         if (pops) count.pop()
     }
 
@@ -161,7 +174,10 @@ class BubbleView(private val paper: Paper, private val hand: Hand? = null, priva
         first.visibility = GONE
         going.visibility = INVISIBLE
         if (b.stop == null) last.visibility = GONE else stop()
-        if (before == null || before.words != b.words) {
+        words.accessibilityLiveRegion = if (b.aloud) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE
+        if (before != null && !b.aloud) {
+            words.text = b.words
+        } else if (before == null || before.words != b.words) {
             scroller.scrollTo(0, 0)
             words.text = b.words
             isUnread = true
@@ -193,13 +209,24 @@ class BubbleView(private val paper: Paper, private val hand: Hand? = null, priva
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val screen = resources.displayMetrics
         val room = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) screen.widthPixels else MeasureSpec.getSize(widthMeasureSpec)
-        val most = minOf(room, screen.widthPixels - paper.px(2 * BESIDE), paper.px(WIDEST))
-        if (now !is Bubble.Asking) return super.onMeasure(MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST), heightMeasureSpec)
+        val widest = minOf(room, screen.widthPixels - paper.px(2 * BESIDE), paper.px(WIDEST))
+        if (now !is Bubble.Asking) return super.onMeasure(MeasureSpec.makeMeasureSpec(widest, MeasureSpec.AT_MOST), heightMeasureSpec)
         // The words to press get their place first. The bubble covers at most half of the screen.
-        val inside = MeasureSpec.makeMeasureSpec(most - card.paddingLeft - card.paddingRight, MeasureSpec.AT_MOST)
-        answers.measure(inside, MeasureSpec.UNSPECIFIED)
-        scroller.most = maxOf(screen.heightPixels / 2 - paper.px(FINGER + 16f) - answers.measuredHeight, words.lineHeight * 3 / 2)
-        super.onMeasure(MeasureSpec.makeMeasureSpec(most, MeasureSpec.EXACTLY), heightMeasureSpec)
+        val inside = MeasureSpec.makeMeasureSpec(widest - card.paddingLeft - card.paddingRight, MeasureSpec.AT_MOST)
+        val high = minOf(most, screen.heightPixels)
+        val line = words.lineHeight * 3 / 2
+        // Only when there is no other way they get smaller, but never smaller than on a phone with usual letters.
+        val smallest = 1 / resources.configuration.fontScale
+        var part = 1f
+        do {
+            (0 until answers.childCount).forEach { (answers.getChildAt(it) as PillView).scale(part) }
+            answers.measure(inside, MeasureSpec.UNSPECIFIED)
+            part -= 0.05f
+        } while (part >= smallest && high - paper.px(FINGER + 16f) - answers.measuredHeight < line)
+        val rest = high - paper.px(FINGER + 16f) - answers.measuredHeight
+        // Above a keyboard there may be no room for the words. "Stop" and the answers are what he needs.
+        scroller.most = if (rest < words.lineHeight) 0 else minOf(maxOf(rest - maxOf(high - screen.heightPixels / 2, 0), line), rest)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(widest, MeasureSpec.EXACTLY), heightMeasureSpec)
     }
 
     override fun draw(canvas: Canvas) {
@@ -277,11 +304,27 @@ class BubbleView(private val paper: Paper, private val hand: Hand? = null, priva
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_MOVE) {
             if (!moving && hypot(e.rawX - fromX, e.rawY - fromY) > slop) moving = true
-            if (moving) dragged(e.rawX - lastX, e.rawY - lastY)
+            if (!moving) return true
+            dragged(e.rawX - lastX, e.rawY - lastY)
             lastX = e.rawX
             lastY = e.rawY
         }
         return true
+    }
+
+    /** What the finger does, for people who can't see where it lies. */
+    private inner class Mover : AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_to_top, resources.getString(R.string.move_to_top)))
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_to_bottom, resources.getString(R.string.move_to_bottom)))
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            if (action != R.id.move_to_top && action != R.id.move_to_bottom) return super.performAccessibilityAction(host, action, args)
+            toEnd(action == R.id.move_to_top)
+            return true
+        }
     }
 
     companion object {

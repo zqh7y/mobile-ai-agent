@@ -112,10 +112,12 @@ internal class CountView(private val paper: Paper) : TextView(paper.context) {
         setPaddingRelative(paper.px(15f), 0, paper.px(6f), 0)
     }
 
-    fun say(n: Int, color: Int) {
+    /** @param instead stands there in place of the number. Who can't see it hears both. */
+    fun say(n: Int, color: Int, instead: String? = null) {
         dot = paper.fill(color)
-        text = NumberFormat.getIntegerInstance(resources.configuration.locales[0]).format(n)
-        contentDescription = resources.getQuantityString(R.plurals.bubble_steps, n, n)
+        text = instead ?: NumberFormat.getIntegerInstance(resources.configuration.locales[0]).format(n)
+        val steps = resources.getQuantityString(R.plurals.bubble_steps, n, n)
+        contentDescription = if (instead == null) steps else "$instead. $steps"
         invalidate()
     }
 
@@ -259,6 +261,11 @@ internal class PillView(private val paper: Paper, word: String, press: () -> Uni
         setPadding(paper.px(17f), paper.px(AIR + 6f), paper.px(17f), paper.px(AIR + 6f))
         isFocusable = true
         setOnClickListener { press() }
+    }
+
+    fun scale(part: Float) {
+        val size = paper.text(15f * part, 20f, bold = true, color = Ink.NIGHT).textSize
+        if (size != textSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
     }
 
     override fun onDraw(canvas: Canvas) {

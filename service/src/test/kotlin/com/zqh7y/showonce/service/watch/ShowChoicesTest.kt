@@ -2,14 +2,15 @@ package com.zqh7y.showonce.service.watch
 
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.WindowManager
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.over.FrameView
-import com.zqh7y.showonce.service.over.SheetView
+import com.zqh7y.showonce.service.over.bubbles
+import com.zqh7y.showonce.service.over.button
+import com.zqh7y.showonce.service.over.placeOf
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The red dot under a finger, and what each of its choices does with the steps.
+ * The bubble under a finger, and what each of its choices does with the steps.
  *
  * Not on Android 16: this made-up phone says there only once that the first picture of a window is on the screen.
  */
@@ -34,7 +35,7 @@ class ShowChoicesTest {
     private fun touch(action: Int, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         val e = MotionEvent.obtain(now, now, action, x, y, 0)
-        stage.dot.dispatchTouchEvent(e)
+        stage.bubble.dispatchTouchEvent(e)
         e.recycle()
         stage.pass(20)
     }
@@ -47,9 +48,9 @@ class ShowChoicesTest {
         touch(MotionEvent.ACTION_UP, (from.centerX + dx).toFloat(), (from.centerY + dy).toFloat())
     }
 
-    private fun place(): Box = (stage.dot.layoutParams as WindowManager.LayoutParams).let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
+    private fun place(): Box = stage.overlays.placeOf(stage.bubble)
 
-    private fun isOpen() = stage.overlays.views.any { it is SheetView } && "Cancel" in stage.said
+    private fun isOpen() = "Cancel" in stage.said
 
     private fun assertInside(b: Box) {
         val area = stage.overlays.area()
@@ -59,12 +60,14 @@ class ShowChoicesTest {
     @Test
     fun `the dot goes with the finger, and that opens nothing`() {
         val before = place()
-        drag(-300, 200)
-        assertThat(place()).isEqualTo(Box(before.left - 300, before.top + 200, before.right - 300, before.bottom + 200))
+        drag(-120, 200)
+        assertThat(place()).isEqualTo(Box(before.left - 120, before.top + 200, before.right - 120, before.bottom + 200))
         assertThat(isOpen()).isFalse()
         // Without moving it is a press.
-        touch(MotionEvent.ACTION_DOWN, place().centerX.toFloat(), place().centerY.toFloat())
-        touch(MotionEvent.ACTION_UP, place().centerX.toFloat(), place().centerY.toFloat())
+        val arrow = checkNotNull(stage.bubble.button("More choices"))
+        val (x, y) = arrow.x + arrow.width / 2f to arrow.y + arrow.height / 2f
+        touch(MotionEvent.ACTION_DOWN, x, y)
+        touch(MotionEvent.ACTION_UP, x, y)
         assertThat(isOpen()).isTrue()
     }
 
@@ -96,10 +99,10 @@ class ShowChoicesTest {
 
     @Test
     fun `a dot that comes while the keyboard is open doesn't lie on it`() {
-        val top = place().top + 20
+        val top = place().bottom - 4
         stage.overlays.clear()
         stage.overlays.keepAbove(top)
-        stage.overlays.watching(1) {}
+        stage.overlays.watching(1, {}, {}, {})
         assertThat(place().bottom).isAtMost(top)
         assertInside(place())
     }
@@ -132,10 +135,10 @@ class ShowChoicesTest {
     fun `undo last takes out one step and says which`() {
         stage.press()
         stage.press()
-        assertThat(stage.dot.count).isEqualTo(3)
-        stage.choose("Undo last")
+        assertThat(stage.count).isEqualTo(3)
+        stage.choose("Undo the last step")
         assertThat(stage.said).contains("Taken out: Press “More”")
-        assertThat(stage.dot.count).isEqualTo(2)
+        assertThat(stage.count).isEqualTo(2)
         assertThat(isOpen()).isFalse()
         // It goes on watching.
         stage.press()
@@ -171,5 +174,56 @@ class ShowChoicesTest {
         stage.press()
         stage.choose("Done")
         assertThat(stage.steps).containsExactly(ShowStage.APP, "Next", "Send").inOrder()
+    }
+
+    // ---- Start again ------------------------------------------------------------------------------------------------
+
+    @Test
+    fun `start again throws the steps away and watches from a fresh start`() {
+        stage.press()
+        stage.press()
+        assertThat(stage.count).isEqualTo(3)
+        val old = stage.show.watcher
+        stage.again()
+        // It is no end: nobody gets a task from it.
+        assertThat(stage.result).isNull()
+        stage.pass(3_000)
+        assertThat(stage.show.watcher).isNotSameInstanceAs(old)
+        assertThat(stage.count).isEqualTo(1)
+        assertThat(stage.listens.last()).isEqualTo(Events.ALL)
+        // One of each, so nothing of the old one was left behind.
+        assertThat(stage.overlays.bubbles).hasSize(1)
+        assertThat(stage.overlays.views.filterIsInstance<Sensor>()).hasSize(1)
+        assertThat(stage.overlays.views.filterIsInstance<FrameView>()).hasSize(1)
+        stage.press()
+        stage.choose("Done")
+        assertThat(stage.steps).containsExactly(ShowStage.APP, "Send").inOrder()
+        assertThat(stage.overlays.count).isEqualTo(0)
+    }
+
+    @Test
+    fun `what the old show still says after start again counts nothing`() {
+        stage.press()
+        // Pressed, and not judged yet.
+        stage.press(waits = 0)
+        stage.again()
+        stage.pass(3_000)
+        assertThat(stage.count).isEqualTo(1)
+        stage.choose("Done")
+        assertThat(stage.steps).containsExactly(ShowStage.APP)
+    }
+
+    @Test
+    fun `go on closes the question and changes nothing`() {
+        stage.press()
+        checkNotNull(stage.bubble.button("More choices")).performClick()
+        stage.pass(100)
+        assertThat(stage.said).containsAtLeast("Undo the last step", "Start again", "Cancel", "Go on")
+        stage.choose("Go on")
+        assertThat(isOpen()).isFalse()
+        assertThat(stage.count).isEqualTo(2)
+        stage.press()
+        stage.choose("Done")
+        assertThat(stage.steps).containsExactly(ShowStage.APP, "Next", "More").inOrder()
     }
 }

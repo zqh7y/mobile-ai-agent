@@ -7,8 +7,8 @@ import android.graphics.Path
 import android.graphics.PathMeasure
 import android.graphics.Rect
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -24,6 +24,7 @@ import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
@@ -32,7 +33,8 @@ import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.Task
-import com.zqh7y.showonce.service.over.BarView
+import com.zqh7y.showonce.service.over.BubbleView
+import com.zqh7y.showonce.service.over.TimeAnswer
 import com.zqh7y.showonce.service.read.ScreenReader
 import com.zqh7y.showonce.service.watch.Sensor
 import org.junit.After
@@ -63,8 +65,8 @@ class ShowOnceServiceTest {
     /** What was pressed by its name, in its order. */
     private val pressed = ArrayList<String>()
 
-    /** Every finger of the app: how far down it was, and at which edge the bar lay in this moment. */
-    private val fingers = ArrayList<Pair<Int, Int?>>()
+    /** Every finger of the app: how far down it was, and where the bubble lay in this moment. */
+    private val fingers = ArrayList<Pair<Box, Box?>>()
     private var answered = 0
 
     init {
@@ -135,7 +137,7 @@ class ShowOnceServiceTest {
     private val windows: List<View>
         get() = Shadow.extract<ShadowWindowManagerImpl>(service.getSystemService(WindowManager::class.java)).views
 
-    private val bar: BarView? get() = windows.filterIsInstance<BarView>().singleOrNull()
+    private val bubble: BubbleView? get() = windows.filterIsInstance<BubbleView>().singleOrNull()
 
     // ---- Time -------------------------------------------------------------------------------------------------------
 
@@ -170,7 +172,9 @@ class ShowOnceServiceTest {
         val at = FloatArray(2)
         // A touch has no length, and then Android can't tell where it is.
         PathMeasure(Path(g.description().getStroke(0).path).apply { lineTo(-1f, -1f) }, false).getPosTan(0f, at, null)
-        fingers += at[1].toInt() to (bar?.layoutParams as? WindowManager.LayoutParams)?.gravity
+        fingers += Box(at[0].toInt(), at[1].toInt(), at[0].toInt() + 1, at[1].toInt() + 1) to bubble?.let { b ->
+            (b.layoutParams as WindowManager.LayoutParams).let { Box(it.x, it.y, it.x + b.measuredWidth, it.y + b.measuredHeight) }
+        }
         g.callback().onCompleted(g.description())
     }
 
@@ -212,6 +216,24 @@ class ShowOnceServiceTest {
         assertThat(service.screensRead).isEqualTo(read)
     }
 
+    /** On Android 13 the question of a planned task was gone 0.4 seconds after somebody woke the phone up. */
+    @Test
+    fun `an old word about the dark screen doesn't take away the question`() {
+        val answers = ArrayList<TimeAnswer?>()
+        assertThat(service.askToRun(listOf("Morning")) { answers += it }).isTrue()
+        pass(100)
+        assertThat(service.windowsOnTop).isGreaterThan(0)
+        service.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        pass(100)
+        assertThat(answers).isEmpty()
+        assertThat(service.windowsOnTop).isGreaterThan(0)
+        shadowOf(service.getSystemService(PowerManager::class.java)).turnScreenOn(false)
+        service.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        pass(100)
+        assertThat(answers).containsExactly(null as TimeAnswer?)
+        assertThat(service.windowsOnTop).isEqualTo(0)
+    }
+
     // ---- Working ----------------------------------------------------------------------------------------------------
 
     private fun run(vararg steps: Step) {
@@ -225,10 +247,12 @@ class ShowOnceServiceTest {
     @Test
     fun `a finger comes down only after our own bar has gone away from there`() {
         page(listOf(words("A map", 600), words("Something to read", 700)))
-        run(place(0.02f), place(0.98f), place(0.03f))
+        // Two of them are where the bubble is at home.
+        run(place(0.02f), place(0.98f), place(0.05f), place(0.07f))
         pass(60_000) { ran != null }
         assertThat(ran).isInstanceOf(RunResult.Done::class.java)
-        assertThat(fingers).containsExactly(25 to Gravity.BOTTOM, 1_254 to Gravity.TOP, 38 to Gravity.BOTTOM).inOrder()
+        assertThat(fingers.map { it.first.top }).containsExactly(25, 1_254, 64, 89).inOrder()
+        for ((at, ours) in fingers) assertWithMessage("the bubble $ours under the finger at $at").that(checkNotNull(ours).intersect(at)).isNull()
         assertThat(service.windowsOnTop).isEqualTo(0)
     }
 

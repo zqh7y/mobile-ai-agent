@@ -5,11 +5,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.TextView
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Node
@@ -23,9 +20,12 @@ import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
 import com.zqh7y.showonce.service.Worker
-import com.zqh7y.showonce.service.over.DotView
+import com.zqh7y.showonce.service.over.BubbleView
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
+import com.zqh7y.showonce.service.over.bubbles
+import com.zqh7y.showonce.service.over.button
+import com.zqh7y.showonce.service.over.said
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
 import com.zqh7y.showonce.service.read.Snapshot
@@ -108,7 +108,7 @@ internal class ShowStage(private vararg val buttons: String) {
     }
 
     /** The user presses the button of this page, and the app says so. When nobody watches, there is nobody to tell. */
-    fun press() {
+    fun press(waits: Long = 2_000) {
         val name = buttons[at]
         overlays.views.filterIsInstance<Sensor>().singleOrNull()?.let {
             val e = MotionEvent.obtain(clock.running(), clock.running(), MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
@@ -119,7 +119,7 @@ internal class ShowStage(private vararg val buttons: String) {
         tell(AccessibilityEvent.TYPE_VIEW_CLICKED, name)
         at++
         tell(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
-        pass(2_000)
+        pass(waits)
     }
 
     @Suppress("DEPRECATION")
@@ -133,22 +133,28 @@ internal class ShowStage(private vararg val buttons: String) {
         show.watcher?.event(e)
     }
 
-    val dot: DotView get() = overlays.views.filterIsInstance<DotView>().single()
+    val bubble: BubbleView get() = overlays.bubbles.single()
 
-    private fun words(v: View): List<TextView> = when (v) {
-        is TextView -> listOf(v)
-        is ViewGroup -> (0 until v.childCount).flatMap { words(v.getChildAt(it)) }
-        else -> emptyList()
+    /** The number on it. */
+    val count: Int get() = bubble.said().first().toInt()
+
+    /** Everything that can be read on top of the app. */
+    val said: List<String> get() = overlays.views.flatMap { it.said() }
+
+    /** Presses this, and opens the question before when it is only there. */
+    fun choose(word: String) {
+        if (bubble.button(word) == null) checkNotNull(bubble.button("More choices")).performClick()
+        pass(100)
+        checkNotNull(bubble.button(word)) { "$word isn't there" }.performClick()
+        pass(300)
     }
 
-    val said: List<String> get() = overlays.views.flatMap(::words).map { it.text.toString() }
-
-    /** Opens the choices next to the dot and takes one. */
-    fun choose(word: String) {
-        dot.performClick()
-        pass(100)
-        overlays.views.flatMap(::words).single { it.text.toString() == word }.performClick()
-        pass(300)
+    /** The arrow, and then the same word in the question. */
+    fun again() {
+        checkNotNull(bubble.button("More choices")).performClick()
+        pass(20)
+        checkNotNull(bubble.button("Cancel")) { "the question isn't open" }
+        checkNotNull(bubble.button("Start again")).performClick()
     }
 
     /** What the finished task would do. */

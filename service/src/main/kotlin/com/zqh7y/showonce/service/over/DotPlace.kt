@@ -5,16 +5,15 @@ import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.WindowKind
-import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
  * Something in the app below that a finger may want.
- * @param soft a row, or a page to write on. It is so big that it can still be used with the dot on it.
+ * @param soft a row, or a page to write on. It is so big that it can still be used with the bubble on it.
  */
 internal class Wanted(val box: Box, val soft: Boolean)
 
-/** Where the red dot, a question and the bar are in nobody's way. Only thinks, moves nothing. */
+/** Where the bubble is in nobody's way. Only thinks, moves nothing. */
 internal object DotPlace {
     private val buttons = setOf(Role.BUTTON, Role.SWITCH, Role.CHECKBOX, Role.RADIO, Role.FIELD, Role.TAB, Role.SLIDER, Role.PICKER)
 
@@ -54,31 +53,6 @@ internal object DotPlace {
     }
 
     /**
-     * The nearest free place on the same edge, then on the other one, then anywhere between them. When there is none, the
-     * one that covers least.
-     * @param at it lies completely inside of [room].
-     * @param edge how far it stays away from the sides.
-     * @param air how far it stays away from other things, if there is room for that.
-     * @return [at] when it can stay there, or when moving would help nobody.
-     */
-    fun of(at: Box, room: Box, wanted: List<Wanted>, edge: Int, air: Int): Box {
-        val here = cost(at, wanted)
-        if (here.isFree) return at
-        val left = minOf(room.left + edge, room.right - at.width)
-        val right = maxOf(room.right - at.width - edge, room.left)
-        val sides = if (at.centerX < room.centerX) listOf(left, right) else listOf(right, left)
-        val lowest = room.bottom - at.height
-        val heights = (room.top..lowest step maxOf(1, air / 2)).plus(lowest).sortedBy { abs(it - at.top) }
-        val between = (left..right step maxOf(1, air)).sortedBy { abs(it - sides.first()) }
-        val places = (sides + between).flatMap { x -> heights.map { y -> Box(x, y, x + at.width, y + at.height) } }
-        for (gap in listOf(air, 0)) {
-            places.firstOrNull { cost(Box(it.left - gap, it.top - gap, it.right + gap, it.bottom + gap), wanted).isFree }?.let { return it }
-        }
-        val (best, cost) = places.map { it to cost(it, wanted) }.minWith(compareBy({ it.second.hard }, { it.second.soft }))
-        return if (cost.hard < here.hard || cost.hard == here.hard && cost.soft * 2 < here.soft) best else at
-    }
-
-    /**
      * For a window of any size that has a [home]. It stays where it is while it is in nobody's way. Otherwise it goes home, or
      * to the free place nearest to it. Without any free place it covers as little as possible.
      * @param at where it lies now, as big as [home].
@@ -108,23 +82,5 @@ internal object DotPlace {
         // Where it is already comes first, so that it doesn't move when that helps nobody.
         return (listOf(here) + places).map { Triple(it, on(it), cost(it, wanted)) }
             .minWith(compareBy({ it.second }, { it.third.hard }, { it.third.soft })).first
-    }
-
-    /**
-     * Where something as wide as the screen begins, seen from the top: a question, or the bar while he types.
-     * @param must nothing of this may be covered.
-     * @param topFirst at the top whenever that is free. Otherwise at the end that leaves more to press, rather the bottom.
-     * @return null when every place covers something of [must].
-     */
-    fun across(height: Int, room: Box, must: List<Box>, wanted: List<Wanted>, topFirst: Boolean): Int? {
-        val lowest = maxOf(room.top, room.bottom - height)
-        fun at(y: Int) = Box(room.left, y, room.right, y + height)
-        fun isCalm(y: Int) = must.none { at(y).intersect(it) != null }
-        val best = compareBy<Int>({ cost(at(it), wanted).hard }, { cost(at(it), wanted).soft })
-        if (topFirst && isCalm(room.top)) return room.top
-        if (!topFirst) listOf(lowest, room.top).filter(::isCalm).minWithOrNull(best)?.let { return it }
-        // Both ends are taken, but there may be room in the middle.
-        val between = (room.top..lowest step maxOf(1, height / 24)).plus(lowest).filter(::isCalm).sortedByDescending { it }
-        return between.minWithOrNull(best)
     }
 }

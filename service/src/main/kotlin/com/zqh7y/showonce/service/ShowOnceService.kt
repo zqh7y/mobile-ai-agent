@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
+import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.run.FailReason
 import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
@@ -20,6 +21,7 @@ import com.zqh7y.showonce.brain.run.StopReason
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.service.over.Announcement
@@ -82,7 +84,8 @@ class ShowOnceService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             runner?.stop(StopReason.SCREEN_OFF)
             show?.finish(ShowEnd.LOCKED)
-            announcement?.end(null)
+            // A phone that sleeps tells this late, when somebody looks at the question already. That one has nothing to do with it.
+            if (phone.isDark()) announcement?.end(null)
         }
     }
 
@@ -92,6 +95,7 @@ class ShowOnceService : AccessibilityService() {
         clock = PhoneClock(this)
         worker = Worker(main) { e -> main.post { broken(e) } }
         phone = Phone(this)
+        Guard.ownName = applicationInfo.loadLabel(packageManager).toString()
         kinds = AppKinds(packageManager)
         reader = ScreenReader(this, clock::running, ::forgetPages)
         press = Press(
@@ -100,7 +104,7 @@ class ShowOnceService : AccessibilityService() {
             clock,
             mayPress = { runner?.mayPress == true && !phone.isDark() },
             noTouch = { noTouch },
-            makeRoom = { box -> worker.onMain { overlays?.keepFree(box) } },
+            makeRoom = ::makeRoom,
         )
         notice = Notice(this, ::stop)
         listen(Events.NONE)
@@ -212,7 +216,7 @@ class ShowOnceService : AccessibilityService() {
         }
     }
 
-    /** The show is complete. Usually the user says so with the red dot. */
+    /** The show is complete. Usually the user says so with the bubble. */
     fun finishShow() {
         show?.done()
     }
@@ -228,6 +232,13 @@ class ShowOnceService : AccessibilityService() {
     fun switchOff() {
         stop()
         disableSelf()
+    }
+
+    /** Android moves a window a moment after it was told to. A finger that comes down earlier would still meet it. */
+    private fun makeRoom(box: Box) {
+        var moved = false
+        worker.onMain { moved = overlays?.keepFree(box) == true }
+        if (moved) Thread.sleep(MOVES)
     }
 
     // ---- From Android -----------------------------------------------------------------------------------------------
@@ -332,5 +343,10 @@ class ShowOnceService : AccessibilityService() {
 
     private fun keyboard(hidden: Boolean) {
         softKeyboardController.showMode = if (hidden) SHOW_MODE_HIDDEN else SHOW_MODE_AUTO
+    }
+
+    private companion object {
+        /** Six pictures of the screen. */
+        const val MOVES = 100L
     }
 }

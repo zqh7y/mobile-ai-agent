@@ -8,13 +8,10 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.TextView
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.MarkMaker
@@ -44,16 +41,19 @@ import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Buzz
 import com.zqh7y.showonce.service.Clock
+import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.Phone
 import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
 import com.zqh7y.showonce.service.Worker
-import com.zqh7y.showonce.service.over.BarView
+import com.zqh7y.showonce.service.over.BubbleView
 import com.zqh7y.showonce.service.over.FrameView
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.over.Paper
-import com.zqh7y.showonce.service.over.SheetView
+import com.zqh7y.showonce.service.over.bubbles
+import com.zqh7y.showonce.service.over.button
+import com.zqh7y.showonce.service.over.placeOf
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
 import com.zqh7y.showonce.service.read.Snapshot
@@ -537,21 +537,13 @@ class RunnerTest {
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WATCHES)
         assertThat((frame.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON).isNotEqualTo(0)
         assertThat(app.twins.map { it.intersect(place(w, w.sheet()!!)) }).containsExactly(null, null)
-        w.overlays.views.flatMap { it.all() }.filterIsInstance<TextView>().first { it.text.toString() == "1" }.performClick()
+        checkNotNull(w.overlays.bubbles.single().button("1")).performClick()
         w.pass(60_000) { app.pressed.size == 2 }
         assertThat(app.pressed).containsExactly("Open", "Next").inOrder()
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WORKS)
     }
 
-    /** Where one of our windows lies on the phone, whether Android already put it there or not. */
-    private fun place(w: Work, v: View): Box {
-        val area = w.overlays.area()
-        val most = View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST)
-        v.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), most)
-        val p = v.layoutParams as WindowManager.LayoutParams
-        val top = if (p.gravity == Gravity.BOTTOM) area.bottom - v.measuredHeight else p.y
-        return Box(area.left, top, area.right, top + v.measuredHeight)
-    }
+    private fun place(w: Work, v: View): Box = w.overlays.placeOf(v)
 
     /** The bar has to be below the field here, and there are the keys. */
     @Test
@@ -559,7 +551,7 @@ class RunnerTest {
         val app = Taxi("Open", "Password", writes = 1)
         val w = Work(app).pass(10_000) { false }
         assertThat(w.heard { it is RunEffect.YourTurn }).isEqualTo(1)
-        val at = place(w, w.overlays.views.filterIsInstance<BarView>().single())
+        val at = place(w, w.overlays.bubbles.single())
         assertWithMessage("$at on the field").that(at.intersect(FIELD)).isNull()
         assertWithMessage("$at on the keys").that(at.bottom).isAtMost(KEYS)
         w.goOn()
@@ -649,19 +641,18 @@ class RunnerTest {
         }
     }
 
-    private fun Work.sheet(): SheetView? = overlays.views.filterIsInstance<SheetView>().singleOrNull()
-
-    private fun View.all(): List<View> = listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).all() } else emptyList()
+    /** The question, when one is open. */
+    private fun Work.sheet(): BubbleView? = overlays.bubbles.singleOrNull()?.takeIf { Link.asking.value }
 
     private fun Work.goOn() {
-        overlays.views.flatMap { it.all() }.filterIsInstance<TextView>().first { it.text.toString() == "Go on" }.performClick()
+        checkNotNull(overlays.bubbles.single().button("Go on")).performClick()
     }
 
-    /** The yellow bar as a finger meets it. Null as long as it has no place on the screen yet. */
-    private inner class Bar(val view: BarView, val overlays: Overlays) {
-        private val stop = view.all().filterIsInstance<TextView>().first { it.text.toString() == "Stop" }
+    /** The bubble as a finger meets it. Null as long as it has no place on the screen yet. */
+    private inner class Bar(val view: BubbleView, val overlays: Overlays) {
+        private val stop = checkNotNull(view.button("Stop"))
 
-        fun place(): Int? = (view.layoutParams as? WindowManager.LayoutParams)?.gravity
+        fun place(): Pair<Int, Int>? = (view.layoutParams as? WindowManager.LayoutParams)?.let { it.x to it.y }
 
         fun finger(action: Int, onStop: Boolean) {
             var x = if (onStop) stop.width / 2f else 1f
@@ -677,7 +668,7 @@ class RunnerTest {
         }
     }
 
-    private fun Work.bar(): Bar? = overlays.views.filterIsInstance<BarView>().singleOrNull()?.takeIf { it.isLaidOut && it.width > 0 }?.let { Bar(it, overlays) }
+    private fun Work.bar(): Bar? = overlays.bubbles.singleOrNull()?.takeIf { it.isLaidOut && it.width > 0 }?.let { Bar(it, overlays) }
 
     private companion object {
         val FIELD = Box(20, 60, 700, 150)
