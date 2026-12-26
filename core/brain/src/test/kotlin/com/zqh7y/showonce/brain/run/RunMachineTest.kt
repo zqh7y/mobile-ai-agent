@@ -54,6 +54,9 @@ class RunMachineTest {
         var helpName = "Help"
         var bank = false
 
+        /** So many looks after the app was opened show nothing but the bars of the system. */
+        var onlyBars = 0
+
         /** What the page says after a press, and for how long. */
         var complaint: String? = null
         private var complainsUntil = 0L
@@ -82,6 +85,8 @@ class RunMachineTest {
             bank -> screen("com.chase.sig.android") { button("Accounts") }
 
             app == "com.home" -> screen("com.home") { icon("Taxi") }
+
+            onlyBars > 0 -> screen("com.android.systemui") {}.also { onlyBars-- }
 
             news > 0 -> screen("com.taxi", title = "News") {
                 text("Autumn prices, part $news")
@@ -1052,6 +1057,16 @@ class RunMachineTest {
         val r = phone.run(task(open, go)) as RunResult.Failed
         assertThat(r.reason).isEqualTo(FailReason.OFF_LIMITS)
         assertThat(w.log).containsExactly("open")
+    }
+
+    @Test
+    fun `between two pages there is nothing but the bars of the system, and that is no question`() {
+        val w = Taxi().apply { onlyBars = 6 }
+        val phone = FakePhone(w)
+        val r = phone.run(task(open, go))
+        assertThat(w.onlyBars).isEqualTo(0)
+        assertThat(phone.turns).isEmpty()
+        assertThat(r).isInstanceOf(RunResult.Done::class.java)
     }
 
     @Test

@@ -805,6 +805,13 @@ class Look(private val raw: Screen) {
 
     val hasSystemDialog: Boolean get() = screen.windows.any(::isSystemDialog)
 
+    /**
+     * Android itself asks something. Between two pages there is a moment without any app, with only the thin bars of the system
+     * and nothing on them. That is no question.
+     */
+    val isSystemAsking: Boolean
+        get() = hasSystemDialog || screen.packageName in Guard.systemDialogs && nodes.indices.any(::visible)
+
     /** A dialog, a menu or a sheet of an app lies on top of a page. */
     val hasDialog: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         val apps = screen.windows.filter { it.kind == WindowKind.APP }

@@ -137,6 +137,16 @@ class FinderTest {
     }
 
     @Test
+    fun `a row that is only called by its day needs a question when it has moved`() {
+        val (s, rows) = chats("Dec 21", "Dec 14", "Dec 7")
+        val (same, again) = chats("Dec 21", "Dec 14", "Dec 7")
+        assertThat((finder.find(same, step(s, rows[0], StepKind.PICK_IN_LIST), hash) as Answer.Found).node).isEqualTo(again[0])
+        val (now, later) = chats("Dec 22", "Dec 21", "Dec 14")
+        val a = finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST), hash) as Answer.Unsure
+        assertThat(a.candidates.map { it.node }).containsExactly(later[1], later[0]).inOrder()
+    }
+
+    @Test
     fun `two people with the same name need a question`() {
         val (s, rows) = chats("Anna", "Ben", "Dana")
         val (now, _) = chats("Anna", "Ben", "Anna")

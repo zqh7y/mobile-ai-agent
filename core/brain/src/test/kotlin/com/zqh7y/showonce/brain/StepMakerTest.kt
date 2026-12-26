@@ -622,6 +622,45 @@ class StepMakerTest {
     }
 
     @Test
+    fun `what is done leaves the list, and the next one in its place says nothing about it`() {
+        fun list(vararg names: String): Pair<Screen, List<Int>> {
+            val texts = ArrayList<Int>()
+            val s = screen("com.notes", title = "Notes") {
+                list(id = "list") {
+                    for (n in names) {
+                        row(id = "item") {
+                            switch(checked = false, id = "box")
+                            texts += text(n, id = "title")
+                        }
+                    }
+                }
+            }
+            return s to texts
+        }
+        val step = Show().apply {
+            see(home)
+            val (page, texts) = list("Bread", "Milk", "Salt")
+            see(page)
+            tap(page, texts[0])
+            see(list("Milk", "Salt").first)
+        }.steps().last()
+        assertThat(step.kind to step.values.switchOn).isEqualTo(StepKind.SET_SWITCH to true)
+    }
+
+    @Test
+    fun `an empty line that the app writes itself is no step`() {
+        val chat = Chat("Anna", keyboard = true)
+        val steps = Show().apply {
+            see(home)
+            see(chat.screen)
+            type(chat.field, "\n")
+            tap(chat.screen, chat.field)
+            type(chat.field, "Hello")
+        }.steps()
+        assertThat(steps.filter { it.kind == StepKind.TYPE }.map { it.values.text }).containsExactly("Hello")
+    }
+
+    @Test
     fun `a switch that asks first stays a switch`() {
         val question = screen("com.clock", title = "Alarms") {
             text("Alarms")

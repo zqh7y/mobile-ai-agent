@@ -370,7 +370,7 @@ class Seeker(
     private fun rowsOf(look: Look, list: Int): List<Row> = look.rows(list).filter { !look.isEmptyRow(it.node) }
 
     private fun systemDialog(look: Look): Move? =
-        if (look.screen.packageName in Guard.systemDialogs || look.hasSystemDialog) Move.Forbidden(Rule.SYSTEM_DIALOG, null) else null
+        if (look.isSystemAsking) Move.Forbidden(Rule.SYSTEM_DIALOG, null) else null
 
     private fun reopen(app: String, now: Long): Move {
         reopened = true

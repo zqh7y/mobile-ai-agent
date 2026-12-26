@@ -755,7 +755,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun nothingHappened(i: Int, step: Step, look: Look, now: Long, since: Long): List<RunEffect> {
         if (step.kind == StepKind.OPEN_APP) {
             val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
-            if (look.screen.packageName in Guard.systemDialogs) return yourTurn(i, YourTurnReason.SYSTEM_DIALOG, null, look, now, blocks = true)
+            if (look.isSystemAsking) return yourTurn(i, YourTurnReason.SYSTEM_DIALOG, null, look, now, blocks = true)
             if (since < limit) return listOf(RunEffect.LookIn(patience.slow))
             if (secondTry) return failed(FailReason.NOT_OPENED, i, now)
             secondTry = true

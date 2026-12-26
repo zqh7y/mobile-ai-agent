@@ -408,7 +408,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val byKey = !untouched && lastTouch?.let { e.at - it.at < KEY_MILLIS } == true
         if (byKey && e.text.isNullOrEmpty()) carried.clear()
         if (o != null && !sameField && o.step.kind in pressing && o.fieldKey != key && untouched && e.at - o.at < APP_FILLS_MILLIS) return
-        if (!sameField && e.text.isNullOrEmpty() && !e.password) return
+        // Some editors put an empty line into a new page by themselves. Nobody typed that.
+        if (!sameField && e.text.isNullOrBlank() && !e.password) return
         typedSincePress = true
         val mark = MarkMaker.mark(l, node, hash, context.signer(s.packageName))
         val secret = secrets.reason(l, node, e.password)

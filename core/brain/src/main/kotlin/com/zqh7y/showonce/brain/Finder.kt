@@ -768,7 +768,28 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (!n.enabled) return Answer.NotHereYet(NotHere.DISABLED)
         val rule = Guard.press(look, best.node, enter = step.kind == StepKind.ENTER)
         if (rule != null && (step.kind != StepKind.TYPE || rule == Rule.PASSWORD || rule == Rule.CODE)) return Answer.Forbidden(rule, best.node)
+        if (step.kind !=
+            StepKind.PICK_DATE
+        ) {
+            elsewhere(scene, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
+        }
         return Answer.Found(best.node, best.score, best.why)
+    }
+
+    /**
+     * "Dec 21" is no name. When that row has moved, the user may have meant the newest one or just this day.
+     * @return the button in the row that stands in the old place now. Null when the row has a real name or stands where it was.
+     */
+    private fun elsewhere(scene: Scene, node: Int): Int? {
+        val row = scene.mark.row ?: return null
+        if (row.name == null || !Numbers.isOnlyDay(Clean.text(row.name))) return null
+        val (list, mine) = scene.look.rowOf(node) ?: return null
+        val rows = scene.look.rows(list).filter { it.real && !it.ad }
+        if (rows.firstOrNull { it.node == mine }?.position.let { it == null || it == row.position }) return null
+        val there = rows.firstOrNull { it.position == row.position }?.node ?: return node
+        if (row.whole) return scene.look.pressable(there) ?: there
+        val id = scene.s.nodes[node].viewId
+        return scene.s.below(there).firstOrNull { scene.look.visible(it) && scene.s.nodes[it].clickable && scene.s.nodes[it].viewId == id } ?: node
     }
 
     private fun nothing(scene: Scene): Answer {

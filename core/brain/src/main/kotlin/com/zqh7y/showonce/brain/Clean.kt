@@ -204,6 +204,9 @@ object Numbers {
     /** "2 hours ago", "yesterday", "12:30": true today and wrong tomorrow. Nothing is known by such a text. */
     fun isNews(clean: String): Boolean = clean.isEmpty() || clean in newsWords || withoutChanging(clean).isEmpty() || ago.matches(clean)
 
+    /** Nothing but a day of the calendar, like "Dec 21". A time is something else: "07:00" is what an alarm is called. */
+    fun isOnlyDay(clean: String): Boolean = clean.any(Char::isDigit) && hasDay(clean) && withoutChanging(clean).isEmpty()
+
     private val counters = listOf(
         Regex("[(\\[]\\s*\\d[\\d.,]*\\+?\\s*[)\\]]\\s*$"),
         Regex("(?<!\\d)\\d+\\+$"),
