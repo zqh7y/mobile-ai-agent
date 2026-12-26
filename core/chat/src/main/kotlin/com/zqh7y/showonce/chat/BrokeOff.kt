@@ -11,13 +11,14 @@ import com.zqh7y.showonce.model.Task
  * Looks for a run that can't be going on any more. That comes first, whoever speaks first after a start: the user, the
  * clock or the service. Otherwise something new could begin and send to everybody again.
  * @param isNew the service has just come up, so nothing goes on.
+ * @param isOpened the user has come back to the app. With the switch off nothing goes on either, and he hears it right away.
  */
-internal fun Talk.findBroken(isNew: Boolean = false) {
+internal fun Talk.findBroken(isNew: Boolean = false, isOpened: Boolean = false) {
     val e = memory.errand
     // Somebody can be faster than the service with telling that it is there. What he has begun goes on.
     val isAllNew = isNew && world.connected == null
     if (isAllNew) memory = memory.copy(noted = null)
-    if (e != null && (isAllNew || isGone || e is Errand.Run && !isWorking)) {
+    if (e != null && (isAllNew || isGone || isOpened && !world.on || e is Errand.Run && !isWorking)) {
         memory = memory.copy(errand = null)
         // It may be the second time in a row, and then the same words are news.
         isNews = true

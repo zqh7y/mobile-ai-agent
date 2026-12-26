@@ -253,7 +253,8 @@ class OnTopTest {
         watches("keyboard gone again, turned $quarters")
     }
 
-    private fun press(text: String) = word { it.pressable && it.text.equals(text, ignoreCase = true) }.box.let { box ->
+    /** Right after turning, a slow phone still tells where things were before. Those places aren't on the screen any more. */
+    private fun press(text: String) = word { it.pressable && it.text.equals(text, ignoreCase = true) && screen().contains(it.box) }.box.let { box ->
         // The bubble may lie on the film. A finger next to it is meant for the app.
         val dot = Ours.windows().firstOrNull { it.kind == BUBBLE }?.box
         val x = if (dot != null && dot.contains(box.centerX(), box.centerY())) (box.left + dot.left) / 2 else box.centerX()

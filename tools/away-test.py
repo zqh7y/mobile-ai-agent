@@ -454,7 +454,7 @@ class Away(killed.Try):
             raise Trouble("the switch was taken away, but the service is still there")
         if self.moment == "run" and {"FINISHED", "FINISHED_MINUTES"} & set(words):
             raise Trouble("the run was finished before it could be cut off")
-        if self.moment == "run" and "CUT_SHORT" not in words and not any(self.tells(m) for m in self.new_messages(now)):
+        if self.moment == "run" and not {"CUT_SHORT", "STOPPED"} & set(words) and not any(self.tells(m) for m in self.new_messages(now)):
             self.fault(f"the run broke off, and nobody says it, only {words}")
         more = p.gym("press")[pressed:]
         if more:

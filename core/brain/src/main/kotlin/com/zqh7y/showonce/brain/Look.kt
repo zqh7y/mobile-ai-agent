@@ -617,10 +617,11 @@ class Look(private val raw: Screen) {
     }
 
     /** In a frame that says "Sponsored" or "Ad". Nobody asked for those, so they are never pressed. */
-    fun inAd(i: Int): Boolean = screen.upwards(i).drop(1).takeWhile {
-        nodes[it].parent >= 0 && nodes[it].box.area * 5 < area.area * 3 &&
-            !nodes[it].role.holdsRows
-    }.any(::isAd)
+    fun inAd(i: Int): Boolean {
+        // On a tablet an app may get only a part of the width. Its page is as big as its window then, and not as the screen.
+        val whole = screen.windows.getOrNull(nodes[i].window)?.box?.takeIf { it.height * 10 >= area.height * 9 }?.area ?: area.area
+        return screen.upwards(i).drop(1).takeWhile { nodes[it].parent >= 0 && nodes[it].box.area * 5 < whole * 3 && !nodes[it].role.holdsRows }.any(::isAd)
+    }
 
     private fun isAd(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).any { c ->
         val t = Clean.text(nodes[c].text ?: nodes[c].description)
@@ -803,6 +804,10 @@ class Look(private val raw: Screen) {
     private fun isSystemDialog(w: WindowInfo): Boolean =
         w.kind == WindowKind.SYSTEM && w.box.height * 100 > screen.height * 14 && w.box.width * 100 > screen.width * 30
 
+    /** The page the app was on before. Android can keep it in the list for a while: same title, same size, and nothing in it any more. */
+    fun isLeftOver(w: WindowInfo): Boolean = w.kind == WindowKind.OTHER && w.packageName == null && !w.active && w.title != null &&
+        screen.windows.any { it.active && it.kind == WindowKind.APP && it.title == w.title && it.box == w.box }
+
     val hasSystemDialog: Boolean get() = screen.windows.any(::isSystemDialog)
 
     /**
@@ -860,7 +865,7 @@ class Look(private val raw: Screen) {
         val y = b.centerY
         val mine = screen.windows.getOrNull(nodes[i].window)
         for ((index, w) in screen.windows.withIndex()) {
-            if (index == nodes[i].window || w.kind == WindowKind.OURS || w.kind == WindowKind.SYSTEM && !isSystemDialog(w)) continue
+            if (index == nodes[i].window || w.kind == WindowKind.OURS || isLeftOver(w) || w.kind == WindowKind.SYSTEM && !isSystemDialog(w)) continue
             if (mine != null && w.layer > mine.layer && w.box.contains(x, y)) {
                 return if (w.kind == WindowKind.KEYBOARD) Cover.Keyboard else Cover.Window(index)
             }

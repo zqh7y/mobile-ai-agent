@@ -44,7 +44,7 @@ private fun Talk.hear(e: Event) {
     val before = memory
     if (e.isByHand && !e.onlyReads) acceptTerms()
     // Before anything new begins, it has to be clear what became of the last run or show. These two tell it themselves.
-    if (!isNews) findBroken(isNew = e == Event.SwitchedOn)
+    if (!isNews) findBroken(isNew = e == Event.SwitchedOn, isOpened = e == Event.Opened)
     if (spoke) brokeIn = here
     go(e.chat(this))
     when (e) {

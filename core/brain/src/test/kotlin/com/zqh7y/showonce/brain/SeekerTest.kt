@@ -3,10 +3,14 @@ package com.zqh7y.showonce.brain
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WaitProfile
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
 
@@ -172,6 +176,42 @@ class SeekerTest {
         }
     }
 
+    private fun chat(name: String, written: String? = null): Screen = screen("com.chat", title = "Chat") {
+        button("Back", id = "back")
+        text(name, id = "person")
+        list(id = "letters") { row(id = "letter") { text("Good morning", id = "body") } }
+        button("Attach a file", id = "attach")
+        field("Write something", id = "input", text = written)
+        button("Send", id = "send")
+    }
+
+    private fun opensChat(name: String) = pick(name).let { it.copy(expected = Expected(newScreen = true, screen = Look(chat(name)).print(hash))) }
+
+    @Test
+    fun `an app that opens in somebody else's chat is brought back to the list`() {
+        val p = Play(Seeker(opensChat("Zoe"), hash)) { if (it.backs == 0) chat("Boris") else chats(people.take(4) + "Zoe") }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.moves.first()).isEqualTo(Move.Back)
+        assertThat(p.backs).isEqualTo(1)
+    }
+
+    @Test
+    fun `a chat that somebody is writing in is never left for the list`() {
+        val p = Play(Seeker(opensChat("Zoe"), hash)) { chat("Boris", written = "Dear Boris, about") }
+        assertThat(p.play()).isEqualTo(Move.AskShow)
+        assertThat(p.moves).containsExactly(Move.AskShow)
+    }
+
+    @Test
+    fun `the empty window of the page before is no pop-up`() {
+        val list = chats(people.take(4) + "Zoe")
+        val app = WindowInfo(WindowKind.APP, "com.chat", "Messages", Box(0, 0, list.width, list.height), active = true)
+        fun with(top: WindowInfo) = list.copy(windows = listOf(app, top), nodes = list.nodes.map { it.copy(window = 0) })
+        val before = WindowInfo(WindowKind.OTHER, title = "Messages", box = app.box, layer = 1)
+        assertThat(Play(Seeker(pick("Zoe"), hash)) { with(before) }.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(Play(Seeker(pick("Zoe"), hash)) { with(before.copy(title = "News")) }.play()).isInstanceOf(Move.AskPopup::class.java)
+    }
+
     /** Small lists at the top, and the chats below them come later. */
     private fun withStories(names: List<String>?): Screen = screen("com.chat", title = "Chats") {
         text("Chats", id = "headline")
@@ -294,5 +334,69 @@ class SeekerTest {
         val p = Play(Seeker(go(0), hash)) { if (it.backs == 0) news(0) else mail }
         p.play()
         assertThat(p.moves).containsExactly(Move.Back, Move.AskShow).inOrder()
+    }
+
+    // ---- Pages that move, are longer than they were, or have something on them ------------------------------------------
+
+    private fun match(now: Long, isDown: Boolean) = screen("com.match", title = "Match") {
+        text("Red against blue", id = "teams")
+        text("${now / 100}", id = "clock")
+        list(id = "all", role = Role.GROUP, box = Box(0, 400, 1080, 2200)) {
+            text("Two goals so far", id = "goals")
+            if (isDown) button("Join in", id = "join") else text("News of the day", id = "news")
+        }
+    }
+
+    private fun join(): Step {
+        val s = match(0, isDown = true)
+        return Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Join in" }, hash))
+    }
+
+    @Test
+    fun `a page with a running clock is searched as well`() {
+        val p = Play(Seeker(join(), hash, justOpened = true)) { match(it.now, isDown = it.at > 0) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.backs + p.reopened).isEqualTo(0)
+    }
+
+    private fun note(isTold: Boolean) = screen("com.note", title = "Note", width = 1080, height = 2400) {
+        text("Shopping", id = "name")
+        button("Save", id = "save", box = Box(42, 2190, 1038, 2316))
+        if (isTold) {
+            group(id = "bar", clickable = true, box = Box(42, 2100, 1038, 2330)) { text("You are offline", id = "message", box = Box(80, 2120, 900, 2300)) }
+        }
+    }
+
+    @Test
+    fun `a message at the bottom gets its time to go away`() {
+        val s = note(isTold = false)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Save" }, hash))
+        val p = Play(Seeker(step, hash)) { note(isTold = it.now < 5_000) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.now).isAtLeast(5_000)
+        assertThat(p.moves).hasSize(1)
+        // One that stays is asked about.
+        assertThat(Play(Seeker(step, hash)) { note(isTold = true) }.play()).isInstanceOf(Move.AskPopup::class.java)
+    }
+
+    /** The button lies half below the edge of its list, and Android doesn't tell the words on it. */
+    private fun login(isCut: Boolean) = screen("com.mail", title = "Log in", width = 2400, height = 1080) {
+        text("Welcome back", id = "hello", box = Box(100, 40, 900, 120))
+        list(id = "all", role = Role.GROUP, box = Box(100, 210, 2300, 1016)) {
+            text("You were logged out", id = "why", box = Box(140, 300, 900, 360))
+            group(id = "go", clickable = true, box = if (isCut) Box(140, 976, 2260, 1016) else Box(140, 700, 2260, 800)) {
+                if (!isCut) text("Log in", box = Box(1100, 720, 1300, 780))
+            }
+        }
+    }
+
+    @Test
+    fun `a button cut off by the edge is brought into view before anybody is asked`() {
+        val s = login(isCut = false)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].clickable }, hash))
+        val p = Play(Seeker(step, hash)) { login(isCut = it.at == 0) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.moves.first()).isInstanceOf(Move.Scroll::class.java)
+        assertThat(Play(Seeker(step, hash)) { login(isCut = true) }.play()).isInstanceOf(Move.AskWhich::class.java)
     }
 }

@@ -1,10 +1,12 @@
 package com.zqh7y.showonce.brain
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
 
@@ -99,6 +101,20 @@ class PersonsTest {
         assertWithMessage("a drawn title that is read aloud").that(personIn("Annie Cohen", isPicture = true)).isEqualTo("Annie Cohen")
         assertWithMessage("only the window says it").that(personIn(null, window = "Annie Cohen")).isEqualTo("Annie Cohen")
         assertWithMessage("the same name").that(personIn("Anna")).isEqualTo("Anna")
+    }
+
+    /** On a page that couldn't be read only the place was learned. Tomorrow somebody else may stand there. */
+    @Test
+    fun `behind a mere place the title says who it is`() {
+        val open = Look(
+            screen("com.chat") {
+                button("Back", box = Box(0, 80, 130, 210))
+                text("Anna", box = Box(180, 90, 800, 200))
+                field("Message", box = Box(0, 2_220, 900, 2_380))
+            },
+        )
+        val place = Step("1", StepKind.PRESS_PLACE, values = StepValues(appPackage = "com.chat", x = 0.5f, y = 0.3f))
+        assertThat(Persons.whose(open, listOf(Step("0", StepKind.OPEN_APP), place), WordHash("x"))).isEqualTo("Anna")
     }
 
     @Test

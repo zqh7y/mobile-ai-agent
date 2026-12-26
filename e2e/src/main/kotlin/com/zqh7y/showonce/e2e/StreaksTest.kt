@@ -36,6 +36,11 @@ class StreaksTest {
         fun write(to: List<String>)
         fun opens()
 
+        /** The show begins on the home screen, and the app is opened during it, as people do. In the gym the page is there already. */
+        fun begins() {
+            Rerun.show()
+        }
+
         /** Everything that went out since [forget]: to whom, and the text. */
         fun sent(): List<Pair<String, String>>
         fun forget()
@@ -111,6 +116,11 @@ class StreaksTest {
                 }
             }
 
+            override fun begins() {
+                Rerun.show(fromHome = true)
+                opens()
+            }
+
             override fun opens() {
                 finger.opens()
                 check(finger.sees("@conversations_fab", 60_000)) { "no list of people: ${finger.reads()}" }
@@ -160,7 +170,7 @@ class StreaksTest {
         Looks.usual()
         place.opens()
         place.forget()
-        Rerun.show()
+        place.begins()
         place.write(place.people)
         val task = Rerun.done("Streaks")
         judge(place, Day("the show") {}, place.people, null)
@@ -171,7 +181,7 @@ class StreaksTest {
         Looks.usual()
         place.opens()
         place.forget()
-        Rerun.show()
+        place.begins()
         place.write(listOf(place.sixth))
         val six = checkNotNull(Groups.join(task, Rerun.steps())) { "the sixth one doesn't join: ${Rerun.words(task)}" }
         day(place, six, Day("with a sixth friend") { place.opens() }, place.people + place.sixth)

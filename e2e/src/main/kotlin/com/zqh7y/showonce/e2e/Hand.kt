@@ -19,7 +19,10 @@ object Hand {
         Phone.tap(x, y)
         val isField = '=' in what
         if (!isField) {
-            check(Phone.until(15_000) { Gym.truth().any { it.kind == "press" && it.id == id } }) { "the gym didn't notice the finger on $id" }
+            if (!Phone.until(15_000) { Gym.truth().any { it.kind == "press" && it.id == id } }) {
+                Phone.picture("no-finger-$id")
+                error("the gym didn't notice the finger on $id")
+            }
         } else {
             // The keyboard comes and moves the page.
             SystemClock.sleep(1_500)
@@ -60,9 +63,16 @@ object Hand {
         var tries = 0
         while (SystemClock.uptimeMillis() < end) {
             val page = Gym.quietPage()
-            page[id]?.takeIf { it.enabled }?.let { return it }
+            // A short message at the bottom covers the button. It goes away by itself.
+            val message = page["message_action"]?.box
+            page[id]?.takeIf {
+                it.enabled && (id == "message_action" || message == null || it.box.centerY() !in message.top..message.bottom)
+            }?.let { return it }
             val popup = page["popup.no"]
-            if (popup != null) {
+            if (page[id] != null && message != null) {
+                // Nobody swipes at a message that is about to go away.
+                tries = 0
+            } else if (popup != null) {
                 Phone.tap(popup.box.centerX(), popup.box.centerY())
             } else if (page.things.isNotEmpty() && ++tries > 2) {
                 // On a small phone most of the screen is keyboard, and a finger on the keys moves no page.

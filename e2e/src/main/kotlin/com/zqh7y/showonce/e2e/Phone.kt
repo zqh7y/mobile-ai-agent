@@ -11,6 +11,7 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.Display
@@ -22,6 +23,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The virtual phone. Touches go the same way as those of a real finger, through every window that lies on top. */
 object Phone {
@@ -82,6 +84,7 @@ object Phone {
     }
 
     private fun move(points: List<Pair<Float, Float>>, millis: Long): Long {
+        settled()
         val down = SystemClock.uptimeMillis()
         send(down, down, MotionEvent.ACTION_DOWN, points.first())
         // Every event says when it should have happened. Otherwise a short press gets long on a slow virtual phone.
@@ -93,6 +96,16 @@ object Phone {
         until(end)
         send(down, end, MotionEvent.ACTION_UP, points.last())
         return end
+    }
+
+    /**
+     * A slow virtual phone that has just started needs up to eight seconds to draw our first page, and nobody presses a page that isn't
+     * there yet. How long the app was busy is written down by [Runner].
+     */
+    private fun settled() {
+        val drawn = CountDownLatch(1)
+        Handler(Looper.getMainLooper()).post { drawn.countDown() }
+        drawn.await(30, TimeUnit.SECONDS)
     }
 
     private fun until(at: Long) {

@@ -14,6 +14,10 @@ object Persons {
      * @param hash with it, words that stood on the page with the list are known. They are no person's name either
      */
     fun whose(look: Look, before: List<Step>, hash: WordHash? = null): String? {
+        val place = before.indexOfLast { it.kind == StepKind.PRESS_PLACE }
+        val left = before.indexOfLast { it.kind in ending || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen }
+        // Behind a mere place anybody can be tomorrow. Then only the title of this page says whose it is, and it has to say so every time.
+        if (place > left) return whose(look, before.filter { it.kind != StepKind.PRESS_PLACE }, hash)?.takeIf { isOpen(look, it) } ?: names(look).firstOrNull()
         val pick = before.lastOrNull { it.kind in ending || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen } ?: return null
         val mark = pick.mark ?: return null
         val name = mark.row?.name

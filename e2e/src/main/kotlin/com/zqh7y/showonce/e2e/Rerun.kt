@@ -278,8 +278,14 @@ object Rerun : Host {
         return shownByHand()
     }
 
+    /** Ends a show in which fingers only pressed around. It may say that its end is missing. */
+    fun endAnyhow() {
+        onMain { service.finishShow() }
+        shownByHand(setOf(ShowEnd.DONE, ShowEnd.END_LOST))
+    }
+
     /** The same, when somebody pressed "Done" himself. */
-    fun shownByHand(): List<Step> {
+    fun shownByHand(ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): List<Step> {
         Phone.until(30_000) { shown.isNotEmpty() || asks != null }
         val r = shown.poll()
         if (r == null) {
@@ -289,7 +295,7 @@ object Rerun : Host {
         keep("show", signsAsText())
         keep("orders", synchronized(orders) { orders.joinToString("\n") { "$it".take(200) } })
         service.trouble?.let { throw IllegalStateException("something broke inside the service", it) }
-        check(r.end == ShowEnd.DONE) { "the show ended with ${r.end}" }
+        check(r.end in ends) { "the show ended with ${r.end}" }
         return r.steps
     }
 
@@ -353,8 +359,11 @@ object Rerun : Host {
 
     private var kept = 0
 
+    /** What is tried right now, in the names of the files. Otherwise the next part of the tests writes over them. */
+    var about = ""
+
     /** For looking at it afterwards on the PC. */
-    fun keep(what: String, text: String) = java.io.File(Phone.results, "${++kept}-$what.txt").writeText(text)
+    fun keep(what: String, text: String) = java.io.File(Phone.results, "${about.ifEmpty { "${++kept}" }}-$what.txt").writeText(text)
 
     /** What the run that is going on has done until now. */
     fun keepLog() = keep("broken", synchronized(log) { log.joinToString("\n") })

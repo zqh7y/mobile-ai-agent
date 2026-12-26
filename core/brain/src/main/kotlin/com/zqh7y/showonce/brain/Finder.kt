@@ -806,7 +806,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val s = scene.s
         val apps = s.windows.withIndex().filter { (_, w) ->
             w.kind == WindowKind.APP ||
-                w.kind == WindowKind.OTHER
+                w.kind == WindowKind.OTHER && !scene.look.isLeftOver(w)
         }
         if (apps.size < 2) return null
         val top = apps.maxBy { it.value.layer }

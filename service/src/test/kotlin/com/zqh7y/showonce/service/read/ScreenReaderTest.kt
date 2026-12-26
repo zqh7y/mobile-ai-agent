@@ -207,4 +207,20 @@ class ScreenReaderTest {
     private companion object {
         const val APP = "com.example.app"
     }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `between two apps the thin bar at the top is not taken for a question of the phone`() {
+        val bar = AccessibilityWindowInfo.obtain().apply {
+            shadowOf(this).let {
+                it.setType(AccessibilityWindowInfo.TYPE_SYSTEM)
+                it.setLayer(9)
+                it.setBoundsInScreen(Rect(0, 0, 720, 48))
+            }
+        }
+        shadowOf(service).setWindows(listOf(bar))
+        val screen = reader.read().screen
+        assertThat(screen.height).isAtLeast(1_200)
+        assertThat(com.zqh7y.showonce.brain.Look(screen).isSystemAsking).isFalse()
+    }
 }

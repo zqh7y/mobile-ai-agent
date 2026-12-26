@@ -37,8 +37,10 @@ class ScenarioTest {
         for ((i, s) in mine) {
             if (shown != s.show) {
                 shown = s.show
+                Rerun.about = "${s.show.replace(' ', '-')}-$i"
                 task = show(s)
             }
+            Rerun.about = "$i-${s.screen}-${s.kit}-${s.changes}"
             val line = day(s, task).put("n", i)
             println(line)
             out.appendText("$line\n")
@@ -71,7 +73,8 @@ class ScenarioTest {
             Rerun.done()
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
-            line.put("trouble", e.message)
+            Phone.picture("no-show-${s.screen}-${s.kit}")
+            line.put("trouble", why(e))
             println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
             null
         }
@@ -104,9 +107,11 @@ class ScenarioTest {
                 .put("result", brief(r)).put("asked", Rerun.asked ?: "").put("millis", SystemClock.elapsedRealtime() - began)
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
-            line.put("outcome", "trouble").put("trouble", e.message)
+            line.put("outcome", "trouble").put("trouble", why(e))
         }
     }
+
+    private fun why(e: Throwable): String = listOfNotNull(e.message, e.cause?.stackTraceToString()?.lines()?.take(FRAMES)?.joinToString(" ")).joinToString(": ")
 
     private fun brief(t: Gym.Truth): String = when (t.kind) {
         "sent" -> "sent to ${t.id}"
@@ -150,6 +155,9 @@ class ScenarioTest {
             // Nobody could do it on that day. It was noticed, and nothing was pressed instead.
             state == "gone" || s.changes == "crashed" -> RIGHT
 
+            // Logging in is up to the user, and he never showed a tab that is new. Until then the target isn't there.
+            s.isBehindADoor && state == "hidden" && did.isEmpty() && Rerun.asked != null -> RIGHT
+
             else -> ASKED
         }
     }
@@ -159,6 +167,7 @@ class ScenarioTest {
 
         /** Enough to see why, without the whole page. */
         const val MOST_WORDS = 1_500
+        private const val FRAMES = 12
         const val ANNA = "people.row.anna"
         const val FIELD = "chat.field"
         const val YOUR_TURN = "YourTurn"

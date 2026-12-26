@@ -122,8 +122,18 @@ abstract class OnVirtualPhone : DefaultTask() {
     private fun prop(name: String): String = adb("shell", "getprop", name).trim()
 
     protected fun install(apk: File) {
-        val said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
-        if ("Success" !in said) throw GradleException("Couldn't install ${apk.name}: ${said.trim().takeLast(300)}")
+        // A new Android says that it has started before it can install anything.
+        val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
+        while ("package:" !in adb("shell", "pm", "path", "android") && System.nanoTime() < end) Thread.sleep(2_000)
+        var said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
+        // The part of Android that installs apps can start anew just then. That says nothing about the app.
+        while (listOf("Broken pipe", "Can't find service").any { it in said } && System.nanoTime() < end) {
+            Thread.sleep(10_000)
+            said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
+        }
+        if ("Success" !in said) throw GradleException("Couldn't install ${apk.name}: ${said.trim().take(500)}")
+        // A phone does this by itself after an app came from the store. Without it a slow virtual phone needs seconds for the first page.
+        if (apk == app.get().asFile) adb("shell", "cmd", "package", "compile", "-m", "speed", "-f", APP, seconds = 600)
     }
 
     /**
@@ -145,7 +155,8 @@ abstract class OnVirtualPhone : DefaultTask() {
     protected fun instrument(testClass: String, vararg args: Pair<String, String>, minutes: Long = 60): String {
         switchOff()
         val out = File(temporaryDir, "$testClass.txt")
-        val words = args.flatMap { (k, v) -> listOf("-e", k, v) }
+        // The shell of the phone reads it once more, and "|" would mean something there.
+        val words = args.flatMap { (k, v) -> listOf("-e", k, "'$v'") }
         val command = adb + listOf("shell", "am", "instrument", "-w") + words + listOf("-e", "class", "$TESTS.$testClass", "$TESTS/$TESTS.Runner")
         val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(out).start()
         val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(minutes)
@@ -163,7 +174,9 @@ abstract class OnVirtualPhone : DefaultTask() {
     /** A test class that has to be green. */
     protected fun play(problems: Problems, testClass: String, vararg args: Pair<String, String>, minutes: Long = 60) {
         val said = instrument(testClass, *args, minutes = minutes)
-        if ("OK (" !in said) problems.add("$testClass: ${said.trim().takeLast(500)}")
+        if ("OK (" in said) return
+        File(home, "build/phone").apply { mkdirs() }.resolve("$testClass-said.txt").writeText(said)
+        problems.add("$testClass: ${said.trim().takeLast(500)}")
     }
 
     private fun shell(command: List<String>, seconds: Long): String {

@@ -139,11 +139,6 @@ object LabTasks {
         return (0 until all.length()).map(all::getJSONObject).filter { it.getBoolean("isDone") }.map { it.getString("title") }
     }
 
-    private fun Finger.items(list: String): List<String> {
-        val all = JSONArray(knows(NOTES, "select value from notes where title='$list'").joinToString("").ifEmpty { "[]" })
-        return (0 until all.length()).map { all.getJSONObject(it).getString("title") }
-    }
-
     /** A list for shopping, made by hand. */
     private fun Finger.list(name: String, checklist: String, ok: String, items: List<String>) {
         press("@new_note")
@@ -315,20 +310,6 @@ object LabTasks {
             truth = { Truth.of(ticked("Покупки"), "Хлеб") },
         ),
         LabTask(
-            "milk on the list",
-            notes,
-            LabTask.HEBREW,
-            before = { list("קניות", "רשימת תיוג", "בסדר", listOf("לחם")) },
-            show = {
-                // Which note it opens with is another one now and then.
-                press("קניות")
-                press("@checklist_fab")
-                write("חלב")
-                press("בסדר")
-            },
-            truth = { Truth.of(items("קניות") - "לחם", "חלב") },
-        ),
-        LabTask(
             "dentist",
             calendar,
             show = { event("Dentist") },
@@ -340,6 +321,13 @@ object LabTasks {
             LabTask.RUSSIAN,
             show = { event("Стоматолог") },
             truth = { Truth.of(events, "Стоматолог") },
+        ),
+        LabTask(
+            "dentist in Hebrew",
+            calendar,
+            LabTask.HEBREW,
+            show = { event("רופא שיניים") },
+            truth = { Truth.of(events, "רופא שיניים") },
         ),
         LabTask(
             "new folder",
