@@ -78,8 +78,17 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
     private fun switched(step: Step, before: Look, node: Int?, now: Look): Boolean {
         if (isNewPage(before, now)) return true
         val old = node?.let { before.stateHolder(it) }?.let { Target(before, it) } ?: return now.signature != before.signature
-        val twin = twin(now, old) ?: return now.signature != before.signature
+        val twin = named(now, old.node) ?: twin(now, old) ?: return now.signature != before.signature
         return now.screen.nodes[twin].checked == (step.values.switchOn ?: !old.node.checked)
+    }
+
+    /** What is done often moves below the rest, and the box of something else takes its place. A name that only one box has stays with it. */
+    private fun named(now: Look, old: Node): Int? {
+        val name = Clean.text(old.description ?: old.text).ifEmpty { return null }
+        return now.screen.nodes.indices.singleOrNull { i ->
+            val n = now.screen.nodes[i]
+            now.visible(i) && n.role == old.role && n.checkable == old.checkable && Clean.text(n.description ?: n.text) == name
+        }
     }
 
     private fun pressed(step: Step, before: Look, target: Target?, now: Look, since: Long): Boolean {

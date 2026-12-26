@@ -68,6 +68,9 @@ data class Patience(
     val doneFor: Long = 300,
     val unsureFor: Long = 1_200,
     val popupFor: Long = 900,
+
+    /** A line of text at the edge, like "You are offline", goes away by itself after ten seconds at most. */
+    val messageFor: Long = 11_000,
     val wrongPersonFor: Long = 3_000,
 
     /** A big notification at the top goes away by itself after about five seconds. */
@@ -132,6 +135,7 @@ class Seeker(
     /** So many rows it had then. */
     private var rowsSearched = 0
     private var keyboardHidden = 0
+    private var nudged = 0
     private var backs = 0
     private var reopened = false
 
@@ -209,7 +213,9 @@ class Seeker(
         if (n.box != foundBox) {
             foundBox = n.box
             foundAt = now
-            return if (now - started > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
+            // On a long page the way to it takes its time.
+            val since = maxOf(started, scrolling?.at ?: started)
+            return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
         if (step.kind == StepKind.TYPE && step.values.intoEmpty && !n.password) {
@@ -224,7 +230,21 @@ class Seeker(
         val waited = now - unsureSince
         val settled = waited >= patience.unsureFor && (now - quietSince >= patience.quietToScroll || waited >= patience.unsureFor * 3)
         if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
+        a.candidates.firstOrNull()?.let { intoView(look, it.node) }?.let { return it }
         return if (a.candidates.isEmpty()) Move.AskShow else Move.AskWhich(a.candidates.map { it.node })
+    }
+
+    /** The edge of its list cuts it off, so its words can't be read. Before anybody is asked, it is brought into view. */
+    private fun intoView(look: Look, n: Int): Move? {
+        val s = look.screen
+        val list = s.upwards(n).firstOrNull { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER } ?: return null
+        val all = s.nodes[list].box
+        val box = s.nodes[n].box
+        val below = box.bottom >= all.bottom - EDGE
+        if (below == (box.top <= all.top + EDGE) || nudged >= MOST_NUDGES) return null
+        nudged++
+        unsureSince = -1
+        return Move.Scroll(list, forward = below)
     }
 
     private val hasTurned: Boolean get() = turner != null && turner.pages > 0
@@ -254,8 +274,15 @@ class Seeker(
         if (popupSince < 0) popupSince = now
         // "Loading…" windows go away by themselves.
         val loading = p.window != null && look.screen.nodes.any { it.window == p.window && it.role == Role.PROGRESS && it.visible }
-        if (now - popupSince < patience.popupFor || loading && now - started < patience.longest) return wait(now)
+        val patient = if (isMessage(look, p)) patience.messageFor else patience.popupFor
+        if (now - popupSince < patient || loading && now - started < patience.longest) return wait(now)
         return Move.AskPopup(p)
+    }
+
+    /** Only a low bar inside the page itself. */
+    private fun isMessage(look: Look, p: PopupInfo): Boolean {
+        val box = p.node?.takeIf { p.window == null }?.let { look.screen.nodes[it].box } ?: return false
+        return box.height * 100 < look.screen.height * 14
     }
 
     /** A button that was learned for a thing that pops up sometimes. It has to stand still like every other button. */
@@ -286,9 +313,11 @@ class Seeker(
         val passed = now - started
         val quiet = now - quietSince
         systemDialog(look)?.let { return it }
+        // A clock or a score that counts never stands still.
+        val isCalm = quiet >= patience.quietToScroll || passed >= patience.beforeGoingBack
 
         if (look.screen.keyboard != null && (reason == NotHere.UNDER_KEYBOARD || reason == NotHere.ROW_NOT_SEEN) && keyboardHidden < 2 &&
-            quiet >= patience.quietToScroll
+            isCalm
         ) {
             keyboardHidden++
             return Move.HideKeyboard
@@ -308,10 +337,12 @@ class Seeker(
                 scrolling = null
             }
             if (!rows && passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && alreadyThere(look)) return Move.Skip
+            // More on top can push away most of what was there in the show. Looking further down costs less than going back.
+            val isAlike = known >= ALIKE && (scrolling != null || passed >= patience.beforeGoingBack / 2)
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
-            val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN)
-            val ripe = scrolling != null || quiet >= patience.quietToScroll && (rows || passed >= patience.quietToGoBack)
+            val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike)
+            val ripe = scrolling != null || (if (rows) quiet >= patience.quietToScroll else isCalm && passed >= patience.quietToGoBack)
             if (mayScroll && ripe) {
                 scroll(look, now, rows)?.let { return it }
                 // All of it is in sight.
@@ -487,6 +518,11 @@ class Seeker(
     private companion object {
         const val KNOWN_SCREEN = 0.5
         const val SURELY_THERE = 0.8
+
+        /** So much of a page is still there that it may be the same one. */
+        const val ALIKE = 0.2
+        const val EDGE = 2
+        const val MOST_NUDGES = 2
 
         /** Fewer words than this could stand on many pages. */
         const val FEW_WORDS = 4

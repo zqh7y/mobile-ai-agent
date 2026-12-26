@@ -4,6 +4,8 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.Step
@@ -149,6 +151,32 @@ class AftermathTest {
         assertThat(check(page("Sport" to true, "Work" to true, "Bus" to false))).isEqualTo(After.FINE)
         // The one that is on now is another one.
         assertThat(check(page("Sport" to true, "Work" to false, "Bus" to false))).isEqualTo(After.NOTHING)
+    }
+
+    /** Joplin: only the box has a name, and what is done moves below the rest. */
+    @Test
+    fun `a box with a name of its own moved away, and another one took its place`() {
+        fun page(vararg s: Pair<String, Boolean>) = Screen(
+            "com.todo",
+            width = 1080,
+            height = 2400,
+            nodes = listOf(Node(box = Box(0, 0, 1080, 2400))) + s.mapIndexed { i, (name, on) ->
+                Node(
+                    parent = 0,
+                    box = Box(0, 200 + 140 * i, 120, 340 + 140 * i),
+                    role = Role.CHECKBOX,
+                    description = "to-do: $name",
+                    clickable = true,
+                    checkable = true,
+                    checked = on,
+                )
+            },
+        )
+        val before = Look(page("Flowers" to false, "Plumber" to false))
+        val step = Step("s1", StepKind.SET_SWITCH, values = StepValues(switchOn = true))
+        fun check(now: Screen) = Aftermath(hash).check(step, before, 1, Look(now), 2_600)
+        assertThat(check(page("Plumber" to false, "Flowers" to true))).isEqualTo(After.FINE)
+        assertThat(check(page("Plumber" to true, "Flowers" to false))).isEqualTo(After.NOTHING)
     }
 
     // ---- A new page that looks nearly like the old one --------------------------------------------------------------

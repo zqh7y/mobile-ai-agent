@@ -117,7 +117,13 @@ class ScreenReader(
                 else -> Unit
             }
         }
-        val whole = wholeScreen(all) ?: Box(0, 0, metrics.widthPixels, metrics.heightPixels)
+        val seen = wholeScreen(all)
+        // Between two apps only the thin bars are there. Measured by them alone, a bar would look like a question that fills the screen.
+        val whole = if (seen != null && active != null) {
+            seen
+        } else {
+            Box(0, 0, maxOf(metrics.widthPixels, seen?.right ?: 0), maxOf(metrics.heightPixels, seen?.bottom ?: 0))
+        }
         return out.done(whole, split, service.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
     }
 
