@@ -1,10 +1,9 @@
-# The real app lab (25 December 2026)
+# The real app lab (25 and 26 December 2026)
 
 Everyday tasks in real, free apps. Each one is shown once with a finger and then run on five "days".
 
-**Where:** a virtual phone with Android 11, small screen (720 x 1280, 2 GB). It has no hardware help and is very
-slow: a run with three steps takes 30 to 45 seconds. No accounts, and since 17:04 UTC the apps can't reach the internet at all, only the
-phone itself.
+**Where:** virtual phones on GitHub with hardware help, Android 11, 1080 x 2400, 4 GB. No accounts, only made-up people. The first
+rounds on 25 December ran on a phone without hardware help and very slow, that's where "slow" in the table below comes from.
 
 **How it is played** (`e2e/.../LabTest.kt`, tasks in `LabTasks.kt` and `NewerTasks.kt`):
 
@@ -46,7 +45,18 @@ Fossify Notes then opened in 8 seconds instead of 17.
 
 ## Results
 
-RESULTS
+26 December, commit 75cb8c3, Android 11: **30 tasks in 15 apps, 150 days, 144 right (96.0%), 6 asked, 0 wrong.** 19 tasks in
+English, 9 in Russian, 2 in Hebrew. The goal is 90% and 0 wrong. A third task in Hebrew is still missing.
+
+| Round | Days | Right | Asked or not done | Wrong |
+|---|---|---|---|---|
+| Android 13, first round | 100 | 51 | 38 | 11 |
+| Android 11, after the repairs | 105 | 93 | 10 | 2 |
+| Android 11, commit e4fd45f | 115 | 110 | 5 | 0 |
+| Android 11, commit 75cb8c3 | 150 | 144 | 6 | 0 |
+
+One rule of the count changed on the way: when the app types the same text into the same field twice in a row and the field ends up right,
+that is no longer "pressed twice". The two wrong ones of the second round were this case.
 
 ## What went wrong, and why
 
@@ -78,3 +88,11 @@ The recordings lie in the scratch folder of this session (`lab/found/<name>/`, e
 | The same task: our test called the right press a wrong one | It compared "Add new" with that letter | test | yes | the same |
 | Fossify Contacts, "Gina is a favourite", day 4 (bigger letters): it asked because of a pop-up | The middle of her row lies under the round "Dialpad" button of the same page. The rest of the row was free | our app | no | `row-under-a-round-button` |
 | The same day: it leafed through "Favorites" and "Groups" before | The list was still without rows, so it looked for something to scroll and took the page that moves sideways | our app, slow | no | the same |
+| Joplin, "the flowers are done", 5 of 5 days, commit e4fd45f: it said "done" and had ticked nothing | What is ticked moves to the end of the list. The box that moved up to its place was taken for the pressed one, so the task said "turn off" | our app | yes | `ticked-moves-away` |
+| The same task, 5 of 5 days, commit 75cb8c3: it asked which box | The box is only named by its description, and the last check before the press didn't look at descriptions of switches | our app | yes, not seen on a phone yet | the same |
+| AntennaPod, "the newest episode", day 3: it asked | The row is only named by a day, "Dec 21", and stood elsewhere. Nobody can know if this day or the newest one was meant | right as it is | no need | |
+| Fossify Notes, "milk on the list": couldn't be shown | The app opens another note now and then | test | yes, not seen yet | |
+| uHabits "watered today", Contacts "Dana is a favourite": couldn't be shown | The finger of the test didn't find the button | test | no | |
+
+The column "Repaired" was written on 25 December. On 26 December all tasks above it were right on five of five days, except the ones in
+the last lines.

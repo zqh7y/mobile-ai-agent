@@ -28,7 +28,7 @@ abstract class RealAppLab : OnVirtualPhone() {
 
     @get:Input
     @get:Optional
-    @get:Option(option = "tests", description = "Only a part, without the streaks: \"part=2/3 only=Notes days=135\"")
+    @get:Option(option = "tests", description = "Only a part, without the streaks: \"part=2/3 only=Notes days=135\". Only the streaks: \"streaks=1\"")
     abstract val which: Property<String>
 
     override fun test(problems: Problems) {
@@ -47,10 +47,11 @@ abstract class RealAppLab : OnVirtualPhone() {
 
         val settings = which.getOrElse("").split(' ').filter(String::isNotEmpty).map { it.substringBefore('=') to it.substringAfter('=') }
         forgetNotes(STREAKS)
-        if (settings.isEmpty()) play(problems, "StreaksTest", minutes = 240)
+        val onlyStreaks = settings.any { it.first == "streaks" }
+        if (settings.isEmpty() || onlyStreaks) play(problems, "StreaksTest", minutes = 240)
         val streaks = notes(STREAKS)
         forgetNotes(LAB)
-        play(problems, "LabTest", *settings.toTypedArray(), minutes = 600)
+        if (!onlyStreaks) play(problems, "LabTest", *settings.toTypedArray(), minutes = 600)
         val lab = notes(LAB)
         fetchNotes(File(home, "build/phone").apply { mkdirs() })
 
@@ -59,7 +60,7 @@ abstract class RealAppLab : OnVirtualPhone() {
         logger.lifecycle(report.readText())
         val runs = lab.filter { "day" in it }
         val right = runs.count { it["outcome"] == "right" }
-        if (runs.isEmpty()) problems.add("not one task was repeated")
+        if (runs.isEmpty() && !onlyStreaks) problems.add("not one task was repeated")
         if (right * 100 < runs.size * LEAST) problems.add("only $right of ${runs.size} runs are right, at least $LEAST% have to be")
         problems.stopIfAny("One line for every failure belongs into docs/bench/lab.md: what, why, repaired or not. See $report")
     }

@@ -320,6 +320,8 @@ object LabTasks {
             LabTask.HEBREW,
             before = { list("קניות", "רשימת תיוג", "בסדר", listOf("לחם")) },
             show = {
+                // Which note it opens with is another one now and then.
+                press("קניות")
                 press("@checklist_fab")
                 write("חלב")
                 press("בסדר")
