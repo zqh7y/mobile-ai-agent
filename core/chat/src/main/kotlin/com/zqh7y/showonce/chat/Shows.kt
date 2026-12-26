@@ -5,8 +5,10 @@ import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TaskState
+import com.zqh7y.showonce.model.YourTurnReason
 
 // Showing a new task, and everything until it is tried for the first time.
 
@@ -47,7 +49,8 @@ private fun Talk.newTask(e: Errand.New, s: Shown) {
 private fun Talk.named(t: Task): String = memory.names[t.id]?.let { Naming.unique(it, namesBut(t.id)) } ?: Naming.suggest(t, namesBut(t.id))
 
 /** Everything that was shown until now, and what is still open about it. */
-internal fun Talk.got(t: Task, end: ShowEnd) {
+internal fun Talk.got(shown: Task, end: ShowEnd) {
+    val t = if (end == ShowEnd.SERVICE_GONE) shown.withoutTheSwitch() else shown
     keep(t)
     talkAbout(t)
     say(Text.GOT_IT, Arg.Count(Notes.count(t)))
@@ -78,6 +81,13 @@ internal fun Talk.isThatAll(t: Task, end: ShowEnd) {
             choice(Text.THROW_AWAY, Act.Delete(t.id)),
         ),
     )
+}
+
+/** Whoever switches the app off during a show goes to the settings for that. This was never meant to be part of the task. */
+internal fun Task.withoutTheSwitch(): Task {
+    val from = steps.indexOfLast { it.kind == StepKind.OPEN_APP }
+    if (from < 1 || steps.drop(from).none { it.values.yourTurn == YourTurnReason.SYSTEM_DIALOG }) return this
+    return copy(steps = steps.take(from))
 }
 
 internal fun Talk.steps(t: Task, pick: Boolean = false, choices: List<Choice> = emptyList()) =

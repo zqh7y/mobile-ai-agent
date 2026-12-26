@@ -154,6 +154,7 @@ private val Event.onlyReads: Boolean get() = this is Event.OpenedChat || ((this 
 /** What comes of every event in the end. */
 private fun Talk.finish(e: Event) {
     if (e.isByHand || spoke && (e == Event.Opened || e.isFromPage)) memory = memory.copy(open = brokeIn.takeIf { e == Event.Opened } ?: here)
+    if (e == Event.Opened) saysOff()
     memory = memory.copy(read = memory.read.filterKeys(::isThere))
     if (e.isByHand || e == Event.Opened) memory = memory.copy(lastUsed = now, read = memory.read + (memory.open to memory.lastMessage), owes = false)
     // On a page the user wouldn't see the answer.

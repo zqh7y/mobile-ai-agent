@@ -106,6 +106,26 @@ class SwitchTest {
         }
     }
 
+    /** The chat of the task is open, and nobody would look for this in another one. */
+    @Test
+    fun `whoever comes back to the chat of a task sees there that it is off`() {
+        val p = Phone().ready().withTask("Morning")
+        val chat = p.tasks.single().id
+        p.tell(Event.OpenedChat(chat))
+        p.on = false
+        p.quiet().tell(Event.SwitchedOff).later(seconds = 30).opens()
+        fun asked() = p.chat.messages.filter { m -> m.chat == p.chat.memory.open && m.isOpen && m.choices.any { it.act == Act.TurnOn } }
+        assertThat(asked()).hasSize(1)
+        // Not once more each time.
+        p.later(seconds = 30).opens()
+        assertThat(asked()).hasSize(1)
+        p.quiet().types("yes")
+        assertThat(p.did).contains(Effect.OpenAccessibility)
+        p.on = true
+        p.tell(Event.SwitchedOn)
+        assertThat(p.chat.messages.none { m -> m.isOpen && m.choices.any { it.act == Act.TurnOn } }).isTrue()
+    }
+
     @Test
     fun `it is noticed late that the phone switched it off`() {
         val p = Phone().ready().withTask("Morning")

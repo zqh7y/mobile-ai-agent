@@ -210,6 +210,13 @@ private fun Talk.lost() {
     }
 }
 
+/** The chat of a task is open, and what was said about the switch stands in another one. Whoever comes back has to see it here. */
+internal fun Talk.saysOff() {
+    if (world.on || memory.power != Power.LOST || settings.agreedAt == 0L || task(memory.open) == null) return
+    go(memory.open)
+    if (all(here).none { m -> m.asks && m.choices.any { it.act == Act.TurnOn } }) isOff()
+}
+
 internal fun Talk.isOff() {
     val phoneDidIt = memory.power == Power.LOST || memory.power == Power.ON
     say(if (phoneDidIt) Text.SWITCHED_OFF else Text.PAUSED_ALL, choices = listOf(choice(Text.TURN_ON, Act.TurnOn)))

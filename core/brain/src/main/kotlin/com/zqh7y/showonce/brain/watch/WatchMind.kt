@@ -282,6 +282,9 @@ open class WatchMind(
         /** What the app said about it, and the page it was on. */
         var told: Pair<Sign.Clicked, Look>? = null
 
+        /** This was read while the finger was down or after it, and it was still the page from before. */
+        var isSame = false
+
         /** The page moved. If nothing was pressed, the finger did that and nothing else. */
         var scrolled = false
     }
@@ -661,6 +664,7 @@ open class WatchMind(
         // A slow phone also tells slowly what was pressed.
         val patience = if (isLast) 0 else WAIT_FOR_EVENT + 2 * s.lag
         lag = s.lag
+        open?.let { seeSame(it, s) }
         if (s.at < pressedAt && s.until > pressedAt) {
             // Read while something was pressed: half of it is from before, half of it from after. Still better than nothing.
             open?.takeIf { t -> t.before?.let { it.screen.nodes.size < FEW && it.screen.packageName == s.screen.packageName } == true }?.before = Look(s.screen)
@@ -742,6 +746,16 @@ open class WatchMind(
         putGlass(s, now, out)
     }
 
+    /**
+     * Something changed right before the finger, and nobody can see what: a line that moves along, or a clock. When the page still
+     * says the same after the finger, it is the page the finger met. What Android tells may be a little old, so only later looks count.
+     */
+    private fun seeSame(t: Touch, s: Sign.Seen) {
+        val before = t.told?.second ?: t.before ?: return
+        if (s.at - t.at < STILL_DOWN) return
+        if (!s.screen.cut && s.screen.packageName == before.screen.packageName && Look(s.screen).signature == before.signature) t.isSame = true
+    }
+
     /** The app was too slow to tell the whole page. What we know of it is better than that, so we ask again. */
     private fun isWorse(now: Look): Boolean {
         val isPart = now.screen.cut && look?.let { !it.screen.cut && page(now).isPartOf(page(it)) } == true
@@ -820,7 +834,7 @@ open class WatchMind(
         val before = t.before ?: return
         val old = before.screen.packageName
         val new = s.screen.packageName
-        if (isToldByPage(t, now, out, isFresh = s.changed?.let { it >= t.at } == true)) return
+        if (isToldByPage(t, now, out, isFresh = t.isSame || s.changed?.let { it >= t.at } == true)) return
         if (old in context.launchers || old == SYSTEM_UI || old == context.ownPackage) {
             // Something was opened from the home screen, the recent apps or a notification.
             open = null

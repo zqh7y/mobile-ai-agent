@@ -1755,6 +1755,41 @@ class WatchMindTest {
         assertThat(isAsked()).isTrue()
     }
 
+    /** On Android 13 something nobody can see changed 88 ms before the finger, and the button said "Go offline" before the press was told. */
+    @Test
+    fun `a page that still says the same after the finger is the one the finger met`() {
+        fun shift(line: String, word: String) = screen(APP, title = "Shift") {
+            text(line, id = "status")
+            start = button(word, id = "btn_shift")
+            button("Help", id = "help")
+        }
+        val old = shift("You are offline", "Go online")
+        val new = shift("You are online. Looking for orders…", "Go offline")
+
+        fun shown(between: Screen): WatchMind {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.see(old)
+            now += 700
+            val finger = now
+            m.tell(Sign.Down(finger))
+            m.tell(Sign.Clicked(finger + 337, APP, null, other = start, said = listOf("Go offline")))
+            m.tell(Sign.Seen(finger + 112, between, lag = 316, until = finger + 619, changed = finger - 88))
+            now = finger + 1_600
+            m.tell(Sign.Seen(finger + 885, new, lag = 316, until = finger + 1_046, changed = finger - 88))
+            m.tell(Sign.Seen(finger + 1_484, new, lag = 316, until = now, changed = finger - 88))
+            return m
+        }
+        val m = shown(old)
+        assertThat(isAsked()).isFalse()
+        assertThat(m.finish().map { it.mark?.name ?: it.kind }).containsExactly(StepKind.OPEN_APP, "Go online").inOrder()
+        assertThat(m.isEndLost).isFalse()
+        // Here it said something else already, and that may have been before the finger.
+        shown(shift("You are offline", "Go home"))
+        assertThat(isAsked()).isTrue()
+    }
+
     /** The phone counts on our own page then, or on the page below our question, and the numbers mean something else on the page before. */
     @Test
     fun `numbers of our own page say nothing about the page before it`() {

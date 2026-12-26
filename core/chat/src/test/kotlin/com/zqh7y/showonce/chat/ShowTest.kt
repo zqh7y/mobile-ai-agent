@@ -5,7 +5,9 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.TaskState
+import com.zqh7y.showonce.model.YourTurnReason
 import org.junit.Test
 
 /** Right after a show: what was seen, the questions about it, the name and the first try. */
@@ -88,6 +90,20 @@ class ShowTest {
         p.on = false
         p.shows(ShowEnd.SERVICE_GONE) {}
         assertThat(p.heard).containsExactly("NEEDS_SWITCH [TURN_ON]")
+    }
+
+    @Test
+    fun `the way to the switch of the app is no part of what was shown`() {
+        val t = Phone().ready().withTask("Shift").tasks.single()
+        val (open, press) = t.steps
+        val turn = press.copy(id = "turn", kind = StepKind.YOUR_TURN, values = press.values.copy(yourTurn = YourTurnReason.SYSTEM_DIALOG))
+        val settings = open.copy(id = "settings")
+        val stop = press.copy(id = "stop")
+        assertThat(t.copy(steps = listOf(open, press, settings, turn, stop)).withoutTheSwitch().steps).containsExactly(open, press).inOrder()
+        // Another app that was shown last stays, and so does a show that is only about the settings.
+        for (steps in listOf(listOf(open, press, settings, stop), listOf(settings, turn), listOf(open, turn, settings, press))) {
+            assertThat(t.copy(steps = steps).withoutTheSwitch().steps).isEqualTo(steps)
+        }
     }
 
     @Test

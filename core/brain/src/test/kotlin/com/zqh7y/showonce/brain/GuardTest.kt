@@ -24,6 +24,35 @@ class GuardTest {
         return Guard.press(Look(page), node)
     }
 
+    // ---- Our own switch ---------------------------------------------------------------------------------------------
+
+    /** Android 13 and 16 ask like this, without a word about accessibility. */
+    @Test
+    fun `nothing that names our app is pressed in the settings`() {
+        fun rule(pkg: String, title: String, name: String): Rule? {
+            var node = -1
+            val page = screen(pkg, title = title) {
+                text(title)
+                node = button(name)
+            }
+            return Guard.press(Look(page), node)
+        }
+        val settings = "com.android.settings"
+        try {
+            Guard.ownName = "Rerun"
+            for ((title, name) in listOf("Stop Rerun?" to "Stop", "Turn off Rerun?" to "Turn off", "Rerun" to "Force stop", "Downloaded apps" to "Rerun", "«Rerun»" to "OK")) {
+                assertWithMessage(title).that(rule(settings, title, name)).isEqualTo(Rule.DANGER_SETTINGS)
+            }
+            assertThat(rule(settings, "Prerunner", "OK")).isNull()
+            assertThat(rule(settings, "Display", "Dark theme")).isNull()
+            // A friend or a song may be called like that.
+            assertThat(rule("com.example.app", "Rerun", "Play")).isNull()
+        } finally {
+            Guard.ownName = ""
+        }
+        assertThat(rule(settings, "Display", "Dark theme")).isNull()
+    }
+
     // ---- The words of sliders ---------------------------------------------------------------------------------------
 
     @Test

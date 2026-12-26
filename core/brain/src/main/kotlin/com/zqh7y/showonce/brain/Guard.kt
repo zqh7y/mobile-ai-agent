@@ -46,6 +46,10 @@ object Guard {
     /** Permission questions, installs, "app isn't responding". Only the user answers these. */
     val systemDialogs: Set<String> get() = SystemPlaces.dialogs
 
+    /** What this app is called on this phone. In the settings nothing is pressed where that stands: it would switch itself on or off. */
+    @Volatile
+    var ownName: String = ""
+
     /** May the app watch or work on this screen at all? */
     fun screen(screen: Screen, noTouch: Set<String> = emptySet()): Rule? {
         val front = screen.packageName
@@ -222,13 +226,28 @@ private object SystemPlaces {
      * on it counts, too. But not its rows: on the first page "Accessibility" is one of them, and nothing there does any harm.
      */
     fun givesPower(look: Look, node: Int, said: List<String>): Boolean {
-        if (said.any { dangerous.matches(it) }) return true
+        if (said.any(::isPower)) return true
         val s = look.screen
         val isAllowed = look.stateHolder(node) == null && look.namesOf(node).any { t -> Label(t).reading.let { it.meanings == setOf(Meaning.ALLOW) && it.rest.isEmpty() } }
         return isAllowed || s.nodes.indices.any { i ->
             val n = s.nodes[i]
-            n.window == s.nodes[node].window && !n.editable && look.visible(i) && look.pressable(i) == null && n.text?.let { dangerous.matches(Clean.text(it)) } == true
+            n.window == s.nodes[node].window && !n.editable && look.visible(i) && look.pressable(i) == null && n.text?.let { isPower(Clean.text(it)) } == true
         }
+    }
+
+    private fun isPower(text: String): Boolean = dangerous.matches(text) || isOurs(text)
+
+    /** "Rerun", "Stop Rerun?", but not "Prerunner". */
+    private fun isOurs(text: String): Boolean {
+        val own = Clean.text(Guard.ownName)
+        if (own.isEmpty()) return false
+        var at = text.indexOf(own)
+        while (at >= 0) {
+            val end = at + own.length
+            if (text.getOrNull(at - 1)?.isLetterOrDigit() != true && text.getOrNull(end)?.isLetterOrDigit() != true) return true
+            at = text.indexOf(own, end)
+        }
+        return false
     }
 
     val dangerous = WordList(
