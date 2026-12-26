@@ -161,7 +161,11 @@ class RandomTouchTest {
         }
         if (Rerun.isShown) {
             try {
-                Rerun.steps()
+                try {
+                    Rerun.steps()
+                } catch (e: IllegalStateException) {
+                    if (Rerun.ASKS in "${e.message}") Rerun.answerOther() else throw e
+                }
             } catch (e: IllegalStateException) {
                 // Cancelled by the finger, or ended by a page that can't be shown. Both are fine.
                 if (e.cause == null && "the show ended with" !in "${e.message}") breaks("${e.message}")

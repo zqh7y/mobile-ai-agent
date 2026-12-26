@@ -32,6 +32,7 @@ import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.ShowOnceService
 import com.zqh7y.showonce.service.Took
+import com.zqh7y.showonce.service.watch.Asks
 import com.zqh7y.showonce.service.words.StepWords
 import kotlinx.serialization.json.Json
 import java.util.concurrent.LinkedBlockingQueue
@@ -39,8 +40,13 @@ import java.util.concurrent.TimeUnit
 
 /** Our own app, as the tests see it: the real service, and a host that only remembers what it is told. */
 object Rerun : Host {
+    const val ASKS = "the show asks what was pressed"
     var settings = ServiceSettings(speed = Speed.FAST, vibrate = false)
     private val shown = LinkedBlockingQueue<Shown>()
+
+    /** "Done" waits for an answer to "What did you press?". */
+    @Volatile
+    private var asks: Asks? = null
     private val ran = LinkedBlockingQueue<RunResult>()
     val hiding = LinkedHashSet<String>()
     var learned: Task? = null
@@ -112,12 +118,14 @@ object Rerun : Host {
         synchronized(signs) { signs.clear() }
         synchronized(orders) { orders.clear() }
         took = 0
+        asks = null
         ready = false
         val hear = { x: Any ->
             when (x) {
                 is Sign -> synchronized(signs) { signs += x }
                 is Order -> synchronized(orders) { orders += x }
                 is Took -> took = x.at
+                is Asks -> asks = x
                 READY -> ready = true
             }
         }
@@ -254,9 +262,21 @@ object Rerun : Host {
         return shownByHand()
     }
 
+    /** "Done" waits for an answer. It was something else, and then the show has to end. */
+    fun answerOther(): List<Step> {
+        asks = null
+        choose(Phone.context.getString(com.zqh7y.showonce.service.R.string.choice_other))
+        return shownByHand()
+    }
+
     /** The same, when somebody pressed "Done" himself. */
     fun shownByHand(): List<Step> {
-        val r = checkNotNull(shown.poll(30, TimeUnit.SECONDS)) { "the show doesn't end" }
+        Phone.until(30_000) { shown.isNotEmpty() || asks != null }
+        val r = shown.poll()
+        if (r == null) {
+            keep("show", signsAsText())
+            error(asks?.let { "$ASKS: ${it.names}" } ?: "the show doesn't end")
+        }
         keep("show", signsAsText())
         keep("orders", synchronized(orders) { orders.joinToString("\n") { "$it".take(200) } })
         service.trouble?.let { throw IllegalStateException("something broke inside the service", it) }

@@ -14,6 +14,7 @@ dependencies {
     compileOnly(project(":service"))
     compileOnly(project(":core:model"))
     compileOnly(project(":core:brain"))
+    compileOnly(project(":core:chat"))
     compileOnly(project(":core:pen"))
     compileOnly(project(":core:tokens"))
     compileOnly(project(":data"))

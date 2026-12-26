@@ -2,6 +2,8 @@ package com.zqh7y.showonce.e2e
 
 import android.provider.Settings
 import com.zqh7y.showonce.App
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.service.Doing
 import com.zqh7y.showonce.service.Link
 import kotlinx.coroutines.flow.first
@@ -11,7 +13,8 @@ import org.junit.Test
 
 /**
  * Somebody switches our service off with a finger, in the settings of the phone, once while nothing goes on and once in the middle of a
- * show. Nothing of ours may stay on the screen, and the app has to say it. All other ways to end it come from outside of the
+ * show. Nothing of ours may stay on the screen, and the app has to say it. What was shown until then has to be kept, or the app says that
+ * it has to be shown again: that it was switched off says nothing about the show. All other ways to end it come from outside of the
  * app: `python tools/away-test.py`.
  *
  * The first start has to be over (`FirstStartTest`). The phone needs settings, so it has to be a `google_apis` one.
@@ -20,8 +23,13 @@ class SwitchOffTest {
     private val user = User("en")
     private val store get() = (Phone.context.applicationContext as App).graph.store
 
+    /** The tasks from before the show. Null as long as nothing was shown: then none of them is from here. */
+    private var before: Set<String>? = null
+
     @After
     fun tidy() {
+        val made = shownHere().map { it.id }
+        if (made.isNotEmpty()) runBlocking { store.change { made.forEach { forget(it) } } }
         Phone.shell("am force-stop $SETTINGS")
         Phone.home()
     }
@@ -36,11 +44,37 @@ class SwitchOffTest {
     fun byFingerDuringAShow() {
         on()
         user.opensTheApp()
+        user.sees(user.text("show_new"))
+        before = store.tasks.value.map { it.id }.toSet()
         user.presses(user.text("show_new"))
         check(Phone.until(60_000) { Link.doing.value == Doing.WATCHING }) { "the show doesn't begin" }
         check(Phone.until(30_000) { Phone.oursOnTop().isNotEmpty() }) { "the red frame doesn't come" }
-        offAndOnAgain()
+        shows()
+        val cutOffBefore = said(CUT_OFF)
+        val brokeBefore = said(BROKE)
+        offAndOnAgain {
+            // It is written down a moment after the service is gone.
+            val told = Phone.until(60_000) { said(BROKE) > brokeBefore || said(CUT_OFF) > cutOffBefore && kept() > 0 }
+            val news = "$CUT_OFF ${said(CUT_OFF) - cutOffBefore}, $BROKE ${said(BROKE) - brokeBefore}"
+            println("OFF the show was cut off. Kept: ${kept()} steps besides the app. New in the chat: $news")
+            check(told) { "the show is lost, and the chat doesn't say so. ${reads()}" }
+        }
     }
+
+    /** One real press in another app, so that there is something to lose. The red dot has counted it. */
+    private fun shows() {
+        Gym.open("go_online", alone = true)
+        val page = Gym.quietPage()
+        val box = checkNotNull(page[checkNotNull(page.target)]).box
+        user.sees(user.many("dot_label", 1, 1))
+        Phone.tap(box.centerX(), box.centerY())
+        user.sees(user.many("dot_label", 2, 2))
+    }
+
+    /** So many steps are kept of what was shown here. That an app was opened is no press. */
+    private fun kept(): Int = shownHere().flatMap { it.steps }.count { it.kind != StepKind.OPEN_APP && it.kind != StepKind.HOME }
+
+    private fun shownHere(): List<Task> = before?.let { old -> store.tasks.value.filter { it.id !in old } }.orEmpty()
 
     private fun on() {
         if (Link.service.value != null) return
@@ -55,10 +89,13 @@ class SwitchOffTest {
 
     private fun said(text: String): Int = runBlocking { store.messages(newest = 1_000).first() }.count { "\"$text\"" in it.content }
 
-    private fun offAndOnAgain() {
+    /** @param andThen what else has to be true while it is off and our app is open. */
+    private fun offAndOnAgain(andThen: () -> Unit = {}) {
         val offBefore = said(OFF)
         val onBefore = said(ON)
+        val showed = Link.doing.value == Doing.WATCHING
         page()
+        check((Link.doing.value == Doing.WATCHING) == showed) { "the show was over before the switch was pressed" }
         toggle(on = false)
         check(Phone.until(60_000) { Link.service.value == null }) { "the switch is off, but the service is still there. ${reads()}" }
         val clean = Phone.until(10_000) { Phone.oursOnTop().isEmpty() }
@@ -68,6 +105,7 @@ class SwitchOffTest {
         saidNew(OFF, offBefore)
         user.sees(user.text("switched_off"))
         user.picture("switched-off")
+        andThen()
         Phone.home()
         on()
         user.opensTheApp()
@@ -116,6 +154,8 @@ class SwitchOffTest {
     private companion object {
         const val OFF = "SWITCHED_OFF"
         const val ON = "ON_AGAIN"
+        const val CUT_OFF = "CUT_OFF"
+        const val BROKE = "SHOW_BROKE"
         const val SETTINGS = "com.android.settings"
         val ASKING = listOf(SETTINGS, "android", "com.android.systemui", "com.android.permissioncontroller", "com.google.android.permissioncontroller")
         val SWITCHES = listOf("main_switch_bar", "switch_bar", "main_switch_text", "switch_text", "switch_widget", "switchWidget")

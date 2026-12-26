@@ -7,6 +7,9 @@ import android.text.format.DateFormat
 import android.view.accessibility.AccessibilityWindowInfo
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.App
+import com.zqh7y.showonce.chat.Act
+import com.zqh7y.showonce.chat.Event
+import com.zqh7y.showonce.chat.TimeWish
 import com.zqh7y.showonce.model.RunEnd
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.Task
@@ -315,7 +318,9 @@ class TimeTest {
             user.opensTheApp()
             val line = user.text("missed_time", task.name, shown(8))
             user.sees(line)
-            assertWithMessage("lines about it").that(user.count(user.text("missed_time", task.name, "").trim())).isEqualTo(1)
+            // What stands before the time is the same for each day, also in the line that names the day.
+            val each = user.text("missed_time", task.name, GAP).substringBefore(GAP)
+            assertWithMessage("lines about it").that(user.count(each)).isEqualTo(1)
             // And today's evening is still to come.
             plan(at(20))
             Phone.home()
@@ -485,7 +490,7 @@ class TimeTest {
                 Phone.clearPin()
             }
         },
-        // The last one, because it leaves a run a month from now.
+        // Nearly the last one, because it leaves a run a month from now.
         Situation("the clock was a month ahead for a while, and is right again") {
             val real = today
             today = today.plusDays(30)
@@ -500,6 +505,34 @@ class TimeTest {
             countsDown()
             runs()
             nothingFor(15)
+        },
+        Situation("the time is changed during the countdown, and then taken away during the next one") {
+            plan(at(8))
+            clock(at(7, 59, 55))
+            countsDown()
+            // The same as the words on the pages do. A slow phone doesn't open them within ten seconds.
+            app.graph.tell(Event.Did(Act.SetTime(task.id, TimeWish(Repeat.DAILY, minute = 8 * 60 + 10))))
+            isGone()
+            nothingFor(20)
+            clock(at(8, 9, 55))
+            countsDown()
+            app.graph.tell(Event.Did(Act.RemoveTime(task.id)))
+            isGone()
+            nothingFor(20)
+            // Nobody asks about it later either.
+            dark()
+            light()
+            nothingFor(15)
+            user.opensTheApp()
+            nothingFor(10)
+            check(notes().none { task.name in it }) { "there is a notification: ${notes()}" }
+            Phone.home()
+            today = today.plusDays(1)
+            for (time in listOf(at(7, 59, 55), at(8, 9, 55))) {
+                clock(time)
+                nothingFor(15)
+            }
+            check(allRuns().all { it in seen }) { "there is a run" }
         },
     )
 
@@ -637,6 +670,9 @@ class TimeTest {
         return checkNotNull(tasks.firstOrNull { t -> bar.any { t.name in it } }) { "it counts down for another one: $bar" }
     }
 
+    /** The countdown goes away long before it would be over. */
+    private fun isGone() = check(Phone.until(5_000) { !Rerun.shows(now) }) { "it still counts down: ${Rerun.said()}" }
+
     private fun asks(seconds: Long = 45, names: List<String> = listOf(task.name)) {
         check(Phone.until(seconds * 1_000) { Rerun.shows(runIt) }) { "nobody asks" }
         val question = Rerun.said()
@@ -686,5 +722,8 @@ class TimeTest {
 
     private companion object {
         const val SECOND = "second"
+
+        /** Stands where the time comes, to find out what is before it. */
+        const val GAP = "|"
     }
 }

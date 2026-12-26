@@ -10,7 +10,8 @@ phone is never touched. Killing the app is another script: tools/killed-test.py.
 
 Times. A task has a time, and until then the app goes away:
   restart-early       the phone restarts long before the time. The alarm is there again, and the task runs on time
-  restart-late        the phone is off at that time. Afterwards the app asks
+  restart-late        the phone is off at that time. Afterwards the app asks. It goes off a few seconds before, and the script
+                      measures from when to when. If the time isn't in between, nothing was tested, and that is red
   restart-early-pin   both once more on a phone with a PIN. Before it is typed nothing of ours is there
   restart-late-pin
   pin                 no restart: the phone is locked with a PIN at that time. The question comes when the PIN was typed
@@ -26,10 +27,13 @@ Ways to be switched off. Each of them at three moments: "quiet", in the middle o
   protected           Advanced Protection, Android 16 and later: the app says so (quiet only)
 
 Afterwards nothing of ours may be left on the screen, nothing more is pressed, and the service is back by itself or the app says
-that it is off. What this phone doesn't have is called "not tried", never right. The battery helpers of the makers (Xiaomi, Samsung
+that it is off. A show that was cut off is kept as far as it came, and the app says so, or the app says that it has to be shown
+again. That the app is off says nothing about the show. What this phone doesn't have is called "not tried", never right, and a
+round in which nothing could be tried is red. The battery helpers of the makers (Xiaomi, Samsung
 and others) can't be tried on any virtual phone.
 
-Every try writes one line of JSON to build/away/away.jsonl and leaves pictures. The table goes to docs/bench.
+Every try writes one line of JSON to build/away/away.jsonl and leaves pictures. The table goes to docs/bench and says for each
+try what really happened. This script itself is tried without a phone: python tools/try-away-test.py
 """
 import argparse
 import importlib.util
@@ -85,6 +89,10 @@ def saves_in(dump):
     return bool(re.search(r"mLowPowerModeEnabled=true|Battery saver state machine:\s*\n\s*Enabled=true", dump))
 
 
+def clock(at):
+    return datetime.fromtimestamp(at, timezone.utc).strftime("%H:%M:%S")
+
+
 class Phone(killed.Phone):
     def __init__(self, serial, patience):
         super().__init__(serial, patience)
@@ -126,22 +134,44 @@ class Phone(killed.Phone):
             raise Trouble("the PIN doesn't open the phone")
 
     def restart(self):
+        """@return the last moment it still answered, and the last one at which its start wasn't over yet. By its own clock."""
         before = self.sh("cat /proc/sys/kernel/random/boot_id").strip()
+        ahead = self.now() - time.time()
         self.run("-s", self.serial, "reboot")
+        there = unfinished = time.time()
 
         def is_new():
+            nonlocal there, unfinished
+            asked = time.time()
             try:
                 now = self.run("-s", self.serial, "shell", "cat /proc/sys/kernel/random/boot_id", seconds=20).strip()
             except Trouble:
-                return False
-            return re.fullmatch(r"[0-9a-f-]{36}", now) and now != before
+                now = ""
+            if now == before:
+                there = time.time()
+            elif re.fullmatch(r"[0-9a-f-]{36}", now):
+                return True
+            unfinished = asked
+            return False
 
-        if not self.until(300, is_new, pause=2):
+        def is_ready():
+            nonlocal unfinished
+            asked = time.time()
+            if self.sh("getprop sys.boot_completed").strip() == "1":
+                return True
+            unfinished = asked
+            return False
+
+        if not self.until(300, is_new, pause=1):
             raise Trouble("the phone doesn't come back after the restart")
         self.listen()
-        if not self.until(300, lambda: self.sh("getprop sys.boot_completed").strip() == "1", pause=2):
+        if not self.until(300, is_ready, pause=1):
             raise Trouble("the phone doesn't finish its start")
         self.sh("logcat -G 8M")
+        if abs(self.now() - time.time() - ahead) > 5:
+            raise Trouble("the clock of the phone is another one after the restart, so nobody knows when it was off")
+        # The phone only tells whole seconds, so it may be one later there.
+        return there + ahead + 1, unfinished + ahead
 
     def install_over(self):
         said = self.run("-s", self.serial, "install", "-r", "-t", "-g", str(ROOT / "app/build/outputs/apk/debug/app-debug.apk"), seconds=900)
@@ -216,7 +246,7 @@ class Away(killed.Try):
         said = p.until(30, lambda: p.note("planned.txt"))
         if not said or "saved=true" not in said:
             raise Trouble(f"the time can't be set: {said}")
-        self.facts["planned"] = datetime.fromtimestamp(at, timezone.utc).strftime("%H:%M:%S UTC")
+        self.facts["planned"] = clock(at)
         if not p.until(20, lambda: self.has_alarm(at)):
             raise Trouble(f"there is no alarm even before anything happened. Planned for {at}, Android has {p.alarms()}")
         return at
@@ -253,6 +283,8 @@ class Away(killed.Try):
         p = self.p
         # It counts down for ten seconds, and a slow phone needs a while for the way to the button.
         self.wait_for(at - 5)
+        if p.gym("press"):
+            return self.fault("it ran before its time")
         if not p.until(120, lambda: p.gym("press"), pause=1):
             self.picture("silent")
             return self.fault(f"its time came and it didn't run. Our windows: {p.windows()}, the chat: {self.words()}")
@@ -266,6 +298,8 @@ class Away(killed.Try):
     def asks(self):
         """A window of ours that stays, and nothing is pressed: that is the question. A countdown would press after ten seconds."""
         p = self.p
+        if p.gym("press"):
+            return self.fault("its time was long over, and it ran without asking")
         if not p.until(120, p.windows, pause=1):
             self.picture("silent")
             return self.fault(f"nobody asks about the time that passed. The chat: {self.words()}")
@@ -279,6 +313,17 @@ class Away(killed.Try):
             self.facts["asks"] = True
         return None
 
+    def off_and_on(self, at, late):
+        """@return when the phone was there again."""
+        gone, back = self.p.restart()
+        self.facts["off"] = f"{clock(gone)} to {clock(back)}"
+        if late and not gone < at < back:
+            raise Trouble(f"the phone wasn't off at {clock(at)}, only from {self.facts['off']}, so this says nothing about a time that passes "
+                          "while it is off. A slow phone needs more --patience")
+        if not late and self.p.now() > at - 30:
+            raise Trouble(f"the restart took too long for a time in {self.minutes} minutes. Take more with --minutes")
+        return back
+
     def words(self):
         return [killed.said(m) for m in self.new_messages(self.p.say())]
 
@@ -290,22 +335,32 @@ class Away(killed.Try):
         if with_pin:
             p.set_pin()
         at = self.plan(task, 2 if late else self.minutes)
+        back = None
         if self.state == "update":
             p.listen()
             p.install_over()
+            self.facts["updated"] = clock(p.now())
+            if p.now() > at - 30:
+                raise Trouble(f"the update took too long for a time in {self.minutes} minutes. Take more with --minutes")
         elif self.state == "pin":
             p.listen()
             p.sh("input keyevent KEYCODE_SLEEP")
             if not p.until(30, p.locked, pause=1):
                 raise Trouble("the phone doesn't lock itself")
+            self.facts["locked"] = clock(p.now())
+            if p.now() >= at:
+                raise Trouble("the phone was locked only after the time, so this says nothing about a locked phone")
         else:
-            p.restart()
-            self.facts["startTook"] = "over the time" if p.now() > at else "in time"
-            if not late and p.now() > at - 30:
-                raise Trouble(f"the restart took too long for a time in {self.minutes} minutes. Take more with --minutes")
+            if late:
+                # A phone can be back within half a minute. So it goes off right before the time and not when the time is set.
+                self.wait_for(at - 15 * p.patience)
+            back = self.off_and_on(at, late)
         if late:
             # Later than a minute is late, and then it has to ask.
             self.wait_for(at + 75)
+            if back and not with_pin and back < at + 60 and p.gym("press"):
+                raise Trouble(f"the phone was back {round(back - at)} s after the time and not locked, so the task could still run on time. "
+                              "That says nothing about a time that is long over")
         if with_pin:
             p.wake()
             self.nothing_yet(15)
@@ -338,18 +393,25 @@ class Away(killed.Try):
             p.open("tabs")
             time.sleep(3 * p.patience)
             p.press("tabs.week")
+            if p.say()["doing"] != "WATCHING":
+                raise Trouble("the show was over before anything was switched off")
         if self.moment == "run":
             self.runs(task)
             if not p.until(90, lambda: p.gym("press"), pause=0.1):
                 raise Trouble("the run doesn't press anything")
+        old = p.pid()
         {"switch": p.switch_off, "force-stop": lambda: p.sh(f"am force-stop {APP}"), "crash": self.crash, "over": p.install_over,
          "saver": self.saver, "restricted": self.restricted, "protected": self.protected}[self.state]()
         if self.state == "saver":
             return self.stays()
+        if self.state in ("force-stop", "over") and not p.until(20, lambda: p.pid() != old, pause=0.2):
+            raise Trouble("the app went on as if nothing had happened")
         gone = time.time()
         # The last press may have been on its way.
         time.sleep(1)
         pressed = len(p.gym("press"))
+        if self.moment != "quiet":
+            self.facts["pressed"] = pressed
         if self.state in QUIET_ONLY:
             return self.says_why()
         self.comes_back_or_says(gone, pressed)
@@ -388,13 +450,45 @@ class Away(killed.Try):
         self.facts.update(on=now["on"], says=words)
         if not now["on"] and "SWITCHED_OFF" not in words:
             self.fault(f"it is off, and the app doesn't say it, only {words}")
-        if self.moment == "show" and not {"SHOW_BROKE", "SWITCHED_OFF"} & set(words):
-            self.fault(f"the show is lost, and nobody says it, only {words}")
+        if self.state == "switch" and now["on"]:
+            raise Trouble("the switch was taken away, but the service is still there")
+        if self.moment == "run" and {"FINISHED", "FINISHED_MINUTES"} & set(words):
+            raise Trouble("the run was finished before it could be cut off")
         if self.moment == "run" and "CUT_SHORT" not in words and not any(self.tells(m) for m in self.new_messages(now)):
             self.fault(f"the run broke off, and nobody says it, only {words}")
         more = p.gym("press")[pressed:]
         if more:
             self.fault(f"{len(more)} presses after it was switched off")
+        # The last one, because the app may have to be switched on again for it.
+        if self.moment == "show":
+            self.what_became_of_the_show(now, words)
+
+    def what_became_of_the_show(self, now, words):
+        """That the app is switched off says nothing about what was shown until then."""
+        said = self.of_the_show(now, words)
+        if not said and not now["on"]:
+            self.p.on_again()
+            self.p.open_app()
+            later = self.p.say()
+            all_words = [killed.said(m) for m in self.new_messages(later)]
+            if self.of_the_show(later, all_words):
+                self.facts["show"] = "lost without a word until the app was on again"
+                return self.fault(f"the show is lost, and the app says it only after it was switched on again. Before that only {words}")
+            words = all_words
+        self.facts["show"] = said or "lost without a word"
+        if not said:
+            self.fault(f"the show is lost, and nobody says it, only {words}")
+        return None
+
+    def of_the_show(self, now, words):
+        """@return what became of it, or None when the app doesn't say it."""
+        was = {t["id"] for t in self.p_before["tasks"]}
+        new = [t for t in now["tasks"] if t["id"] not in was]
+        self.mine += [t["id"] for t in new if t["id"] not in self.mine]
+        steps = [s for t in new for s in t["steps"] if s["kind"] not in ("OPEN_APP", "HOME")]
+        if steps and "CUT_OFF" in words:
+            return f"kept with {len(steps)} pressed, and the app says so"
+        return "lost, and the app says so" if not new and "SHOW_BROKE" in words else None
 
     def saver(self):
         p = self.p
@@ -468,17 +562,33 @@ class Away(killed.Try):
         super().tidy()
 
 
+def is_right(line):
+    return not line.get("faults") and "trouble" not in line and "notHere" not in line
+
+
+def really(line):
+    """What happened in this try, as far as it was measured."""
+    names = {"planned": "its time {} UTC", "off": "phone off {}", "locked": "locked since {}", "updated": "updated until {}",
+             "alarmAfter": "alarm there after {} s", "ranAfter": "ran {} s after its time",
+             "show": "show {}", "pressed": "{} presses before"}
+    said = [text.format(line[key]) for key, text in names.items() if key in line]
+    if "processAfter" in line:
+        said.append("its process didn't come back by itself" if line["processAfter"] == "never" else f"a process there after {line['processAfter']} s")
+    return ", ".join(said + (["asked"] if line.get("asks") else [])) or "nothing"
+
+
 def table(lines):
-    rows = ["| what | moment | tries | right | not tried | service afterwards | what was wrong |", "|---|---|---|---|---|---|---|"]
+    rows = ["| what | moment | tries | right | not tried | service afterwards | what really happened | what was wrong |", "|---|---|---|---|---|---|---|---|"]
     for key in dict.fromkeys((line["state"], line["moment"]) for line in lines):
         of = [line for line in lines if (line["state"], line["moment"]) == key]
         skipped = [line for line in of if "notHere" in line]
-        right = [line for line in of if not line.get("faults") and "trouble" not in line and "notHere" not in line]
+        right = [line for line in of if is_right(line)]
         wrong = sorted({f for line in of for f in line.get("faults", [])} | {f"couldn't be tried: {line['trouble']}" for line in of if "trouble" in line}
                        | {f"not tried: {line['notHere']}" for line in skipped})
         on = "/".join(sorted({"on" if line["on"] else "off" for line in of if "on" in line}))
         said = "<br>".join(w.replace("|", "/").replace("\n", " ") for w in wrong)
-        rows.append(f"| {key[0]} | {key[1]} | {len(of)} | {len(right)} | {len(skipped)} | {on} | {said} |")
+        happened = "<br>".join(dict.fromkeys(really(line) for line in of))
+        rows.append(f"| {key[0]} | {key[1]} | {len(of)} | {len(right)} | {len(skipped)} | {on} | {happened} | {said} |")
     return "\n".join(rows)
 
 
@@ -542,6 +652,8 @@ def main():
             page.parent.mkdir(parents=True, exist_ok=True)
             page.write_text(f"# Our app was gone for a while   {date.today()}   API {phone.api}\n\n`tools/away-test.py` says what each line means.\n\n"
                             f"{table(lines)}\n", encoding="utf-8")
+    if not any(map(is_right, lines)):
+        sys.exit("Nothing was right, or nothing could be tried")
     sys.exit(1 if any(line.get("faults") or "trouble" in line for line in lines) else 0)
 
 

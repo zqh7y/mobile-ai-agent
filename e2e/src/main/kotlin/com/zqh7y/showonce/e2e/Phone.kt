@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.view.Display
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
@@ -160,22 +161,45 @@ object Phone {
      * on the screen, and then the finger goes through it.
      */
     fun isOursAt(x: Int, y: Int): Boolean {
-        val window = shell("dumpsys input").lineSequence().firstOrNull { l ->
+        val said = shell("dumpsys input").lines()
+        val (px, py) = asListed(said, x, y)
+        val window = said.firstOrNull { l ->
             val box = region.find(l)?.groupValues?.drop(1)?.map(String::toInt) ?: return@firstOrNull false
             val flags = flags.find(l)?.groupValues?.get(1)?.toLong(16) ?: 0
             // Since Android 13 the list has words where it had numbers.
             val hears = if ("inputConfig=" in l) deaf.none { it in l } else "visible=true" in l && flags and NOT_TOUCHABLE == 0L
-            hears && x >= box[0] && y >= box[1] && x < box[2] && y < box[3]
+            hears && px >= box[0] && py >= box[1] && px < box[2] && py < box[3]
         }
         val name = window?.let { name.find(it)?.groupValues?.get(1) } ?: return false
         return name == ourName || name.startsWith("${context.packageName}/")
     }
 
+    /**
+     * Where the list has this place. Some Androids may list everything as if the phone was never turned. The list itself shows it:
+     * then the windows that fill the screen are upright in it while the phone lies.
+     */
+    private fun asListed(said: List<String>, x: Int, y: Int): Pair<Int, Int> {
+        val now = size
+        val whole = said.mapNotNull { frame.find(it)?.groupValues?.get(1) }
+        val isUpright = now.x > now.y && "[0,0][${now.y},${now.x}]" in whole && "[0,0][${now.x},${now.y}]" !in whole
+        if (!isUpright) return x to y
+        val turned = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).rotation
+        return if (turned == Surface.ROTATION_270) y to now.x - 1 - x else now.y - 1 - y to x
+    }
+
     /** What Android says about the windows a finger can reach, for the error text. */
-    fun reachable(): String = shell("dumpsys input").lineSequence().filter { "touchableRegion" in it }.take(8).joinToString("\n") { it.trim().take(420) }
+    fun reachable(): String {
+        val said = shell("dumpsys input").lines()
+        val windows = said.filter { "touchableRegion" in it }.take(14).joinToString("\n") { l ->
+            val rest = listOf(frame, Regex("touchableRegion=\\S+"), Regex("inputConfig=[^,]+")).mapNotNull { it.find(l)?.value?.trim() }
+            "${name.find(l)?.groupValues?.get(1)} ${rest.joinToString(" ")}"
+        }
+        return "the screen is $size\n" + said.filter { "Viewport" in it }.take(2).joinToString("\n") { it.trim().take(300) } + "\n" + windows
+    }
 
     private val ourName by lazy { "${context.applicationInfo.loadLabel(context.packageManager)}" }
     private val region = Regex("touchableRegion=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
+    private val frame = Regex("[ ,]frame=(\\[-?\\d+,-?\\d+]\\[-?\\d+,-?\\d+])")
     private val flags = Regex(" flags=0x([0-9a-f]+)")
     private val name = Regex("name='?(?:Window\\{)?\\S+ (?:u\\d+ )?(.+?)\\}?(?:'|, )")
     private val deaf = listOf("NOT_VISIBLE", "NOT_TOUCHABLE", "SPY", "NO_INPUT_CHANNEL")

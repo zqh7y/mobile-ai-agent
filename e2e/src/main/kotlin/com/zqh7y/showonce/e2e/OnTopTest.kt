@@ -7,8 +7,11 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityWindowInfo
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.run.StopReason
 import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.R
 import org.json.JSONObject
@@ -22,10 +25,13 @@ import kotlin.math.abs
  * whole screen, the buttons at the bottom become swipes. Everything is measured, a finger goes through the glass each time, and
  * every state leaves a picture `top-...png`.
  *
- * All states are played, also after one was wrong. At the end stands what was wrong in which state.
+ * All states are played, also after one was wrong. At the end stands what was wrong in which state. While it works, a question may
+ * lie there instead of the bar. So [Measured] writes down which of them it was, and the bar has to be there at least once upright and
+ * once lying. A state that couldn't be looked at is wrong.
  */
 class OnTopTest {
     private val wrong = ArrayList<String>()
+    private val measured = Measured()
     private val out = File(Phone.results, "on-top.jsonl")
     private var number = 0
 
@@ -83,18 +89,21 @@ class OnTopTest {
         // Long enough to look at it. Should it ask instead, the question has to lie right as well.
         val long = task.copy(steps = List(100) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
         for (quarters in listOf(0, 1, 3, 0)) {
-            turns(quarters)
-            Rerun.start(long)
-            check(Phone.until(60_000) { working() != null }) { "the run shows neither a bar nor a question" }
-            works("works, turned $quarters")
-            // And now below a run that is there already. Phones don't turn upside down.
-            turns(if (quarters == 1) 3 else (quarters + 1) % 4)
-            if (Rerun.isBusy) works("works, turned $quarters and then once more")
-            if (Rerun.isBusy) Rerun.stop()
-            Rerun.end(long)
-            nothingLeft()
-            turns(quarters)
+            for (once in listOf(true, false)) {
+                turns(quarters)
+                Rerun.start(long)
+                check(Phone.until(60_000) { working() != null }) { "the run shows neither a bar nor a question" }
+                // And now below a run that is there already. Phones don't turn upside down.
+                if (!once) turns(if (quarters == 1) 3 else (quarters + 1) % 4)
+                val state = "works, turned $quarters" + if (once) "" else " and then once more"
+                works(state)
+                stops(state, long)
+                nothingLeft()
+            }
         }
+        println("TOP what was measured while it works:\n${measured.table()}")
+        File(Phone.results, "on-top-works.md").writeText("${measured.table()}\n")
+        wrong += measured.missing("BarView")
         assertWithMessage("states that were wrong:\n${wrong.joinToString("\n")}\n").that(wrong).isEmpty()
     }
 
@@ -119,12 +128,19 @@ class OnTopTest {
         if (keys != null && abs(glass.bottom - end) > NEAR) faults += "the glass $glass doesn't end where the keyboard begins, at $end"
     }
 
-    private fun works(state: String) = look(state) { all, faults ->
+    private fun works(state: String) {
+        var kind: String? = null
+        look(state) { all, faults -> kind = bar(all, faults) }
+        measured.looked(state, lies, kind)
+    }
+
+    /** @return what was there and was measured. */
+    private fun bar(all: List<Ours.Window>, faults: MutableList<String>): String? {
         val inside = inside()
         val at = working(all)
         if (at == null) {
             faults += "there is neither a bar nor a question"
-            return@look
+            return null
         }
         val (kind, box) = at.kind to at.box
         if (box.left > inside.left || box.right < inside.right) faults += "$kind $box isn't as wide as $inside"
@@ -134,8 +150,32 @@ class OnTopTest {
         if (kind == "BarView" && frame != screen()) faults += "the frame is $frame, the screen is ${screen()}"
         if (kind == "BarView") {
             val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
-            if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y"
+            if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y. Android says:\n${Phone.reachable()}"
         }
+        return kind
+    }
+
+    private val lies: Boolean get() = Phone.size.let { it.x > it.y }
+
+    /** What the lists of Android say about "Stop" is one thing. Here a real finger presses it, and it ends the run. */
+    private fun stops(state: String, task: Task) {
+        if (!Rerun.isBusy) {
+            wrong += "$state: the run was over before anybody pressed \"Stop\""
+            Rerun.end(task)
+            return
+        }
+        val word = Rerun.word(R.string.choice_stop)
+        val felt = Rerun.feel(word)
+        val (x, y) = Rerun.where(word)
+        val up = Phone.tap(x, y)
+        val isOver = Phone.until(STOPS) { !Rerun.isBusy && working() == null }
+        val gone = SystemClock.uptimeMillis()
+        val told = "\"Stop\" at $x,$y: felt ${felt.down > 0 && felt.up > 0}, everything gone $isOver, ${gone - up} ms after the finger"
+        println("TOP $state: $told")
+        if (felt.down == 0L || felt.up == 0L || !isOver) wrong += "$state: a real finger on $told. Android says:\n${Phone.reachable()}"
+        if (Rerun.isBusy) Rerun.stop()
+        val r = Rerun.end(task)
+        if (isOver && (r as? RunResult.Stopped)?.reason != StopReason.USER) wrong += "$state: the run ended with $r"
     }
 
     private fun working(all: List<Ours.Window> = Ours.windows()) = all.firstOrNull { it.kind == "BarView" } ?: all.firstOrNull { it.kind == "SheetView" }
@@ -245,6 +285,9 @@ class OnTopTest {
     private companion object {
         const val GYM = "com.zqh7y.showonce.gym"
         const val SETTLES = 8_000L
+
+        /** Virtual phones are slow to tell about a finger. How quick "Stop" has to be is measured in [StopTest]. */
+        const val STOPS = 5_000L
 
         /** Half pixels are rounded here and there. */
         const val NEAR = 2

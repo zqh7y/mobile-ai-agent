@@ -174,7 +174,7 @@ abstract class CheckModules : DefaultTask() {
             ),
             ":gym" to emptySet(),
             ":bench" to setOf(":core:model", ":core:brain"),
-            ":e2e" to setOf(":core:model", ":core:brain", ":core:pen", ":core:tokens", ":data", ":service", ":app", ":gym"),
+            ":e2e" to setOf(":core:model", ":core:chat", ":core:brain", ":core:pen", ":core:tokens", ":data", ":service", ":app", ":gym"),
         )
     }
 }
