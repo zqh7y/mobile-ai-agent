@@ -44,8 +44,8 @@ class Worker(private val main: Handler, private val broken: (RuntimeException) -
         done.await(MAIN_WAIT, TimeUnit.MILLISECONDS)
     }
 
+    /** What was only planned for later is forgotten. What has to be done now is still done: a show that is cut off hands over its steps. */
     fun quit() {
-        forgetAll()
         thread.quitSafely()
     }
 
