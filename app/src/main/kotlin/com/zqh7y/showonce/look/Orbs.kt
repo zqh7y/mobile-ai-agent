@@ -2,12 +2,7 @@ package com.zqh7y.showonce.look
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -48,7 +43,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.pen.Ink
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -174,19 +168,13 @@ private fun Orb(
             1f
         },
         soft,
-        label = "size",
     )
-    val seen by animateFloatAsState(if (fits == false) 0.3f else 1f, if (still) snap() else tween(250), label = "seen")
+    val seen by animateFloatAsState(if (fits == false) 0.3f else 1f, if (still) snap() else tween(250))
     val comes = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { comes.animateTo(1f, pops) }
     val goes = remember { Animatable(0f) }
     var eaten by remember { mutableStateOf(false) }
-    val floats = if (still) {
-        null
-    } else {
-        rememberInfiniteTransition(label = "floats")
-            .animateFloat(-1f, 1f, infiniteRepeatable(tween(2_400 + 170 * i, easing = LinearEasing), RepeatMode.Reverse), label = "floats")
-    }
+    val floats = swinging(2_400 + 170 * i)
     val eat = {
         if (!eaten) {
             eaten = true
@@ -195,7 +183,7 @@ private fun Orb(
                 if (!still) goes.animateTo(1f, tween(EATS, delayMillis = LOOKS, easing = Swallow))
                 eats()
                 press()
-                delay(CHEWS)
+                pause(CHEWS)
                 looks(null)
                 if (!still) comes.snapTo(0f)
                 goes.snapTo(0f)
@@ -209,7 +197,7 @@ private fun Orb(
             .graphicsLayer {
                 val part = goes.value
                 translationX = home().x * part
-                translationY = home().y * part + sin((floats?.value ?: 0f) * 1.5f) * 4.dp.toPx()
+                translationY = home().y * part + floats.value * (if (i % 2 == 0) 6 else -6).dp.toPx()
                 val s = size * comes.value * (1 - 0.88f * part)
                 scaleX = s
                 scaleY = s

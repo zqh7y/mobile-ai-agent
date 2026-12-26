@@ -282,7 +282,7 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks:
 
 @Composable
 private fun springy(to: Float): State<Float> =
-    if (LocalStill.current) rememberUpdatedState(to) else animateFloatAsState(to, spring(dampingRatio = 0.66f, stiffness = 190f), label = "springy")
+    if (LocalStill.current) rememberUpdatedState(to) else animateFloatAsState(to, spring(dampingRatio = 0.66f, stiffness = 190f))
 
 /** The direction, and how far the eye turns. What is [far] away is looked at from the corner of the eye. */
 private fun towards(way: Offset, far: Float): Offset {

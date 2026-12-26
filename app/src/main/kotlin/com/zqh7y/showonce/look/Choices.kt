@@ -154,7 +154,6 @@ internal fun Modifier.pressed(touch: MutableInteractionSource, inside: Int, shap
     val size by animateFloatAsState(
         if (down) DOWN else 1f,
         if (still) snap() else spring(dampingRatio = 0.42f, stiffness = if (down) 2_000f else 420f),
-        label = "pressed",
     )
     val ring = remember { Animatable(1f) }
     LaunchedEffect(down) {

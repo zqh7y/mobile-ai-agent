@@ -36,20 +36,21 @@ data class Ink(
     companion object {
         val LIGHT = Ink(
             page = argb(0xFFE6ED), ink = argb(0x2B0D1B), soft = argb(0x74495A), pale = argb(0xF2B9C8), paper = argb(0xFFFFFF), mine = argb(0xFFCDD9),
-            band = argb(
-                0xFFD0DC,
-            ),
+            band = argb(0xFFD0DC),
             accent = argb(0xE84870), works = argb(0x2A4FE0), onWorks = argb(0xFFFFFF), watches = argb(0xD0291A), onWatches = argb(0xFFFFFF),
             slime = argb(0x2B0D1B), onSlime = argb(0xFFFFFF), isDark = false,
         )
         val DARK = Ink(
             page = argb(0x170A10), ink = argb(0xFFEAF0), soft = argb(0xC195A3), pale = argb(0x5A3644), paper = argb(0x2F1822), mine = argb(0x4B2231),
-            band = argb(
-                0x28131C,
-            ),
+            band = argb(0x28131C),
             accent = argb(0xE84870), works = argb(0x2A4FE0), onWorks = argb(0xFFFFFF), watches = argb(0xD0291A), onWatches = argb(0xFFFFFF),
             slime = argb(0xFF9DB8), onSlime = argb(0x2B0D1B), isDark = true,
         )
+
+        /** The white and the dark of the eye, and the red of the winter hat. The same by day and by night. */
+        val WHITE = argb(0xFFFFFF)
+        val EYE = argb(0x1F0D16)
+        val HAT = argb(0xE0243A)
 
         /** What is not done yet, on blue. */
         const val PALE_ON_WORKS: Int = 0xFF8199F2.toInt()

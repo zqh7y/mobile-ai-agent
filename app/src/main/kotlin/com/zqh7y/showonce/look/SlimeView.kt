@@ -4,13 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -51,15 +44,18 @@ fun SlimeView(mood: Mood, size: Dp, modifier: Modifier = Modifier, at: () -> Off
     val look = at()
     val x by goes(if (awake) look.x else 0f, FOLLOWS)
     val y by goes(if (awake) look.y else 0.6f, FOLLOWS)
-    val breath = if (still) still(0f) else breathing()
-    val blink = if (still) still(1f) else blinking()
+    val breath = swinging(BREATH)
+    val blink = blinking()
+    val life = LocalLife.current
     val squash = remember { Animatable(0f) }
     LaunchedEffect(pokes) {
+        if (pokes > 0) life.stir()
         if (pokes == 0 || still) return@LaunchedEffect
         squash.animateTo(1f, tween(SQUASH, easing = FastOutSlowInEasing))
         squash.animateTo(0f, spring(dampingRatio = 0.28f, stiffness = 380f))
     }
     LaunchedEffect(nods) {
+        if (nods > 0) life.stir()
         if (nods == 0 || still) return@LaunchedEffect
         squash.animateTo(NOD, tween(SQUASH / 2))
         squash.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 600f))
@@ -81,35 +77,27 @@ fun SlimeView(mood: Mood, size: Dp, modifier: Modifier = Modifier, at: () -> Off
 
 @Composable
 private fun goes(to: Float, millis: Int, easing: Easing = FastOutSlowInEasing): State<Float> =
-    if (LocalStill.current) rememberUpdatedState(to) else animateFloatAsState(to, tween(millis, easing = easing), label = "goes")
+    if (LocalStill.current) rememberUpdatedState(to) else animateFloatAsState(to, tween(millis, easing = easing))
 
+/** 1 is open. The eye blinks now and then. */
 @Composable
-private fun still(value: Float): State<Float> = remember { mutableStateOf(value) }
-
-@Composable
-private fun breathing(): State<Float> =
-    rememberInfiniteTransition(
-        label = "breath",
-    ).animateFloat(0f, 1f, infiniteRepeatable(tween(BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
-
-@Composable
-private fun blinking(): State<Float> = rememberInfiniteTransition(label = "blink").animateFloat(
-    1f,
-    1f,
-    infiniteRepeatable(
-        keyframes {
-            durationMillis = BLINK
-            1f at BLINK - 380 using LinearEasing
-            0f at BLINK - 210
-            0f at BLINK - 170
-            1f at BLINK
-        },
-    ),
-    label = "blink",
-)
+private fun blinking(): State<Float> {
+    val lid = remember { Animatable(1f) }
+    val moves = LocalLife.current.moves && !LocalStill.current
+    LaunchedEffect(moves) {
+        while (moves) {
+            pause(BLINKS)
+            lid.animateTo(0f, tween(BLINK))
+            lid.animateTo(1f, tween(BLINK))
+        }
+        lid.animateTo(1f)
+    }
+    return lid.asState()
+}
 
 private const val BREATH = 1_800
-private const val BLINK = 4_200
+private const val BLINKS = 3_800L
+private const val BLINK = 170
 private const val OPENS = 380
 private const val SHUTS = 550
 private const val FOLLOWS = 160

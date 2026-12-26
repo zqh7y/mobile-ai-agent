@@ -13,9 +13,9 @@ enum class Hat(internal val parts: List<Pair<Int, String>>) {
     NONE(emptyList()),
     CHRISTMAS(
         listOf(
-            0xFFE0243A.toInt() to "M-29 4C-26 -20 -14 -43 9 -43C31 -43 46 -30 51 -12L41 -8C37 -16 31 -20 24 -20C27 -12 29 -4 29 4Z",
-            0xFFFFFFFF.toInt() to "M-28 -3H28A7 7 0 0 1 28 11H-28A7 7 0 0 1 -28 -3Z",
-            0xFFFFFFFF.toInt() to "M38.5 -9A9.5 9.5 0 1 1 57.5 -9A9.5 9.5 0 1 1 38.5 -9Z",
+            Ink.HAT to "M-29 4C-26 -20 -14 -43 9 -43C31 -43 46 -30 51 -12L41 -8C37 -16 31 -20 24 -20C27 -12 29 -4 29 4Z",
+            Ink.WHITE to "M-28 -3H28A7 7 0 0 1 28 11H-28A7 7 0 0 1 -28 -3Z",
+            Ink.WHITE to "M38.5 -9A9.5 9.5 0 1 1 57.5 -9A9.5 9.5 0 1 1 38.5 -9Z",
         ),
     ),
     ;
@@ -64,13 +64,13 @@ class Slime(private val hat: Hat = Hat.NOW) {
         drawPath(body, fill)
         withSave {
             clipPath(eye)
-            fill.color = WHITE
+            fill.color = Ink.WHITE
             drawPaint(fill)
-            fill.color = BLACK
+            fill.color = Ink.EYE
             val px = EYE_X + x * FAR
             val py = EYE_Y + y * FAR
             drawCircle(px, py, 14f, fill)
-            fill.color = WHITE
+            fill.color = Ink.WHITE
             drawCircle(px + 5f, py - 5.5f, 4f, fill)
             fill.color = Ink.mix(color, on, if (smile > 0.5f) 0f else 0.2f)
             withTranslation(y = open * LOW - smile * open * SQUEEZE) { drawPath(low, fill) }
@@ -108,8 +108,6 @@ class Slime(private val hat: Hat = Hat.NOW) {
         private const val LOW = 27f
         private const val SQUEEZE = 15f
         private const val SHUT = 0.12f
-        private const val WHITE = 0xFFFFFFFF.toInt()
-        private const val BLACK = 0xFF1F0D16.toInt()
 
         private fun path(d: String): Path = PathParser.createPathFromPathData(d)
     }

@@ -115,7 +115,7 @@ private fun Button(does: Sends, says: String, press: () -> Unit) {
     val still = LocalStill.current
     val touch = remember { MutableInteractionSource() }
     // The plus turns away, and the arrow comes up from below.
-    val sends by animateFloatAsState(if (does == Sends.TEXT) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.6f, stiffness = 500f), label = "sends")
+    val sends by animateFloatAsState(if (does == Sends.TEXT) 1f else 0f, if (still) snap() else spring(dampingRatio = 0.6f, stiffness = 500f))
     Box(
         Modifier.size(FIELD).semantics { contentDescription = says }.clickable(touch, null, role = Role.Button, onClick = press),
         contentAlignment = Alignment.Center,

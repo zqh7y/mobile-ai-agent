@@ -112,14 +112,21 @@ enum class Type(private val size: Int, private val line: Int, private val weight
     }
 }
 
-/** An empty page in the colours of [ink]. @param still nothing moves on it. */
+/** An empty page in the colours of [ink]. @param still nothing moves on it, for pictures. */
 @Composable
-fun Paper(ink: Ink, modifier: Modifier = Modifier, still: Boolean = !moves, content: @Composable BoxScope.() -> Unit) {
+fun Paper(ink: Ink, modifier: Modifier = Modifier, still: Boolean = false, content: @Composable BoxScope.() -> Unit) {
     val marks = remember(ink) { TextSelectionColors(handleColor = Color(ink.accent), backgroundColor = Color(ink.pale)) }
     // Up to Android 11 lists glow at their end. Later they give way a little, and that is fine.
     val end = LocalOverscrollFactory.current.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
-    CompositionLocalProvider(LocalInk provides ink, LocalStill provides still, LocalTextSelectionColors provides marks, LocalOverscrollFactory provides end) {
-        Box(modifier.fillMaxSize().background(Color(ink.page)), content = content)
+    val life = rememberLife()
+    CompositionLocalProvider(
+        LocalInk provides ink,
+        LocalStill provides (still || life.isOff),
+        LocalLife provides life,
+        LocalTextSelectionColors provides marks,
+        LocalOverscrollFactory provides end,
+    ) {
+        Box(modifier.fillMaxSize().stirs(life).background(Color(ink.page)), content = content)
     }
 }
 
