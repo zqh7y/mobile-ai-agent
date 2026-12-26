@@ -208,7 +208,7 @@ object Sentences {
 
     /** The words by which the user knows this button, to their end. Null when he only knows its place. */
     internal fun wordsOf(m: Mark, kind: StepKind): String? = when (kind) {
-        StepKind.SET_SWITCH -> switchName(m)
+        StepKind.SET_SWITCH -> switchName(m) ?: m.description
         StepKind.PRESS -> besideOf(m) ?: m.name
         else -> m.name
     }?.takeIf { it.isNotBlank() }

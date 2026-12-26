@@ -2,6 +2,7 @@ package com.zqh7y.showonce.brain
 
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -180,6 +181,27 @@ class FinderTest {
         val st = step(s, row, StepKind.SET_SWITCH, after = page(true), values = StepValues(switchOn = true))
         assertThat(finder.find(page(true), st, hash)).isEqualTo(Answer.AlreadyDone)
         assertThat((finder.find(page(false), st, hash) as Answer.Found).node).isEqualTo(row)
+    }
+
+    @Test
+    fun `a box that is only named by its description is found by that name`() {
+        fun drawn(first: String, done: Boolean) = screen("com.notes", title = "Notes") {
+            for ((i, n) in listOf(first, "Call the plumber").withIndex()) {
+                val top = 200 + i * 140
+                switch(checked = done && i == 0, text = "to-do: $n", role = Role.CHECKBOX, box = Box(0, top, 120, top + 130))
+                button(n, box = Box(120, top, 1080, top + 130))
+            }
+        }
+
+        fun page(first: String, done: Boolean = false) = drawn(first, done).let { s ->
+            s.copy(nodes = s.nodes.map { if (it.role == Role.CHECKBOX) it.copy(text = null, description = it.text) else it })
+        }
+        val s = page("Water the flowers")
+        val box = s.nodes.indexOfFirst { it.role == Role.CHECKBOX }
+        val st = step(s, box, StepKind.SET_SWITCH, values = StepValues(switchOn = true))
+        assertThat((finder.find(s, st, hash) as Answer.Found).node).isEqualTo(box)
+        assertThat(finder.find(page("Water the flowers", done = true), st, hash)).isEqualTo(Answer.AlreadyDone)
+        assertThat(finder.find(page("Feed the cat"), st, hash)).isNotInstanceOf(Answer.Found::class.java)
     }
 
     @Test
