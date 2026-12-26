@@ -1,0 +1,87 @@
+package com.zqh7y.showonce.e2e
+
+import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
+import com.zqh7y.showonce.service.Events
+import com.zqh7y.showonce.service.ShowOnceService
+import org.junit.Test
+
+/**
+ * Not a test of the app, but a measurement: sometimes a web page is on the screen, and Android keeps saying that its middle is
+ * empty. It counts how often, and which way makes the page complete again. `WebFillTest times=80`.
+ */
+class WebFillTest {
+    private val service: ShowOnceService get() = Rerun.service
+    private val times = Phone.args.getString("times", "80").toInt()
+
+    private val ways: Map<String, (AccessibilityNodeInfo) -> Unit> = linkedMapOf(
+        "wait" to { _ -> SystemClock.sleep(2_000) },
+        "refresh" to { n -> n.refresh() },
+        "listen anew" to { _ ->
+            listen(Events.NONE)
+            SystemClock.sleep(300)
+            listen(Events.ALL)
+        },
+        "look at it" to { n -> n.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS) },
+        "show it" to { n -> n.performAction(AccessibilityAction.ACTION_SHOW_ON_SCREEN.id) },
+    )
+
+    @Test
+    fun howOften() {
+        val helped = HashMap<String, Int>()
+        val tried = HashMap<String, Int>()
+        var stuck = 0
+        repeat(times) { n ->
+            Phone.home()
+            if (n % 2 == 0) Phone.shell("am force-stop ${Gym.PACKAGE}")
+            listen(Events.ALL)
+            val began = SystemClock.uptimeMillis()
+            Gym.open(if (n % 4 < 2) "chat" else "permission", "web", seed = n % 9 + 1)
+            var hole = hole()
+            // Like the app itself: a look every tenth of a second.
+            while (SystemClock.uptimeMillis() - began < 9_000) {
+                SystemClock.sleep(100)
+                hole = hole()
+                if (hole == null && SystemClock.uptimeMillis() - began > 4_000) break
+            }
+            if (hole == null) return@repeat
+            stuck++
+            val names = ways.keys.toList()
+            for (k in names.indices) {
+                val name = names[(k + stuck) % names.size]
+                val at = hole() ?: break
+                tried.merge(name, 1, Int::plus)
+                checkNotNull(ways[name])(at)
+                if (Phone.until(1_500) { hole() == null }) {
+                    helped.merge(name, 1, Int::plus)
+                    println("WEB $n: \"$name\" helped as number ${k + 1}")
+                    break
+                }
+                println("WEB $n: \"$name\" didn't help")
+            }
+        }
+        listen(Events.NONE)
+        println("WEB stuck $stuck of $times, tried $tried, helped $helped")
+    }
+
+    private fun listen(types: Int) {
+        service.serviceInfo = service.serviceInfo.apply { eventTypes = types }
+    }
+
+    /** A big frame on the web page without anything in it. */
+    private fun hole(): AccessibilityNodeInfo? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) service.clearCache() else service.serviceInfo = service.serviceInfo
+        val root = service.windows.firstNotNullOfOrNull { w -> w.root?.takeIf { it.packageName == Gym.PACKAGE } } ?: return null
+        return search(root, false)
+    }
+
+    private fun search(n: AccessibilityNodeInfo, onWeb: Boolean): AccessibilityNodeInfo? {
+        val box = Rect().also(n::getBoundsInScreen)
+        val web = onWeb || "WebView" in "${n.className}"
+        if (web && n.childCount == 0 && n.text.isNullOrEmpty() && box.width() * box.height() * 3L > Phone.size.x * Phone.size.y) return n
+        return (0 until n.childCount).firstNotNullOfOrNull { i -> n.getChild(i)?.let { search(it, web) } }
+    }
+}
