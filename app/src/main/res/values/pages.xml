@@ -135,4 +135,22 @@
 
     <!-- The name of a kind of notification, in the settings of the phone. -->
     <string name="channel_times">Planned tasks</string>
+
+    <!-- The menu with all sessions -->
+    <string name="menu_open">All sessions</string>
+    <string name="menu_open_calls">All sessions. One of them has something new.</string>
+    <string name="menu_close">Close the menu</string>
+    <string name="menu_main">Main session</string>
+    <string name="menu_new">New session</string>
+    <string name="menu_no_app">No app yet</string>
+    <string name="menu_empty">No sessions yet.</string>
+    <string name="menu_none_found">Nothing found.</string>
+    <string name="menu_more">Edit %1$s</string>
+    <string name="menu_calls">new</string>
+    <string name="menu_name">New name</string>
+    <string name="menu_rename">Rename</string>
+    <string name="menu_steps">Edit steps</string>
+    <string name="menu_delete">Delete</string>
+    <string name="menu_gone">Deleted.</string>
+    <string name="menu_undo">Undo</string>
 </resources>

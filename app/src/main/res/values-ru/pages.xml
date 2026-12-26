@@ -146,4 +146,22 @@
 
     <!-- The name of a kind of notification, in the settings of the phone. -->
     <string name="channel_times">Задачи по времени</string>
+
+    <!-- The menu with all sessions -->
+    <string name="menu_open">Все чаты</string>
+    <string name="menu_open_calls">Все чаты. В одном есть новое.</string>
+    <string name="menu_close">Закрыть меню</string>
+    <string name="menu_main">Главный чат</string>
+    <string name="menu_new">Новый чат</string>
+    <string name="menu_no_app">Пока без приложения</string>
+    <string name="menu_empty">Чатов пока нет.</string>
+    <string name="menu_none_found">Ничего не нашлось.</string>
+    <string name="menu_more">Изменить: %1$s</string>
+    <string name="menu_calls">новое</string>
+    <string name="menu_name">Новое имя</string>
+    <string name="menu_rename">Переименовать</string>
+    <string name="menu_steps">Изменить шаги</string>
+    <string name="menu_delete">Удалить</string>
+    <string name="menu_gone">Удалено.</string>
+    <string name="menu_undo">Вернуть</string>
 </resources>

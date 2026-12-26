@@ -88,6 +88,7 @@ import com.zqh7y.showonce.service.R as ServiceR
  * @param film the steps of a task as pictures, or null when it isn't the same task any more.
  * @param watches a show is going on right now.
  * @param typed only for pictures of the page.
+ * @param head what stands at the top. @param likely the tasks around the slime while nothing was said here yet.
  * @param finish the button at the writing field ends the show, here as everywhere else.
  */
 @Composable
@@ -100,6 +101,8 @@ fun ChatPage(
     watches: Boolean = false,
     typed: String = "",
     finish: () -> Unit = {},
+    head: Head? = null,
+    likely: List<TaskName>? = null,
     tell: (Event) -> Unit,
 ) {
     val list = rememberLazyListState()
@@ -108,7 +111,7 @@ fun ChatPage(
     // Whatever came last is what counts now, wherever somebody was reading.
     LaunchedEffect(newest) { list.requestScrollToItem(0) }
     val plain = LocalDensity.current.fontScale > MOST_LETTERS
-    val now = remember(messages) { Scene.of(messages) }
+    val now = remember(messages, likely) { Scene.of(messages, likely) }
     val scene = if (plain) Scene.Talk else now
     val told = messages.size - scene.folded
     val lastSteps = remember(messages) { messages.lastOrNull { it.body is Body.Steps }?.id }
@@ -185,7 +188,7 @@ fun ChatPage(
                 }
             }
         }
-        TopBar(menu = now !is Scene.Hello, tell)
+        TopBar(menu = now !is Scene.Hello, head, tell)
     }
 }
 

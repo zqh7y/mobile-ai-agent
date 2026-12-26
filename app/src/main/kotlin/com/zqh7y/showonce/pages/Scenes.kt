@@ -75,6 +75,7 @@ import com.zqh7y.showonce.look.TEXT_TOP
 import com.zqh7y.showonce.look.TaskFace
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.appLook
 import com.zqh7y.showonce.look.pressed
 import java.time.LocalDate
 import kotlin.math.hypot
@@ -93,14 +94,21 @@ internal sealed interface Scene {
         override val folded get() = if (small == null) 1 else 2
     }
 
-    /** Nothing is asked and nothing goes on. [words] only stand there as long as there are no tasks. */
-    data class Home(val message: Message, val tasks: List<TaskName>, val words: Text?) : Scene {
-        override val folded get() = if (words == null) 2 else 1
+    /** Nothing is asked and nothing goes on. [message] is null in a chat in which nothing was said yet. [words] only stand there as long as there are no tasks. */
+    data class Home(val message: Message?, val tasks: List<TaskName>, val words: Text?) : Scene {
+        override val folded get() = if (message == null) {
+            0
+        } else if (words == null) {
+            2
+        } else {
+            1
+        }
     }
 
     companion object {
-        fun of(messages: List<Message>): Scene {
-            val last = messages.lastOrNull() ?: return Talk
+        /** @param likely the tasks for a chat in which nothing was said yet. */
+        fun of(messages: List<Message>, likely: List<TaskName>? = null): Scene {
+            val last = messages.lastOrNull() ?: return if (likely == null) Talk else Home(null, likely, null)
             val before = messages.getOrNull(messages.lastIndex - 1)
             val body = last.body
             return when {
@@ -170,7 +178,10 @@ internal fun HomeScene(
             looks,
             eats,
             run = { tell(Event.PressedTask(it.id)) },
-            new = { m.choices.indexOfFirst { it.act == Act.Show }.let { if (it >= 0) tell(Event.Chose(m.id, it)) } },
+            new = {
+                val i = m?.choices?.indexOfFirst { it.act == Act.Show } ?: -1
+                tell(if (m != null && i >= 0) Event.Chose(m.id, i) else Event.Did(Act.Show))
+            },
         )
         if (scene.words != null) {
             Writing(
@@ -292,18 +303,29 @@ private fun towards(way: Offset, far: Float): Offset {
     return Offset(way.x / d * part, way.y / d * part)
 }
 
+/** What stands at the top of a chat. @property calls another chat has something to say. @property menu opens the menu of all chats. */
+class Head(val name: String?, val app: String?, val calls: Boolean, val menu: () -> Unit)
+
 /** Under the clock and the camera of the phone. What is said fades away below it. */
 @Composable
-internal fun TopBar(menu: Boolean, tell: (Event) -> Unit) {
+internal fun TopBar(menu: Boolean, head: Head?, tell: (Event) -> Unit) {
     val page = Color(Look.ink.page)
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to page, 0.7f to page, 1f to page.copy(alpha = 0f))).statusBarsPadding().height(56.dp)) {
         if (!menu) return@Box
         val ink = Look.ink
-        val says = stringResource(R.string.all_tasks)
+        val says = stringResource(
+            if (head == null) {
+                R.string.all_tasks
+            } else if (head.calls) {
+                R.string.menu_open_calls
+            } else {
+                R.string.menu_open
+            },
+        )
         val touch = remember { MutableInteractionSource() }
         Box(
             Modifier.padding(start = 8.dp, top = 4.dp).size(Look.finger).semantics { contentDescription = says }
-                .clickable(touch, null, role = Role.Button) { tell(Event.Did(Act.Open(Page.TASKS))) },
+                .clickable(touch, null, role = Role.Button) { if (head == null) tell(Event.Did(Act.Open(Page.TASKS))) else head.menu() },
             contentAlignment = Alignment.Center,
         ) {
             Spacer(
@@ -314,8 +336,31 @@ internal fun TopBar(menu: Boolean, tell: (Event) -> Unit) {
                     val short = if (layoutDirection == LayoutDirection.Rtl) -10.dp.toPx() else 10.dp.toPx()
                     drawLine(Color(ink.ink), Offset(left, center.y - 4.dp.toPx()), Offset(left + 16.dp.toPx(), center.y - 4.dp.toPx()), line, StrokeCap.Round)
                     drawLine(Color(ink.ink), Offset(start, center.y + 4.dp.toPx()), Offset(start + short, center.y + 4.dp.toPx()), line, StrokeCap.Round)
+                    if (head?.calls ==
+                        true
+                    ) {
+                        drawCircle(
+                            Color(ink.accent),
+                            4.dp.toPx(),
+                            Offset(
+                                center.x + (start + short - center.x).coerceIn(-1f, 1f) + 9.dp.toPx(),
+                                center.y - 9.dp.toPx(),
+                            ),
+                        )
+                    }
                 },
             )
+        }
+        if (head?.name == null) return@Box
+        Column(
+            Modifier.align(Alignment.Center).padding(horizontal = 60.dp).semantics(mergeDescendants = true) {
+                heading()
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Writing(head.name, Type.CHOICE, most = 1)
+            val app = appLook(head.app).name
+            if (app != null && LocalDensity.current.fontScale <= MOST_LETTERS) Writing(app, Type.SIGN, color = ink.soft, most = 1)
         }
     }
 }
