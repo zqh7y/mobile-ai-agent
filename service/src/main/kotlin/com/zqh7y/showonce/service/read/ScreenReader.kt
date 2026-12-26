@@ -27,6 +27,8 @@ class Snapshot(
     /** The app was too slow to tell everything in time. */
     val late: Boolean,
     val split: Boolean,
+    /** Everything the page has is in [screen], also what nobody sees. */
+    private val whole: Boolean = !screen.cut,
 ) {
     fun live(node: Int): AccessibilityNodeInfo? = live.getOrNull(node)
 
@@ -39,6 +41,8 @@ class Snapshot(
         val id = source.viewIdResourceName
         val nodes = screen.nodes
         nodes.indices.firstOrNull { nodes[it].box == box && nodes[it].viewId == id }?.let { return it }
+        // There may be one more of the same kind in what wasn't read.
+        if (!whole) return null
         val text = source.text?.toString()
         // Rows of a list are all alike. The nearest one could be somebody else.
         return nodes.indices.filter { nodes[it].viewId == id && nodes[it].text == text && (id != null || text != null) }.singleOrNull()
@@ -54,6 +58,7 @@ class Snapshot(
         val description = e.contentDescription?.toString()
         val nodes = screen.nodes
         source?.let(::find)?.takeIf { !changed || nodes[it].description == description && says(it, said) }?.let { return it }
+        if (!whole) return null
         val role = Roles.of(e.className?.toString(), role = null, checkable = false, editable = false, rows = null, columns = null)
         val same = nodes.indices.filter { i ->
             val n = nodes[i]
@@ -137,6 +142,10 @@ class ScreenReader(
         private var title: String? = null
         private var hidden = false
         private var cut = false
+
+        /** What nobody sees was thrown out again, so that everything in sight finds room. */
+        private var thinned = false
+        private var seen = 0
         private var hides = false
         private var late = false
         private val rect = Rect()
@@ -185,16 +194,27 @@ class ScreenReader(
 
         /** Parents before children, children in the order they are drawn. */
         private fun copy(root: AccessibilityNodeInfo, window: Int) {
-            class Todo(val info: AccessibilityNodeInfo, val parent: Int, val child: Int)
+            class Todo(val info: AccessibilityNodeInfo, var parent: Int, val child: Int)
 
             val todo = ArrayDeque<Todo>()
             todo.addLast(Todo(root, -1, 0))
             while (todo.isNotEmpty()) {
                 late = late || clock() - at > MOST_MILLIS
-                if (late || nodes.size >= Screen.MAX_NODES) {
+                // The app isn't slow, its page is long. So this never takes as long as waiting for an app that hardly answers.
+                val isEnough = thinned && !late && (seen >= Screen.MAX_NODES * MOST_ROUNDS || clock() - at > MOST_MILLIS / 2)
+                if (late || isEnough) {
                     cut = true
                     return
                 }
+                if (nodes.size >= Screen.MAX_NODES) {
+                    val moved = thinOut(todo.map { it.parent })
+                    if (moved == null) {
+                        cut = true
+                        return
+                    }
+                    for (t in todo) if (t.parent >= 0) t.parent = moved[t.parent]
+                }
+                seen++
                 val t = todo.removeLast()
                 nodes += node(t.info, t.parent, t.child, window)
                 live += t.info
@@ -208,6 +228,31 @@ class ScreenReader(
                     if (c != null) todo.addLast(Todo(c, me, i))
                 }
             }
+        }
+
+        /**
+         * Web pages tell everything they have, also what is far below the edge of the screen. That is thrown out, but nothing that
+         * has something visible in it. [open] are the things whose children are still to come.
+         * @return where everything stands now, or null when that wouldn't give enough room.
+         */
+        private fun thinOut(open: List<Int>): IntArray? {
+            val stays = BooleanArray(nodes.size) { nodes[it].visible }
+            for (i in open) if (i >= 0) stays[i] = true
+            for (i in nodes.indices.reversed()) if (stays[i] && nodes[i].parent >= 0) stays[nodes[i].parent] = true
+            if (stays.count { !it } < ROOM) return null
+            val moved = IntArray(nodes.size) { -1 }
+            var next = 0
+            for (i in nodes.indices) {
+                if (!stays[i]) continue
+                val n = nodes[i]
+                nodes[next] = if (n.parent < 0) n else n.copy(parent = moved[n.parent])
+                live[next] = live[i]
+                moved[i] = next++
+            }
+            nodes.subList(next, nodes.size).clear()
+            live.subList(next, live.size).clear()
+            thinned = true
+            return moved
         }
 
         private fun node(n: AccessibilityNodeInfo, parent: Int, child: Int, window: Int): Node {
@@ -274,7 +319,7 @@ class ScreenReader(
                 hidden = hidden,
                 cut = cut,
             )
-            return Snapshot(screen, live, at, clock(), hides, late, split)
+            return Snapshot(screen, live, at, clock(), hides, late, split, whole = !cut && !thinned)
         }
     }
 
@@ -288,6 +333,12 @@ class ScreenReader(
 
         /** An app that is stuck must not take us with it. */
         const val MOST_MILLIS = 1_500L
+
+        /** A page that is many times too long isn't read any further, even when nearly nothing of it is in sight. */
+        const val MOST_ROUNDS = 5
+
+        /** Throwing out less than this isn't worth it. */
+        const val ROOM = 100
 
         /** Compose draws its buttons itself and doesn't say when a finger presses one. */
         val hidingViews = listOf("ComposeView", "FlutterView", "ReactRootView", "UnityPlayer", "GLSurfaceView", "SurfaceView")

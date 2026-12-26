@@ -62,6 +62,15 @@ object Link {
     private val busy = MutableStateFlow(Doing.NOTHING)
     val doing: StateFlow<Doing> = busy
 
+    private val asks = MutableStateFlow(false)
+
+    /** A question lies on top of another app and waits for an answer. */
+    val asking: StateFlow<Boolean> = asks
+
+    internal fun asks(now: Boolean) {
+        asks.value = now
+    }
+
     internal fun on(s: ShowOnceService, now: Long) {
         since = now
         connected.value = s
@@ -70,6 +79,7 @@ object Link {
     internal fun off(s: ShowOnceService) {
         if (connected.compareAndSet(s, null)) since = null
         busy.value = Doing.NOTHING
+        asks.value = false
     }
 
     internal fun does(d: Doing) {

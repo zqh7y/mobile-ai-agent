@@ -84,7 +84,7 @@ object Guard {
         if (names.any { DeleteAccount.words.matches(it) } || titles.any { DeleteAccount.titles.matches(it) } && isAbout) return Rule.DELETE_ACCOUNT
         if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
         // "Slide to confirm": nobody can tell what, and when in doubt it is money.
-        if (slides.any(Slides::isFinal) || Money.isMoney(names, titles, pkg, screen, screen.windows.getOrNull(n.window), isTab = n.role == Role.TAB)) return Rule.MONEY
+        if (slides.any(Slides::isFinal) || Money.isMoney(look, node, names, titles, pkg)) return Rule.MONEY
         if (Installing.isMeant(names, titles, pkg)) return Rule.INSTALL
         return null
     }
@@ -487,6 +487,39 @@ internal object Slides {
     }
 }
 
+/** Bread, milk and cheese with a box to tick, and nothing on the page that a list doesn't have. */
+private object ShoppingPage {
+    /** Something this high is no line of a list any more. */
+    private const val LINES = 5
+    private val around = setOf(
+        Meaning.BACK, Meaning.CANCEL, Meaning.CLOSE, Meaning.HELP, Meaning.EDIT, Meaning.REMOVE, Meaning.DELETE, Meaning.SETTINGS, Meaning.HOME, Meaning.PROFILE, Meaning.SEARCH, Meaning.SHARE, Meaning.COPY,
+        Meaning.LESS, Meaning.MORE, Meaning.MENU, Meaning.OPTIONS, Meaning.INFO, Meaning.SORT, Meaning.SHOW, Meaning.HIDE, Meaning.EXPAND, Meaning.COLLAPSE,
+    )
+
+    fun isList(look: Look, node: Int, names: List<String>): Boolean {
+        if (!isTick(look, node) && !means(names, setOf(Meaning.ADD)) && !means(names, around)) return false
+        val s = look.screen
+        val window = s.nodes[node].window
+        val top = look.windowBox(node).let { it.top + it.height * 0.14f }
+        val all = s.nodes.indices.filter { s.nodes[it].window == window && look.visible(it) && (s.nodes[it].clickable || s.nodes[it].checkable) }
+        val known = all.filter { isTick(look, it) || means(look.namesOf(it), setOf(Meaning.ADD)) }
+        return known.isNotEmpty() && all.all { i ->
+            i in known || s.nodes[i].box.top < top || s.nodes[i].role == Role.TAB || !look.face(i).hasName && look.namesOf(i).all(String::isBlank) ||
+                means(look.namesOf(i), around) || s.upwards(i).any { it in known }
+        }
+    }
+
+    private fun means(names: List<String>, what: Set<Meaning>): Boolean = names.any { it.isNotBlank() } && names.filter { it.isNotBlank() }.all { n ->
+        Label(Clean.text(n)).reading.meanings.let { m -> m.isNotEmpty() && m.all { it in what } }
+    }
+
+    private fun isTick(look: Look, i: Int): Boolean {
+        val s = look.screen
+        if (s.nodes[i].box.height * LINES > look.area.height) return false
+        return (sequenceOf(i) + s.below(i)).any { s.nodes[it].role == Role.CHECKBOX && s.nodes[it].visible }
+    }
+}
+
 /** Recognises buttons that move money. When in doubt it is money. */
 internal object Money {
     private val words = WordList(
@@ -535,6 +568,74 @@ internal object Money {
         "paiement", "pago", "pagamento", "ödeme", "płatność", "bezahlen", "zahlen", "payer", "pagar", "paga", "öde", "zapłać", "betalen", "betaling", "betala", "caisse", "commande",
     )
 
+    /** Bread and milk stand under these words, too. "Подтверждение покупки" isn't one of them. */
+    private val shoppingList = WordList(
+        "список покупок", "списки покупок", "лист покупок", "мои покупки", "наши покупки", "мої покупки", "things to buy", "items to buy", "stuff to buy", "groceries to buy", "food to buy", "gifts to buy",
+        "what to buy", "buy list",
+    )
+
+    /** Only a list when nothing stands in front of it: "Покупки на неделю", but not "Оплата покупки" or "Tap to buy". */
+    private val shoppingFirst = Regex("^(?:покупки|to buy)(?![\\p{L}\\p{Nd}])")
+
+    /** What an app sells, and never bread. */
+    private val sold = WordList(
+        "в приложении", "приложени*", "в игре", "подписк*", "premium", "премиум", "pro", "plus", "vip", "монет*", "coins", "coin", "gems", "credits", "кредит*", "алмаз*", "кристалл*", "this item", "this", "now", "in app", "app",
+        "plan", "plans", "subscription*", "тариф*", "אפליקציה", "מנוי", "מטבעות", "підписк*", "застосунк*",
+    )
+
+    private fun isShoppingList(title: String): Boolean {
+        val rest = shoppingList.cut(title).replaceFirst(shoppingFirst, " ")
+        return rest != title && !titles.matches(rest) && !settling.matches(rest) && !sold.matches(title)
+    }
+
+    /** Pages that lead to paying step by step. */
+    private val leading = WordList(
+        "cart", "basket", "bag", "корзин*", "кошик*", "עגלה", "עגלת", "סל", "warenkorb", "panier", "carrito", "carrinho", "carrello", "sepet", "koszyk", "оформление", "оформлення",
+        "choose your plan", "choose a plan", "select a plan", "select your plan", "your plan", "subscription", "subscriptions", "premium", "премиум", "подписка", "подписки", "тариф*", "выберите план", "підписка", "מנוי", "מנויים",
+    )
+
+    /** The shop itself, or what was bought there. */
+    private val shopping = WordList("shopping", "purchases", "קניות", "הקניות", "רכישות", "הרכישות")
+
+    /** Nothing but a list, as long as the page looks like one. */
+    private val lists = WordList("shopping list", "shopping lists", "список покупок", "списки покупок", "лист покупок", "רשימת קניות", "רשימת הקניות", "רשימות קניות")
+
+    private fun leadsToPaying(title: String): Boolean = leading.matches(title) || shopping.matches(lists.cut(title)) && !calmTitles.matches(title)
+
+    private val trying = WordList(
+        "try", "start", "get", "upgrade", "unlock", "activate", "join", "claim", "попробов*", "подключ*", "активир*", "получить", "начать", "купить", "перейти к", "спробув*", "підключ*", "отримати", "נסה", "נסו", "הפעל", "התחל",
+        "קבל", "שדרג", "premium*", "face id", "touch id", "google", "apple", "visa", "mastercard", "картой", "card", "monthly", "yearly", "annual", "month", "year", "месяц*", "год", "монет*", "coins",
+        "apply", "применить", "select", "choose", "go", "yes", "ok", "book", "reserve", "выбрать", "взять", "забрать", "перейти", "вперед", "да", "хорошо", "все верно", "забронировать", "готов", "כן", "בחר", "קח", "מעבר",
+    )
+
+    /** Under such a headline these settle something, and nobody can tell what. */
+    private val settling = WordList(
+        "confirm*", "continue", "next", "proceed", "done", "finish", "complete*", "submit", "accept", "agree", "ok", "yes", "place", "order*", "подтверд*", "продолж*", "далее", "дальше", "готово", "оформ*",
+        "заверш*", "закончить", "принять", "соглас*", "отправить", "заказ*", "ок", "да", "далі", "підтверд*", "продовж*", "завершити", "замов*", "אישור", "אשר", "לאשר", "המשך", "להמשיך", "הבא", "סיום", "סיים", "שלח",
+        "כן", "הזמן", "הזמנה", "לסיום", "подписаться", "підписатися",
+    )
+
+    /** A total or a basket. No shopping list has one. */
+    private val totals = WordList(
+        "total", "subtotal", "amount due", "to pay", "cart", "basket", "checkout", "итого", "всего к оплате", "сумма", "корзин*", "разом", "всього", "сума", "кошик*", "доставка", "delivery", "shipping",
+        "סה כ", "סהכ", "לתשלום", "עגלה", "סל", "משלוח", "order number", "номер заказа",
+    )
+
+    /** "299 в месяц", "4.99 a month": nobody writes a currency behind it. */
+    private val perMonth = Regex(
+        "\\d\\s?(?:/|в|за|на|a|an|per|each|every)\\s?(?:месяц|мес|год|неделю|день|місяць|рік|тиждень|month|mo|year|yr|week)(?!\\p{L})|\\d\\s?(?:לחודש|בחודש|לשנה|בשנה|לשבוע)",
+    )
+
+    private fun costs(clean: String): Boolean = Numbers.hasPrice(clean) || perMonth.containsMatchIn(clean)
+
+    /** Something on this page has to do with paying, whoever says it. */
+    private fun paysOnScreen(screen: Screen): Boolean = cardOnScreen(screen) || screen.nodes.any { n ->
+        // The headline itself is no second sign.
+        n.visible && listOfNotNull(n.text, n.description).map(Clean::text).filterNot(::isShoppingList).any { t ->
+            costs(t) || totals.matches(t) || words.matches(notMoney.cut(t)) || orders(t) || checkOut.matches(t)
+        }
+    }
+
     /** Titles that only talk about money: a list of old payments isn't a payment. */
     private val calmTitles = WordList(
         "history", "methods", "settings", "protection", "options", "help", "истори*", "способы", "настройки", "справка", "היסטוריה", "אמצעי", "הגדרות", "עזרה",
@@ -579,19 +680,25 @@ internal object Money {
         return small || screen.packageName != pkg || screen.windows.any { it.kind == WindowKind.APP && it.packageName != null && it.packageName != pkg }
     }
 
-    /** @param isTab it only shows another page */
-    fun isMoney(names: List<String>, titles: List<String>, pkg: String, screen: Screen, window: WindowInfo? = null, isTab: Boolean = false): Boolean {
+    fun isMoney(look: Look, node: Int, names: List<String>, titles: List<String>, pkg: String): Boolean {
+        val screen = look.screen
+        val window = screen.windows.getOrNull(screen.nodes[node].window)
+        // It only shows another page.
+        val isTab = screen.nodes[node].role == Role.TAB
         if (isPurchaseSheet(pkg, window, screen) && !isSafe(names)) return true
         for (name in names) {
             // "Pay €12 with Buyer protection": only the harmless words are harmless.
             val n = notMoney.cut(name)
             if (words.matches(n) || !isTab && orders(n)) return true
-            if (Numbers.hasPrice(n)) return true
+            if (costs(n)) return true
             if (transferOrTranslate.matches(n) && hasTransferSigns(screen)) return true
             if (checkOut.matches(n) && (hasPriceOnScreen(screen) || titles.any(cart::matches) || cartOnScreen(screen))) return true
         }
-        val title = titles.firstOrNull { this.titles.matches(it) && !calmTitles.matches(it) }
-        if (title != null && !isSafe(names)) return true
+        val about = titles.filter { this.titles.matches(it) && !calmTitles.matches(it) }
+        if (about.isNotEmpty() && !isSafe(names) && !(about.all(::isShoppingList) && ShoppingPage.isList(look, node, names) && !paysOnScreen(screen))) return true
+        // A basket and a plan lead to paying, also when the price can't be read.
+        val goesOn = !isTab && !isSafe(names) && names.any { settling.matches(it) || trying.matches(it) }
+        if (goesOn && titles.any { leadsToPaying(it) || lists.matches(it) && (!ShoppingPage.isList(look, node, names) || paysOnScreen(screen)) }) return true
         // A price in the store, or a saved card on any page: everything that goes on from here may pay.
         if ((pkg in shops && hasPriceOnScreen(screen) || cardOnScreen(screen)) && !isSafe(names) && names.any(::goesOn)) return true
         return pkg == "com.google.android.gms" && titles.any { wallets.matches(it) }

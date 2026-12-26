@@ -765,7 +765,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val typing = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER
         if (typing && !step.once) return yourTurn(i, YourTurnReason.KEYBOARD, node, look, now, blocks = false)
         val opens = canRepeat(step)
-        if (opens && !secondTry) {
+        // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
+        val isLast = (i + 1 until steps.size).all(::isLeftOut)
+        if (opens && !secondTry && !isLast) {
             // Once more, the other way.
             secondTry = true
             byFinger = !byFinger
@@ -781,7 +783,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return listOfNotNull(if (say) RunEffect.StillLoading else null, RunEffect.LookIn(patience.slow))
         }
         pressedAt = stateSince
-        return ask(i, if (opens) Question.Show(step) else Question.DidItWork(step), now)
+        return ask(i, if (opens && !isLast) Question.Show(step) else Question.DidItWork(step), now)
     }
 
     /**
@@ -797,8 +799,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return !stays
     }
 
+    /** The page of the next step is a proof that this one worked. After the last one there is no such proof. */
     private fun nextIsHere(i: Int, look: Look): Boolean {
-        val n = steps.getOrNull(i + 1) ?: return true
+        val n = steps.getOrNull(i + 1) ?: return false
         return n.step.mark != null && finder.find(look, step(i + 1), hash) is Answer.Found
     }
 

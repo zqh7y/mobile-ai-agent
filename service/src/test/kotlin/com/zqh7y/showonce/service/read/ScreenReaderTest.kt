@@ -41,9 +41,9 @@ class ScreenReaderTest {
     }
 
     /** A root with so many buttons in it. */
-    private fun page(buttons: Int, name: String = "Row"): AccessibilityNodeInfo =
+    private fun page(buttons: Int, name: String = "Row", seen: Boolean = true): AccessibilityNodeInfo =
         node(null, Rect(0, 0, 720, 1_280)).also { root ->
-            repeat(buttons) { i -> shadowOf(root).addChild(node("$name $i", Rect(0, i * 10, 720, i * 10 + 10))) }
+            repeat(buttons) { i -> shadowOf(root).addChild(node("$name $i", Rect(0, i * 10, 720, i * 10 + 10)).apply { isVisibleToUser = seen }) }
         }
 
     @Suppress("DEPRECATION")
@@ -119,14 +119,14 @@ class ScreenReaderTest {
     }
 
     @Suppress("DEPRECATION")
-    private fun pressed(s: Snapshot, source: AccessibilityNodeInfo): Int? = s.pressed(
+    private fun pressed(s: Snapshot, source: AccessibilityNodeInfo, comesAlong: Boolean = true, changed: Boolean = false): Int? = s.pressed(
         AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_CLICKED).apply {
             packageName = APP
             className = "android.widget.Button"
             text += source.text
         },
-        source,
-        changed = false,
+        source.takeIf { comesAlong },
+        changed,
     )
 
     @Test
@@ -136,6 +136,72 @@ class ScreenReaderTest {
         val s = reader.read()
         assertThat(pressed(s, root.getChild(5))).isEqualTo(6)
         assertThat(pressed(s, root.getChild(Screen.MAX_NODES + 500))).isNull()
+    }
+
+    /** "Open", a group with so many buttons, and one more "Open" far below. */
+    private fun twice(between: Int, seen: Boolean = true): AccessibilityNodeInfo = node(null, Rect(0, 0, 720, 1_280)).also { root ->
+        shadowOf(root).addChild(node("Open", Rect(0, 0, 720, 100)))
+        shadowOf(root).addChild(page(between, seen = seen))
+        shadowOf(root).addChild(node("Open", if (seen) Rect(0, 5_000, 720, 5_100) else Rect(0, 1_000, 720, 1_100)))
+    }
+
+    @Test
+    fun `the second one behind the limit isn't taken for the first`() {
+        val root = twice(Screen.MAX_NODES + 10)
+        show(root)
+        val s = reader.read()
+        assertThat(s.screen.cut).isTrue()
+        for (changed in listOf(false, true)) {
+            assertThat(pressed(s, root.getChild(0), changed = changed)).isEqualTo(1)
+            assertThat(pressed(s, root.getChild(2), changed = changed)).isNull()
+            // Without its source nobody knows which of the two it was.
+            assertThat(pressed(s, root.getChild(0), comesAlong = false, changed = changed)).isNull()
+        }
+        assertThat(s.find(root.getChild(2))).isNull()
+        // Android hands out new copies. The place says which one it is.
+        assertThat(s.find(node("Open", Rect(0, 0, 720, 100)))).isEqualTo(1)
+        assertThat(s.find(node("Open", Rect(0, 5_000, 720, 5_100)))).isNull()
+    }
+
+    @Test
+    fun `on a page that was read completely the words are enough`() {
+        val root = page(20)
+        show(root)
+        val s = reader.read()
+        assertThat(pressed(s, root.getChild(5), comesAlong = false)).isEqualTo(6)
+        assertThat(s.find(node("Row 5", Rect(0, 600, 720, 700)))).isEqualTo(6)
+    }
+
+    @Test
+    fun `what nobody sees makes room for what is in sight`() {
+        val root = twice(Screen.MAX_NODES + 10, seen = false)
+        show(root)
+        val s = reader.read()
+        assertThat(s.screen.cut).isFalse()
+        assertThat(s.screen.nodes.size).isAtMost(Screen.MAX_NODES)
+        val open = s.screen.nodes.indices.filter { s.screen.nodes[it].text == "Open" }
+        assertThat(open).hasSize(2)
+        for (i in open) assertThat(s.live(i)?.text.toString()).isEqualTo("Open")
+        assertThat(open.map { s.screen.nodes[it].child }).containsExactly(0, 2).inOrder()
+        assertThat(open.map { s.screen.nodes[it].parent }.distinct()).containsExactly(0)
+        assertThat(pressed(s, root.getChild(2))).isEqualTo(open[1])
+        // Something was left out all the same, so words alone still say nothing.
+        assertThat(pressed(s, root.getChild(1).getChild(3), comesAlong = false)).isNull()
+        assertThat(s.find(node("Row 3", Rect(0, 600, 720, 700)))).isNull()
+    }
+
+    @Test
+    fun `a page that never ends takes no more time than half of what an app gets`() {
+        val root = twice(3 * Screen.MAX_NODES, seen = false)
+        show(root)
+        slow = 0
+        var looks = 0
+        val s = ScreenReader(service, { now.also { if (++looks > Screen.MAX_NODES) now += 100 } }) {}.read()
+        assertThat(s.screen.cut).isTrue()
+        // It isn't the app that was slow, and the page counts.
+        assertThat(s.late).isFalse()
+        assertThat(s.screen.nodes.count { it.text == "Open" }).isEqualTo(1)
+        assertThat(s.until - s.at).isLessThan(1_500L)
     }
 
     private companion object {

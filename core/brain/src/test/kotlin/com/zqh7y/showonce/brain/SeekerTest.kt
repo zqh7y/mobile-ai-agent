@@ -2,6 +2,7 @@ package com.zqh7y.showonce.brain
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -126,6 +127,85 @@ class SeekerTest {
             last = 2
         }
         assertThat(p.play()).isEqualTo(Move.NobodyThere)
+    }
+
+    /** The list of [chats] without anybody in it, or no list at all. */
+    private fun empty(hasList: Boolean): Screen = screen("com.chat", title = "Chats") {
+        text("Chats", id = "headline")
+        if (hasList) list(id = "chats", box = Box(0, 200, 1_080, 1_900)) {} else text("Nobody has written yet", id = "nobody")
+        button("New chat", id = "new")
+    }
+
+    /** The app needs [none] until it has a list, and [bare] more until somebody is in it. */
+    private fun slowly(oneOfMany: Boolean, none: Long, bare: Long, names: List<String>) =
+        Play(Seeker(pick("Zoe").copy(wait = WaitProfile(9_000)), hash, oneOfMany = oneOfMany)) {
+            when {
+                it.now < none -> empty(hasList = false)
+                it.now < none + bare -> empty(hasList = true)
+                else -> chats(names)
+            }
+        }
+
+    @Test
+    fun `nobody is left out while the list is still coming`() {
+        for ((none, bare) in listOf(10_000L to 4_000L, 10_000L to 0L, 0L to 12_000L)) {
+            val p = slowly(oneOfMany = true, none, bare, people.take(3) + "Zoe")
+            assertWithMessage("$none ms without a list, $bare ms without a row").that(p.play()).isInstanceOf(Move.Press::class.java)
+        }
+    }
+
+    @Test
+    fun `nobody is asked about while the list is still coming`() {
+        for ((none, bare) in listOf(10_000L to 4_000L, 10_000L to 0L, 0L to 12_000L)) {
+            val p = slowly(oneOfMany = false, none, bare, people.take(3) + "Zoe")
+            assertWithMessage("$none ms without a list, $bare ms without a row").that(p.play()).isInstanceOf(Move.Press::class.java)
+        }
+    }
+
+    @Test
+    fun `a list that stays empty is asked about in time, and never searched`() {
+        for (oneOfMany in listOf(false, true)) {
+            val p = slowly(oneOfMany, 2_000, 500_000, emptyList())
+            assertThat(p.play()).isEqualTo(Move.AskShow)
+            assertThat(p.now).isIn(8_000L..50_000L)
+            assertThat(p.moves.filterIsInstance<Move.Scroll>()).isEmpty()
+        }
+    }
+
+    /** Small lists at the top, and the chats below them come later. */
+    private fun withStories(names: List<String>?): Screen = screen("com.chat", title = "Chats") {
+        text("Chats", id = "headline")
+        list(id = "stories", box = Box(0, 200, 1_080, 320)) { for (n in people.take(3)) row(id = "story") { text(n, id = "label") } }
+        if (names != null) list(id = "chats", box = Box(0, 340, 1_080, 2_000)) { for (n in names) row(id = "row") { text(n, id = "name") } }
+    }
+
+    @Test
+    fun `other lists on the page say nothing about who is in ours`() {
+        for (empty in listOf(null, emptyList<String>())) {
+            val p = Play(Seeker(pick("Zoe"), hash, oneOfMany = true)) { if (it.now < 5_000) withStories(empty) else withStories(listOf("Ben", "Zoe")) }
+            assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        }
+        val never = Play(Seeker(pick("Zoe"), hash, oneOfMany = true)) { withStories(null) }
+        assertThat(never.play()).isEqualTo(Move.AskShow)
+    }
+
+    @Test
+    fun `a list that isn't finished yet leaves nobody out`() {
+        for (first in listOf(listOf("Invite friends"), listOf("Archived"), listOf("Loading…"), people.take(1), people.take(4))) {
+            val p = Play(Seeker(pick("Zoe"), hash, oneOfMany = true)) { chats(if (it.now < 5_000) first else people.take(4) + "Zoe") }
+            assertWithMessage("$first").that(p.play()).isInstanceOf(Move.Press::class.java)
+        }
+        // One lonely row, or a page that was only read in part: that is no list to be sure of.
+        for (page in listOf(chats(listOf("Invite friends")), chats(people.take(4)).copy(cut = true))) {
+            assertThat(Play(Seeker(pick("Zoe"), hash, oneOfMany = true)) { page }.play()).isEqualTo(Move.AskShow)
+        }
+    }
+
+    @Test
+    fun `whoever isn't in a short list is still left out soon`() {
+        val p = slowly(oneOfMany = true, 0, 0, people.take(3))
+        assertThat(p.play()).isEqualTo(Move.NobodyThere)
+        assertThat(p.now).isLessThan(10_000)
     }
 
     // ---- Patience -------------------------------------------------------------------------------------------------------

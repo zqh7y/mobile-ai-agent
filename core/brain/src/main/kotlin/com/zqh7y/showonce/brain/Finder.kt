@@ -121,7 +121,11 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         val scored = open.filterNot { it.fills }.ifEmpty { open }.map { score(scene, it.node, "$number") }.sortedByDescending { it.score }
         if (scored.isNotEmpty()) {
-            val answer = if (scored.size == 1) press(scene, step, scored[0].copy(score = 1.0)) else decide(scene, step, scored)
+            val answer = when {
+                scored.size > 1 -> decide(scene, step, scored)
+                date == null && !isProven(scene, scored[0].node) -> Answer.Unsure(scored)
+                else -> press(scene, step, scored[0].copy(score = 1.0))
+            }
             return if (answer is Answer.Found && CalendarPage.turned(scene.mark, look.face(answer.node))) Answer.Unsure(scored.take(1)) else answer
         }
         popupOnTop(scene)?.let { return Answer.InTheWay(it) }
@@ -162,8 +166,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     // ---- The scene: one screen seen with one mark -----------------------------------------------------------------
 
-    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash) {
+    /** @param inside the row that was chosen by its number. What is looked for lies in it and nowhere else. */
+    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash, val inside: Int? = null) {
         val s = look.screen
+
+        /** What was still being read when the time or the room was over: the last thing, and everything around it. Empty for a whole page. */
+        val unfinished: Set<Int> by lazy(LazyThreadSafetyMode.NONE) { if (s.cut && s.nodes.isNotEmpty()) s.upwards(s.nodes.lastIndex).toSet() else emptySet() }
+
         val text = Label(mark.text)
         val description = Label(mark.description)
         val label = Label(mark.label)
@@ -556,7 +565,43 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // The right place and the right id, but words we can't read. It could say the opposite by now.
         if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
+        if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         return press(scene, step, best)
+    }
+
+    // ---- Pages that were only read in part ------------------------------------------------------------------------
+
+    /**
+     * Some pages are too long or too slow to be read to their end, and in the rest a second one could stand. So the best one of
+     * those that were read counts only when it proves itself that it is the one.
+     */
+    private fun isProven(scene: Scene, i: Int): Boolean = !scene.s.cut || scene.inside?.let { it !in scene.unfinished } == true ||
+        isNamedInWholeList(scene, i) || isInWholeDialog(scene, i) || isInWholeBar(scene, i)
+
+    private fun isNamedInWholeList(scene: Scene, i: Int): Boolean =
+        scene.mark.row?.name != null && scene.look.rowOf(i)?.let { (list, _) -> isWhole(scene, list) } == true
+
+    /** Was this list read to its end? Otherwise somebody else with the same name can come further down. */
+    private fun isWhole(scene: Scene, list: Int): Boolean = !scene.s.cut || list !in scene.unfinished
+
+    /** What lies on top is read first. A dialog with the question from the show has nothing in it that nobody knows. */
+    private fun isInWholeDialog(scene: Scene, i: Int): Boolean {
+        val window = scene.s.nodes[i].window
+        return scene.unfinished.none { scene.s.nodes[it].window == window } && scene.mark.question.isNotEmpty() && scene.look.question(window).isNotEmpty()
+    }
+
+    /**
+     * Only a list has no end, and the button stands outside of it, in a bar that was read completely: the same bar at the same
+     * place in the same page. A bare button next to the list doesn't count, one like it may stand below the list.
+     */
+    private fun isInWholeBar(scene: Scene, i: Int): Boolean {
+        val s = scene.s
+        val mark = scene.mark
+        fun endless(k: Int): Boolean = k in scene.unfinished && (s.nodes[k].scrollable || s.nodes[k].role.holdsRows)
+        if (mark.doubles > 0 || mark.row != null || scene.look.rowOf(i) != null || !scene.isKnownPage) return false
+        if (scene.unfinished.none(::endless) || s.upwards(i).any(::endless)) return false
+        val bar = s.upwards(i).takeWhile { it !in scene.unfinished }.lastOrNull() ?: return false
+        return bar != i && mark.path == scene.look.path(i) && farFrom(scene, i) <= config.weakPlace
     }
 
     /**
@@ -792,6 +837,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             // Something lies on top. First that, then this.
             if (look.windowsAbove(first.node).size > mark.windowsAbove || look.coveredBy(first.node) != null) return false
             val holder = look.stateHolder(first.node) ?: return false
+            if (!isProven(scene, first.node)) return false
             return look.screen.nodes[holder].checked == want
         }
         val after = mark.after ?: return false
@@ -825,7 +871,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                 val new = hashOf(scene, after.text ?: after.description).let { it != null && it !in mark.screen.texts }
                 place(scene.place, look.place(i)) > (if (new) 0.4 else 0.85) && sameRole(mark.role, n.role)
             }
-            if (sameButton && Compare.texts(said, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER || it == TextMatch.NUMBER }) done = true
+            val saysDone = Compare.texts(said, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER || it == TextMatch.NUMBER }
+            if (sameButton && saysDone && isProven(scene, i)) done = true
         }
         return done
     }
@@ -836,7 +883,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val best = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }.sortedByDescending { it.score }
         val first = best.firstOrNull()?.takeIf { it.score >= config.found } ?: return false
         if (best.drop(1).any { !sameSpot(scene, it.node, first.node) && first.score - it.score < config.lead }) return false
-        return Clean.text(scene.s.nodes[first.node].state) == Clean.text(state) && scene.look.coveredBy(first.node) == null
+        return isProven(scene, first.node) && Clean.text(scene.s.nodes[first.node].state) == Clean.text(state) && scene.look.coveredBy(first.node) == null
     }
 
     private fun hashOf(scene: Scene, text: String?): Long? = scene.hash.line(text)
@@ -892,9 +939,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // The right name with another number in front: bus 18 instead of bus 5 to the same place.
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        val isWhole = searched.all { isWhole(scene, it) }
         return when {
-            exact.size == 1 -> press(scene, step, Candidate(pressableIn(look, exact[0].node), 1.0, listOf(Reason("name", 1.0, 1.0))))
-            exact.size > 1 -> Answer.Unsure(exact.take(3).map { Candidate(pressableIn(look, it.node), 0.6, emptyList()) })
+            exact.size == 1 && isWhole -> press(scene, step, Candidate(pressableIn(look, exact[0].node), 1.0, listOf(Reason("name", 1.0, 1.0))))
+            exact.isNotEmpty() -> Answer.Unsure(exact.take(3).map { Candidate(pressableIn(look, it.node), 0.6, emptyList()) })
             lists.isEmpty() -> looseRow(scene, step, row.name.orEmpty())
             else -> popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
         }
@@ -902,7 +950,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */
     private fun buttonInRow(scene: Scene, step: Step, row: Int): Answer {
-        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash)
+        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash, inside = row)
         val fits = candidates(anyRow, StepKind.PRESS).filter { (it == row || scene.s.isAbove(row, it)) && killedBy(anyRow, it, null) == null }
         return decide(anyRow, step, fits.map { score(anyRow, it) }.sortedByDescending { it.score })
     }
@@ -919,7 +967,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return if (hits.size == 1 &&
             scene.s.nodes[hits[0]].clickable
         ) {
-            press(scene, step, Candidate(hits[0], 0.9, listOf(Reason("name", 1.0, 1.0))))
+            val only = Candidate(hits[0], 0.9, listOf(Reason("name", 1.0, 1.0)))
+            // The same word may stand on the page once more.
+            if (scene.s.cut) Answer.Unsure(listOf(only)) else press(scene, step, only)
         } else if (hits.size >
             1
         ) {

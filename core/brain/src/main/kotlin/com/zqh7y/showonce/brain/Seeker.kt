@@ -122,11 +122,17 @@ class Seeker(
 
     private var scrolling: Scrolling? = null
     private var scrolledThrough = false
+
+    /** That was a list with somebody in it. Another page, or one that is still empty, says nothing about who is in the list. */
+    private var searchedRows = false
+
+    /** So many rows it had then. */
+    private var rowsSearched = 0
     private var keyboardHidden = 0
     private var backs = 0
     private var reopened = false
 
-    private class Scrolling(var forward: Boolean) {
+    private class Scrolling(var forward: Boolean, val rows: Boolean) {
         val pages = HashSet<Long>()
         var count = 0
         var before = 0L
@@ -290,13 +296,26 @@ class Seeker(
         if (reason != NotHere.OTHER_APP) {
             val known = sameAs(step.mark?.screen, look)
             val rows = reason == NotHere.ROW_NOT_SEEN
+            val ours = if (rows) ourRows(look) else emptyList()
+            // After an update the list may have another id. Then a long one is searched all the same.
+            val isSearched = scrolledThrough || scrollable(look) == null || !hasAnybody(look)
+            if (rows && ours.isEmpty() && scrolling == null && (isSearched || quiet < patience.beforeGoingBack)) return askWhenEmpty(look, now)
+            if (rows && (scrolledThrough && !searchedRows || scrolling?.rows == false)) {
+                scrolledThrough = false
+                scrolling = null
+            }
             if (!rows && passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && alreadyThere(look)) return Move.Skip
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
             val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN)
             val ripe = scrolling != null || quiet >= patience.quietToScroll && (rows || passed >= patience.quietToGoBack)
-            if (mayScroll && ripe) scroll(look, now)?.let { return it }
-            if (rows && scrolledThrough) return if (oneOfMany) Move.NobodyThere else Move.AskShow
+            if (mayScroll && ripe) {
+                scroll(look, now, rows)?.let { return it }
+                // All of it is in sight.
+                if (rows) scrolledThrough = true
+                searchedRows = rows
+            }
+            if (rows && scrolledThrough) return if (oneOfMany) leaveOut(look, ours, now) else Move.AskShow
             // This is the right page, so going back would only lead away from it.
             if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
         }
@@ -318,8 +337,37 @@ class Seeker(
             again(now)
             return Move.Back
         }
-        return if (oneOfMany && step.kind == StepKind.PICK_IN_LIST && reason == NotHere.ROW_NOT_SEEN) Move.NobodyThere else Move.AskShow
+        return Move.AskShow
     }
+
+    /** Nobody is in the list so far. It is still coming, so every change gives it new time. Nobody is left out because of it. */
+    private fun askWhenEmpty(look: Look, now: Long): Move =
+        if (now - quietSince >= limit(look) || now - began >= patience.longest) Move.AskShow else wait(now)
+
+    /** The list was searched, and he isn't in it. The rest of it may still come, so it has to stand still first. When it doesn't look like a whole list, he is asked about. */
+    private fun leaveOut(look: Look, rows: List<Row>, now: Long): Move {
+        if (now - quietSince < patience.shortest && now - began < patience.longest) {
+            // New rows came: once more from the start.
+            if (rowsSearched != 0 && rows.size > rowsSearched) scrolledThrough = false
+            rowsSearched = rows.size
+            return wait(now)
+        }
+        val inShow = step.mark?.row?.count ?: 0
+        val isPart = look.screen.cut || look.isLoading || rows.size < 2 || rows.size * 2 < inShow || now - quietSince < patience.shortest
+        return if (isPart) Move.AskShow else Move.NobodyThere
+    }
+
+    /** The rows of the list from the show. Stories and filters are lists as well, and say nothing about it. */
+    private fun ourRows(look: Look): List<Row> {
+        val id = step.mark?.row?.listId
+        return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { rowsOf(look, it) }
+    }
+
+    private fun hasAnybody(look: Look): Boolean = lists(look).any { rowsOf(look, it).isNotEmpty() }
+
+    private fun lists(look: Look): List<Int> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
+
+    private fun rowsOf(look: Look, list: Int): List<Row> = look.rows(list).filter { !look.isEmptyRow(it.node) }
 
     private fun systemDialog(look: Look): Move? =
         if (look.screen.packageName in Guard.systemDialogs || look.hasSystemDialog) Move.Forbidden(Rule.SYSTEM_DIALOG, null) else null
@@ -369,13 +417,11 @@ class Seeker(
     // ---- Scrolling ---------------------------------------------------------------------------------------
 
     /** The next page, or null when there is nothing (more) to scroll. */
-    private fun scroll(look: Look, now: Long): Move? {
+    private fun scroll(look: Look, now: Long, rows: Boolean): Move? {
         val list = scrollable(look)
-        val s = scrolling ?: Scrolling(forward = true).also {
-            if (list == null) {
-                scrolledThrough = true
-                return null
-            }
+        val s = scrolling ?: Scrolling(forward = true, rows).also {
+            // Nothing to scroll yet. The list may still come.
+            if (list == null) return null
             scrolling = it
             it.pages += look.signatureOf(list)
             return turnPage(it, list, look, now)

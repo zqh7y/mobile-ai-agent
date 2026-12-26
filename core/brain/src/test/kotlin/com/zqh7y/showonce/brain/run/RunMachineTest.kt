@@ -357,6 +357,7 @@ class RunMachineTest {
 
     private fun opens(page: Taxi.() -> Unit) = Expected(newScreen = true, anyChange = true, screen = Look(shown(page)).print(hash))
 
+    private val write = Step("w", StepKind.PRESS, marks.of(shown { help = true }, "Write to us"))
     private val help = Step("h", StepKind.PRESS, marks.of(shown(), "Help", after = shown { help = true }), expected = opens { help = true })
     private val second: Taxi.() -> Unit = {
         questions = true
@@ -399,11 +400,33 @@ class RunMachineTest {
     fun `what opens another page is pressed once more with a finger, and that is remembered`() {
         val w = Taxi().apply { onlyFingers = true }
         val phone = FakePhone(w)
-        assertThat(phone.run(task(open, help))).isInstanceOf(RunResult.Done::class.java)
-        assertThat(w.log).containsExactly("open", "press Help", "finger Help").inOrder()
+        assertThat(phone.run(task(open, help, write))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.log).containsExactly("open", "press Help", "finger Help", "press Write to us").inOrder()
         val tomorrow = Taxi().apply { onlyFingers = true }
         assertThat(FakePhone(tomorrow).run(checkNotNull(phone.saved))).isInstanceOf(RunResult.Done::class.java)
-        assertThat(tomorrow.log).containsExactly("open", "finger Help").inOrder()
+        assertThat(tomorrow.log).containsExactly("open", "finger Help", "press Write to us").inOrder()
+    }
+
+    @Test
+    fun `a last press that did nothing is asked about, and never pressed again`() {
+        for (late in listOf(0L, 3_000L, 12_000L)) {
+            val w = Taxi().apply { if (late == 0L) deaf = 99 else this.late = late }
+            val phone = FakePhone(w).apply { onAsk = { q, p -> listOf(if (q is Question.DidItWork) RunEvent.Stop(p.now, StopReason.USER) else p.user("Help")) } }
+            val r = phone.run(task(open, help))
+            assertWithMessage("$late").that(w.log).containsExactly("open", "press Help").inOrder()
+            assertWithMessage("$late").that(phone.questions).hasSize(if (late == 3_000L) 0 else 1)
+            assertWithMessage("$late").that(r is RunResult.Done).isEqualTo(late == 3_000L)
+        }
+    }
+
+    @Test
+    fun `a last press that changed nothing during the show is done`() {
+        val w = Taxi().apply { deaf = 99 }
+        val phone = FakePhone(w)
+        // "Copy the link": nobody saw anything the first time, so nothing is missing now.
+        assertThat(phone.run(task(open, help.copy(expected = Expected())))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.log).containsExactly("open", "press Help").inOrder()
+        assertThat(phone.questions).isEmpty()
     }
 
     @Test

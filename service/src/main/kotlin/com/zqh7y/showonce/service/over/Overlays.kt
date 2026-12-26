@@ -10,6 +10,7 @@ import android.view.WindowManager.LayoutParams
 import android.widget.TextView
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.pen.TaskPicture
+import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.R
 
 /**
@@ -74,10 +75,15 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         }
     }
 
+    /**
+     * From Android 13 on a window that was only moved doesn't always hear where it is now. Whoever reads the screen aloud would
+     * look for "Stop" in the old place, so it is laid out once more.
+     */
     private fun move(view: View) {
         val p = shown[view] ?: return
         try {
             windows.updateViewLayout(view, p)
+            view.post(view::requestLayout)
         } catch (_: RuntimeException) {
             shown.remove(view)
         }
@@ -357,6 +363,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         val y = DotPlace.across(high, room, about + near + listOfNotNull(his), page, topFirst = false)
             ?: DotPlace.across(high, room, about + near, page, topFirst = false)
             ?: maxOf(room.top, room.bottom - high)
+        Link.asks(true)
         put(s, across(top = y == area.top).also { if (y != area.top && y + high != area.bottom) at(it, y) })
     }
 
@@ -377,6 +384,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     }
 
     fun unask() {
+        Link.asks(false)
         take(sheet)
         sheet = null
         frame?.clean()
@@ -433,6 +441,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     /** Everything is gone after this, whatever was there before. */
     fun clear() {
+        Link.asks(false)
         shown.keys.toList().asReversed().forEach(::take)
         frame = null
         dot = null
