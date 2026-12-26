@@ -63,15 +63,27 @@ class PressWaysTest {
         val clock = PhoneClock(Phone.context)
         val press = Press(service, Handler(Looper.getMainLooper()), clock, { true }, { emptySet() }, {})
         val c = Count(kit, way)
+        fun read() = ScreenReader(service, clock::running) { service.serviceInfo = service.serviceInfo }.read()
         repeat(n) { i ->
             val id = TABS[i % TABS.size]
             val box = places[i % TABS.size]
-            val seen = ScreenReader(service, clock::running) { service.serviceInfo = service.serviceInfo }.read()
-            val look = Look(seen.screen)
+            var seen = read()
+            var look = Look(seen.screen)
+            // A web page tells Android about its buttons a moment after it is drawn. A run waits for that too.
+            if (kit != "canvas") {
+                Phone.until(15_000) {
+                    (button(look, box.centerX(), box.centerY()) != null).also { there ->
+                        if (!there) seen = read().also { look = Look(it.screen) }
+                    }
+                }
+            }
             val target = if (kit == "canvas") {
                 Target.Place(look, box.exactCenterX(), box.exactCenterY())
             } else {
-                val node = checkNotNull(button(look, box.centerX(), box.centerY())) { "our service sees no button in $kit where $id is" }
+                val node =
+                    checkNotNull(button(look, box.centerX(), box.centerY())) {
+                        "our service sees no button in $kit where $id is, only ${seen.screen.nodes.size} things"
+                    }
                 Target.Thing(seen, look, node, byFinger = way == FINGER)
             }
             Gym.forget()
