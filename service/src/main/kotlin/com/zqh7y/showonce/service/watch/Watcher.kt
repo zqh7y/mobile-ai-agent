@@ -338,6 +338,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         makeWay()
         if (top != keyboardTop) {
             keyboardTop = top
+            // It may still be sliding, and Android doesn't always tell where it stops.
+            if (!dirty) plan(SLIDES)
             body.main.post {
                 glass?.let(::fit)
                 tellFitted(MOST_FITS)
@@ -379,7 +381,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         orders.forEach(::order)
         if (counts) body.listener?.invoke(Took(s.at))
         // An app that is just opening may not be in Android's list yet, and nothing tells when it is.
-        if (!sees && !dirty) plan(BUSY)
+        // The same when nothing at all is on it: then only the system is there so far.
+        if (!dirty && (!sees || s.screen.nodes.isEmpty())) plan(BUSY)
         sees = true
     }
 
@@ -607,6 +610,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         const val MIN_KEYBOARD = 120
         const val AGAIN = 250L
         const val BUSY = 1_000L
+        const val SLIDES = 400L
 
         /** So long a finger on the glass waits for a page that isn't there yet. */
         const val UNTIL_READ = 2_500L
