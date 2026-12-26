@@ -127,6 +127,23 @@ class SwitchTest {
     }
 
     @Test
+    fun `whoever switches it on by hand reads that in the chat of the task, too`() {
+        val p = Phone().ready().withTask("Morning")
+        val chat = p.tasks.single().id
+        p.tell(Event.OpenedChat(chat))
+        fun last() = (p.chat.messages.last { it.chat == chat }.body as? Body.Said)?.words?.text
+        repeat(2) {
+            p.on = false
+            p.tell(Event.SwitchedOff).later(seconds = 30).opens()
+            assertThat(last()).isEqualTo(Text.SWITCHED_OFF)
+            p.on = true
+            p.tell(Event.SwitchedOn).opens()
+            assertThat(p.chat.memory.open).isEqualTo(chat)
+            assertThat(last()).isEqualTo(Text.ON_AGAIN)
+        }
+    }
+
+    @Test
     fun `it is noticed late that the phone switched it off`() {
         val p = Phone().ready().withTask("Morning")
         p.on = false

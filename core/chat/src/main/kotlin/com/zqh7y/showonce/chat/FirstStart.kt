@@ -160,6 +160,8 @@ internal fun Talk.whyOff() {
     }
 }
 
+private fun Message.says(text: Text): Boolean = (body as? Body.Said)?.words?.text == text
+
 private fun isAboutSwitch(m: Message): Boolean = m.choices.any { it.act == Act.TurnOn || it.act == Act.WontTurnOn }
 
 internal fun Talk.switchedOn() {
@@ -183,7 +185,18 @@ internal fun Talk.switchedOn() {
 
 private fun Talk.isOnNow() {
     memory = memory.copy(power = Power.ON, onSince = now, onBoot = world.moment.boot)
+    // Whoever read in the chat of a task that it is off looks there again.
+    val alsoIn = memory.open.takeIf { open ->
+        task(open) != null &&
+            all(open).lastOrNull { isAboutSwitch(it) || it.says(Text.ON_AGAIN) }?.let(::isAboutSwitch) == true
+    }
     close(::isAboutSwitch)
+    if (alsoIn != null) {
+        val back = here
+        go(alsoIn)
+        say(Text.ON_AGAIN)
+        go(back)
+    }
     if (tasks.isEmpty()) {
         val ideas = listOf(Text.IDEA_ALARM, Text.IDEA_MESSAGE, Text.IDEA_HOTSPOT, Text.SHOW_NEW)
         say(Text.ON_FIRST, choices = ideas.map { choice(it, Act.Show) })
