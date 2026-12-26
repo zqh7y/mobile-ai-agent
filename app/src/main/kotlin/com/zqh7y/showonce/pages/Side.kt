@@ -110,7 +110,7 @@ fun WithMenu(
         animateFloatAsState(
             if (isOut) 1f else 0f,
             spring(dampingRatio = 0.82f, stiffness = 260f),
-        ).value
+        ).value.coerceAtLeast(0f)
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun then(what: () -> Unit) = {
