@@ -1,0 +1,150 @@
+package com.zqh7y.showonce.service.over
+
+import android.app.Activity
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.pen.Ink
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 36], qualifiers = "w360dp-h640dp-xhdpi")
+class BubbleViewTest {
+    private val page = Robolectric.buildActivity(Activity::class.java).setup().get()
+    private val done = ArrayList<String>()
+    private val hand = object : Hand {
+        override fun down() {
+            done += "down"
+        }
+
+        override fun up(chose: Boolean) {
+            done += "up $chose"
+        }
+    }
+    private var moved = 0f
+    private val bubble = BubbleView(Paper(page, Ink.LIGHT), hand) { x, _ -> moved += x }.also {
+        page.setContentView(FrameLayout(page).apply { addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)) })
+    }
+
+    private fun watching(steps: Int) = Bubble.Watching(steps, { done += "pause" }, { done += "again" }, { done += "done $steps" })
+    private fun working(words: String) = Bubble.Working(words, 0.5f) { done += "stop $words" }
+    private fun asking(words: String = "Is it done?", stop: (() -> Unit)? = { done += "stop" }) =
+        Bubble.Asking(words, listOf(Answer("Yes") { done += "yes" }, Answer("No") { done += "no" }), stop = stop)
+
+    private fun shows(b: Bubble) {
+        bubble.show(b)
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun later(millis: Long) = ShadowLooper.idleMainLooper(millis, TimeUnit.MILLISECONDS)
+
+    private fun all(v: View = bubble): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } }.orEmpty())
+
+    private val buttons: List<View> get() = all().filter { it.isShown && it.isClickable && it !== bubble }
+
+    private fun button(word: String) = buttons.first { it.contentDescription == word || (it as? android.widget.TextView)?.text?.toString() == word }
+
+    private fun touch(action: Int, on: View, aside: Float = 0f) {
+        var x = on.width / 2f + aside
+        var y = on.height / 2f
+        var v: View = on
+        while (v !== bubble) {
+            x += v.left
+            y += v.top
+            v = v.parent as View
+        }
+        val at = SystemClock.uptimeMillis()
+        bubble.dispatchTouchEvent(MotionEvent.obtain(at, at, action, x, y, 0))
+    }
+
+    private fun press(word: String) = button(word).let {
+        touch(MotionEvent.ACTION_DOWN, it)
+        touch(MotionEvent.ACTION_UP, it)
+    }
+
+    @Test
+    fun `everything in it says the moment it is pressed what was pressed`() {
+        shows(watching(3))
+        for (word in listOf("Pause", "Start again", "Done")) press(word)
+        shows(Bubble.Paused(3, { done += "go on" }, { done += "finish" }))
+        for (word in listOf("Go on", "Done")) press(word)
+        shows(working("4 of 6"))
+        press("Stop")
+        assertThat(done.filterNot { it.startsWith("down") || it.startsWith("up") })
+            .containsExactly("pause", "again", "done 3", "go on", "finish", "stop 4 of 6").inOrder()
+        assertThat(done.filter { it.startsWith("up") }.toSet()).containsExactly("up true")
+    }
+
+    @Test
+    fun `stop works while the number changes, and when a question comes up under the finger`() {
+        shows(working("1 of 6"))
+        val stop = button("Stop")
+        touch(MotionEvent.ACTION_DOWN, stop)
+        shows(working("2 of 6"))
+        assertThat(button("Stop")).isSameInstanceAs(stop)
+        shows(asking())
+        assertThat(button("Stop")).isSameInstanceAs(stop)
+        touch(MotionEvent.ACTION_UP, stop)
+        assertThat(done).containsExactly("down", "stop", "up true").inOrder()
+    }
+
+    @Test
+    fun `a new question feels no finger for half a second, but stop does`() {
+        shows(asking())
+        press("Yes")
+        assertThat(done).doesNotContain("yes")
+        press("Stop")
+        assertThat(done).contains("stop")
+        later(500)
+        press("Yes")
+        assertThat(done).contains("yes")
+    }
+
+    @Test
+    fun `a finger that moves it presses nothing`() {
+        shows(watching(1))
+        val at = button("Done")
+        touch(MotionEvent.ACTION_DOWN, at)
+        touch(MotionEvent.ACTION_MOVE, at, -60f)
+        touch(MotionEvent.ACTION_MOVE, at, -90f)
+        touch(MotionEvent.ACTION_UP, at, -90f)
+        assertThat(done).containsExactly("down", "up false").inOrder()
+        assertThat(moved).isLessThan(-20f)
+        assertThat(bubble.isHeld).isFalse()
+    }
+
+    @Test
+    fun `everything is big enough for a finger and has a name`() {
+        val least = 48 * page.resources.displayMetrics.density
+        for (b in listOf(watching(112), Bubble.Paused(3, {}, {}), working("4 of 6"), asking())) {
+            shows(b)
+            later(600)
+            for (v in buttons) {
+                assertThat(v.width).isAtLeast(least.toInt())
+                assertThat(v.height).isAtLeast(least.toInt())
+                // The slime may be silent: another button says the same.
+                val name = v.contentDescription ?: (v as? android.widget.TextView)?.text
+                if (v.importantForAccessibility != View.IMPORTANT_FOR_ACCESSIBILITY_NO) assertThat(name.toString()).isNotEmpty()
+            }
+        }
+    }
+
+    @Test
+    @Config(sdk = [36], fontScale = 2f)
+    fun `a long question in very big letters leaves half of the screen and all answers`() {
+        shows(asking("I pressed the button, but I can’t see that it worked. ".repeat(6)))
+        assertThat(bubble.height).isAtMost(page.resources.displayMetrics.heightPixels * 6 / 10)
+        assertThat(bubble.width).isAtMost(page.resources.displayMetrics.widthPixels - 2 * 16 * 2)
+        for (word in listOf("Yes", "No", "Stop")) assertThat(button(word).height).isGreaterThan(0)
+    }
+}

@@ -119,8 +119,9 @@ internal class ChoiceView(private val paper: Paper, word: String, private val ac
 
 /** Puts words next to each other and goes on in the next line when there is no more room. */
 @SuppressLint("ViewConstructor")
-internal class Flow(paper: Paper) : ViewGroup(paper.context) {
-    private val gap = paper.px(12f)
+internal class Flow(paper: Paper, gap: Float = 12f, under: Float = gap) : ViewGroup(paper.context) {
+    private val gap = paper.px(gap)
+    private val under = paper.px(under)
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val room = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthMeasureSpec)
@@ -149,7 +150,7 @@ internal class Flow(paper: Paper) : ViewGroup(paper.context) {
             at(v, x, y)
             if (x > 0 && x + v.measuredWidth > room) {
                 x = 0
-                y += row + gap
+                y += row + under
                 row = 0
                 at(v, x, y)
             }

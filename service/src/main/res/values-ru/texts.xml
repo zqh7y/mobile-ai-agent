@@ -129,4 +129,14 @@
     <string name="channel_busy">Пока я смотрю или работаю</string>
     <string name="note_watching">Я смотрю, как вы показываете задачу</string>
     <string name="note_working">Выполняю «%1$s»</string>
+
+    <!-- The bubble -->
+    <string name="bubble_again">Начать заново</string>
+    <string name="bubble_of">%1$d\u00A0из\u00A0%2$d</string>
+    <plurals name="bubble_steps">
+        <item quantity="one">%1$d шаг</item>
+        <item quantity="few">%1$d шага</item>
+        <item quantity="many">%1$d шагов</item>
+        <item quantity="other">%1$d шага</item>
+    </plurals>
 </resources>

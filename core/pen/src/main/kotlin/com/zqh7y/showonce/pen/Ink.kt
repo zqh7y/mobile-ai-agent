@@ -52,6 +52,14 @@ data class Ink(
         val EYE = argb(0x1F0D16)
         val HAT = argb(0xE0243A)
 
+        /** The bubble on top of other apps is dark by day and by night. On it red and blue have to be brighter. */
+        val NIGHT = argb(0x1F0D16)
+        val ON_NIGHT = argb(0xFFFFFF)
+        val SOFT_NIGHT = argb(0x8D7A84)
+        val PALE_NIGHT = argb(0x5B4550)
+        val WATCHES_NIGHT = argb(0xE23A23)
+        val WORKS_NIGHT = argb(0x4D70FF)
+
         /** What is not done yet, on blue. */
         const val PALE_ON_WORKS: Int = 0xFF8199F2.toInt()
 
