@@ -127,7 +127,7 @@ abstract class OnVirtualPhone : DefaultTask() {
         while ("package:" !in adb("shell", "pm", "path", "android") && System.nanoTime() < end) Thread.sleep(2_000)
         var said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
         // The part of Android that installs apps can start anew just then. That says nothing about the app.
-        while (listOf("Broken pipe", "Can't find service").any { it in said } && System.nanoTime() < end) {
+        while (listOf("Broken pipe", "Can't find service", "NullPointerException").any { it in said } && System.nanoTime() < end) {
             Thread.sleep(10_000)
             said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
         }

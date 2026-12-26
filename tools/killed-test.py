@@ -209,7 +209,12 @@ class Phone:
         if text:
             time.sleep(1.5 * self.patience)
             self.sh(f"input text {text.replace(' ', '%s')}")
-        if not self.until(20, lambda: len(self.gym(kind)) > before):
+        came = self.until(20, lambda: len(self.gym(kind)) > before)
+        if not came and not text:
+            # A finger that comes while a slow phone changes the page reaches nothing. Then people press once more.
+            self.sh(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+            came = self.until(20, lambda: len(self.gym(kind)) > before)
+        if not came:
             raise Trouble(f"the practice app didn't notice the finger on {name}")
         # Somebody who shows a task looks at what comes next.
         time.sleep(2 * self.patience)

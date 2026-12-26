@@ -18,11 +18,17 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
+/** What would have ended the app. */
+@Volatile
+private var crash: Throwable? = null
+
 /** Somebody who reads a page, scrolls it, presses words on it and writes. The finger comes the same way as on the phone. */
 class Finger(private val activity: Activity) {
     init {
         // Some things on the pages never stop moving. Without this all of their pictures would come at once, for ever.
         ShadowChoreographer.setPaused(true)
+        // On the phone this would end the app. Here it would only be written down, and the test would stay green.
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> crash = e }
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(PICTURE_MILLIS))
     }
 
@@ -35,6 +41,10 @@ class Finger(private val activity: Activity) {
         }
         val v = activity.window.decorView
         if (v.width > 0) v.draw(Canvas(createBitmap(v.width, v.height)))
+        crash?.let {
+            crash = null
+            throw AssertionError("the app would have crashed", it)
+        }
     }
 
     /** The file of the app is read and written on another thread, so this takes real time, too. */
