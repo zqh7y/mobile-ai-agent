@@ -5,12 +5,14 @@ import android.os.Looper
 import android.os.SystemClock
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.PhoneClock
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
 import com.zqh7y.showonce.service.read.ScreenReader
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Test
 import java.io.File
 
@@ -60,18 +62,32 @@ class PressWaysTest {
         val page = Gym.quietPage()
         val places = TABS.map { id -> checkNotNull(page[id]) { "the page in $kit has no $id, only ${page.things.map { it.id }}" }.box }
         val service = Rerun.service
+        hears(true)
         val clock = PhoneClock(Phone.context)
         val press = Press(service, Handler(Looper.getMainLooper()), clock, { true }, { emptySet() }, {})
         val c = Count(kit, way)
+        fun read() = ScreenReader(service, clock::running) { service.serviceInfo = service.serviceInfo }.read()
         repeat(n) { i ->
             val id = TABS[i % TABS.size]
             val box = places[i % TABS.size]
-            val seen = ScreenReader(service, clock::running) { service.serviceInfo = service.serviceInfo }.read()
-            val look = Look(seen.screen)
+            var seen = read()
+            var look = Look(seen.screen)
+            // A web page tells Android about its buttons a moment after it is drawn. A run waits for that too.
+            if (kit != "canvas") {
+                Phone.until(15_000) {
+                    (button(look, box.centerX(), box.centerY()) != null).also { there ->
+                        if (!there) seen = read().also { look = Look(it.screen) }
+                    }
+                }
+            }
             val target = if (kit == "canvas") {
                 Target.Place(look, box.exactCenterX(), box.exactCenterY())
             } else {
-                val node = checkNotNull(button(look, box.centerX(), box.centerY())) { "our service sees no button in $kit where $id is" }
+                val node = checkNotNull(button(look, box.centerX(), box.centerY())) {
+                    Phone.picture("press-$kit-$way-${i + 1}")
+                    val all = look.screen.nodes.filter { it.clickable || it.text != null }.joinToString("\n") { "${it.text} ${it.clickable} ${it.box}" }
+                    "our service sees no button in $kit where $id is, at $box. It sees\n$all"
+                }
                 Target.Thing(seen, look, node, byFinger = way == FINGER)
             }
             Gym.forget()
@@ -89,12 +105,22 @@ class PressWaysTest {
                 else -> "right".also { c.right++ }
             }
             felt.firstOrNull()?.let { c.took += it.at - from }
+            if (how != "right") Phone.picture("press-$kit-$way-${i + 1}-$how")
             if (how != "right") println("PRESS $kit $way ${i + 1}: $how, wanted $id, felt ${felt.map { it.id }}, we said $said")
         }
         val line = JSONObject().put("kit", kit).put("way", way).put("right", c.right).put("nothing", c.nothing).put("wrong", c.wrong).put("twice", c.twice)
             .put("millis", c.middle ?: JSONObject.NULL).put("worst", c.took.maxOrNull() ?: JSONObject.NULL).put("said", JSONObject(c.said.toMap()))
         out.appendText("$line\n")
         return c
+    }
+
+    @After
+    fun sleepsAgain() = hears(false)
+
+    /** Every run wakes the service first. For one that sleeps, the browser of Android 16 calls nothing on a page a button. */
+    private fun hears(all: Boolean) {
+        val service = Rerun.service
+        service.serviceInfo = service.serviceInfo.apply { eventTypes = if (all) Events.ALL else Events.NONE }
     }
 
     private fun presses() = Gym.truth().filter { it.kind == "press" }

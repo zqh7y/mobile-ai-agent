@@ -34,7 +34,7 @@ internal class Body(
     val eyes = Eyes(read, clock::running)
 }
 
-internal object Events {
+object Events {
     const val NONE = 0
 
     /** Enough to know when a page changed, and to keep Android's own memory of the page fresh. */
