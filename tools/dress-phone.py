@@ -105,7 +105,7 @@ def settled(p):
     """A new Android says that it has started, and then its heart stops and starts anew. Whatever is done meanwhile gets lost."""
     if int(re.sub(r"\D", "", p.sh("getprop ro.build.version.sdk")) or 0) < 37:
         return
-    last, since, end = None, time.time(), time.time() + 600
+    last, since, end = None, time.time(), time.time() + 240
     while time.time() < end:
         heart = p.sh("pidof system_server").strip()
         if heart != last or not heart:
@@ -114,7 +114,9 @@ def settled(p):
         if heart and time.time() - since > 90 and "found" in p.sh("service check package").replace("not found", ""):
             return
         time.sleep(3)
-    print("This phone never comes to rest", file=sys.stderr)
+    # Whoever reads this wants to know why, and nothing after this can work.
+    print(p.sh("logcat -d -b crash,system,main '*:E' | grep -E 'FATAL|AndroidRuntime|Watchdog|DEBUG' | tail -60"))
+    sys.exit("This phone never comes to rest")
 
 
 def main():
