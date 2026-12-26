@@ -5,8 +5,14 @@ data class Scenario(val screen: String, val kit: String, val changes: String, va
     /** Tasks with the same show only have to be shown once. */
     val show: String get() = "$screen $kit $lang"
 
-    /** Two people with the same name stand there. Then asking is the only right thing to do. */
-    val sameName: Boolean get() = screen == "contacts" || screen in setOf("chat", "chat_voice") && "twice" in changes
+    /**
+     * Two people with the same name stand there, or the very same button twice, by chance before or after the old one. Then
+     * asking is the only right thing to do.
+     */
+    val sameName: Boolean get() = screen == "contacts" || changes == "twice"
+
+    /** Something the user has to do first, and that he never showed. */
+    val isBehindADoor: Boolean get() = changes == "logged_out" || changes == "other_tab"
 
     override fun toString() = "$screen/$kit/${changes.ifEmpty { "nothing" }}/$seed/$lang"
 }

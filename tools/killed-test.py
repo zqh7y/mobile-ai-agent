@@ -648,8 +648,12 @@ class Try:
 
     def tidy(self):
         self.p.door("tell", what="stop")
+        # A phone that has just started may not hear it the first time, and a task with a time would ask in the middle of the next try.
         for task in self.mine:
-            self.p.door("forget", id=task)
+            for _ in range(5):
+                self.p.door("forget", id=task)
+                if self.p.until(10, lambda task=task: task not in [t["id"] for t in self.p.say()["tasks"]], pause=1):
+                    break
 
 
 STATES = ["asleep", "watching", "naming", "counting", "running", "before", "after", "asks", "waits", "saving", "loading"]

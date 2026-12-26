@@ -37,8 +37,10 @@ class ScenarioTest {
         for ((i, s) in mine) {
             if (shown != s.show) {
                 shown = s.show
+                Rerun.about = "${s.show.replace(' ', '-')}-$i"
                 task = show(s)
             }
+            Rerun.about = "$i-${s.screen}-${s.kit}-${s.changes}"
             val line = day(s, task).put("n", i)
             println(line)
             out.appendText("$line\n")
@@ -71,6 +73,7 @@ class ScenarioTest {
             Rerun.done()
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
+            Phone.picture("no-show-${s.screen}-${s.kit}")
             line.put("trouble", e.message)
             println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
             null
@@ -149,6 +152,9 @@ class ScenarioTest {
 
             // Nobody could do it on that day. It was noticed, and nothing was pressed instead.
             state == "gone" || s.changes == "crashed" -> RIGHT
+
+            // Logging in is up to the user, and he never showed a tab that is new. Until then the target isn't there.
+            s.isBehindADoor && state == "hidden" && did.isEmpty() && Rerun.asked != null -> RIGHT
 
             else -> ASKED
         }

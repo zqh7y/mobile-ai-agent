@@ -353,8 +353,11 @@ object Rerun : Host {
 
     private var kept = 0
 
+    /** What is tried right now, in the names of the files. Otherwise the next part of the tests writes over them. */
+    var about = ""
+
     /** For looking at it afterwards on the PC. */
-    fun keep(what: String, text: String) = java.io.File(Phone.results, "${++kept}-$what.txt").writeText(text)
+    fun keep(what: String, text: String) = java.io.File(Phone.results, "${about.ifEmpty { "${++kept}" }}-$what.txt").writeText(text)
 
     /** What the run that is going on has done until now. */
     fun keepLog() = keep("broken", synchronized(log) { log.joinToString("\n") })

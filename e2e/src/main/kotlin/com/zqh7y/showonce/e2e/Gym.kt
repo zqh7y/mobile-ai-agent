@@ -68,6 +68,8 @@ object Gym {
 
     /** The film that turns with the phone and can take the whole screen. */
     fun openFilm() {
+        // Android explains the whole screen once, on a card that lies on the film and takes the finger.
+        Phone.shell("settings put secure immersive_mode_confirmations confirmed")
         listen()
         forget()
         val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.VideoActivity"))

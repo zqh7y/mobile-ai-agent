@@ -145,7 +145,8 @@ abstract class OnVirtualPhone : DefaultTask() {
     protected fun instrument(testClass: String, vararg args: Pair<String, String>, minutes: Long = 60): String {
         switchOff()
         val out = File(temporaryDir, "$testClass.txt")
-        val words = args.flatMap { (k, v) -> listOf("-e", k, v) }
+        // The shell of the phone reads it once more, and "|" would mean something there.
+        val words = args.flatMap { (k, v) -> listOf("-e", k, "'$v'") }
         val command = adb + listOf("shell", "am", "instrument", "-w") + words + listOf("-e", "class", "$TESTS.$testClass", "$TESTS/$TESTS.Runner")
         val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(out).start()
         val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(minutes)
@@ -163,7 +164,9 @@ abstract class OnVirtualPhone : DefaultTask() {
     /** A test class that has to be green. */
     protected fun play(problems: Problems, testClass: String, vararg args: Pair<String, String>, minutes: Long = 60) {
         val said = instrument(testClass, *args, minutes = minutes)
-        if ("OK (" !in said) problems.add("$testClass: ${said.trim().takeLast(500)}")
+        if ("OK (" in said) return
+        File(home, "build/phone").apply { mkdirs() }.resolve("$testClass-said.txt").writeText(said)
+        problems.add("$testClass: ${said.trim().takeLast(500)}")
     }
 
     private fun shell(command: List<String>, seconds: Long): String {

@@ -19,7 +19,10 @@ object Hand {
         Phone.tap(x, y)
         val isField = '=' in what
         if (!isField) {
-            check(Phone.until(15_000) { Gym.truth().any { it.kind == "press" && it.id == id } }) { "the gym didn't notice the finger on $id" }
+            if (!Phone.until(15_000) { Gym.truth().any { it.kind == "press" && it.id == id } }) {
+                Phone.picture("no-finger-$id")
+                error("the gym didn't notice the finger on $id")
+            }
         } else {
             // The keyboard comes and moves the page.
             SystemClock.sleep(1_500)
