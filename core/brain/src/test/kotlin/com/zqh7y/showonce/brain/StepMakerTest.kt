@@ -648,6 +648,25 @@ class StepMakerTest {
     }
 
     @Test
+    fun `what is done moves below the others, and the one in its place now isn't it`() {
+        fun list(vararg names: String, done: String? = null) = screen("com.notes", title = "Notes") {
+            text("Garden", id = "head")
+            for ((i, n) in names.withIndex()) switch(checked = n == done, text = "to-do: $n", role = Role.CHECKBOX, box = Box(0, 200 + i * 140, 120, 330 + i * 140))
+        }
+        for (looksBetween in listOf(true, false)) {
+            val step = Show().apply {
+                see(home)
+                val page = list("Flowers", "Plumber")
+                see(page)
+                tap(page, page.nodes.indexOfFirst { it.role == Role.CHECKBOX })
+                if (looksBetween) see(list("Flowers", "Plumber", done = "Flowers"))
+                see(list("Plumber", "Flowers", done = "Flowers"))
+            }.steps().last()
+            assertThat(step.kind to step.values.switchOn).isEqualTo(StepKind.SET_SWITCH to true)
+        }
+    }
+
+    @Test
     fun `an empty line that the app writes itself is no step`() {
         val chat = Chat("Anna", keyboard = true)
         val steps = Show().apply {

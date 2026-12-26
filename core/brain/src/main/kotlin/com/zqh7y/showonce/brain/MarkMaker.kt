@@ -98,7 +98,7 @@ object MarkMaker {
         }
         val twin = byId.singleOrNull() ?: byBox.singleOrNull() ?: byPath.singleOrNull().takeIf { old.viewId == null } ?: return null
         // Whatever is done leaves the list, and the next one moves up to its place. That one says nothing about this press.
-        if (nameOfRow(before, node) != nameOfRow(after, twin)) return null
+        if (nameOfRow(before, node) != nameOfRow(after, twin) || isNeighbour(before, node, after, twin)) return null
         val was = before.face(node)
         val now = after.face(twin)
         val stateBefore = before.stateHolder(node)?.let { before.screen.nodes[it].checked }
@@ -109,6 +109,15 @@ object MarkMaker {
         val descriptionAfter = now.description.takeIf { now.title == null }
         if (textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == state) return null
         return AfterPress(textAfter, descriptionAfter, state, stateAfter)
+    }
+
+    /** A box with its own name, "to-do: Milk". What stands in its place now stood somewhere else before, under the same name. */
+    private fun isNeighbour(before: Look, node: Int, after: Look, twin: Int): Boolean {
+        if (before.stateHolder(node) != node) return false
+        val name = after.face(twin).name ?: return false
+        val role = before.screen.nodes[node].role
+        return name != before.face(node).name &&
+            before.screen.nodes.indices.any { it != node && before.screen.nodes[it].role == role && before.face(it).name == name }
     }
 
     private fun nameOfRow(look: Look, i: Int): String? = look.rowOf(i)?.second?.let(look::rowName)?.let {
