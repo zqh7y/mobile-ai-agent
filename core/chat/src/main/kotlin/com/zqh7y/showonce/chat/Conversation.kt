@@ -28,7 +28,7 @@ object Conversation {
      */
     fun typed(line: String, chat: Chat, say: (Words) -> String): Event {
         val words = Token.read(line).map { it.word }
-        val question = chat.messages.bottom()
+        val question = Chats.messages(chat, chat.memory.open).bottom()
         val i = question?.choices?.indexOfFirst { c -> words.isNotEmpty() && Token.read(say(c.word)).map { it.word } == words } ?: -1
         return if (question == null || i < 0) Event.Typed(line) else Event.Chose(question.id, i)
     }
@@ -45,6 +45,8 @@ private fun Talk.hear(e: Event) {
     if (e.isByHand && !e.onlyReads) acceptTerms()
     // Before anything new begins, it has to be clear what became of the last run or show. These two tell it themselves.
     if (!isNews) findBroken(isNew = e == Event.SwitchedOn)
+    if (spoke) brokeIn = here
+    go(e.chat(this))
     when (e) {
         Event.Opened -> opened()
 
@@ -63,6 +65,18 @@ private fun Talk.hear(e: Event) {
         is Event.PressedDay -> pressedDay(e)
 
         is Event.Did -> did(e.act)
+
+        is Event.OpenedChat -> openedChat(e.chat)
+
+        Event.NewChat -> newChat()
+
+        is Event.RenamedChat -> renamedChat(e.chat, e.name)
+
+        is Event.DeletedChat -> deletedChat(e.chat)
+
+        is Event.TookBack -> tookBack(e.back)
+
+        Event.DeletedForGood -> reallyGone()
 
         Event.Practised -> practised()
 
@@ -104,28 +118,52 @@ private fun Talk.hear(e: Event) {
     }
 }
 
+/** Where the answer begins. As soon as it is about a task, it goes on in the chat of that one. */
+private fun Event.chat(talk: Talk): String = when (this) {
+    is Event.Chose -> talk.message(message)?.chat
+
+    is Event.PressedLine -> talk.message(message)?.chat
+
+    is Event.PressedDay -> talk.message(message)?.chat
+
+    is Event.Typed, is Event.PressedTask, is Event.Did, is Event.OpenedChat, Event.NewChat, is Event.RenamedChat, is Event.DeletedChat, is Event.TookBack,
+    Event.DeletedForGood, Event.NotSaved,
+    -> null
+
+    Event.Opened, Event.Practised, is Event.Decided, Event.SwitchedOn, Event.SwitchedOff, Event.TurnedOff, is Event.ShowEnded, is Event.RunEnded,
+    is Event.TimeCame, is Event.TimeAnswered, is Event.Bought, Event.PaymentPending, Event.StoreOff, Event.NothingBought, Event.PlanEnded, is Event.Loaded,
+    is Event.FileFailed, is Event.FileSaved, is Event.Lost,
+    -> GENERAL
+} ?: talk.memory.open
+
 /** The user did it in the app, so everything that is written there can be read. */
 private val Event.isByHand: Boolean get() = when (this) {
-    is Event.Typed, is Event.Chose, is Event.PressedTask, is Event.PressedLine, is Event.PressedDay, is Event.Did, Event.Practised, is Event.Decided -> true
+    is Event.Typed, is Event.Chose, is Event.PressedTask, is Event.PressedLine, is Event.PressedDay, is Event.Did, Event.Practised, is Event.Decided,
+    is Event.OpenedChat, Event.NewChat, is Event.RenamedChat, is Event.DeletedChat, is Event.TookBack,
+    -> true
 
-    Event.Opened, Event.SwitchedOn, Event.SwitchedOff, Event.TurnedOff, is Event.ShowEnded, is Event.RunEnded, is Event.TimeCame, is Event.TimeAnswered,
-    is Event.Bought,
+    Event.DeletedForGood, Event.Opened, Event.SwitchedOn, Event.SwitchedOff, Event.TurnedOff, is Event.ShowEnded, is Event.RunEnded,
+    is Event.TimeCame, is Event.TimeAnswered, is Event.Bought,
     Event.PaymentPending, Event.StoreOff, Event.NothingBought, Event.PlanEnded, is Event.Loaded, is Event.FileFailed, is Event.FileSaved, Event.NotSaved,
     is Event.Lost,
     -> false
 }
 
-private val Event.onlyReads: Boolean get() = ((this as? Event.Did)?.act as? Act.Open)?.page in setOf(Page.TERMS, Page.PRIVACY)
+private val Event.onlyReads: Boolean get() = this is Event.OpenedChat || ((this as? Event.Did)?.act as? Act.Open)?.page in setOf(Page.TERMS, Page.PRIVACY)
 
 /** What comes of every event in the end. */
 private fun Talk.finish(e: Event) {
-    if (e.isByHand || e == Event.Opened) memory = memory.copy(lastUsed = now, seen = memory.lastMessage, owes = false)
+    if (e.isByHand || spoke && (e == Event.Opened || e.isFromPage)) memory = memory.copy(open = brokeIn.takeIf { e == Event.Opened } ?: here)
+    memory = memory.copy(read = memory.read.filterKeys(::isThere))
+    if (e.isByHand || e == Event.Opened) memory = memory.copy(lastUsed = now, read = memory.read + (memory.open to memory.lastMessage), owes = false)
     // On a page the user wouldn't see the answer.
     if (spoke && e.isFromPage) openChat()
     if (!mustBeSeen && !memory.owes) return
+    if (mustBeSeen) memory = memory.copy(owesIn = seenIn)
     // First what still has to be done, then the talking about it.
     memory = memory.copy(owes = acts)
     if (acts) return
+    if (isThere(memory.owesIn)) memory = memory.copy(open = memory.owesIn)
     openChat()
     effect(Effect.ComeBack)
     // Whoever is called here comes to see this, and not for something new.
@@ -135,9 +173,10 @@ private fun Talk.finish(e: Event) {
 /** One of our pages may lie on top of the chat. The page with the three dots says what there is to say itself. */
 private val Event.isFromPage: Boolean get() = when (this) {
     is Event.PressedTask, is Event.Did, is Event.Bought, Event.PaymentPending, Event.StoreOff, Event.NothingBought, is Event.Loaded, is Event.FileFailed,
-    is Event.FileSaved, Event.NotSaved, Event.TurnedOff,
+    is Event.FileSaved, Event.NotSaved, Event.TurnedOff, is Event.RenamedChat, is Event.DeletedChat,
     -> true
 
+    is Event.OpenedChat, Event.NewChat, is Event.TookBack, Event.DeletedForGood,
     Event.Opened, is Event.Typed, is Event.Chose, is Event.PressedLine, is Event.PressedDay, Event.Practised, is Event.Decided, Event.SwitchedOn,
     Event.SwitchedOff, is Event.ShowEnded, is Event.RunEnded, is Event.TimeCame, is Event.TimeAnswered, Event.PlanEnded, is Event.Lost,
     -> false
@@ -182,6 +221,7 @@ private val Act.isYes: Boolean get() = this is Act.Delete || this is Act.Remove 
 
 /** On a page. If the chat offers the same thing right now, it was taken there. */
 private fun Talk.did(a: Act) {
+    if (!a.onlyOpens) task(a.task)?.let(::go)
     val m = question()
     // Where several words do the same, the last one says just that: "Show something new". Those before it are ideas.
     val i = m?.choices?.indexOfLast { it.act == a } ?: -1
@@ -209,6 +249,7 @@ private fun Talk.pressedTask(taskId: String) {
 
 /** @param isAnswer to the question that was asked last. Without that nothing is deleted, cleared or switched off. */
 internal fun Talk.act(a: Act, isAnswer: Boolean = false) {
+    if (!a.onlyOpens) task(a.task)?.let(::go)
     when (a) {
         Act.Nothing -> Unit
 
@@ -289,12 +330,15 @@ internal fun Talk.act(a: Act, isAnswer: Boolean = false) {
 
 internal fun Talk.askClear() = say(Text.CLEAR_Q, choices = listOf(choice(Text.CLEAR, Act.ClearChat), choice(Text.CANCEL, Act.Nothing)))
 
+/** Only the one that is open. */
 private fun Talk.clearChat() {
-    clear()
-    forgetTexts { true }
-    memory = memory.copy(waiting = null, question = 0, setup = null, topic = null)
+    val t = task(here)
+    clear(here)
+    forgetTexts { t == null || it.wish.taskId == t.id }
+    val setup = memory.setup?.takeIf { s -> messages.any { m -> m.asks && m.choices.any { it.act.task == s.taskId } } }
+    memory = memory.copy(setup = setup, topic = memory.topic?.takeIf { t != null && it != t.id })
     say(Text.CLEARED)
-    home()
+    if (t == null) home()
 }
 
 /**

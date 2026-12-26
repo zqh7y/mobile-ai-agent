@@ -72,6 +72,18 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
     /** Everything it had to do since [quiet]. */
     val did = ArrayList<Effect>()
 
+    /** With this the last thing that was deleted can come back, and what the rest of the app had of it. */
+    var back: Back? = null
+    private var kept: World? = null
+
+    /** What stands in one chat. */
+    fun lines(chat: String): List<String> = Chats.messages(this.chat, chat).map { it.line }
+
+    /** What the user sees. */
+    val shown: List<Message> get() = Chats.messages(chat, chat.memory.open)
+
+    val chats: List<ChatLine> get() = Chats.all(chat, tasks)
+
     /** The page that is open, or null when another app is in front. */
     var page: Page? = Page.CHAT
 
@@ -471,7 +483,12 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         check(e, before, world, reply)
         if (reply.effects.any { it is Effect.Run }) beforeRun = Saved(before, world)
         if (chat.memory.errand == null && !keepsNotes) far = null
+        if (reply.effects.any { it is Effect.Forget }) {
+            back = checkNotNull(reply.back)
+            kept = world
+        }
         reply.effects.forEach(::carryOut)
+        if (e is Event.TookBack || e == Event.DeletedForGood) back = null
     }
 
     private fun carryOut(e: Effect) {
@@ -483,6 +500,13 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
                 tasks = tasks.filter { it.id != e.taskId }
                 plans = plans.filter { it.taskId != e.taskId }
                 runs = runs.filter { it.taskId != e.taskId }
+            }
+
+            is Effect.Bring -> checkNotNull(kept).let { k ->
+                val t = k.tasks.firstOrNull { it.id == e.taskId }
+                if (t != null) tasks = tasks.toMutableList().apply { add(k.tasks.indexOf(t).coerceAtMost(size), t) }
+                plans = plans + k.plans.filter { it.taskId == e.taskId }
+                runs = runs.filter { it !in k.runs } + k.runs.filter { it.taskId == e.taskId || it in runs }
             }
 
             is Effect.SetTime -> {
@@ -637,11 +661,17 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
 
     /** The question stood there, and exactly this one was answered. */
     private fun isYesToDelete(e: Event, before: Chat, taskId: String): Boolean {
-        val asked = before.messages.lastOrNull { it.isOpen && it.choices.isNotEmpty() } ?: return false
+        // From the list nobody is asked, because there it can be brought back.
+        if (e is Event.DeletedChat) return e.chat == taskId
+        val at = if (e is Event.Chose) before.messages.firstOrNull { it.id == e.message }?.chat else before.memory.open
+        val asked = before.messages.lastOrNull { it.isOpen && it.choices.isNotEmpty() && it.chat == at } ?: return false
         val i = asked.choices.indexOfFirst { it.act == Act.Delete(taskId) }
         return when (e) {
             is Event.Chose -> e.message == asked.id && e.choice == i
-            is Event.Typed -> i >= 0 && chat.messages.first { it.id == asked.id }.chosen == i
+
+            // The question goes away together with its chat.
+            is Event.Typed -> i >= 0 && chat.messages.firstOrNull { it.id == asked.id }.let { it == null || it.chosen == i }
+
             else -> false
         }
     }

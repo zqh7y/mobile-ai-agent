@@ -98,11 +98,18 @@ internal class RunRow(
     }
 }
 
-/** One line of the chat. The number keeps two lines of the same moment in order, also after one of them was replaced. */
+/** One line of a chat. The number keeps two lines of the same moment in order, also after one of them was replaced. */
 @Entity(tableName = "Message", indices = [Index("id", unique = true), Index("at")])
-internal class MessageRow(@PrimaryKey(autoGenerate = true) val number: Long, val id: String, val at: Long, val content: ByteArray) {
+internal class MessageRow(
+    @PrimaryKey(autoGenerate = true) val number: Long,
+    val id: String,
+    val at: Long,
+    val content: ByteArray,
+    /** An id, like the one of a task. Null in rows from the time when there was only one chat. */
+    val chat: String?,
+) {
     companion object {
-        fun spot(id: String, at: Long) = Spot("Message", id, at, CONTENT)
+        fun spot(id: String, at: Long, chat: String?) = if (chat == null) Spot("Message", id, at, CONTENT) else Spot("Message", id, at, chat, CONTENT)
     }
 }
 

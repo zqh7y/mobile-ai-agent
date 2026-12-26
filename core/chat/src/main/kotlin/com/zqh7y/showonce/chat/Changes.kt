@@ -111,6 +111,7 @@ internal val Errand.Change.act: Act get() = if (instead && stepId != null) Act.S
 /** The app came to the place, or it didn't. */
 internal fun Talk.arrived(e: Errand.Change, r: RunResult) {
     val t = task(e.taskId) ?: return gone()
+    go(t)
     val again = listOf(choice(Text.TRY_AGAIN, e.act))
     when (r) {
         is RunResult.Done -> {
@@ -242,7 +243,8 @@ internal fun Talk.askDelete(taskId: String) {
 
 internal fun Talk.delete(taskId: String) {
     val t = task(taskId) ?: return gone()
-    forget(t.id)
+    if (isAtWork(t.id)) return say(Text.BUSY, choices = listOf(choice(Text.TRY_AGAIN, Act.AskDelete(t.id))))
+    takeAway(t.id)
     val more = listOf(if (tasks.isEmpty()) choice(Text.SHOW_NEW, Act.Show) else choice(Text.ALL_TASKS, Act.Open(Page.TASKS)))
     // Half a task has a name that nobody has read yet.
     if (t.state == TaskState.DRAFT) say(Text.NOTHING_KEPT, choices = more) else say(Text.DELETED, Arg.Name(t.name), choices = more)

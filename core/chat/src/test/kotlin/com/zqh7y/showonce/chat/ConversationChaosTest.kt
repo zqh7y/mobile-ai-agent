@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.chat
 
+import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.run.FailReason
@@ -65,6 +66,19 @@ class ConversationChaosTest {
         }
     }
 
+    /** The same with somebody who has many chats, goes from one to the other, deletes them and brings them back. */
+    @Test
+    fun `whoever jumps between chats finds everything where it belongs, and what is gone is gone`() {
+        for (seed in 1..300) {
+            val s = Story(seed)
+            try {
+                s.tellChats()
+            } catch (e: Throwable) {
+                throw AssertionError("seed $seed: ${e.message}\n${s.log.takeLast(60).joinToString("\n")}", e)
+            }
+        }
+    }
+
     private class Story(private val seed: Int) {
         private val r = Random(seed)
         private val people = listOf("Anna", "Ben", "Dana", "Mia", "Noa", "Oleg", "Pavel", "Rita", "Sasha", "Tom")
@@ -83,6 +97,69 @@ class ConversationChaosTest {
             if (p.on && r.nextInt(4) > 0) begin()
             repeat(EVENTS) { something() }
             calm()
+        }
+
+        fun tellChats() {
+            p.knowsConnected = seed % 3 > 0
+            p.ready()
+            begin()
+            p.withTaskOrNot()
+            repeat(EVENTS) {
+                if (r.nextInt(3) == 0) chats() else something()
+                rules()
+            }
+            calm()
+        }
+
+        private fun Phone.withTaskOrNot() {
+            tell(Event.NewChat).tell(Event.Did(Act.Show))
+            if (todo.singleOrNull() is Effect.Show) shows { anything() }
+        }
+
+        private fun chats() {
+            val some = p.chats.random(r).id
+            when (r.nextInt(8)) {
+                in 0..2 -> p.tell(Event.OpenedChat(some))
+                3 -> p.tell(Event.NewChat)
+                4 -> p.tell(Event.RenamedChat(some, names.random(r)))
+                5 -> deletes(some)
+                6 -> p.back?.let { p.tell(Event.TookBack(it)) }
+                else -> p.tell(Event.DeletedForGood)
+            }
+        }
+
+        /** And mostly he changes his mind. */
+        private fun deletes(id: String) {
+            fun mine() = listOf(p.chat.messages.filter { it.chat == id }, p.tasks.filter { it.id == id }, p.plans.filter { it.taskId == id }, p.runs.filter { it.taskId == id })
+            // What was deleted before is forgotten for good now, and its name goes out of this chat, too.
+            if (p.chat.memory.deleted != null) p.tell(Event.DeletedForGood)
+            val before = mine()
+            val order = p.tasks.map { it.id }
+            p.tell(Event.DeletedChat(id))
+            if (p.did.lastOrNull { it is Effect.Forget } != Effect.Forget(id) || p.chat.memory.deleted?.chat != id) return
+            assertWithMessage("left of $id").that(mine().flatten()).isEmpty()
+            if (r.nextInt(3) == 0) p.types(phrase())
+            val back = p.back
+            if (r.nextInt(3) == 0 || back?.chat != id) return
+            p.tell(Event.TookBack(back))
+            assertWithMessage("$id came back").that(mine()).isEqualTo(before)
+            if (p.tasks.size == order.size) assertThat(p.tasks.map { it.id }).isEqualTo(order)
+        }
+
+        private fun rules() {
+            val memory = p.chat.memory
+            val ids = p.chats.map { it.id }
+            assertWithMessage("chats").that(ids).containsNoDuplicates()
+            assertWithMessage("the open chat").that(ids).contains(memory.open)
+            assertWithMessage("an empty chat twice").that(p.chats.count { it.taskId == null && it.at == null && it.name == null && it.id != GENERAL }).isAtMost(1)
+            assertThat(ids).containsAtLeastElementsIn(p.tasks.map { it.id })
+            if (memory.deleted != null) assertThat(p.tasks.map { it.id }).doesNotContain(memory.deleted.chat)
+            Chats.asks(p.chat, onTop = p.todo.isNotEmpty())?.let { assertWithMessage("$it").that(ids).contains(it.chat) }
+            // What is said about one task never stands in the chat of another.
+            for (m in p.chat.messages) {
+                val about = (m.body as? Body.Steps)?.taskId ?: continue
+                assertWithMessage(m.line).that(m.chat).isEqualTo(about)
+            }
         }
 
         /** Every day around the same time, by hand and by the clock, and many runs don't come to their end. */

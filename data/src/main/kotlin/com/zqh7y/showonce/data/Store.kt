@@ -130,12 +130,30 @@ class Store(context: Context, safe: KeySafe = PhoneKeySafe(), private val backgr
     /** How often this task was started since [from]. */
     suspend fun runsSince(task: String, from: Long): Int = inTurn { ask(0) { it.rows.countRuns(task, from) } }
 
-    /** The newest ones, the oldest of them first. */
+    /**
+     * The newest ones, the oldest of them first. When there are more, every chat gives the same number of them: one in which
+     * much is said doesn't push out what was said last in the others.
+     */
     fun messages(newest: Int): Flow<List<StoredMessage>> = watch(messagesChanged) { base ->
-        base.rows.messages(newest).asReversed().mapNotNull { row ->
-            base.read(row.content, String.serializer(), MessageRow.spot(row.id, row.at))?.let { StoredMessage(row.id, row.at, it) }
-        }
+        newest(base.rows, newest).asReversed().mapNotNull { base.read(it) }
     }
+
+    private fun newest(rows: Rows, most: Int): List<MessageRow> {
+        val places = rows.messagePlaces()
+        if (places.size <= most) return rows.messages(most)
+        val said = HashMap<String?, Int>()
+        // Sorting keeps the order of those that are equal, so in the last round the newest ones are taken.
+        val best = places.map { it.number to said.merge(it.chat, 1, Int::plus)!! }.sortedBy { it.second }.take(most).mapTo(HashSet()) { it.first }
+        return places.map { it.number }.filter { it in best }.chunked(AT_ONCE).flatMap(rows::messages)
+    }
+
+    /** Lines from the time when there was only one chat, the oldest first. Whoever knows where they belong puts them there. */
+    suspend fun messagesWithoutChat(): List<StoredMessage> = inTurn {
+        ask(emptyList()) { base -> base.rows.messagesWithoutChat().mapNotNull { base.read(it) } }
+    }
+
+    private fun Base.read(row: MessageRow): StoredMessage? =
+        read(row.content, String.serializer(), MessageRow.spot(row.id, row.at, row.chat))?.let { StoredMessage(row.id, row.at, it, row.chat) }
 
     /** What [Changes.memory] kept last. Null when there is none yet, or when it can't be read any more. */
     suspend fun memory(): String? = inTurn {
@@ -401,5 +419,8 @@ class Store(context: Context, safe: KeySafe = PhoneKeySafe(), private val backgr
         val RUNS_KEPT_MILLIS = TimeUnit.DAYS.toMillis(90)
         val MESSAGES_KEPT_MILLIS = TimeUnit.DAYS.toMillis(30)
         internal const val FILE = "store.db"
+
+        /** Old phones don't take more than 999 values in one question. */
+        private const val AT_ONCE = 500
     }
 }

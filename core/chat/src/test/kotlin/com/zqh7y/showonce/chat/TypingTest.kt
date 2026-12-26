@@ -17,7 +17,7 @@ class TypingTest {
             }
             p.presses(Text.RENAME).types(n).presses(Text.LATER)
         }
-        p.chat = p.chat.copy(memory = p.chat.memory.copy(topic = null))
+        p.chat = p.chat.copy(memory = p.chat.memory.copy(topic = null, open = GENERAL))
         return p.quiet()
     }
 
@@ -31,7 +31,9 @@ class TypingTest {
         assertThat(p.todo).isEmpty()
 
         p.quiet().types("yes")
-        assertThat(p.heard).containsExactly("> yes", "DELETED(Work) [ALL_TASKS]").inOrder()
+        // The "yes" stood in the chat of the task, and that is gone with it.
+        assertThat(p.heard).containsExactly("DELETED(Work) [ALL_TASKS]")
+        assertThat(p.tasks.map { it.name }).containsExactly("Morning", "Yoga")
     }
 
     @Test

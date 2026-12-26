@@ -23,7 +23,9 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zqh7y.showonce.chat.Act
 import com.zqh7y.showonce.chat.ChatWords
+import com.zqh7y.showonce.chat.Chats
 import com.zqh7y.showonce.chat.Event
+import com.zqh7y.showonce.chat.GENERAL
 import com.zqh7y.showonce.chat.Notes
 import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.chat.Report
@@ -142,7 +144,11 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
     when (place.page) {
         Page.CHAT -> {
             val doing by Link.doing.collectAsStateWithLifecycle()
-            val messages = chat?.messages ?: return
+            val all = chat ?: return
+            val here = all.memory.open
+            val messages = remember(all) { Chats.messages(all, here) }
+            // Until there is a page with all chats, the general one is what lies behind the others.
+            BackHandler(here != GENERAL) { graph.chats.open(GENERAL) }
             ChatPage(
                 messages,
                 today,

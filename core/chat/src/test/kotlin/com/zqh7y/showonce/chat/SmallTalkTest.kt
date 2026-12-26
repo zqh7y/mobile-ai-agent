@@ -71,10 +71,10 @@ class SmallTalkTest {
 
     @Test
     fun `an emptied chat begins again, and the tasks stay`() {
-        val p = Phone().ready().withTask("Morning").types("clear the chat")
+        val p = Phone().ready().withTask("Morning").tell(Event.OpenedChat(GENERAL)).types("clear the chat")
         assertThat(p.heard.last()).isEqualTo("CLEAR_Q [CLEAR] [CANCEL]")
         p.presses(Text.CLEAR)
-        assertThat(p.chat.messages.map { it.line }).containsExactly("CLEARED", "HOME", "= Morning [SHOW_NEW] [ALL_TASKS]").inOrder()
+        assertThat(p.lines(GENERAL)).containsExactly("CLEARED", "HOME", "= Morning [SHOW_NEW] [ALL_TASKS]").inOrder()
         assertThat(p.tasks).hasSize(1)
     }
 

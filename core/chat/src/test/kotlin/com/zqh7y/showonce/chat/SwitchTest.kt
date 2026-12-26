@@ -142,7 +142,7 @@ class SwitchTest {
     fun `an old question can't turn everything off`() {
         val p = Phone().ready().withTask("Morning").types("pause everything")
         val old = checkNotNull(p.find(Text.TURN_OFF))
-        p.types("delete morning").quiet().tell(Event.Chose(old.first.id, old.second))
+        p.types("clear the chat").quiet().tell(Event.Chose(old.first.id, old.second))
         assertThat(p.on).isTrue()
         assertThat(p.heard).containsExactly("PAUSE_ALL_Q [TURN_OFF] [CANCEL]")
         p.types("yes")

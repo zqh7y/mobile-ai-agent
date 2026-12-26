@@ -23,10 +23,23 @@ internal class Talk(chat: Chat, val world: World) {
 
     // The app keeps them by their time, but the clock may have been wrong for a while. What was said later isn't older.
     private val all = ArrayList(chat.messages.sortedBy { it.id }.dropWhile { now - it.at >= KEPT_MILLIS })
-    private val lastAtFirst: Message? = all.lastOrNull()
+    private val lastAtFirst: Map<String, Message> = all.associateBy { it.chat }
     private val taskList = ArrayList(world.tasks)
     private val planList = ArrayList(world.plans.map { it.copy(on = Timetable.isOn(it, world.now, world.moment)) })
     private val newRuns = ArrayList<RunRecord>()
+    private val forgotten = LinkedHashSet<String>()
+    private val brought = LinkedHashSet<String>()
+    private var returned: Back? = null
+
+    /** With this the last thing that was deleted can come back. */
+    var back: Back? = null
+
+    /** The chat in which is talked now. */
+    var here: String = memory.open
+        private set
+
+    /** What was typed just now. */
+    var wrote = 0L
     private val effects = ArrayList<Effect>()
 
     /** What was typed just now, if it was typed. */
@@ -36,17 +49,51 @@ internal class Talk(chat: Chat, val world: World) {
     var spoke = false
         private set
 
+    /** Something broke off, and that is said in this chat. */
+    var brokeIn: String? = null
+
     /** Something was done in between, so the same words as before are news. */
     var isNews = false
 
     /** The user has to see it, even if another app is in front. */
     var mustBeSeen = false
+        set(yes) {
+            field = yes
+            if (yes) seenIn = here
+        }
+
+    /** Where that stands. */
+    var seenIn = GENERAL
+        private set
 
     /** The app is switched on, and the user agreed to it. Nothing is watched or done without both. */
     val canAct: Boolean get() = world.on && settings.agreedAt > 0
 
     /** Nobody was here for a while, so the chat starts fresh. */
     val isNewVisit: Boolean = chat.messages.isEmpty() || abs(now - chat.memory.lastUsed) >= PAUSE_MILLIS
+
+    // ---- In which chat ----------------------------------------------------------------------------------------------
+
+    /** From now on it is talked in this one. What was just typed goes along, so that it stands above its answer. */
+    fun go(chat: String) {
+        if (chat == here) return
+        if (all.lastOrNull { it.chat == here }?.id == wrote) change(wrote) { it.copy(chat = chat) }
+        here = chat
+    }
+
+    fun go(t: Task) = go(t.id)
+
+    /** For everything that isn't about the task of this chat. A chat without a task may talk about anything. */
+    fun goToGeneral() {
+        if (task(here) != null) go(GENERAL)
+    }
+
+    fun all(chat: String): List<Message> = all.filter { it.chat == chat }
+
+    fun isThere(chat: String): Boolean =
+        chat == GENERAL || task(chat) != null || chat in memory.empty || all.any { it.chat == chat }
+
+    fun isSeen(m: Message): Boolean = memory.hasSeen(m)
 
     // ---- What is said -----------------------------------------------------------------------------------------------
 
@@ -66,22 +113,24 @@ internal class Talk(chat: Chat, val world: World) {
             if (!isNews && standsThere(body, some)) return
         }
         memory = memory.copy(lastMessage = memory.lastMessage + 1)
-        all += Message(memory.lastMessage, now, who, body, some)
+        all += Message(memory.lastMessage, now, who, body, some, chat = here)
     }
 
     /** It is the last thing that was said, and nothing happened since. Whatever was closed just now is open again then. */
     private fun standsThere(body: Body, choices: List<Choice>): Boolean {
-        val last = all.lastOrNull()?.takeIf { it.who == Who.APP && it.chosen == null && it.body == body && it.choices == choices } ?: return false
-        if (last.closed && lastAtFirst?.let { it.id == last.id && it.closed } == true) return false
-        all[all.lastIndex] = last.copy(closed = false)
+        val last =
+            all.lastOrNull { it.chat == here }?.takeIf { it.who == Who.APP && it.chosen == null && it.body == body && it.choices == choices }
+                ?: return false
+        if (last.closed && lastAtFirst[here]?.let { it.id == last.id && it.closed } == true) return false
+        change(last.id) { it.copy(closed = false) }
         return true
     }
 
     /** True only the first time. */
     fun once(t: Text): Boolean = (t !in memory.told).also { memory = memory.copy(told = memory.told + t) }
 
-    /** The question at the bottom. A typed "yes" is meant for this one, and only this one can delete something. */
-    fun question(): Message? = all.lastOrNull { it.asks }
+    /** The question at the bottom of this chat. A typed "yes" is meant for this one, and only this one can delete something. */
+    fun question(): Message? = all.lastOrNull { it.asks && it.chat == here }
 
     fun message(id: Long): Message? = all.firstOrNull { it.id == id }
 
@@ -95,11 +144,13 @@ internal class Talk(chat: Chat, val world: World) {
         for (i in all.indices) if (all[i].asks && which(all[i])) all[i] = all[i].copy(closed = true)
     }
 
-    fun clear() = all.clear()
+    fun clear(chat: String) {
+        all.removeAll { it.chat == chat }
+    }
 
     /** Something newer says it better, and nobody has read this yet. */
     fun unsay(which: (Message) -> Boolean) {
-        all.removeAll { it.id > memory.seen && it.isOpen && which(it) }
+        all.removeAll { !isSeen(it) && it.isOpen && which(it) }
     }
 
     /** Says it, and takes whatever is typed next as the answer. */
@@ -135,8 +186,12 @@ internal class Talk(chat: Chat, val world: World) {
     /** Names of all other tasks. */
     fun namesBut(id: String): List<String> = taskList.filter { it.id != id }.map { it.name }
 
+    /** The one of this chat. What happened in another chat can't be seen here, so then the user is asked which one he means. */
+    fun unsaid(): Task? = task(here) ?: tasks.singleOrNull()
+
     fun keep(t: Task) {
         val i = taskList.indexOfFirst { it.id == t.id }
+        if (i >= 0 && taskList[i].name != t.name) memory = memory.copy(called = memory.called + (t.id to memory.called[t.id].orEmpty() + taskList[i].name))
         if (i < 0) taskList += t else taskList[i] = t
     }
 
@@ -159,8 +214,12 @@ internal class Talk(chat: Chat, val world: World) {
         planList.removeAll { it.taskId == id }
     }
 
-    /** The task and everything the chat had to do with it. */
+    /** The task, its chat and everything the other chats had to do with it. */
     fun forget(id: String) {
+        forgotten += id
+        clear(id)
+        // What was typed in there is gone with it.
+        if (here == id) here = GENERAL
         taskList.removeAll { it.id == id }
         removeTime(id)
         if (memory.waiting?.taskId == id) stopWaiting()
@@ -172,26 +231,62 @@ internal class Talk(chat: Chat, val world: World) {
             queue = memory.queue - id,
             topic = memory.topic?.takeIf { it != id },
             warned = memory.warned - id,
+            ended = memory.ended?.takeIf { it.taskId != id },
+            open = if (memory.open == id) GENERAL else memory.open,
+            names = memory.names - id,
+            called = memory.called - id,
+            read = memory.read - id,
+            errand = memory.errand.let { if (it is Errand.New && it.from == id) it.copy(from = GENERAL) else it },
         )
+    }
+
+    fun bring(b: Back) {
+        brought += b.chat
+        returned = b
+        if (b.task != null) taskList.add(b.place.coerceIn(0, taskList.size), b.task)
+        if (b.plan != null) planList += b.plan
+        all += b.messages.filter { now - it.at < KEPT_MILLIS }
+        all.sortBy { it.id }
+        // Unless something else has become of them.
+        for (m in b.closed) change(m.id) { if (it == m.copy(closed = true)) m else it }
+    }
+
+    fun unsayDeleted(b: Back) {
+        val name = b.task?.name ?: return
+        all.removeAll { it.id > b.memory.lastMessage && it.text == Text.DELETED && (it.body as Body.Said).words.args == listOf(Arg.Name(name)) }
+    }
+
+    /** Nothing in here says any more what it was called. */
+    fun unname(d: Deleted) {
+        fun names(w: Words) = w.text !in ofOthers && w.args.any { it is Arg.Name && (it.text == d.name || it.text in d.before) }
+        fun isAbout(m: Message): Boolean = (m.body as? Body.Steps)?.taskId == d.chat || (m.body as? Body.Said)?.let { names(it.words) } == true ||
+            m.choices.any { it.act.task == d.chat || names(it.word) }
+        for (i in all.indices) {
+            val b = all[i].body
+            if (b is Body.Stripes) all[i] = all[i].copy(body = Body.Stripes(b.tasks.filter { it.id != d.chat }))
+            if (all[i].text == Text.DELETED && names((b as Body.Said).words)) all[i] = all[i].copy(body = Body.Said(Words(Text.DELETED_NAMELESS)))
+        }
+        all.removeAll { isAbout(it) || (it.body as? Body.Stripes)?.tasks?.isEmpty() == true }
     }
 
     fun remember(r: RunRecord) {
         newRuns.add(0, r)
     }
 
+    /** Ids that stand somewhere in a chat. */
+    fun mentioned(): Set<String> = all.flatMapTo(HashSet()) { m -> m.choices.mapNotNull { it.act.task } + listOfNotNull((m.body as? Body.Steps)?.taskId) }
+
     /** Counted, and never used twice: an old choice in the chat must not mean another task one day. */
     fun newTaskId(): String {
-        val said = all.flatMap { m -> m.choices.mapNotNull { it.act.task } + listOfNotNull((m.body as? Body.Steps)?.taskId) }
-        val used = taskList.map { it.id } + planList.map { it.taskId } + world.runs.map { it.taskId } + said
+        val chats = all.map { it.chat } + memory.empty + listOfNotNull(memory.deleted?.chat)
+        val used = taskList.map { it.id } + planList.map { it.taskId } + world.runs.map { it.taskId } + mentioned() + chats
         val n = maxOf(memory.lastTask, used.maxOfOrNull { it.drop(1).toIntOrNull() ?: 0 } ?: 0) + 1
         memory = memory.copy(lastTask = n)
         return "t$n"
     }
 
-    /** The task that is talked about. */
-    fun talkAbout(t: Task) {
-        memory = memory.copy(topic = t.id)
-    }
+    /** The task that is talked about. That happens in its own chat. */
+    fun talkAbout(t: Task) = go(t)
 
     /** Remembers what the show or the run that begins now is for. */
     fun begin(e: Errand) {
@@ -243,16 +338,18 @@ internal class Talk(chat: Chat, val world: World) {
 
     fun reply(): Reply {
         val data = ArrayList<Effect>()
-        val gone = world.tasks.map { it.id } - taskList.map { it.id }.toSet()
-        gone.mapTo(data) { Effect.Forget(it) }
-        taskList.filter { it !in world.tasks }.mapTo(data) { Effect.Keep(it) }
+        val gone = world.tasks.map { it.id } - taskList.map { it.id }.toSet() + forgotten
+        gone.distinct().mapTo(data) { Effect.Forget(it) }
+        brought.mapTo(data) { Effect.Bring(it) }
+        val known = world.tasks + listOfNotNull(returned?.task)
+        taskList.filter { it !in known }.mapTo(data) { Effect.Keep(it) }
         // The time of a deleted task goes away together with it.
         world.plans.map { it.taskId }.filter { id -> id !in gone && planList.none { it.taskId == id } }.mapTo(data) { Effect.RemoveTime(it) }
-        planList.filter { it !in world.plans }.mapTo(data) { Effect.SetTime(it) }
+        planList.filter { it !in world.plans && it != returned?.plan }.mapTo(data) { Effect.SetTime(it) }
         newRuns.asReversed().mapTo(data) { Effect.Remember(it) }
         if (tokens != world.tokens) data += Effect.SaveTokens(tokens)
         if (settings != world.settings) data += Effect.Change(settings)
-        return Reply(Chat(all.toList(), memory), data + effects)
+        return Reply(Chat(all.toList(), memory), data + effects, back)
     }
 
     companion object {
@@ -331,7 +428,7 @@ internal val Act.task: String? get() = when (this) {
     -> null
 }
 
-private val Waiting.taskId: String get() = when (this) {
+internal val Waiting.taskId: String get() = when (this) {
     is Waiting.NewName -> taskId
     is Waiting.NewText -> taskId
     is Waiting.RunTexts -> wish.taskId

@@ -214,6 +214,7 @@ private fun Talk.turn(d: Due, asks: Boolean): Turn? {
     val t = task(id)
     if (t == null) removeTime(id)
     if (t == null || plan(id) == null || !canAct || id in memory.queue) return null
+    go(t)
     if (isRefused(t, unfinished(id)?.takeIf { canGoOn(t) }?.let { goingOn(t, it) } ?: RunWish(id), before = { stripes(listOf(t)) })) {
         handled(id, d.day)
         return null
@@ -285,7 +286,11 @@ private fun Talk.missed(d: Due) {
     unsay { m -> m.text in missing && m.choices.any { it.act == Act.Run(t.id) } }
     // "Run it" means this one now.
     talkAbout(t)
+    // The same words may stand there from yesterday, and he has read those.
+    val was = isNews
+    isNews = true
     say(words, listOf(choice(Text.RUN, Act.Run(t.id))))
+    isNews = was
 }
 
 private val missing = setOf(Text.MISSED, Text.MISSED_TIME, Text.MISSED_DAY)
@@ -362,6 +367,7 @@ private fun Talk.isOpen(d: Turn): Boolean {
 
 /** @param inDays 0 is today, null is everything. */
 internal fun Talk.planned(inDays: Int?) {
+    goToGeneral()
     val day = inDays?.let { today.plusDays(it.toLong()) }
     val from = if (day == null || day == today) world.now else day.atStartOfDay(world.now.zone).minusNanos(1)
     val all = plans.mapNotNull { p ->

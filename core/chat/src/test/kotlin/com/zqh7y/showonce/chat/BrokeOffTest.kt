@@ -409,8 +409,8 @@ class BrokeOffTest {
             }
             // Now it holds out. If there is nothing left to do, it only asks whether everybody shall get it again.
             if (p.todo.none { it is Effect.Run }) p.pressesTask("Streaks")
-            if (p.todo.none { it is Effect.Run } && p.chat.messages.last().choices.any { it.act is Act.GoOn }) p.presses(Text.GO_ON)
-            if (p.todo.any { it is Effect.Run }) p.runs() else assertThat(p.chat.messages.last().line).endsWith("[*FROM_START] [CANCEL]")
+            if (p.todo.none { it is Effect.Run } && p.shown.last().choices.any { it.act is Act.GoOn }) p.presses(Text.GO_ON)
+            if (p.todo.any { it is Effect.Run }) p.runs() else assertThat(p.shown.last().line).endsWith("[*FROM_START] [CANCEL]")
             look()
             for (n in people) {
                 val had = p.lab.got.count { it.first == n }

@@ -242,8 +242,9 @@
     <string name="new_text">Что написать вместо этого?</string>
     <string name="ask_each_time">Спрашивать каждый раз</string>
     <string name="delete">Удалить</string>
-    <string name="delete_q">Удалить «%1$s»? Вернуть не получится.</string>
+    <string name="delete_q">Удалить «%1$s»?</string>
     <string name="deleted">Задача «%1$s» удалена.</string>
+    <string name="deleted_nameless">Удалено.</string>
 
     <!-- Time -->
     <string name="when_q">Когда?</string>

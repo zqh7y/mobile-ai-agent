@@ -6,7 +6,7 @@ import com.zqh7y.showonce.tokens.Tier
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The whole conversation. Stored after every event, so it goes on where it was when Android ended the app. */
+/** Everything that was ever said, in all chats. Stored after every event, so it goes on where it was when Android ended the app. */
 @Serializable
 data class Chat(
     /** The oldest first. */
@@ -57,7 +57,7 @@ data class Memory(
     val queue: List<String> = emptyList(),
     /** Something was said that has to be seen as soon as the last run is over. */
     val owes: Boolean = false,
-    /** The task that was talked about last. "Every day at 8" means this one. */
+    /** The task the user ran last. "Again" means this one. Null when something ran by the clock since then. */
     val topic: String? = null,
     /** Things that are said only once. */
     val told: Set<Text> = emptySet(),
@@ -68,7 +68,26 @@ data class Memory(
     val notSavedAt: Long = 0,
     /** What Google Play has confirmed the last time. When something ends, only this says what it was. */
     val has: Tier = Tier.FREE,
+    /** The chat that is open. What is typed belongs to it. */
+    val open: String = GENERAL,
+    /** By chat, the newest message somebody can have read. Before there were several chats, [seen] said it for all of them. */
+    val read: Map<String, Long> = emptyMap(),
+    /** Where to find what the user still has to see, see [owes]. */
+    val owesIn: String = GENERAL,
+    /** What the user calls chats that have no task yet. */
+    val names: Map<String, String> = emptyMap(),
+    /** What tasks were called before. It may still stand in other chats, and has to go when the task goes. */
+    val called: Map<String, Set<String>> = emptyMap(),
+    /** This was deleted, and can still be brought back. */
+    val deleted: Deleted? = null,
 )
+
+/**
+ * @property name of its task. It may still stand in other chats.
+ * @property before what it was called earlier.
+ */
+@Serializable
+data class Deleted(val chat: String, val name: String?, val before: Set<String> = emptySet())
 
 /** What the chat knows about the switch of the service. */
 @Serializable
@@ -156,10 +175,10 @@ enum class About { DELETE, TEXT, ROW, DATE, SWITCH }
 
 @Serializable
 sealed interface Errand {
-    /** Something new is shown. */
+    /** Something new is shown. @property from the chat in which that began. */
     @Serializable
     @SerialName("new")
-    data class New(val taskId: String, val salt: String) : Errand
+    data class New(val taskId: String, val salt: String, val from: String = GENERAL) : Errand
 
     /**
      * New steps for a task that exists: instead of the step [stepId], or behind it.

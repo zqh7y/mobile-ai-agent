@@ -25,6 +25,7 @@ import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.service.Doing
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.PhoneClock
+import com.zqh7y.showonce.talk.AllChats
 import com.zqh7y.showonce.talk.Facts
 import com.zqh7y.showonce.talk.Files
 import com.zqh7y.showonce.talk.Hands
@@ -66,7 +67,8 @@ class AppGraph(
     val shop: Shop = Shop(scope, GooglePlay(app), clock::wall, known = { store.tokens.value.plan }, ::keepPlan) { tell(event(it)) }
     val facts = Facts(store, clock, phone, tier = { shop.tier }, connected = { Link.since }) { offers(shop.shelf.value) }
     val hands = Hands(app, scope, places, phone, store, shop, TimeNotice(app), ::phoneNow, ::due) { tell(it) }
-    val talk: Talk = Talk(scope, store, facts::now, Conversation::on, ::typed, hands::does)
+    val talk: Talk = Talk(scope, store, facts::now, Conversation::on, ::typed, does = hands::does)
+    val chats = AllChats(scope, talk, store, Link.asking)
     val files = Files(app, scope, store, TaskFile(app.packageName, phone::appName), clock::wall, tell = ::tell)
     private val _notDeleted = MutableStateFlow(false)
 
@@ -137,6 +139,7 @@ class AppGraph(
 
     fun left() {
         lock.leave()
+        talk.letGo()
         shop.rest()
     }
 

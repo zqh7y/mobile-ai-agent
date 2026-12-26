@@ -1,0 +1,222 @@
+Task.id: String
+Task.name: String
+Task.steps: [Step]
+Step.id: String
+Step.kind: StepKind
+StepKind.OPEN_APP
+StepKind.PRESS
+StepKind.HOLD
+StepKind.SET_SWITCH
+StepKind.TYPE
+StepKind.ENTER
+StepKind.PICK_IN_LIST
+StepKind.PICK_DATE
+StepKind.SWIPE
+StepKind.PRESS_PLACE
+StepKind.BACK
+StepKind.HOME
+StepKind.YOUR_TURN
+Step.mark: Mark?
+Mark.packageName: String
+Mark.signer: String?
+Mark.windowTitle: Long?
+Mark.screen: ScreenPrint
+ScreenPrint.ids: [Long]
+ScreenPrint.texts: [Long]
+Mark.role: Role
+Role.BUTTON
+Role.SWITCH
+Role.CHECKBOX
+Role.RADIO
+Role.FIELD
+Role.TAB
+Role.SLIDER
+Role.PICKER
+Role.PROGRESS
+Role.METER
+Role.IMAGE
+Role.TEXT
+Role.LIST
+Role.GRID
+Role.PAGER
+Role.WEB
+Role.GROUP
+Mark.pressable: Boolean
+Mark.viewId: String?
+Mark.idIsUnique: Boolean
+Mark.text: String?
+Mark.description: String?
+Mark.hint: String?
+Mark.title: String?
+Mark.scopes: [String]
+Mark.line: Long?
+Mark.lineAway: Int
+Mark.doubles: Int
+Mark.doublesFit: Float
+Mark.numberIsName: Boolean
+Mark.exact: Boolean
+Mark.beside: Long?
+Mark.away: Int
+Mark.label: String?
+Mark.labelWords: [Long]
+Mark.neighbours: [Neighbour]
+Neighbour.direction: Direction
+Direction.LEFT
+Direction.RIGHT
+Direction.ABOVE
+Direction.BELOW
+Neighbour.words: [Long]
+Mark.path: [PathStep]
+PathStep.role: Role
+PathStep.number: Int
+Mark.row: RowMark?
+RowMark.name: String?
+RowMark.position: Int
+RowMark.count: Int
+RowMark.listId: String?
+RowMark.whole: Boolean
+RowMark.lead: Long?
+RowMark.exact: Boolean
+RowMark.isTwin: Boolean
+Mark.place: Place
+Place.left: Float
+Place.top: Float
+Place.right: Float
+Place.bottom: Float
+Place.sticksTo: [Direction]
+Mark.after: AfterPress?
+AfterPress.text: String?
+AfterPress.description: String?
+AfterPress.state: String?
+AfterPress.checked: Boolean?
+Mark.rtl: Boolean
+Mark.windowsAbove: Int
+Mark.tab: Long?
+Mark.question: [Long]
+Mark.textVaries: Boolean
+Step.learned: [LearnedMark]
+LearnedMark.mark: Mark
+LearnedMark.learnedAt: Long
+LearnedMark.worked: Int
+LearnedMark.lastUsed: Long
+Step.values: StepValues
+StepValues.appPackage: String?
+StepValues.appName: String?
+StepValues.text: String?
+StepValues.askText: Boolean
+StepValues.intoEmpty: Boolean
+StepValues.switchOn: Boolean?
+StepValues.byPosition: Boolean
+StepValues.date: String?
+StepValues.dateLabel: String?
+StepValues.swipe: Swipe?
+Swipe.UP
+Swipe.DOWN
+Swipe.LEFT
+Swipe.RIGHT
+StepValues.x: Float?
+StepValues.y: Float?
+StepValues.yourTurn: YourTurnReason?
+YourTurnReason.MONEY
+YourTurnReason.PASSWORD
+YourTurnReason.CODE
+YourTurnReason.DELETE_ACCOUNT
+YourTurnReason.SYSTEM_DIALOG
+YourTurnReason.LOCK
+YourTurnReason.EMERGENCY
+YourTurnReason.HEALTH
+YourTurnReason.CHOSEN
+YourTurnReason.KEYBOARD
+StepValues.signer: String?
+Step.wait: WaitProfile
+WaitProfile.shownMillis: Long
+Step.expected: Expected
+Expected.newScreen: Boolean
+Expected.anyChange: Boolean
+Expected.screen: ScreenPrint?
+Expected.title: Long?
+Step.doer: Doer
+Doer.APP
+Doer.USER
+Step.byFinger: Boolean
+Step.sometimes: Boolean
+Step.once: Boolean
+Step.group: String?
+Step.between: Boolean
+Step.person: String?
+Step.learnedAt: Long
+Task.groups: [StepGroup]
+StepGroup.id: String
+StepGroup.members: [Member]
+Member.name: String
+Member.marks: {String: Mark}
+Member.learned: {String: [LearnedMark]}
+Member.texts: {String: String}
+Member.people: {String: String}
+Task.state: TaskState
+TaskState.DRAFT
+TaskState.UNTESTED
+TaskState.WORKS
+Task.created: Long
+Task.changed: Long
+Task.salt: String
+Task.hasRun: Boolean
+Task.careful: Boolean
+TimePlan.taskId: String
+TimePlan.repeat: Repeat
+Repeat.ONCE
+Repeat.DAILY
+Repeat.DAYS
+TimePlan.minute: Int
+TimePlan.days: [Int]
+TimePlan.date: String?
+TimePlan.on: Boolean
+TimePlan.from: Long
+TimePlan.handled: String?
+TimePlan.marks: [Mark]
+Mark.first: String?
+Mark.day: String?
+Mark.missed: String?
+Mark.at: Moment?
+Moment.clock: Long
+Moment.sinceBoot: Long
+Moment.boot: Int
+Settings.language: Language
+Language.PHONE
+Language.ENGLISH
+Language.RUSSIAN
+Settings.theme: Theme
+Theme.PHONE
+Theme.LIGHT
+Theme.DARK
+Settings.speed: Speed
+Speed.CAREFUL
+Speed.NORMAL
+Speed.FAST
+Settings.vibrate: Boolean
+Settings.appLock: Boolean
+Settings.noTouch: [String]
+Settings.hiding: [String]
+Settings.agreedAt: Long
+TokenState.used: Int
+TokenState.since: Long?
+TokenState.anchor: Anchor?
+Anchor.time: Long
+Anchor.sinceBoot: Long
+Anchor.boot: Int
+TokenState.plan: KnownPlan?
+KnownPlan.tier: Tier
+Tier.FREE
+Tier.PLUS
+Tier.FOREVER
+KnownPlan.at: Long
+RunRecord.taskId: String
+RunRecord.start: Long
+RunRecord.end: Long
+RunRecord.how: RunEnd
+RunEnd.DONE
+RunEnd.STOPPED
+RunEnd.FAILED
+RunRecord.steps: Int
+RunRecord.tokens: Int
+RunRecord.why: String?

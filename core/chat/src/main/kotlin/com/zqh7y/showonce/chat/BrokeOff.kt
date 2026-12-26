@@ -31,8 +31,16 @@ internal fun Talk.findBroken(isNew: Boolean = false) {
 private fun Talk.brokeOff(e: Errand) {
     when (e) {
         is Errand.Run -> brokeOff(e.wish.taskId, e, note()?.takeIf { it.taskId == e.wish.taskId })
-        is Errand.New -> say(Text.SHOW_BROKE, choices = listOf(choice(Text.SHOW_NEW, Act.Show)))
-        is Errand.Change -> task(e.taskId)?.let { say(Text.CUT_OFF_CHANGE, choices = listOf(choice(Text.TRY_AGAIN, e.act))) }
+
+        is Errand.New -> {
+            go(e.from.takeIf(::isThere) ?: GENERAL)
+            say(Text.SHOW_BROKE, choices = listOf(choice(Text.SHOW_NEW, Act.Show)))
+        }
+
+        is Errand.Change -> task(e.taskId)?.let {
+            go(it)
+            say(Text.CUT_OFF_CHANGE, choices = listOf(choice(Text.TRY_AGAIN, e.act)))
+        }
     }
 }
 
@@ -45,6 +53,7 @@ private fun Talk.brokeOff(e: Errand) {
 private fun Talk.brokeOff(taskId: String, run: Errand.Run?, far: SoFar?) {
     far?.let(::isDone)
     val t = task(taskId) ?: return
+    go(t)
     // Whoever got it before gets it once more, if the user has said so.
     val before = if (run?.wish?.again == true) null else unfinished(t.id)
     val wish = run?.wish ?: before?.wish ?: RunWish(t.id)

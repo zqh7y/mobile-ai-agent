@@ -37,6 +37,22 @@ sealed interface Event {
     /** The three dots were pressed, and the app pressed them again. */
     data object Practised : Event
 
+    // The list of chats. A [Back] comes with the answer to whatever deletes something.
+    data class OpenedChat(val chat: String) : Event
+    data object NewChat : Event
+
+    /** The chat of a task is called like the task, so this renames both. */
+    data class RenamedChat(val chat: String, val name: String) : Event
+
+    /** With its task, if it has one. Nobody is asked, because it can be brought back. */
+    data class DeletedChat(val chat: String) : Event
+
+    /** Undo. */
+    class TookBack(val back: Back) : Event
+
+    /** Nobody can bring it back any more. After a new start of the app, too, if [Memory.deleted] says that something was open. */
+    data object DeletedForGood : Event
+
     /** On the disclosure page. Leaving it in any other way is a no. */
     data class Decided(val agreed: Boolean) : Event
 
@@ -116,8 +132,11 @@ sealed interface Effect {
     /** Save a new or changed task. */
     data class Keep(val task: Task) : Effect
 
-    /** Delete a task and everything that belongs to it. */
+    /** Delete a task and everything that belongs to it, also its chat. A chat without a task is deleted like this, too. */
     data class Forget(val taskId: String) : Effect
+
+    /** Undo [Forget]. */
+    data class Bring(val taskId: String) : Effect
 
     /** A task has at most one time, so this replaces an older one. */
     data class SetTime(val plan: TimePlan) : Effect

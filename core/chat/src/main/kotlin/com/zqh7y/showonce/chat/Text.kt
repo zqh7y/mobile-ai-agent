@@ -305,6 +305,9 @@ enum class Text(vararg slots: Slot) {
     DELETE_Q(NAME),
     DELETED(NAME),
 
+    /** The same, as soon as nothing of it is left. */
+    DELETED_NAMELESS,
+
     // ---- Time --------------------------------------------------------------------------------------------
     WHEN,
     WHEN_WORD,

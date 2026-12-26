@@ -67,7 +67,7 @@ class OtherVersionsTest {
             tasks.forEach(::keep)
             keep(any.plan("task-1"))
             tasks.forEachIndexed { i, t -> add(any.run(t.id, start = i.toLong())) }
-            repeat(3) { put(StoredMessage("message-$it", at = 5, content = "{\"kind\":\"$it\"}")) }
+            repeat(3) { put(StoredMessage("message-$it", at = 5, content = "{\"kind\":\"$it\"}", chat = "task-1".takeIf { _ -> it > 0 })) }
             settings { any.settings().copy(noTouch = setOf("com.example.diary"), hiding = setOf("com.example.shy")) }
             tokens { any.tokens() }
             memory("{\"question\":\"which one?\"}")

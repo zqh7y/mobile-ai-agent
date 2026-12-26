@@ -10,10 +10,12 @@ import com.zqh7y.showonce.tokens.TokenState
 import kotlinx.serialization.builtins.serializer
 
 /**
- * One line of the chat. What is in it only the chat knows, here it is just a text.
+ * One line of a chat. What is in it only the chat knows, here it is just a text.
  * @property id stands in the clear, like the ids of tasks. So it must not say anything about the user, see [Secrets.newId].
+ * @property chat the chat it belongs to. An id, so the same is true for it. A chat that is called like a task goes away with
+ * it. Null in lines from the time when there was only one chat.
  */
-data class StoredMessage(val id: String, val at: Long, val content: String) {
+data class StoredMessage(val id: String, val at: Long, val content: String, val chat: String? = null) {
     /** Without the content, because this may end up in a report about a crash. */
     override fun toString(): String = "StoredMessage($id)"
 }
@@ -24,6 +26,31 @@ internal class Held(
     val plans: List<TimePlan> = emptyList(),
     val settings: Settings = Settings(),
     val tokens: TokenState = TokenState(),
+)
+
+/**
+ * What [Changes.forget] took out of the file, so that [Changes.bring] can put it back. It is only in memory, and closed as it
+ * was in the file: whoever ends the app or lets go of this has deleted it for good.
+ */
+class Removed(val id: String) {
+    internal var task: Task? = null
+    internal var plan: TimePlan? = null
+
+    /** The how-manieth task it was. */
+    internal var at = 0
+    internal var rows: RemovedRows? = null
+}
+
+internal class RemovedRows(
+    val task: TaskRow?,
+    val place: Long,
+    val steps: List<StepRow>,
+    val marks: List<ExtraMarkRow>,
+    val members: List<MemberRow>,
+    val plan: PlanRow?,
+    val runs: List<RunRow>,
+    val messages: List<MessageRow>,
+    val running: ValueRow?,
 )
 
 /**
@@ -66,16 +93,69 @@ class Changes internal constructor(private val rows: Rows?, private val contents
         if (new != old) keep(new)
     }
 
-    /** With everything that belongs to it: steps, learned marks, people, its time, its runs, and how far the last one came. */
-    fun forget(task: String) {
+    /**
+     * With everything that belongs to it: steps, learned marks, people, its time, its runs, how far the last one came, and its
+     * chat. A chat without a task is deleted like this, too.
+     */
+    fun forget(task: String) = forget(Removed(task))
+
+    /** The same, and [into] gets everything that [bring] needs. */
+    fun forget(into: Removed) {
+        val task = into.id
         inFile { rows, contents ->
-            rows.deleteTask(task)
             val row = rows.value(ValueRow.RUNNING)
-            if (row != null && contents.open(row, SoFar.serializer(), ValueRow.spot(ValueRow.RUNNING)).taskId == task) rows.deleteValue(ValueRow.RUNNING)
+            val isMine = row != null && contents.open(row, SoFar.serializer(), ValueRow.spot(ValueRow.RUNNING)).taskId == task
+            into.rows = RemovedRows(
+                rows.task(task),
+                rows.placeOfTask(task) ?: 0,
+                rows.steps(task),
+                rows.extraMarks(task),
+                rows.members(task),
+                rows.plan(task),
+                rows.runs(task, Int.MAX_VALUE),
+                rows.messagesOf(task),
+                row?.takeIf { isMine }?.let { ValueRow(ValueRow.RUNNING, it) },
+            )
+            rows.deleteTask(task)
+            if (rows.deleteMessagesOf(task) > 0) messagesChanged = true
+            if (isMine) rows.deleteValue(ValueRow.RUNNING)
         }
+        into.at = tasks.indexOfFirst { it.id == task }.coerceAtLeast(0)
+        into.task = task(task)
+        into.plan = plans.firstOrNull { it.taskId == task }
         tasks = tasks.filter { it.id != task }
         plans = plans.filter { it.taskId != task }
         runsChanged = true
+    }
+
+    /** Everything is back where it was. Nothing happens when there is a task of this id again. */
+    fun bring(back: Removed) {
+        if (task(back.id) != null) return
+        inFile { rows, _ ->
+            back.rows?.let { put(it, rows) }
+            runsChanged = true
+            messagesChanged = true
+        }
+        val task = back.task ?: return
+        tasks = tasks.toMutableList().apply { add(back.at.coerceAtMost(size), task) }
+        plans = plans + listOfNotNull(back.plan)
+    }
+
+    private fun put(all: RemovedRows, rows: Rows) {
+        if (all.task != null) {
+            if (rows.tasksAt(all.place) > 0) {
+                rows.moveTasksAway(all.place)
+                rows.moveTasksBack()
+            }
+            rows.addTask(all.place, all.task.id, all.task.content, all.task.reported)
+            rows.addSteps(all.steps)
+            rows.addExtraMarks(all.marks)
+            rows.addMembers(all.members)
+            all.plan?.let(rows::put)
+            all.runs.forEach(rows::add)
+        }
+        all.messages.forEach(rows::add)
+        if (all.running != null && rows.value(ValueRow.RUNNING) == null) rows.put(all.running)
     }
 
     // ---- Times ------------------------------------------------------------------------------------------------------
@@ -107,10 +187,15 @@ class Changes internal constructor(private val rows: Rows?, private val contents
 
     /** A message with a known id is replaced and keeps its place among others of the same moment. */
     fun put(message: StoredMessage) = inFile { rows, contents ->
-        val content = contents.close(message.content, String.serializer(), MessageRow.spot(message.id, message.at))
-        if (rows.replaceMessage(message.id, message.at, content) == 0) rows.add(MessageRow(0, message.id, message.at, content))
+        val content = contents.close(message.content, String.serializer(), MessageRow.spot(message.id, message.at, message.chat))
+        if (rows.replaceMessage(message.id, message.at, content, message.chat) == 0) rows.add(MessageRow(0, message.id, message.at, content, message.chat))
         messagesChanged = true
     }
+
+    fun forgetMessage(id: String) = inFile { rows, _ -> if (rows.deleteMessage(id) > 0) messagesChanged = true }
+
+    /** Also those that are too old to be read any more. */
+    fun clearMessages(chat: String) = inFile { rows, _ -> if (rows.deleteMessagesOf(chat) > 0) messagesChanged = true }
 
     fun clearMessages() = inFile { rows, _ ->
         rows.deleteMessages()

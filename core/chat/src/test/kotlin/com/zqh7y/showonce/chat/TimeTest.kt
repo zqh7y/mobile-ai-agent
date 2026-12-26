@@ -478,7 +478,9 @@ class TimeTest {
             .containsExactly("MISSED_TIME(Streaks, 8:00) [*RUN]", "MISSED_TIME(Morning, 9:00) [*RUN]").inOrder()
         assertThat(p.chat.messages.count { it.line.startsWith("MISSED") }).isEqualTo(2)
         // What somebody has read stays.
-        p.at("2026-12-31T23:10:00").opens().locked("2027-01-01T23:00:00")
+        p.at("2026-12-31T23:10:00").opens()
+        for (t in p.tasks) p.tell(Event.OpenedChat(t.id))
+        p.locked("2027-01-01T23:00:00")
         assertThat(p.chat.messages.count { it.line.startsWith("MISSED") }).isEqualTo(4)
     }
 

@@ -358,6 +358,7 @@ private val Text.id: Int get() = when (this) {
     Text.DELETE -> R.string.delete
     Text.DELETE_Q -> R.string.delete_q
     Text.DELETED -> R.string.deleted
+    Text.DELETED_NAMELESS -> R.string.deleted_nameless
     Text.WHEN -> R.string.when_q
     Text.WHEN_WORD -> R.string.when_word
     Text.ONCE -> R.string.once

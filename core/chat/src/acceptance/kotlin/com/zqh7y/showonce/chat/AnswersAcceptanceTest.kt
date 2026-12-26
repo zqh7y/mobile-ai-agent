@@ -99,14 +99,26 @@ class AnswersAcceptanceTest {
 
     // ---- Which task is meant ----------------------------------------------------------------------------------------
 
+    /**
+     * There was only one chat when this was written first, so "run it" meant whatever was said last. Now every task has its
+     * own chat. "Morning was planned for 8:00" stands in the chat of Morning, and whoever has Work open doesn't see it. If
+     * "run it" started Morning there, something would run that isn't on the screen. So it means the task of the open chat,
+     * and Morning only in its own one. For the general chat see [ChatsAcceptanceTest].
+     */
     @Test
-    fun `run it means the task that was missed`() {
+    fun `run it means the task of the open chat, also when another one was missed`() {
         for (run in listOf("run it", "run", "запусти")) {
-            val p = Phone().ready().withTask("Morning").withTask("Work").types("morning every day at 8").later(minutes = 28 * 60)
-            p.types("steps of work").looksAtTheClock()
-            assertThat(p.last.line).isEqualTo("MISSED_TIME(Morning, 8:00) [*RUN]")
-            val started = p.types(run).starts.map { (it as Effect.Run).request.task.name }
-            assertWithMessage("'$run' under 'Morning was planned for 8:00'").that(started).containsExactly("Morning")
+            for ((open, starts) in listOf("Work" to "Work", "Morning" to "Morning")) {
+                val p = Phone().ready().withTask("Morning").withTask("Work").types("morning every day at 8").later(minutes = 28 * 60)
+                p.types("steps of work").looksAtTheClock()
+                val (morning, work) = listOf("Morning", "Work").map { p.task(it).id }
+                assertThat(p.lines(morning).last()).isEqualTo("MISSED_TIME(Morning, 8:00) [*RUN]")
+                assertWithMessage("nothing about Morning in the chat of Work").that(p.lines(work).filter { "MISSED" in it }).isEmpty()
+                assertWithMessage("the chat of Work stays open").that(p.chat.memory.open).isEqualTo(work)
+                if (open != "Work") p.tell(Event.OpenedChat(morning))
+                val started = p.types(run).starts.map { (it as Effect.Run).request.task.name }
+                assertWithMessage("'$run' in the chat of $open").that(started).containsExactly(starts)
+            }
         }
     }
 

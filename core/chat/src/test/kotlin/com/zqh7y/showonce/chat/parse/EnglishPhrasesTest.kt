@@ -239,6 +239,8 @@ internal val englishPhrases = listOf(
     "what time does morning run" to "when Morning",
     "change morning to 9:00" to "time Morning 9:00",
     "edit morning" to "more Morning",
+    "more" to "more -",
+    "change it" to "more -",
     "rename work to delete everything" to "rename Work > delete everything",
     "how do i add a task" to "help",
     "add one more friend" to "add -",

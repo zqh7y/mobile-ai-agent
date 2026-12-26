@@ -234,8 +234,9 @@
     <string name="new_text">What should I type instead?</string>
     <string name="ask_each_time">Ask me each time</string>
     <string name="delete">Delete</string>
-    <string name="delete_q">Delete “%1$s”? This can’t be undone.</string>
+    <string name="delete_q">Delete “%1$s”?</string>
     <string name="deleted">“%1$s” is gone.</string>
+    <string name="deleted_nameless">Deleted.</string>
 
     <!-- Time -->
     <string name="when_q">When?</string>

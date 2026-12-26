@@ -14,7 +14,9 @@ internal fun Talk.startShow() {
     if (!canAct) return needsSwitch()
     if (isBusy(Act.Show)) return
     memory = memory.copy(setup = null)
-    begin(Errand.New(newTaskId(), world.salt))
+    // A new chat is there for exactly this. But an id that something was said about already never means another task.
+    val isNew = here != GENERAL && task(here) == null && here !in mentioned()
+    begin(Errand.New(if (isNew) here else newTaskId(), world.salt, from = here))
     effect(Effect.Show(ShowRequest(world.salt)))
 }
 
@@ -33,12 +35,16 @@ internal fun Talk.shown(s: Shown) {
 }
 
 private fun Talk.newTask(e: Errand.New, s: Shown) {
+    go(e.from.takeIf(::isThere) ?: GENERAL)
     if (s.steps.isEmpty()) return nothingShown(s.end, Act.Show)
     val (steps, groups) = Edits.grouped(s.steps)
     val whole = s.end == ShowEnd.DONE
     val t = Task(e.taskId, "", steps, groups, if (whole) TaskState.UNTESTED else TaskState.DRAFT, created = now, changed = now, salt = e.salt)
-    got(t.copy(name = Naming.suggest(t, namesBut(t.id))), s.end)
+    got(t.copy(name = named(t)), s.end)
 }
+
+/** Whoever has given the chat a name wants the task to be called like that. */
+private fun Talk.named(t: Task): String = memory.names[t.id]?.let { Naming.unique(it, namesBut(t.id)) } ?: Naming.suggest(t, namesBut(t.id))
 
 /** Everything that was shown until now, and what is still open about it. */
 internal fun Talk.got(t: Task, end: ShowEnd) {
@@ -153,8 +159,12 @@ private fun Talk.askNext() {
         return offerRest(t)
     }
     // The answers may have changed what is most telling.
-    val named = t.copy(name = Naming.suggest(t, namesBut(t.id)))
+    val named = t.copy(name = named(t))
     keep(named)
+    if (t.id in memory.names) {
+        memory = memory.copy(names = memory.names - t.id)
+        return isNamed(named)
+    }
     say(Text.NAME_IT, Arg.Name(named.name), choices = listOf(choice(Text.OK, Act.KeepName(t.id)), choice(Text.RENAME, Act.AskName(t.id))))
 }
 

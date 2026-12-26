@@ -56,11 +56,19 @@ internal abstract class StoreDatabase : RoomDatabase() {
         }
     }
 
+    /**
+     * Every message knows its chat. Without an index, because making one reads the whole table: a file with one damaged page
+     * would be lost then, and now only that page is.
+     */
+    private object ManyChats : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE `Message` ADD COLUMN `chat` TEXT")
+    }
+
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
 
         /** From every version to the next one. */
-        val ways: List<Migration> = emptyList()
+        val ways: List<Migration> = listOf(ManyChats)
 
         fun open(context: Context, file: File): StoreDatabase = Room.databaseBuilder(context, StoreDatabase::class.java, file.path)
             .openHelperFactory(KeepsDamaged)

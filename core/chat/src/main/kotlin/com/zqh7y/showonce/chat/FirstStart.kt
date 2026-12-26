@@ -30,22 +30,32 @@ internal fun Talk.opened() {
         val from = world.termsFrom?.takeIf { today.isBefore(it) }
         if (from == null) say(Text.TERMS_CHANGED, terms, small = true) else say(Text.TERMS_CHANGE_ON, terms, Arg.Day("$from"), small = true)
     }
+    if (world.on && (isNewVisit || memory.open == GENERAL)) unread()?.let(::go)
 }
+
+/**
+ * The task whose last word needs an answer and wasn't read yet: it didn't run at its time, or it stopped. The page with the
+ * tasks doesn't say so, and nobody would find out. So the chat of that one is opened first.
+ */
+internal fun Talk.unread(): String? =
+    tasks.mapNotNull { t ->
+        all(t.id).bottom()?.takeIf { m -> !isSeen(m) && m.choices.any { it.act == Act.Run(t.id) || it.act == Act.GoOn(t.id) } }
+    }.maxByOrNull { it.id }?.chat
 
 /** Nobody answers questions of yesterday. What came in while nobody was here stays open. */
 private fun Talk.forgetOldQuestions() {
-    val seen = memory.seen
-    if (memory.question <= seen) {
+    if (message(memory.question)?.let(::isSeen) != false) {
         stopWaiting()
         memory = memory.copy(queue = emptyList())
     }
-    close { it.id <= seen }
+    close(::isSeen)
     val setup = memory.setup?.takeIf { s -> messages.any { m -> m.asks && m.choices.any { it.act.task == s.taskId } } }
-    memory = memory.copy(setup = setup, topic = setup?.taskId)
+    memory = memory.copy(setup = setup)
 }
 
 /** "What should I do?" */
 internal fun Talk.home() {
+    goToGeneral()
     when {
         tasks.isNotEmpty() -> {
             say(Text.HOME)
@@ -112,6 +122,7 @@ internal fun Talk.decided(agreed: Boolean) {
 
 /** Nobody gets to the switch without having read what it is for. */
 internal fun Talk.turnOn() {
+    goToGeneral()
     when {
         settings.agreedAt == 0L -> open(Page.DISCLOSURE)
 
@@ -208,6 +219,7 @@ internal fun Talk.isOff() {
 internal fun Talk.needsSwitch() = say(Text.NEEDS_SWITCH, choices = listOf(choice(Text.TURN_ON, Act.TurnOn)))
 
 internal fun Talk.askPauseAll() {
+    goToGeneral()
     if (world.on) say(Text.PAUSE_ALL_Q, choices = listOf(choice(Text.TURN_OFF, Act.PauseAll), choice(Text.CANCEL, Act.Nothing))) else isOff()
 }
 

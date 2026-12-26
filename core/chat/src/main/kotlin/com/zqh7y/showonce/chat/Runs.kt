@@ -135,7 +135,7 @@ internal fun goingOn(t: Task, u: Unfinished): RunWish = u.wish.copy(from = Going
 private fun Talk.askAgain(t: Task, u: Unfinished) {
     val unsure = maybeSent(t, u.unsure)
     // Right after a crash this was said a moment ago.
-    val isSaid = messages.lastOrNull()?.takeIf { it.at == now }?.body.let { it is Body.Said && it.words == unsure }
+    val isSaid = all(here).lastOrNull()?.takeIf { it.at == now }?.body.let { it is Body.Said && it.words == unsure }
     if (u.unsure.isNotEmpty() && !isSaid) say(unsure)
     say(Text.NOTHING_LEFT, Arg.Name(t.name), choices = listOf(choice(Text.FROM_START, Act.StartOver(t.id)), choice(Text.CANCEL, Act.Nothing)))
 }
@@ -143,7 +143,7 @@ private fun Talk.askAgain(t: Task, u: Unfinished) {
 /** "From the start" sends it to them again, so they are named, unless that has just been said. */
 private fun Talk.whoHasIt(t: Task, u: Unfinished) {
     val names = names(t, u.wish.sent - u.unsure).orEmpty()
-    val said = messages.filter { now - it.at in 0 until Talk.PAUSE_MILLIS }.mapNotNull { (it.body as? Body.Said)?.words }
+    val said = all(here).filter { now - it.at in 0 until Talk.PAUSE_MILLIS }.mapNotNull { (it.body as? Body.Said)?.words }
     if (names.isNotEmpty() && Words(Text.SENT_ALREADY, Arg.Names(names)) !in said) say(Text.GOT_TODAY, Arg.Names(names))
     if (u.unsure.isNotEmpty() && maybeSent(t, u.unsure) !in said) say(maybeSent(t, u.unsure))
 }
@@ -189,6 +189,7 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     val wish = run?.wish ?: RunWish(id, request.texts, request.from, request.sent, request.counted)
     val began = memory.begun?.takeIf { run != null }?.moment ?: world.moment.let { Moment(it.clock - r.millis, it.sinceBoot - r.millis, it.boot) }
     talkAbout(t)
+    memory = memory.copy(topic = t.id.takeUnless { wish.counted })
     // The clock may have been changed during the run.
     val start = began.clock.takeIf { it <= now && now - it < LONGEST_RUN } ?: (now - r.millis)
     val past = Past(began, start, now, isFirst = run?.first ?: !t.hasRun)

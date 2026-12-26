@@ -15,11 +15,12 @@ internal fun Talk.typed(text: String) {
     val typed = text.trim()
     if (typed.isEmpty()) return
     line = typed
-    val question = messages.bottom()
+    val question = all(here).bottom()
     val asked = message(memory.question)
     // Something else was asked since then, and an answer is for the question that stands at the bottom.
     val waiting = memory.waiting.takeIf { asked != null && question()?.id == asked.id }
     add(Who.USER, Body.Wrote(typed))
+    wrote = memory.lastMessage
     val parser = Parser(tasks.map { TaskName(it.id, it.name) }, world.now, world.hours24, world.workDays)
     val answer = parser.answer(typed).takeIf { question?.text in questions && !isName(typed, question) }
     // Nobody calls a task "No". He doesn't want another name.
@@ -72,7 +73,9 @@ private fun Talk.obey(c: Command?, question: Message?) {
 
         // Under "I didn't see any steps. Again?" it is a yes.
         Command.Again -> if (!presses(question, setOf(if (question?.text == Text.NOTHING_SEEN) Text.YES else Text.TRY_AGAIN))) {
-            forTask(runs.firstOrNull { task(it.taskId) != null }?.let { Which.One(it.taskId) } ?: Which.Unsaid) { Act.Run(it) }
+            // What ran by the clock may not even be seen in here.
+            val last = runs.firstOrNull { task(it.taskId) != null }?.taskId?.takeIf { task(here) == null && it == memory.topic }
+            forTask(last?.let { Which.One(it) } ?: Which.Unsaid) { Act.Run(it) }
         }
 
         Command.Tasks -> allTasks()
@@ -108,16 +111,21 @@ private fun Talk.obey(c: Command?, question: Message?) {
         is Command.Open -> openPage(c.page)
 
         is Command.SetLanguage -> {
+            goToGeneral()
             settings = settings.copy(language = c.language)
             say(Text.LANGUAGE_SET)
         }
 
         is Command.SetTheme -> {
+            goToGeneral()
             settings = settings.copy(theme = c.theme)
             say(Text.LOOK_SET)
         }
 
-        Command.Privacy -> say(Text.PRIVACY, choices = listOf(choice(Text.READ_ALL, Act.Open(Page.WHAT_I_SEE))))
+        Command.Privacy -> {
+            goToGeneral()
+            say(Text.PRIVACY, choices = listOf(choice(Text.READ_ALL, Act.Open(Page.WHAT_I_SEE))))
+        }
 
         Command.PauseAll -> askPauseAll()
 
@@ -129,7 +137,10 @@ private fun Talk.obey(c: Command?, question: Message?) {
 
         Command.Help -> help()
 
-        Command.AreYouAi -> say(Text.NOT_AI)
+        Command.AreYouAi -> {
+            goToGeneral()
+            say(Text.NOT_AI)
+        }
 
         Command.ClearChat -> askClear()
 
@@ -138,7 +149,7 @@ private fun Talk.obey(c: Command?, question: Message?) {
         // "OK" behind something that was only said means that he read it. Nothing starts because of that.
         Command.Yes -> {
             val isAsked = question?.text in questions
-            if (!presses(question, yes, mayAct = isAsked)) if (isAsked) unknown(question) else home()
+            if (!presses(question, yes, mayAct = isAsked)) if (isAsked) unknown(question) else thanks()
         }
 
         Command.No, Command.Cancel -> declines(question, isLater = c == Command.Cancel)
@@ -146,6 +157,9 @@ private fun Talk.obey(c: Command?, question: Message?) {
         is Command.Number -> number(c.n, question)
     }
 }
+
+/** He has read what was said. In the chat of a task that is all. */
+private fun Talk.thanks() = if (task(here) == null) home() else say(Text.OK)
 
 /** "No" or "later" */
 private fun Talk.declines(question: Message?, isLater: Boolean) {
@@ -200,7 +214,7 @@ private fun Talk.forTask(w: Which, act: (String) -> Act) {
         }
 
         Which.Unsaid -> {
-            val t = task(memory.topic) ?: tasks.singleOrNull()
+            val t = unsaid()
             if (t == null) pick(Likely.now(tasks, runs, world.now), act) else act(act(t.id))
         }
     }
@@ -250,10 +264,13 @@ private fun Talk.pick(some: List<Task>, act: (String) -> Act) {
 
 /**
  * Ids of the tasks in the order the user sees them. A single name in the chat is no list, and a task that was deleted keeps its
- * line there. So it keeps its number, too.
+ * line there. So it keeps its number, too. A list in the open chat comes first.
  */
-private fun Talk.visible(): List<String> =
-    messages.mapNotNull { (it.body as? Body.Stripes)?.tasks }.lastOrNull { it.size > 1 }?.map { it.id } ?: tasks.map { it.id }
+private fun Talk.visible(): List<String> {
+    val lists = messages.filter { m -> (m.body as? Body.Stripes)?.tasks.orEmpty().size > 1 }
+    val last = lists.lastOrNull { it.chat == here } ?: lists.lastOrNull()
+    return (last?.body as? Body.Stripes)?.tasks?.map { it.id } ?: tasks.map { it.id }
+}
 
 private fun Talk.renameCommand(c: Command.Rename) {
     val typed = c.name
@@ -263,7 +280,7 @@ private fun Talk.renameCommand(c: Command.Rename) {
     val t = when (which) {
         is Which.One -> task(which.id)
         is Which.Number -> task(visible().getOrNull(which.n - 1))
-        Which.Unsaid -> task(memory.topic) ?: tasks.singleOrNull()
+        Which.Unsaid -> unsaid()
         is Which.Several, is Which.Unknown -> null
     }
     if (t == null) forTask(which) { Act.Rename(it, Naming.tidy(typed)) } else askRename(t, typed)
@@ -319,6 +336,7 @@ private fun Talk.unknown(question: Message?) {
 
 private fun Talk.allTasks() {
     if (tasks.isEmpty()) return home()
+    goToGeneral()
     say(Text.YOUR_TASKS, Arg.Count(tasks.size))
     manyStripes(tasks)
 }
@@ -335,6 +353,7 @@ internal fun Talk.stepsOf(taskId: String) {
 }
 
 internal fun Talk.tokensLeft() {
+    goToGeneral()
     val n = Tokens.now(tokens, world.tier, world.moment)
     val left = n.left
     val fullAt = n.fullAt
@@ -347,6 +366,7 @@ internal fun Talk.tokensLeft() {
 }
 
 internal fun Talk.help() {
+    goToGeneral()
     val both = listOf(choice(Text.SHOW_NEW, Act.Show), choice(Text.ALL_TASKS, Act.Open(Page.TASKS)))
     val example = Likely.now(tasks, runs, world.now, most = 1).singleOrNull()
     say(Text.HELP, choices = if (example == null) both.take(1) else emptyList())
@@ -354,6 +374,7 @@ internal fun Talk.help() {
 }
 
 internal fun Talk.report() {
+    goToGeneral()
     say(Text.REPORT_INTRO)
     open(Page.REPORT)
 }
@@ -366,6 +387,7 @@ internal fun Talk.openPage(page: Page, taskId: String? = null) {
         page == Page.TASK && task(taskId) == null -> gone()
 
         else -> {
+            task(taskId)?.let(::go) ?: goToGeneral()
             say(Text.HERE)
             open(page, taskId)
         }
@@ -380,7 +402,7 @@ private val yes = setOf(
 private val no = setOf(Text.NO, Text.CANCEL, Text.LATER, Text.WAIT, Text.ASK_ME)
 
 /** What isn't one of these is only said, and the choices under it are an offer. */
-private val questions = setOf(
+internal val questions = setOf(
     Text.STILL_OFF, Text.ON_FIRST, Text.SWITCHED_OFF, Text.PAUSE_ALL_Q, Text.CLEAR_Q, Text.WHICH_TASK, Text.DID_YOU_MEAN, Text.NOTHING_SEEN, Text.CUT_OFF,
     Text.END_LOST,
     Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,

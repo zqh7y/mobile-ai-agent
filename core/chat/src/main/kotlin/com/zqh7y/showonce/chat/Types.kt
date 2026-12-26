@@ -172,6 +172,8 @@ data class Message(
     val chosen: Int? = null,
     /** Answered in another way, or its time is over. */
     val closed: Boolean = false,
+    /** The chat it stands in: [GENERAL], or the id of a task. */
+    val chat: String = GENERAL,
 ) {
     /** Can one of the choices (or lines, or days) still be pressed? */
     val isOpen: Boolean get() = chosen == null && !closed
@@ -495,4 +497,9 @@ data class World(
 )
 
 /** What the conversation answers to an [Event]: the new state, and what the rest of the app has to do. */
-class Reply(val chat: Chat, val effects: List<Effect> = emptyList())
+class Reply(
+    val chat: Chat,
+    val effects: List<Effect> = emptyList(),
+    /** Something was deleted. With this it can be brought back: [Event.TookBack]. Throw it away with [Event.DeletedForGood]. */
+    val back: Back? = null,
+)

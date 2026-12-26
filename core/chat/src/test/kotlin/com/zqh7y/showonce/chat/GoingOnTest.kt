@@ -114,7 +114,8 @@ class GoingOnTest {
     @Test
     fun `somebody wasn't in the list, so it isn't over when the others got it`() {
         val t = streaks("Anna", "Ben", "Dana")
-        val lab = Lab(listOf("Ben", "Dana", "Mia"))
+        // Ten people were there during the show. With far fewer the list could still be loading, and then the app asks.
+        val lab = Lab(listOf("Ben", "Dana", "Mia", "Noa", "Oleg", "Pavel"))
         val r = lab.run(RunRequest(t)) { it.onlyLeaves && lab.got.size == 2 } as RunResult.Stopped
         assertThat(lab.got.map { it.first }).containsExactly("Ben", "Dana").inOrder()
         val u = stopped(t, r)
