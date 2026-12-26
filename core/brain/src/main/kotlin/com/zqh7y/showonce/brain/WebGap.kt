@@ -19,5 +19,19 @@ fun Screen.webGap(): Box? {
     }?.let { nodes[it].box }
 }
 
+/** Is something missing in the middle of a web page, or in one row of a list that the others have? */
+fun Screen.webIsIncomplete(): Boolean {
+    if (webGap() != null) return true
+    if (nodes.none { it.role == Role.WEB }) return false
+    val parts = IntArray(nodes.size)
+    for (n in nodes) if (n.parent >= 0) parts[n.parent]++
+    return nodes.indices.filter { nodes[it].visible && nodes[it].parent >= 0 && upwards(it).any { up -> nodes[up].role == Role.WEB } }
+        .groupBy { nodes[it].parent to nodes[it].viewId }.values.any { rows ->
+            val usual = rows.groupingBy { parts[it] }.eachCount().maxBy { it.value }
+            rows.size >= FEW_ROWS && usual.key > 1 && usual.value * 2 > rows.size && rows.any { parts[it] < usual.key }
+        }
+}
+
+private const val FEW_ROWS = 4
 private const val GAP_PART = 5L
 private val plain = setOf(Role.GROUP, Role.WEB)

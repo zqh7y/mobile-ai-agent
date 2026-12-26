@@ -237,4 +237,23 @@ class AftermathTest {
         val before = question(1, "What's your name?")
         assertThat(next(before, "Next", question(1, "What's your name?", clock = "8:02"), 2_600)).isEqualTo(After.NOTHING)
     }
+
+    @Test
+    fun `a button half behind the edge of its list says something else after the press`() {
+        fun shelf(word: String): Pair<Screen, Int> {
+            var keep = -1
+            val s = screen("com.books", title = "Books") {
+                list(id = "shelf", box = Box(40, 400, 1_040, 960)) {
+                    text("Two rivers", id = "name", box = Box(1_010, 640, 1_040, 690))
+                    keep = group(id = "keep", clickable = true, box = Box(1_010, 800, 1_080, 930)) { text(word, box = Box(1_052, 840, 1_136, 890), visible = false) }
+                }
+            }
+            return s to keep
+        }
+        val (before, node) = shelf("Add")
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(before, node, hash), expected = Expected(anyChange = true))
+        fun check(word: String) = Aftermath(hash).check(step, Look(before), node, Look(shelf(word).first), 700)
+        assertThat(check("Remove")).isEqualTo(After.FINE)
+        assertThat(check("Add")).isNotEqualTo(After.FINE)
+    }
 }

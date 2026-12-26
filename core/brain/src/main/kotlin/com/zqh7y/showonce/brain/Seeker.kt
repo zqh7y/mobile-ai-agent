@@ -310,6 +310,16 @@ class Seeker(
     // ---- Not here (yet) ---------------------------------------------------------------------------------------------
 
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
+        val move = search(look, reason, now)
+        if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
+        // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
+        val app = step.mark?.packageName
+        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && !look.writtenText(ownTexts)) return reopen(app, now)
+        // The one who is missing may be the one whose name didn't come.
+        return Move.AskShow
+    }
+
+    private fun search(look: Look, reason: NotHere, now: Long): Move {
         val passed = now - started
         val quiet = now - quietSince
         systemDialog(look)?.let { return it }
@@ -324,9 +334,6 @@ class Seeker(
         }
         val limit = limit(look)
         if (reason == NotHere.DISABLED) return askWhenLate(look, now)
-        // The middle of a web page never came. Nothing was done in the app yet, so it can simply be opened anew, once.
-        val mine = step.mark?.packageName
-        if (justOpened && !reopened && mine != null && passed >= limit && look.screen.webGap() != null && !look.writtenText(ownTexts)) return reopen(mine, now)
 
         if (reason != NotHere.OTHER_APP && !(scrolling == null && isBehindOurList(look))) {
             val known = sameAs(step.mark?.screen, look)

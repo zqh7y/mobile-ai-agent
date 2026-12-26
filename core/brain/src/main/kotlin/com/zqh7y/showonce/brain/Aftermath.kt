@@ -107,7 +107,13 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         }
         // Nothing visible happened during the show, so nothing has to happen now.
         if (!e.anyChange) return since >= SHORT
-        return changed && since >= SHORT / 2
+        return (changed || saysSomethingElse(before, target, now)) && since >= SHORT / 2
+    }
+
+    /** "Add" became "Remove", but the button is half behind the edge of its list, and nobody else on the page changed. */
+    private fun saysSomethingElse(before: Look, target: Target?, now: Look): Boolean {
+        val twin = target?.let { twin(now, it) } ?: return false
+        return before.face(target.at).let { it.text to it.description } != now.face(twin).let { it.text to it.description }
     }
 
     /**
@@ -147,7 +153,7 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
     }
 
     /** What was pressed, and whose it is. */
-    private class Target(look: Look, at: Int) {
+    private class Target(look: Look, val at: Int) {
         val node: Node = look.screen.nodes[at]
         val owner: Look.Card? = look.owner(at)
     }
