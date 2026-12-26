@@ -61,6 +61,8 @@ object Gym {
         val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.GymActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra("screen", screen).putExtra("kit", kit).putExtra("changes", changes).putExtra("seed", seed).putExtra("lang", lang)
         if (delay != null) i.putExtra("delay", delay)
+        // Whatever was pulled down before would lie on the page.
+        Phone.shell("cmd statusbar collapse")
         Phone.context.startActivity(i)
         check(Phone.until(120_000) { all().any { it.kind == "open" || it.kind == "error" } }) { "the gym didn't open $screen" }
         all().firstOrNull { it.kind == "error" }?.let { error(it.toString()) }

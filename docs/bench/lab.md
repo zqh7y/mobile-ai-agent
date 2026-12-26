@@ -91,7 +91,8 @@ The recordings lie in the scratch folder of this session (`lab/found/<name>/`, e
 | Joplin, "the flowers are done", 5 of 5 days, commit e4fd45f: it said "done" and had ticked nothing | What is ticked moves to the end of the list. The box that moved up to its place was taken for the pressed one, so the task said "turn off" | our app | yes | `ticked-moves-away` |
 | The same task, 5 of 5 days, commit 75cb8c3: it asked which box | The box is only named by its description, and the last check before the press didn't look at descriptions of switches | our app | yes, not seen on a phone yet | the same |
 | AntennaPod, "the newest episode", day 3: it asked | The row is only named by a day, "Dec 21", and stood elsewhere. Nobody can know if this day or the newest one was meant | right as it is | no need | |
-| Fossify Notes, "milk on the list": couldn't be shown | The app opens another note now and then | test | yes, not seen yet | |
+| Fossify Notes, "milk on the list": couldn't be shown, three times | In Hebrew the title and the page below it belong to two different notes. The app does that itself | the app Notes | the task was taken out, "dentist in Hebrew" came instead | |
+| Joplin, "the flowers are done", 5 of 5 days, commit 21d457f: ticked, and then it asked whether it worked | It looked at the box that had moved up to the old place | our app | yes, not seen on a phone yet | `a box with a name of its own moved away` |
 | uHabits "watered today", Contacts "Dana is a favourite": couldn't be shown | The finger of the test didn't find the button | test | no | |
 
 The column "Repaired" was written on 25 December. On 26 December all tasks above it were right on five of five days, except the ones in

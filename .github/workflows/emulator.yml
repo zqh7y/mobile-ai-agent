@@ -98,6 +98,8 @@ jobs:
           target: google_apis
           profile: ${{ inputs.profile }}
           ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || '' }}
+          # The newest systems leave too little room for the apps otherwise.
+          disk-size: 8000M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           # Every line is a program of its own. When one fails, the ones after it aren't started.

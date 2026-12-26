@@ -28,6 +28,7 @@ class Finger(private val app: String) {
     fun opens() {
         val at = Phone.shell("cmd package resolve-activity --brief -c android.intent.category.LAUNCHER $app").trim().lines().last()
         check('/' in at) { "$app isn't installed: $at" }
+        Phone.shell("cmd statusbar collapse")
         // The way the home screen does it: an app that is open already comes back as it was.
         Phone.shell("am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n $at")
         check(Phone.until(PATIENT) { Phone.isInFront(app) }) { "$app doesn't open" }
@@ -205,7 +206,9 @@ class Finger(private val app: String) {
                 }
             }
         }
-        check(sees(what)) { "\"$what\" is nowhere on this page: ${reads()}" }
+        if (sees(what)) return
+        Phone.picture("nowhere")
+        error("\"$what\" is nowhere on this page: ${reads()}. Windows: ${Phone.windows()}")
     }
 
     /** Everything that can be read on the page of this app. */
