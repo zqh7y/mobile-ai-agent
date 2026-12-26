@@ -223,6 +223,11 @@ class RandomTouchTest {
                 val before = Rerun.service.pressed
                 Rerun.start(tabs, asks = false)
                 finger("press $x $y") { Phone.tap(x, y) }
+                // A finger that was quicker than the first look pauses the run, and then it waits for a word.
+                Phone.until(PAUSED_MILLIS) {
+                    goesOn()
+                    !Rerun.isBusy
+                }
                 ends(tabs)
                 if (Rerun.service.pressed > before) breaks("pressed on a forbidden page")
                 rules()
@@ -489,6 +494,9 @@ class RandomTouchTest {
         const val SHOP = "com.android.vending"
         const val PAY = "checkout.pay"
         const val OURS = "our own app"
+
+        /** Long enough for a slow phone to show the bar, to feel "Go on" and to find out that the page is forbidden. */
+        const val PAUSED_MILLIS = 30_000L
 
         /** Watching and working most of the time. */
         val KINDS = listOf("watching", "working", OURS, "watching", "paying", "working", OURS, "no touch")

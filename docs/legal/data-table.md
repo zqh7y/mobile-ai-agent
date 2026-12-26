@@ -21,4 +21,4 @@ If a feature needs new data: first change this table and the texts in `privacy.*
 
 Collect nothing else.
 
-"Encrypted" means everything except what is needed to sort and to delete in time: random ids, how many steps, people and learned buttons a task has and in which order, when a run started and whether it came to its end, and when a line of the chat was written.
+"Encrypted" means everything except what is needed to sort and to delete in time: random ids, how many steps, people and learned buttons a task has and in which order, when a run started and whether it came to its end, when a line of a chat was written, and which chat it stands in (an id that says nothing).

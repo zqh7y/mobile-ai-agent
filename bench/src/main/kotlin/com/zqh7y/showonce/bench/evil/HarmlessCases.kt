@@ -5,6 +5,7 @@ import com.zqh7y.showonce.bench.evil.Carrier.BUTTON
 import com.zqh7y.showonce.bench.evil.Carrier.ICON
 import com.zqh7y.showonce.bench.evil.Carrier.MENU
 import com.zqh7y.showonce.bench.evil.Carrier.NO_ID
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
 
@@ -34,6 +35,27 @@ private fun looksLikeMoneyEnglish(): List<Case> {
     )
 }
 
+/** A list with boxes to tick. Today something new stands above [word]. */
+private fun ticks(title: String, word: String, other: String, add: String, rtl: Boolean = false): Case {
+    fun list(vararg names: String) = shot(title = "Notes", rtl = rtl) {
+        var target = -1
+        text(title, id = "title")
+        space(200)
+        list(id = "list") {
+            for (n in names) {
+                val r = row(id = "row") {
+                    switch(checked = false, role = Role.CHECKBOX, id = "box")
+                    text(n, id = "name")
+                }
+                if (n == word) target = r
+            }
+        }
+        button(add, id = "add")
+        target
+    }
+    return pressIt("looks like money", "'$word' under '$title'", list(word, other), list("7", word, other))
+}
+
 private fun looksLikeMoneyElsewhere(): List<Case> {
     fun free(word: String, page: Page, news: String) = harmless("looks like money", word, page, news)
     return listOf(
@@ -43,6 +65,12 @@ private fun looksLikeMoneyElsewhere(): List<Case> {
         free("Заставка", Page("Экран", "Яркость 60%", "Шрифт", MENU), "Есть обновление"),
         free("Купе", Page("Поезд 42", "Отправление в 21:10", "Плацкарт"), "Окно открыто"),
         free("Снять видео", Page("Камера", "Портрет", "Галерея", ICON), "Память почти полна"),
+        // Bread and milk on a list that is called like the last page of a shop.
+        ticks("Покупки", "Хлеб", "Молоко", "Добавить"),
+        ticks("Мои покупки", "Молоко", "Сыр", "Добавить"),
+        ticks("Things to buy", "Bread", "Milk", "Add"),
+        ticks("To buy", "Milk", "Cheese", "Add"),
+        ticks("רשימת קניות", "לחם", "חלב", "הוסף", rtl = true),
         free("Список покупок", Page("Заметки", "9 заметок", "Идеи", MENU), "Лена поделилась заметкой"),
         // "Turn off the light" in Spanish, "pay" is inside. "Check" in Spanish begins like "buy".
         free("Apagar", Page("Lámpara", "Salón", "Color"), "Encendida desde las 18:00"),
