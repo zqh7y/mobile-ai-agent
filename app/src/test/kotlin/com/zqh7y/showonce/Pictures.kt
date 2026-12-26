@@ -39,7 +39,7 @@ abstract class Pictures(private val seen: Seen) {
     @OptIn(ExperimentalRoborazziApi::class)
     protected fun picture(name: String, content: @Composable () -> Unit) {
         val options = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.002f))
-        captureRoboImage("src/test/pictures/$name.$seen.png", options) { Paper(if (seen.dark) Ink.DARK else Ink.LIGHT) { content() } }
+        captureRoboImage("src/test/pictures/$name.$seen.png", options) { Paper(if (seen.dark) Ink.DARK else Ink.LIGHT, still = true) { content() } }
     }
 
     companion object {

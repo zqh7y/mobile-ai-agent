@@ -1,9 +1,14 @@
 package com.zqh7y.showonce.look
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -11,9 +16,10 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -23,7 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 /**
- * A line to write on. [hint] stands there until something is written.
+ * A place to write one line. [hint] stands there until something is written.
  * @param secret nothing is suggested, and the keyboard learns nothing.
  */
 @Composable
@@ -37,11 +43,13 @@ fun WriteLine(
     done: () -> Unit = {},
 ) {
     val ink = Look.ink
+    val touch = remember { MutableInteractionSource() }
+    val focused by touch.collectIsFocusedAsState()
     BasicTextField(
         text,
         modifier.fillMaxWidth().semantics { contentDescription = hint },
         inputTransformation = InputTransformation.maxLengthTrim(most),
-        textStyle = Type.SAYS.style(Color(ink.ink)),
+        textStyle = Type.WROTE.style(Color(ink.ink)),
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = if (secret) false else null,
             keyboardType = if (secret) KeyboardType.Password else KeyboardType.Text,
@@ -49,18 +57,28 @@ fun WriteLine(
         ),
         onKeyboardAction = { done() },
         lineLimits = TextFieldLineLimits.SingleLine,
-        cursorBrush = SolidColor(Color(ink.ink)),
+        interactionSource = touch,
+        cursorBrush = SolidColor(Color(ink.accent)),
         decorator = { field ->
-            Box(
-                Modifier.defaultMinSize(minHeight = Look.finger).drawBehind { under(Color(ink.ink)) }.padding(vertical = 8.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                if (text.text.isEmpty()) Writing(hint, Type.SAYS, color = ink.soft)
+            Box(Modifier.field(focused).padding(horizontal = 20.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                if (text.text.isEmpty()) Writing(hint, Type.WROTE, color = ink.soft)
                 field()
             }
         },
     )
 }
 
+/** Something to write on. The line around it says that the keyboard writes here. */
+@Composable
+internal fun Modifier.field(focused: Boolean): Modifier {
+    val ink = Look.ink
+    val shape = RoundedCornerShape(FIELD / 2)
+    return defaultMinSize(
+        minHeight = FIELD,
+    ).background(Color(ink.paper), shape).border(if (focused) 2.dp else 1.dp, Color(if (focused) ink.accent else ink.pale), shape)
+}
+
+internal val FIELD = 54.dp
+
 /** Nobody writes longer commands. */
-private const val MOST = 500
+internal const val MOST = 500

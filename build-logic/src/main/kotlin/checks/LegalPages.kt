@@ -74,7 +74,7 @@ abstract class LegalPages : DefaultTask() {
         val list = used.groupBy({ it[1] }, { it[0] }).toSortedMap()
         return buildString {
             append("# Licenses\n\n$app is built with these free parts. Thank you to everybody who made them.\n\n")
-            append("**The letters: Rubik, SIL Open Font License 1.1**\n\n${plain(letters)}\n\n")
+            append("**The letters: Geologica, SIL Open Font License 1.1**\n\n${plain(letters)}\n\n")
             for ((licence, all) in list) {
                 append("**$licence**\n\n")
                 all.sorted().forEach { append("- $it\n") }

@@ -24,7 +24,7 @@ class ColoursTest {
     fun `the first moment has the colours of the dark page`() = same(Ink.DARK)
 
     private fun same(ink: Ink) {
-        val android = listOf(R.color.page, R.color.ink, R.color.works, R.color.on_works).map(context::getColor)
-        assertThat(android).containsExactly(ink.page, ink.ink, ink.works, ink.onWorks).inOrder()
+        val android = listOf(R.color.page, R.color.ink, R.color.slime, R.color.on_slime, R.color.lid).map(context::getColor)
+        assertThat(android).containsExactly(ink.page, ink.ink, ink.slime, ink.onSlime, Ink.mix(ink.slime, ink.onSlime, 0.2f)).inOrder()
     }
 }

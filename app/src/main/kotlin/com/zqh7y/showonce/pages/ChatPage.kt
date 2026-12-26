@@ -1,10 +1,9 @@
 package com.zqh7y.showonce.pages
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,18 +12,28 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -35,11 +44,11 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.chat.Act
 import com.zqh7y.showonce.chat.Body
@@ -51,31 +60,31 @@ import com.zqh7y.showonce.chat.Piece
 import com.zqh7y.showonce.chat.TaskName
 import com.zqh7y.showonce.chat.Who
 import com.zqh7y.showonce.look.Air
-import com.zqh7y.showonce.look.BlackDot
 import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
 import com.zqh7y.showonce.look.Look
 import com.zqh7y.showonce.look.Note
+import com.zqh7y.showonce.look.Prompt
 import com.zqh7y.showonce.look.Says
+import com.zqh7y.showonce.look.Sends
 import com.zqh7y.showonce.look.Stripe
-import com.zqh7y.showonce.look.Taken
 import com.zqh7y.showonce.look.TaskFace
 import com.zqh7y.showonce.look.Tick
 import com.zqh7y.showonce.look.Type
-import com.zqh7y.showonce.look.WriteLine
 import com.zqh7y.showonce.look.Writing
 import com.zqh7y.showonce.tokens.TokensNow
 import java.time.LocalDate
 import com.zqh7y.showonce.service.R as ServiceR
 
 /**
- * The chat: one page, the newest at the bottom next to the thumb.
+ * The chat: one page, the newest at the bottom next to the thumb. The slime sits on the writing field, and when there is
+ * nothing to talk about, in the middle of the page with the tasks around it.
  * @param messages the oldest first.
  * @param today for the times between the messages.
- * @param face what stands on the stripe of a task, or null when the task is gone.
+ * @param face what is shown of a task, or null when the task is gone.
  * @param watches a show is going on right now.
  * @param typed only for pictures of the page.
- * @param finish the red dot ends the show, here as everywhere else.
+ * @param finish the button at the writing field ends the show, here as everywhere else.
  */
 @Composable
 fun ChatPage(
@@ -89,32 +98,96 @@ fun ChatPage(
     tell: (Event) -> Unit,
 ) {
     val list = rememberLazyListState()
+    val text = rememberTextFieldState(typed)
     val newest = messages.lastOrNull()?.id
     // Whatever came last is what counts now, wherever somebody was reading.
     LaunchedEffect(newest) { list.requestScrollToItem(0) }
-    // A stripe is only pulled across the page while its task is really being saved, not when somebody scrolls back to it.
-    val old = remember { messages.mapTo(HashSet()) { it.id } }
-    Column(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            list,
-            contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding(), bottom = Look.near),
-            reverseLayout = true,
-        ) {
-            items(messages.size, key = { messages[messages.lastIndex - it].id }) { i ->
-                val at = messages.lastIndex - i
-                val m = messages[at]
-                Column(Modifier.fillMaxWidth().padding(top = Look.between)) {
-                    pause(messages.getOrNull(at - 1), m, today, words)?.let {
-                        Note(it)
-                        Air(Look.near)
+    val plain = LocalDensity.current.fontScale > MOST_LETTERS
+    val now = remember(messages) { Scene.of(messages) }
+    val scene = if (plain) Scene.Talk else now
+    val told = messages.size - scene.folded
+    val places = remember { Places() }
+    var writes by remember { mutableStateOf(false) }
+    var looks by remember { mutableStateOf<Offset?>(null) }
+    var pokes by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scene) { if (scene !is Scene.Home) looks = null }
+    Box(Modifier.fillMaxSize().imePadding().onGloballyPositioned(places::page)) {
+        Column(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth().zIndex(if (looks != null) 1f else 0f).fades(Color(Look.ink.page)),
+                list,
+                contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TOP, bottom = SLIME),
+                reverseLayout = true,
+            ) {
+                when (scene) {
+                    Scene.Talk -> Unit
+
+                    is Scene.Hello -> item(key = "hello") {
+                        HelloScene(scene, words, today, Modifier.fillParentMaxSize(), places::sits, tell)
                     }
-                    MessageView(m, words, face, fresh = old.add(m.id), newest = m.id == newest, tell)
+
+                    is Scene.Home -> item(key = "home") {
+                        HomeScene(scene, face, text.text.toString(), Modifier.fillParentMaxSize(), places::sits, { looks = it }, { pokes++ }, tell)
+                    }
+                }
+                items(told, key = { messages[told - 1 - it].id }) { i ->
+                    val at = told - 1 - i
+                    val m = messages[at]
+                    Column(Modifier.fillMaxWidth().padding(top = Look.between)) {
+                        pause(messages.getOrNull(at - 1), m, today, words)?.let {
+                            Note(it)
+                            Air(Look.near)
+                        }
+                        MessageView(m, words, face, newest = m.id == newest, tell)
+                    }
+                }
+            }
+            val awake = writes || text.text.isNotEmpty()
+            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, looks, pokes, letters = text.text.length) { pokes++ }
+            val does = when {
+                text.text.isNotBlank() -> Sends.TEXT
+                watches -> Sends.STOP
+                else -> Sends.NEW
+            }
+            Prompt(
+                text,
+                stringResource(R.string.input_hint),
+                does,
+                stringResource(
+                    if (does == Sends.TEXT) {
+                        R.string.page_send
+                    } else if (does == Sends.STOP) {
+                        R.string.page_finish
+                    } else {
+                        R.string.show_new
+                    },
+                ),
+                Modifier.zIndex(1f).navigationBarsPadding().padding(start = FIELD_SIDE, end = FIELD_SIDE, bottom = 12.dp).onGloballyPositioned(places::field),
+                wakes = { writes = it },
+                caret = { places.caret = it },
+            ) {
+                when (does) {
+                    Sends.TEXT -> {
+                        val said = text.text.trim().toString()
+                        text.clearText()
+                        tell(Event.Typed(said))
+                    }
+
+                    Sends.STOP -> finish()
+
+                    Sends.NEW -> tell(Event.Did(Act.Show))
                 }
             }
         }
-        InputLine(typed, watches, finish, tell)
+        TopBar(menu = now !is Scene.Hello, tell)
     }
+}
+
+/** What goes away at the bottom does so softly. */
+private fun Modifier.fades(page: Color) = drawWithContent {
+    drawContent()
+    val high = 24.dp.toPx()
+    drawRect(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), size.height - high, size.height), Offset(0f, size.height - high))
 }
 
 /** What the time was, when there was a longer pause before this message. */
@@ -126,27 +199,16 @@ private fun pause(before: Message?, m: Message, today: LocalDate, words: ChatWor
 }
 
 @Composable
-private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFace?, fresh: Boolean, newest: Boolean, tell: (Event) -> Unit) {
+private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFace?, newest: Boolean, tell: (Event) -> Unit) {
     val on = words.dayOf(m.at)
     // Reads out what is new, without anybody having to look for it.
     val said = if (newest && m.who == Who.APP) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
     when (val b = m.body) {
-        is Body.Said -> {
-            val text = b.words.let { w -> words.pieces(w, on).annotated { page -> tell(Event.Did(Act.Open(page))) } }
-            val type = if (b.small) Type.NOTE else Type.SAYS
-            val color = if (b.small) Look.ink.soft else Look.ink.ink
-            // Two links right under each other are hard to hit.
-            Writing(text, type, said.padding(Look.sides).widthIn(max = Look.line), color, apart = b.small && text.hasLinks)
-        }
+        is Body.Said -> Said(b, words, on, said, tell)
 
         is Body.Wrote -> Wrote(b.text)
 
-        is Body.Stripes -> Column(said) {
-            b.tasks.forEachIndexed { i, t ->
-                if (i > 0) Air(Look.gap)
-                TaskInChat(t, face(t), fresh && b.tasks.size == 1, tell)
-            }
-        }
+        is Body.Stripes -> Column(said) { for (t in b.tasks) TaskInChat(t, face(t), tell) }
 
         is Body.Steps -> {
             val pick: ((Int) -> Unit)? = if (b.pick && m.isOpen) ({ line -> tell(Event.PressedLine(m.id, line)) }) else null
@@ -163,72 +225,61 @@ private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFa
             Says(words.days(b.days))
         }
     }
+    MessageChoices(m, words, on, tell)
+}
+
+@Composable
+internal fun Said(b: Body.Said, words: ChatWords, on: LocalDate, modifier: Modifier, tell: (Event) -> Unit, align: TextAlign = TextAlign.Start) {
+    val text = words.pieces(b.words, on).annotated { page -> tell(Event.Did(Act.Open(page))) }
+    val color = if (b.small) Look.ink.soft else Look.ink.ink
+    // Two links right under each other are hard to hit.
+    Writing(text, if (b.small) Type.NOTE else Type.SAYS, modifier.padding(Look.sides).widthIn(max = Look.line), color, apart = b.small && text.hasLinks, align)
+}
+
+/** What can be picked. Once something is picked it is what the user said, and the rest is gone. */
+@Composable
+private fun MessageChoices(m: Message, words: ChatWords, on: LocalDate, tell: (Event) -> Unit) {
     if (m.choices.isEmpty()) return
-    Air(Look.near)
-    Choices(Modifier.padding(Look.sides)) {
-        m.choices.forEachIndexed { i, c ->
-            val taken = when {
-                m.isOpen -> Taken.OPEN
-                m.chosen == i -> Taken.YES
-                else -> Taken.NO
-            }
-            Circled(words.say(c.word, on), acts = c.acts, taken = taken) { tell(Event.Chose(m.id, i)) }
+    if (m.isOpen) {
+        Air(Look.gap)
+        Choices(Modifier.padding(Look.sides)) {
+            m.choices.forEachIndexed { i, c -> Circled(words.say(c.word, on), acts = c.acts) { tell(Event.Chose(m.id, i)) } }
         }
     }
+    val chosen = m.chosen?.let(m.choices::getOrNull) ?: return
+    Air()
+    Wrote(words.say(chosen.word, on))
 }
 
 @Composable
 private fun Wrote(text: String) {
+    val ink = Look.ink
     val said = stringResource(R.string.page_you_wrote, text)
     Box(Modifier.fillMaxWidth().padding(Look.sides), contentAlignment = Alignment.CenterEnd) {
-        Writing(
-            text,
-            Type.WROTE,
-            Modifier.fillMaxWidth(MOST_WIDE).wrapContentWidth(Alignment.End).semantics { contentDescription = said },
-            align = TextAlign.End,
-        )
+        Box(Modifier.fillMaxWidth(MOST_WIDE).wrapContentWidth(Alignment.End)) {
+            Writing(
+                text,
+                Type.WROTE,
+                Modifier.background(Color(ink.mine), RoundedCornerShape(21.dp)).padding(horizontal = 16.dp, vertical = 9.dp).semantics {
+                    contentDescription =
+                        said
+                },
+            )
+        }
     }
 }
 
-/** A task that is gone keeps its name, but not the yellow: there is nothing the app could do. */
+/** A task that is gone keeps its name, but nothing can be pressed: there is nothing the app could do. */
 @Composable
-private fun TaskInChat(t: TaskName, face: TaskFace?, fresh: Boolean, tell: (Event) -> Unit) {
+private fun TaskInChat(t: TaskName, face: TaskFace?, tell: (Event) -> Unit) {
     if (face == null) return Writing(t.name, Type.TASK, Modifier.padding(Look.sides), color = Look.ink.soft)
     Stripe(
         face,
         runs = stringResource(ServiceR.string.choice_run),
         more = stringResource(R.string.more),
-        fresh = fresh,
         run = { tell(Event.PressedTask(t.id)) },
         open = { tell(Event.Did(Act.Open(Page.TASK, t.id))) },
     )
-}
-
-@Composable
-private fun InputLine(typed: String, watches: Boolean, finish: () -> Unit, tell: (Event) -> Unit) {
-    val text = rememberTextFieldState(typed)
-    val writes = text.text.isNotBlank()
-    val send = {
-        val said = text.text.trim().toString()
-        text.clearText()
-        if (said.isNotEmpty()) tell(Event.Typed(said))
-    }
-    Row(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-        WriteLine(text, stringResource(R.string.input_hint), Modifier.weight(1f), action = ImeAction.Send, done = send)
-        Spacer(Modifier.width(16.dp))
-        val label = when {
-            writes -> R.string.page_send
-            watches -> R.string.page_finish
-            else -> R.string.show_new
-        }
-        BlackDot(stringResource(label), sends = writes, watches = watches) {
-            when {
-                writes -> send()
-                watches -> finish()
-                else -> tell(Event.Did(Act.Show))
-            }
-        }
-    }
 }
 
 private val AnnotatedString.hasLinks: Boolean get() = hasLinkAnnotations(0, length)
@@ -245,7 +296,11 @@ private fun List<Piece>.annotated(open: (Page) -> Unit): AnnotatedString = build
 }
 
 private val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
-private const val MOST_WIDE = 0.8f
+private const val MOST_WIDE = 0.82f
+
+/** So much room the bar at the top needs, and the slime on the writing field. */
+private val TOP = 52.dp
+private val SLIME = 56.dp
 
 /** After such a pause the chat says what time it was. */
 private const val PAUSE_MILLIS = 30 * 60 * 1000L

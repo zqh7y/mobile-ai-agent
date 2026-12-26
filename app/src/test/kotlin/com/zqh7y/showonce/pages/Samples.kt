@@ -15,7 +15,8 @@ internal object Samples {
         line(0.1 to 0.5, 0.9 to 0.2, 0.9 to 0.8, 0.4 to 0.4, 0.2 to 0.9, 0.6 to 0.95),
     )
 
-    fun task(name: String, note: String?, id: Int = name.hashCode()): TaskFace = TaskFace("t$id", lines[Math.floorMod(id, lines.size)], name, note)
+    fun task(name: String, note: String?, id: Int = name.hashCode()): TaskFace =
+        TaskFace("t$id", lines[Math.floorMod(id, lines.size)], name, note, at = note?.let { Regex("\\d+:\\d\\d").find(it)?.value })
 
     fun tasks(ru: Boolean): List<TaskFace> = if (ru) {
         listOf(

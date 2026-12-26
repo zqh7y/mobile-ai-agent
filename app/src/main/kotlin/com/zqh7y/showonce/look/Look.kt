@@ -36,6 +36,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zqh7y.showonce.pen.Ink
@@ -44,18 +45,18 @@ import com.zqh7y.showonce.service.R as ServiceR
 /** The one place for colours, letters and distances of all pages. */
 object Look {
     /** From the edge of the screen to the words. */
-    val side = 20.dp
+    val side = 22.dp
 
     /** From one thing that was said to the next. */
-    val between = 26.dp
+    val between = 24.dp
 
     /** From words to what belongs to them: a note, the choices of a question. */
-    val near = 14.dp
+    val near = 12.dp
 
-    /** Between two choices, and between two lines of a list. */
-    val gap = 12.dp
+    /** Between two choices. */
+    val gap = 8.dp
 
-    /** Everything that can be pressed is at least that big. */
+    /** Everything that can be pressed is at least that big, also when it looks smaller. */
     val finger = 48.dp
 
     /** Longer lines are hard to read on a tablet. */
@@ -72,20 +73,28 @@ object Look {
 
 private val LocalInk = staticCompositionLocalOf { Ink.LIGHT }
 
+/** Nothing on the page moves: the user has switched that off in the phone, or somebody takes a picture. */
+internal val LocalStill = staticCompositionLocalOf { false }
+
 /** All kinds of text there are. [READS] is only for texts of several pages. */
 enum class Type(private val size: Int, private val line: Int, private val weight: Int) {
-    SAYS(22, 30, 400),
-    WROTE(22, 30, 500),
-    CHOICE(20, 26, 500),
-    TASK(24, 30, 500),
-    READS(17, 25, 400),
-    NOTE(15, 20, 400),
-    TOKENS(72, 76, 700),
+    /** The first thing the app ever says, and what a page is about. */
+    TITLE(22, 30, 500),
+    SAYS(16, 23, 500),
+    WROTE(15, 22, 400),
+    CHOICE(14, 19, 500),
+    TASK(16, 21, 500),
+    READS(15, 23, 400),
+    NOTE(13, 19, 400),
+
+    /** Under a bubble. */
+    SIGN(12, 16, 500),
+    TOKENS(52, 58, 600),
     ;
 
     fun style(color: Color, align: TextAlign = TextAlign.Start) = TextStyle(
         color = color,
-        fontFamily = rubik,
+        fontFamily = geologica,
         fontWeight = FontWeight(weight),
         fontSize = size.sp,
         lineHeight = line.sp,
@@ -95,35 +104,49 @@ enum class Type(private val size: Int, private val line: Int, private val weight
 
     private companion object {
         @OptIn(ExperimentalTextApi::class)
-        val rubik = FontFamily(
-            listOf(400, 500, 700).map { w ->
-                Font(ServiceR.font.rubik, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+        val geologica = FontFamily(
+            listOf(400, 500, 600).map { w ->
+                Font(ServiceR.font.geologica, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
             },
         )
     }
 }
 
-/** An empty page in the colours of [ink]. */
+/** An empty page in the colours of [ink]. @param still nothing moves on it. */
 @Composable
-fun Paper(ink: Ink, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val marks = remember(ink) { TextSelectionColors(handleColor = Color(ink.ink), backgroundColor = Color(ink.pale)) }
+fun Paper(ink: Ink, modifier: Modifier = Modifier, still: Boolean = !moves, content: @Composable BoxScope.() -> Unit) {
+    val marks = remember(ink) { TextSelectionColors(handleColor = Color(ink.accent), backgroundColor = Color(ink.pale)) }
     // Up to Android 11 lists glow at their end. Later they give way a little, and that is fine.
     val end = LocalOverscrollFactory.current.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
-    CompositionLocalProvider(LocalInk provides ink, LocalTextSelectionColors provides marks, LocalOverscrollFactory provides end) {
+    CompositionLocalProvider(LocalInk provides ink, LocalStill provides still, LocalTextSelectionColors provides marks, LocalOverscrollFactory provides end) {
         Box(modifier.fillMaxSize().background(Color(ink.page)), content = content)
     }
 }
 
-/** Something to read. Black on the page unless [color] says otherwise. */
+/** Something to read. Dark on the page unless [color] says otherwise. */
 @Composable
-fun Writing(text: String, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink, align: TextAlign = TextAlign.Start) {
-    BasicText(text, modifier, splitting(type.style(Color(color), align)))
+fun Writing(
+    text: String,
+    type: Type,
+    modifier: Modifier = Modifier,
+    color: Int = Look.ink.ink,
+    align: TextAlign = TextAlign.Start,
+    most: Int = Int.MAX_VALUE,
+) {
+    BasicText(text, modifier, splitting(type.style(Color(color), align)), maxLines = most, overflow = TextOverflow.Ellipsis)
 }
 
 /** The same with words in it that open something. @param apart the lines lie so far from each other that a finger hits the right one. */
 @Composable
-fun Writing(text: AnnotatedString, type: Type, modifier: Modifier = Modifier, color: Int = Look.ink.ink, apart: Boolean = false) {
-    val style = type.style(Color(color))
+fun Writing(
+    text: AnnotatedString,
+    type: Type,
+    modifier: Modifier = Modifier,
+    color: Int = Look.ink.ink,
+    apart: Boolean = false,
+    align: TextAlign = TextAlign.Start,
+) {
+    val style = type.style(Color(color), align)
     BasicText(text, modifier, splitting(if (apart) style.copy(lineHeight = APART) else style))
 }
 
@@ -136,4 +159,4 @@ private fun splitting(style: TextStyle): TextStyle {
 }
 
 private const val BIG_LETTERS = 1.3f
-private val APART = 40.sp
+private val APART = 34.sp

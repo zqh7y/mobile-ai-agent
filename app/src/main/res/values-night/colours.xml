@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- See values/colours.xml. -->
+<!-- See values/colours.xml. The icon is the same by day and by night. -->
 <resources>
-    <color name="page">#121212</color>
-    <color name="ink">#F4F4F0</color>
+    <color name="page">#170A10</color>
+    <color name="ink">#FFEAF0</color>
+    <color name="slime">#FF9DB8</color>
+    <color name="on_slime">#2B0D1B</color>
+    <color name="lid">#D58099</color>
 </resources>

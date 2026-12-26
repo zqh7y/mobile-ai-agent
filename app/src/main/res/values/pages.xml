@@ -8,6 +8,7 @@
     <string name="page_you_wrote">You: %1$s</string>
     <string name="page_finish">Finish showing</string>
     <string name="page_send">Send</string>
+    <string name="page_new">New</string>
 
     <string name="tasks_search">Search</string>
     <string name="tasks_none_found">Nothing with this name.</string>

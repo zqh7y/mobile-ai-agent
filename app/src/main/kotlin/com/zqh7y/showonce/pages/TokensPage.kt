@@ -41,7 +41,7 @@ fun TokensPage(tokens: TokensNow, fullAt: String?, plans: (() -> Unit)?, back: (
     }
 }
 
-/** The big number, the pen strokes and when they are full again. Also inside the chat. */
+/** The big number, the bar and when they are full again. Also inside the chat. */
 @Composable
 fun ColumnScope.TokensLeft(tokens: TokensNow, fullAt: String?) {
     val left = tokens.left
@@ -53,12 +53,7 @@ fun ColumnScope.TokensLeft(tokens: TokensNow, fullAt: String?) {
     val said = pluralStringResource(R.plurals.tokens_left, left, left, of)
     Writing(left.toString(), Type.TOKENS, Modifier.padding(Look.sides).clearAndSetSemantics { contentDescription = said })
     Air(Look.near)
-    // With a thousand tokens one stroke stands for ten.
-    val each = if (of > MOST_STROKES) of / MOST_STROKES else 1
-    Strokes((left + each - 1) / each, of / each, Modifier.padding(Look.sides))
+    Strokes(left, of, Modifier.padding(Look.sides))
     Air(Look.near)
-    if (each > 1) Note(stringResource(R.string.tokens_each, each))
     Note(if (fullAt != null) stringResource(R.string.tokens_full_at, fullAt) else stringResource(R.string.tokens_all_there))
 }
-
-private const val MOST_STROKES = 100

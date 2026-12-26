@@ -1,34 +1,32 @@
 package com.zqh7y.showonce.look
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.zqh7y.showonce.pen.Tally
 
-/** Tokens as people count with a pen: four strokes and one across. [left] of them are still there. */
+/** How many tokens are [left], as a bar that gets shorter. */
 @Composable
 fun Strokes(left: Int, of: Int, modifier: Modifier = Modifier) {
     val ink = Look.ink
-    val wide = Tally.width(of) + 2 * AIR
-    val high = Tally.height(of) + 2 * AIR
     Spacer(
-        modifier.widthIn(max = 420.dp).fillMaxWidth().aspectRatio(wide / high).drawWithCache {
-            val k = size.width / wide
-            val at = Offset(AIR * k, AIR * k)
-            val marks = (0 until of).map { Tally.mark(it).path(k, at) }
-            onDrawBehind {
-                marks.forEachIndexed { i, m -> drawPath(m, Color(if (i < left) ink.ink else ink.pale), style = pen(3.dp)) }
+        modifier.widthIn(max = 420.dp).fillMaxWidth().height(14.dp).drawBehind {
+            val round = CornerRadius(size.height / 2)
+            drawRoundRect(Color(ink.pale), cornerRadius = round)
+            val wide = size.width * (left.toFloat() / of.coerceAtLeast(1)).coerceIn(0f, 1f)
+            if (wide > 0f) {
+                val bar = Size(wide.coerceAtLeast(size.height), size.height)
+                drawRoundRect(Color(ink.ink), Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - bar.width else 0f, 0f), bar, round)
             }
         },
     )
 }
-
-/** Strokes are a little longer than their place. */
-private const val AIR = 0.12f
