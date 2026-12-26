@@ -617,10 +617,11 @@ class Look(private val raw: Screen) {
     }
 
     /** In a frame that says "Sponsored" or "Ad". Nobody asked for those, so they are never pressed. */
-    fun inAd(i: Int): Boolean = screen.upwards(i).drop(1).takeWhile {
-        nodes[it].parent >= 0 && nodes[it].box.area * 5 < area.area * 3 &&
-            !nodes[it].role.holdsRows
-    }.any(::isAd)
+    fun inAd(i: Int): Boolean {
+        // On a tablet an app may get only a part of the width. Its page is as big as its window then, and not as the screen.
+        val whole = screen.windows.getOrNull(nodes[i].window)?.box?.takeIf { it.height * 10 >= area.height * 9 }?.area ?: area.area
+        return screen.upwards(i).drop(1).takeWhile { nodes[it].parent >= 0 && nodes[it].box.area * 5 < whole * 3 && !nodes[it].role.holdsRows }.any(::isAd)
+    }
 
     private fun isAd(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).any { c ->
         val t = Clean.text(nodes[c].text ?: nodes[c].description)

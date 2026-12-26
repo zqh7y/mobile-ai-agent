@@ -122,6 +122,9 @@ abstract class OnVirtualPhone : DefaultTask() {
     private fun prop(name: String): String = adb("shell", "getprop", name).trim()
 
     protected fun install(apk: File) {
+        // A new Android says that it has started before it can install anything.
+        val end = System.nanoTime() + TimeUnit.MINUTES.toNanos(5)
+        while ("package:" !in adb("shell", "pm", "path", "android") && System.nanoTime() < end) Thread.sleep(2_000)
         val said = adb("install", "-r", "-t", "-g", apk.path, seconds = 900)
         if ("Success" !in said) throw GradleException("Couldn't install ${apk.name}: ${said.trim().take(500)}")
         // A phone does this by itself after an app came from the store. Without it a slow virtual phone needs seconds for the first page.

@@ -64,6 +64,10 @@ object Gym {
         // Whatever was pulled down before would lie on the page.
         Phone.shell("cmd statusbar collapse")
         Phone.context.startActivity(i)
+        again = {
+            Phone.shell("am force-stop $PACKAGE")
+            Phone.context.startActivity(i)
+        }
         check(Phone.until(120_000) { all().any { it.kind == "open" || it.kind == "error" } }) { "the gym didn't open $screen" }
         all().firstOrNull { it.kind == "error" }?.let { error(it.toString()) }
     }
@@ -86,18 +90,23 @@ object Gym {
         Phone.context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
     }
 
-    /** Where everything lies right now. */
-    fun page(): Page {
+    private var again: (() -> Unit)? = null
+
+    /** Where everything lies right now. A web page that stays white for a minute is opened once more, as a person would. */
+    fun page(): Page = asked() ?: run {
+        again?.invoke()
+        again = null
+        checkNotNull(asked()) { "the gym doesn't tell where things are" }
+    }
+
+    private fun asked(): Page? {
         listen()
         val before = all().count { it.kind == "layout" }
         Phone.context.sendBroadcast(Intent("$PACKAGE.LAYOUT").setPackage(PACKAGE))
         fun new() = all().filter { it.kind == "layout" }.drop(before)
-        check(
-            // The first web page of a slow phone takes that long.
-            Phone.until(60_000) {
-                new().let { n -> n.isNotEmpty() && n.size >= n.first().json.optInt("parts", 1) }
-            },
-        ) { "the gym doesn't tell where things are" }
+        // The first web page of a slow phone takes that long.
+        val told = Phone.until(60_000) { new().let { n -> n.isNotEmpty() && n.size >= n.first().json.optInt("parts", 1) } }
+        if (!told) return null
         val parts = new()
         val target = parts.first().json.getJSONObject("target")
         val things = parts.flatMap { p ->

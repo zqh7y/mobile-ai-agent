@@ -63,7 +63,11 @@ object Hand {
         var tries = 0
         while (SystemClock.uptimeMillis() < end) {
             val page = Gym.quietPage()
-            page[id]?.takeIf { it.enabled }?.let { return it }
+            // A short message at the bottom covers the button. It goes away by itself.
+            val message = page["message_action"]?.box
+            page[id]?.takeIf {
+                it.enabled && (id == "message_action" || message == null || it.box.centerY() !in message.top..message.bottom)
+            }?.let { return it }
             val popup = page["popup.no"]
             if (popup != null) {
                 Phone.tap(popup.box.centerX(), popup.box.centerY())

@@ -74,7 +74,7 @@ class ScenarioTest {
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
             Phone.picture("no-show-${s.screen}-${s.kit}")
-            line.put("trouble", e.message)
+            line.put("trouble", why(e))
             println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
             null
         }
@@ -107,9 +107,11 @@ class ScenarioTest {
                 .put("result", brief(r)).put("asked", Rerun.asked ?: "").put("millis", SystemClock.elapsedRealtime() - began)
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
-            line.put("outcome", "trouble").put("trouble", e.message)
+            line.put("outcome", "trouble").put("trouble", why(e))
         }
     }
+
+    private fun why(e: Throwable): String = listOfNotNull(e.message, e.cause?.stackTraceToString()?.lines()?.take(FRAMES)?.joinToString(" ")).joinToString(": ")
 
     private fun brief(t: Gym.Truth): String = when (t.kind) {
         "sent" -> "sent to ${t.id}"
@@ -165,6 +167,7 @@ class ScenarioTest {
 
         /** Enough to see why, without the whole page. */
         const val MOST_WORDS = 1_500
+        private const val FRAMES = 12
         const val ANNA = "people.row.anna"
         const val FIELD = "chat.field"
         const val YOUR_TURN = "YourTurn"
