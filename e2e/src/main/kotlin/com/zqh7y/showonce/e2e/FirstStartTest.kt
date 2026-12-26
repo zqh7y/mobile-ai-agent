@@ -43,7 +43,13 @@ class FirstStartTest {
             // The app says what to do and opens the settings itself. On a slow phone they cover the words before anybody
             // has read them, so the user looks back into the app, and then goes to the settings again.
             check(Phone.until(60_000) { Phone.isInFront(SETTINGS) }) { "the app doesn't open the settings" }
-            opensTheApp()
+            // On a slow phone the settings are still coming, and would lie on top of our app again.
+            check(
+                Phone.until(60_000) {
+                    opensTheApp()
+                    Phone.until(5_000) { Phone.isInFront(Phone.context.packageName) } && !Phone.until(3_000) { Phone.isInFront(SETTINGS) }
+                },
+            ) { "our app doesn't come back" }
             sees(text("wait_for_switch", text("app_name")))
             picture("switch")
             Phone.shell("am start -a ${Settings.ACTION_ACCESSIBILITY_SETTINGS}")

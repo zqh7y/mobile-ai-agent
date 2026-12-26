@@ -72,6 +72,7 @@ class ScenarioTest {
         } catch (e: IllegalStateException) {
             if (Rerun.isBusy) Rerun.stop()
             line.put("trouble", e.message)
+            println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
             null
         }
         val steps = task?.flat?.map { it.step }?.filter { it.kind != StepKind.OPEN_APP }.orEmpty()
@@ -155,6 +156,9 @@ class ScenarioTest {
 
     private companion object {
         const val HELLO = "Good morning"
+
+        /** Enough to see why, without the whole page. */
+        const val MOST_WORDS = 1_500
         const val ANNA = "people.row.anna"
         const val FIELD = "chat.field"
         const val YOUR_TURN = "YourTurn"

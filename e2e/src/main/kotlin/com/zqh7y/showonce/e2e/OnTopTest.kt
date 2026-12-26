@@ -163,9 +163,17 @@ class OnTopTest {
             return
         }
         val word = Rerun.word(R.string.choice_stop)
-        val felt = Rerun.feel(word)
-        val (x, y) = Rerun.where(word)
-        val up = Phone.tap(x, y)
+        var felt = Rerun.feel(word)
+        var at = Rerun.where(word)
+        var up = Phone.tap(at.first, at.second)
+        // The bubble went out of the way of the next press just then. A finger that missed has to make it wait, and stays a miss.
+        if (felt.down == 0L && Phone.until(STOPS) { Rerun.shows(Rerun.word(R.string.choice_go_on)) }) {
+            println("TOP $state: the finger missed \"Stop\" at $at, and the run waits")
+            felt = Rerun.feel(word)
+            at = Rerun.where(word)
+            up = Phone.tap(at.first, at.second)
+        }
+        val (x, y) = at
         val isOver = Phone.until(STOPS) { !Rerun.isBusy && working() == null }
         val gone = SystemClock.uptimeMillis()
         val told = "\"Stop\" at $x,$y: felt ${felt.down > 0 && felt.up > 0}, everything gone $isOver, ${gone - up} ms after the finger"

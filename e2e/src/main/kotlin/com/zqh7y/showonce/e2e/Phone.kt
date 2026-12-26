@@ -140,7 +140,9 @@ object Phone {
     private fun collect(n: AccessibilityNodeInfo, pressable: Boolean, into: MutableList<Word>) {
         if (!n.isVisibleToUser) return
         val can = pressable || n.isClickable && n.isEnabled
-        val text = (n.text ?: n.contentDescription)?.toString().orEmpty()
+        // On our bubble stands "1", and whoever hears it is told "1 step".
+        val both = if (n.packageName == context.packageName) setOfNotNull(n.text, n.contentDescription) else setOfNotNull(n.text ?: n.contentDescription)
+        val text = both.map { it.toString() }.distinct().joinToString(" ")
         val id = n.viewIdResourceName.orEmpty().substringAfter('/')
         if (text.isNotBlank() || n.isEditable || id.isNotEmpty() && n.isClickable) {
             into += Word(text, id, Rect().also(n::getBoundsInScreen), can, n.isEditable, n.isChecked, "${n.packageName}")

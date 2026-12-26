@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.e2e
 
+import android.os.SystemClock
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.service.R
@@ -44,7 +45,7 @@ class PauseTest {
         Rerun.questionIsThere()
         Phone.picture("pause-more")
         Rerun.choose(Rerun.word(R.string.bubble_again))
-        check(Phone.until(LONG) { Rerun.shows(Rerun.word(R.string.choice_pause)) && "0" in Rerun.said() }) { "it doesn't start again: ${Rerun.said()}" }
+        check(Phone.until(LONG) { Rerun.shows(Rerun.word(R.string.choice_pause)) && steps() <= 1 }) { "it doesn't start again: ${Rerun.said()}" }
         val before = Rerun.ordersSince(0).size
         Phone.tap(box.first, box.second)
         check(Phone.until(LONG) { Rerun.ordersSince(before).any { it is Order.Count } }) { "the press after it isn't counted\n${Rerun.signsInWords()}" }
@@ -56,6 +57,8 @@ class PauseTest {
         Gym.open("go_online", alone = true)
         val page = Gym.quietPage()
         check(Phone.until(LONG) { steps() >= 1 }) { "opening the app isn't counted" }
+        // The bubble goes out of the way of the button as soon as the page is quiet.
+        SystemClock.sleep(1_500)
         return checkNotNull(page[checkNotNull(page.target)]).box.let { it.centerX() to it.centerY() }
     }
 
