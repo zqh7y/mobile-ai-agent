@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -27,13 +28,19 @@ import com.zqh7y.showonce.R
 import com.zqh7y.showonce.look.Air
 import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
+import com.zqh7y.showonce.look.Film
 import com.zqh7y.showonce.look.Look
 import com.zqh7y.showonce.look.Note
+import com.zqh7y.showonce.look.Says
+import com.zqh7y.showonce.look.Strip
 import com.zqh7y.showonce.look.Stripe
 import com.zqh7y.showonce.look.TaskFace
+import com.zqh7y.showonce.look.Tile
+import com.zqh7y.showonce.look.Tiles
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.WholePage
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.comesIntoSight
 import com.zqh7y.showonce.service.R as ServiceR
 
 /** What can be done with a step or with somebody of a group. */
@@ -46,6 +53,7 @@ class StepFace(val number: Int?, val words: String, val choices: List<LineChoice
 
 /**
  * Everything about one task.
+ * @param film the same steps as pictures, one tile for every line of [steps]. Without it, and in big letters, they are a list.
  * @param runs the last runs in words, the newest first.
  * @param choices for the whole task: when, rename, delete.
  * @param open only for pictures of the page: the line that is open at the beginning, counted from 0.
@@ -59,6 +67,7 @@ fun TaskPage(
     open: Int? = null,
     run: () -> Unit,
     back: () -> Unit,
+    film: Film? = null,
 ) {
     var line by rememberSaveable(task.id) { mutableStateOf(open) }
     WholePage(bottom = {
@@ -67,11 +76,19 @@ fun TaskPage(
     }) {
         Stripe(task, stringResource(ServiceR.string.choice_run), run = run)
         Air(Look.near)
-        steps.forEachIndexed { i, s ->
-            StepRow(s, line == i) { line = if (line == i) null else i }
-            if (line == i && s.choices.isNotEmpty()) {
-                Choices(Modifier.padding(Look.sides).padding(start = NUMBER, top = 4.dp, bottom = Look.near)) {
-                    for (c in s.choices) Circled(c.word, press = c.press)
+        val pictures = film?.takeIf { it.tiles.size == steps.size && LocalDensity.current.fontScale <= MOST_LETTERS }
+        if (pictures != null) {
+            Strip(pictures, plays = line == null)
+            Air()
+            Steps(pictures.tiles, steps, line) { line = if (line == it) null else it }
+        }
+        if (pictures == null) {
+            steps.forEachIndexed { i, s ->
+                StepRow(s, line == i) { line = if (line == i) null else i }
+                if (line == i && s.choices.isNotEmpty()) {
+                    Choices(Modifier.padding(Look.sides).padding(start = NUMBER, top = 4.dp, bottom = Look.near)) {
+                        for (c in s.choices) Circled(c.word, press = c.press)
+                    }
                 }
             }
         }
@@ -86,6 +103,29 @@ fun TaskPage(
             for (r in runs) Writing(r, Type.NOTE, Modifier.padding(Look.sides).widthIn(max = Look.line).padding(vertical = 3.dp))
         }
     }
+}
+
+/** The steps as pictures. What can be done with the one that is picked stands below all of them. */
+@Composable
+private fun Steps(tiles: List<Tile>, steps: List<StepFace>, line: Int?, press: (Int) -> Unit) {
+    val open = stringResource(R.string.page_open)
+    val closed = stringResource(R.string.page_closed)
+    Tiles(tiles, open = line, state = {
+        if (steps[it].choices.isEmpty()) {
+            null
+        } else if (it == line) {
+            open
+        } else {
+            closed
+        }
+    }) { i ->
+        if (steps[i].choices.isEmpty()) null else ({ press(i) })
+    }
+    val s = line?.let(steps::getOrNull) ?: return
+    Air()
+    Says(s.words, Modifier.comesIntoSight())
+    Air(4.dp)
+    Choices(Modifier.padding(Look.sides)) { for (c in s.choices) Circled(c.word, press = c.press) }
 }
 
 /** "3  Press “Go online”". Pressing it shows what can be done with it. */

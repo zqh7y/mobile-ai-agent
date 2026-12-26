@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.pages
 
 import com.zqh7y.showonce.brain.Say
+import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.StepLine
 import com.zqh7y.showonce.brain.TaskLine
 import com.zqh7y.showonce.chat.Act
@@ -48,13 +49,7 @@ internal fun talks(ru: Boolean): Map<String, List<Message>> {
     fun t() = Talks(ru)
     fun choice(text: Text, vararg args: Arg, acts: Boolean = false) = Talks.c(text, *args, acts = acts)
     val name = Arg.Name(if (ru) "Утро" else "Morning")
-    val lines = listOf(
-        StepLine(Say.OPEN, "Wolt Courier"),
-        StepLine(Say.PRESS, if (ru) "Начать смену" else "Go online"),
-        StepLine(Say.TURN_ON, if (ru) "Уведомления о заказах" else "Order alerts"),
-        StepLine(Say.TYPE, if (ru) "Доброе утро, я на линии" else "Good morning, I’m online"),
-        StepLine(Say.YOU_PRESS, if (ru) "Оплатить" else "Pay"),
-    ).mapIndexed { i, l -> TaskLine.One(i, l) }
+    val lines = Sentences.of(Samples.work(ru))
     val group = TaskLine.Group(1, "g", listOf("Anna", "Ben", "Mia"), listOf(StepLine(Say.TYPE, if (ru) "привет" else "hi"), StepLine(Say.ENTER)))
     val home = arrayOf(choice(Text.SHOW_NEW), choice(Text.ALL_TASKS))
     val accept = Words(Text.ACCEPT, Arg.Link(Text.TERMS, Page.TERMS), Arg.Link(Text.PRIVACY_POLICY, Page.PRIVACY))

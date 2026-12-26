@@ -1,6 +1,15 @@
 package com.zqh7y.showonce.pages
 
 import com.zqh7y.showonce.look.TaskFace
+import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Place
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
+import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.pen.Dot
 import com.zqh7y.showonce.pen.TaskPicture
 
@@ -38,5 +47,29 @@ internal object Samples {
         listOf("Открыть «Wolt Courier»", "Нажать «Начать смену»", "Включить «Уведомления о заказах»", "Написать «Доброе утро, я на линии»", "Нажать кнопку справа внизу", "На главный экран")
     } else {
         listOf("Open Wolt Courier", "Press “Go online”", "Turn on “Order alerts”", "Type “Good morning, I’m online”", "Press the button at the bottom right", "Go to the home screen")
+    }
+
+    /** A morning at work: two screens of one app, a text, and something that stays with the user. */
+    fun work(ru: Boolean): Task {
+        val app = "com.example.courier"
+        fun at(top: Float, left: Float = 0.05f, right: Float = 0.95f) = Place(left, top, right, top + 0.07f)
+        fun mark(role: Role, name: String?, place: Place) = Mark(app, role = role, text = name, place = place)
+        return Task(
+            "t",
+            if (ru) "Утро" else "Morning",
+            listOf(
+                Step("1", StepKind.OPEN_APP, values = StepValues(appPackage = app, appName = "Wolt Courier")),
+                Step("2", StepKind.PRESS, mark(Role.BUTTON, if (ru) "Начать смену" else "Go online", at(0.86f))),
+                Step(
+                    "3",
+                    StepKind.SET_SWITCH,
+                    mark(Role.SWITCH, if (ru) "Уведомления о заказах" else "Order alerts", at(0.6f)),
+                    values = StepValues(switchOn = true),
+                    expected = Expected(newScreen = true),
+                ),
+                Step("4", StepKind.TYPE, mark(Role.FIELD, null, at(0.3f)), values = StepValues(text = if (ru) "Доброе утро, я на линии" else "Good morning, I’m online")),
+                Step("5", StepKind.PRESS, mark(Role.BUTTON, if (ru) "Оплатить" else "Pay", at(0.88f, 0.55f)), doer = Doer.USER),
+            ),
+        )
     }
 }

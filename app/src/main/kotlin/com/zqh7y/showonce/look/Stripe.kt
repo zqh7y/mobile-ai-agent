@@ -63,18 +63,21 @@ internal object Blob : Shape {
     }
 }
 
-/** The icon of an app. Null while it is being loaded, and when the app isn't on this phone any more. */
+/** What an app looks like. Both are null while they are being loaded, and when the app isn't on this phone any more. */
+internal class AppLook(val icon: ImageBitmap? = null, val name: String? = null)
+
 @Composable
-private fun icon(app: String?): ImageBitmap? {
+internal fun appLook(app: String?): AppLook {
     val phone = LocalContext.current.packageManager
-    val icon by produceState<ImageBitmap?>(null, app) {
-        value = app?.let { withContext(Dispatchers.IO) { load(phone, it) } }
+    val look by produceState(AppLook(), app) {
+        value = app?.let { withContext(Dispatchers.IO) { load(phone, it) } } ?: AppLook()
     }
-    return icon
+    return look
 }
 
-private fun load(phone: PackageManager, app: String): ImageBitmap? = try {
-    phone.getApplicationIcon(app).toBitmap(ICON_PIXELS, ICON_PIXELS).asImageBitmap()
+private fun load(phone: PackageManager, app: String): AppLook? = try {
+    val info = phone.getApplicationInfo(app, 0)
+    AppLook(phone.getApplicationIcon(info).toBitmap(ICON_PIXELS, ICON_PIXELS).asImageBitmap(), phone.getApplicationLabel(info).toString())
 } catch (_: PackageManager.NameNotFoundException) {
     null
 }
@@ -83,7 +86,7 @@ private fun load(phone: PackageManager, app: String): ImageBitmap? = try {
 @Composable
 internal fun Drop(task: TaskFace, size: Dp, modifier: Modifier = Modifier) {
     val ink = Look.ink
-    val icon = icon(task.app)
+    val icon = appLook(task.app).icon
     Box(modifier.size(size).background(Color(ink.paper), Blob).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         if (icon != null) {
             Image(icon, null, Modifier.size(size * ICON))

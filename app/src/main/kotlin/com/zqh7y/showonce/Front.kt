@@ -35,6 +35,7 @@ import com.zqh7y.showonce.pages.AgreePage
 import com.zqh7y.showonce.pages.AppFace
 import com.zqh7y.showonce.pages.ChatPage
 import com.zqh7y.showonce.pages.FileFace
+import com.zqh7y.showonce.pages.Films
 import com.zqh7y.showonce.pages.LineChoice
 import com.zqh7y.showonce.pages.LoadPage
 import com.zqh7y.showonce.pages.LockedPage
@@ -147,6 +148,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
                 today,
                 words,
                 face = { t -> tasks.firstOrNull { it.id == t.id }?.let { faces.of(it, plan(it.id), today) } },
+                film = { b -> tasks.firstOrNull { it.id == b.taskId }?.let { t -> Films.of(t, b.lines) { words.step(it) } } },
                 watches = doing == Doing.WATCHING,
                 finish = { Link.service.value?.finishShow() },
                 tell = graph::tell,
@@ -185,6 +187,7 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
                 }.map { c -> LineChoice(words.say(c.word, today)) { graph.tell(Event.Did(c.act)) } },
                 run = { graph.tell(Event.PressedTask(task.id)) },
                 back = back,
+                film = remember(task, words) { Films.of(task) { words.step(it) } },
             )
         }
 

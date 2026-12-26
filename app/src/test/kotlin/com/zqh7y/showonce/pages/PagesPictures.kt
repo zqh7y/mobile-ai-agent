@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.pages
 
+import androidx.test.core.app.ApplicationProvider
 import com.zqh7y.showonce.Pictures
 import com.zqh7y.showonce.Seen
 import com.zqh7y.showonce.billing.Shelf
+import com.zqh7y.showonce.chat.ChatWords
 import com.zqh7y.showonce.model.Settings
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.tokens.Tier
@@ -46,7 +48,9 @@ class PagesPictures(private val seen: Seen) : Pictures(seen) {
             }
             )
             .map { LineChoice(it) {} }
-        val steps = Samples.steps(ru).mapIndexed { i, s -> StepFace(i + 1, s, choices) }
+        val words = ChatWords(ApplicationProvider.getApplicationContext(), hours24 = ru)
+        val film = Films.of(Samples.work(ru), words::step)
+        val steps = film.tiles.map { StepFace(it.number, it.says, choices) }
         val runs = if (ru) {
             listOf("Сегодня, 8:00 · готово, 9 секунд", "Вчера, 8:00 · остановка после 3 шагов")
         } else {
@@ -61,8 +65,8 @@ class PagesPictures(private val seen: Seen) : Pictures(seen) {
             )
             .map { LineChoice(it) {} }
         val task = Samples.tasks(ru).first()
-        picture("task") { TaskPage(task, steps, runs, more, null, {}, {}) }
-        picture("task-step") { TaskPage(task, steps, runs, more, 2, {}, {}) }
+        picture("task") { TaskPage(task, steps, runs, more, null, {}, {}, film) }
+        picture("task-step") { TaskPage(task, steps, runs, more, 2, {}, {}, film) }
     }
 
     @Test

@@ -62,14 +62,17 @@ import com.zqh7y.showonce.chat.Who
 import com.zqh7y.showonce.look.Air
 import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
+import com.zqh7y.showonce.look.Film
 import com.zqh7y.showonce.look.Look
 import com.zqh7y.showonce.look.Note
 import com.zqh7y.showonce.look.Prompt
 import com.zqh7y.showonce.look.Says
 import com.zqh7y.showonce.look.Sends
+import com.zqh7y.showonce.look.Strip
 import com.zqh7y.showonce.look.Stripe
 import com.zqh7y.showonce.look.TaskFace
 import com.zqh7y.showonce.look.Tick
+import com.zqh7y.showonce.look.Tiles
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.Writing
 import com.zqh7y.showonce.tokens.TokensNow
@@ -82,6 +85,7 @@ import com.zqh7y.showonce.service.R as ServiceR
  * @param messages the oldest first.
  * @param today for the times between the messages.
  * @param face what is shown of a task, or null when the task is gone.
+ * @param film the steps of a task as pictures, or null when it isn't the same task any more.
  * @param watches a show is going on right now.
  * @param typed only for pictures of the page.
  * @param finish the button at the writing field ends the show, here as everywhere else.
@@ -92,6 +96,7 @@ fun ChatPage(
     today: LocalDate,
     words: ChatWords,
     face: (TaskName) -> TaskFace?,
+    film: (Body.Steps) -> Film? = { null },
     watches: Boolean = false,
     typed: String = "",
     finish: () -> Unit = {},
@@ -106,6 +111,7 @@ fun ChatPage(
     val now = remember(messages) { Scene.of(messages) }
     val scene = if (plain) Scene.Talk else now
     val told = messages.size - scene.folded
+    val lastSteps = remember(messages) { messages.lastOrNull { it.body is Body.Steps }?.id }
     val places = remember { Places() }
     var writes by remember { mutableStateOf(false) }
     var looks by remember { mutableStateOf<Offset?>(null) }
@@ -138,7 +144,7 @@ fun ChatPage(
                             Note(it)
                             Air(Look.near)
                         }
-                        MessageView(m, words, face, newest = m.id == newest, tell)
+                        MessageView(m, words, face, { b -> if (plain) null else film(b) }, plays = m.id == lastSteps, newest = m.id == newest, tell)
                     }
                 }
             }
@@ -199,7 +205,15 @@ private fun pause(before: Message?, m: Message, today: LocalDate, words: ChatWor
 }
 
 @Composable
-private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFace?, newest: Boolean, tell: (Event) -> Unit) {
+private fun MessageView(
+    m: Message,
+    words: ChatWords,
+    face: (TaskName) -> TaskFace?,
+    film: (Body.Steps) -> Film?,
+    plays: Boolean,
+    newest: Boolean,
+    tell: (Event) -> Unit,
+) {
     val on = words.dayOf(m.at)
     // Reads out what is new, without anybody having to look for it.
     val said = if (newest && m.who == Who.APP) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
@@ -212,7 +226,12 @@ private fun MessageView(m: Message, words: ChatWords, face: (TaskName) -> TaskFa
 
         is Body.Steps -> {
             val pick: ((Int) -> Unit)? = if (b.pick && m.isOpen) ({ line -> tell(Event.PressedLine(m.id, line)) }) else null
-            StepList(b.lines.map(words::step), said, pick)
+            val pictures = film(b)
+            when {
+                pictures == null -> StepList(b.lines.map(words::step), said, pick)
+                pick != null -> Tiles(pictures.tiles, said.padding(top = Look.near)) { { pick(it) } }
+                else -> Strip(pictures, plays, said)
+            }
         }
 
         is Body.Strokes -> Column(said) { TokensLeft(TokensNow(b.left, b.of, b.fullAt), b.fullAt?.let(words::time)) }

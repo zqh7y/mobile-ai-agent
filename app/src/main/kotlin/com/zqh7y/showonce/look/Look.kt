@@ -130,7 +130,7 @@ fun Paper(ink: Ink, modifier: Modifier = Modifier, still: Boolean = false, conte
     }
 }
 
-/** Something to read. Dark on the page unless [color] says otherwise. */
+/** Something to read. Dark on the page unless [color] says otherwise. @param splits there is so little room that long words may be split. */
 @Composable
 fun Writing(
     text: String,
@@ -139,8 +139,9 @@ fun Writing(
     color: Int = Look.ink.ink,
     align: TextAlign = TextAlign.Start,
     most: Int = Int.MAX_VALUE,
+    splits: Boolean = false,
 ) {
-    BasicText(text, modifier, splitting(type.style(Color(color), align)), maxLines = most, overflow = TextOverflow.Ellipsis)
+    BasicText(text, modifier, splitting(type.style(Color(color), align), splits), maxLines = most, overflow = TextOverflow.Ellipsis)
 }
 
 /** The same with words in it that open something. @param apart the lines lie so far from each other that a finger hits the right one. */
@@ -159,8 +160,8 @@ fun Writing(
 
 /** In very big letters a long word may not fit into one line of a small phone. Then it is split where it may be split. */
 @Composable
-private fun splitting(style: TextStyle): TextStyle {
-    if (LocalDensity.current.fontScale <= BIG_LETTERS) return style
+private fun splitting(style: TextStyle, always: Boolean = false): TextStyle {
+    if (!always && LocalDensity.current.fontScale <= BIG_LETTERS) return style
     val language = LocalConfiguration.current.locales[0].toLanguageTag()
     return remember(style, language) { style.copy(hyphens = Hyphens.Auto, localeList = LocaleList(language)) }
 }
