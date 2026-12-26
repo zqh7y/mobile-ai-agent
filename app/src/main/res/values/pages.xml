@@ -33,7 +33,6 @@
     <string name="tokens_stop">I never stop in the middle because of tokens. I look before I start.</string>
     <string name="tokens_all_there">Full.</string>
     <string name="tokens_full_at">Full again at %1$s.</string>
-    <string name="tokens_each">One stroke stands for %1$d tokens.</string>
     <plurals name="tokens_left">
         <item quantity="one">%1$d token left of %2$d</item>
         <item quantity="other">%1$d tokens left of %2$d</item>

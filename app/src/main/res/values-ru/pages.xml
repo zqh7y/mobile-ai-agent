@@ -38,7 +38,6 @@
     <string name="tokens_stop">Посреди задачи токены не заканчиваются: я смотрю заранее, хватит ли их.</string>
     <string name="tokens_all_there">Все на месте.</string>
     <string name="tokens_full_at">Полный запас снова в %1$s.</string>
-    <string name="tokens_each">Одна чёрточка — это %1$d токенов.</string>
     <plurals name="tokens_left">
         <item quantity="one">Остался %1$d токен из %2$d</item>
         <item quantity="few">Осталось %1$d токена из %2$d</item>
