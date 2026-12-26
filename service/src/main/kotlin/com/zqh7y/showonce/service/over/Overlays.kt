@@ -43,6 +43,9 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     private var note: SheetView? = null
     private var barOnTop = true
 
+    /** Where the bar begins when it lies at neither end, because he types. */
+    private var barAt: Int? = null
+
     /** Hears when a finger comes down on the bar. */
     var hand: Hand? = null
 
@@ -235,6 +238,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         val b = bar ?: BarView(paper, picture, hand).also {
             bar = it
             barOnTop = true
+            barAt = null
             put(it, across(top = true))
         }
         b.say(text, answers, aloud)
@@ -242,7 +246,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         // The phone may have been turned, and then the bars of the system are as high as they are there.
         shown[b]?.let { p ->
             val old = p.y
-            edge(p, barOnTop)
+            barAt?.let { at(p, it) } ?: edge(p, barOnTop)
             if (p.y != old) move(b)
         }
     }
@@ -255,13 +259,37 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         frame?.ring(box, millis)
     }
 
-    /** He has to type now. At the bottom the bar would lie on his keys, so it is there only when it would cover the field at the top. */
     fun ringToType(box: Box?) {
-        val b = bar ?: return
-        val area = area()
-        b.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-        bar(top = box == null || box.top >= area.top + b.measuredHeight)
+        typing(box)
         box?.let { frame?.ring(it, 0) }
+    }
+
+    /**
+     * He has to type now, so the bar is at the top. When the field is there, it goes below it, but never onto the keys and,
+     * if there is room, not onto a button either. Comes again whenever the page was read.
+     */
+    internal fun typing(field: Box?, wanted: List<Wanted> = emptyList(), keyboardTop: Int? = null) {
+        val b = bar ?: return
+        val p = shown[b] ?: return
+        if (b.isHeld) return
+        val area = area()
+        val room = Box(area.left, area.top, area.right, maxOf(area.top + 1, minOf(area.bottom, keyboardTop ?: area.bottom)))
+        val high = height(b, area)
+        val must = listOfNotNull(field)
+        // Without any room it still leaves the keys alone. What he writes can also be read there.
+        val y = DotPlace.across(high, room, must, wanted, topFirst = true) ?: maxOf(room.top, room.bottom - high)
+        if (y == (barAt ?: if (barOnTop) area.top else area.bottom - high)) return
+        barOnTop = y == area.top
+        barAt = y.takeIf { !barOnTop && y + high != area.bottom }
+        if (barAt == null) edge(p, barOnTop) else at(p, y)
+        move(b)
+    }
+
+    /** How high it will be on this phone, before it is on the screen. */
+    private fun height(view: View, area: Box): Int {
+        val most = View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST)
+        view.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), most)
+        return view.measuredHeight
     }
 
     /** Moves the bar to the other edge when it lies near this place. Returns true when it had to move. */
@@ -272,8 +300,9 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     private fun bar(top: Boolean): Boolean {
         val b = bar ?: return false
-        if (top == barOnTop || b.isHeld) return false
+        if (b.isHeld || top == barOnTop && barAt == null) return false
         barOnTop = top
+        barAt = null
         shown[b]?.let { edge(it, top) }
         move(b)
         return true
@@ -286,10 +315,21 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     // ---- Questions --------------------------------------------------------------------------------------------------
 
     /**
-     * A question at the bottom, or at the top when the buttons it is about are at the bottom.
+     * A question at the bottom, or wherever it doesn't cover what it is about. He can move it with his finger, too.
      * @param about these get numbers. [near] has to be seen as well, but gets none.
+     * @param onPage the answer is a press on the page, so as much as possible of that has to stay free.
+     * @param types he has to write something, so the keyboard stays free as well.
      */
-    fun ask(text: String, answers: List<Answer>, about: List<Box> = emptyList(), watches: Boolean = false, quiet: Boolean = false, near: Box? = null) {
+    fun ask(
+        text: String,
+        answers: List<Answer>,
+        about: List<Box> = emptyList(),
+        watches: Boolean = false,
+        quiet: Boolean = false,
+        near: List<Box> = emptyList(),
+        onPage: Boolean = false,
+        types: Boolean = false,
+    ) {
         unask()
         frame(
             if (quiet) {
@@ -307,10 +347,33 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         val area = area()
         // Pressing the dot again closes its choices.
         val his = dot?.let { shown[it] }?.let { Box(it.x, it.y, it.x + it.width, it.y + it.height) }
-        val low = (about + listOfNotNull(near, his)).any { it.centerY > area.top + area.height * 3 / 5 }
-        sheet = SheetView(paper, text, answers).also {
-            put(it, across(top = low))
-        }
+        val end = keyboard?.takeIf { types && it > area.top } ?: area.bottom
+        val room = Box(area.left, area.top, area.right, minOf(end, area.bottom))
+        val s = SheetView(paper, text, answers, ::pull, ::toEnd)
+        s.most = area.height
+        sheet = s
+        val high = height(s, area)
+        val page = if (onPage) wanted else emptyList()
+        val y = DotPlace.across(high, room, about + near + listOfNotNull(his), page, topFirst = false)
+            ?: DotPlace.across(high, room, about + near, page, topFirst = false)
+            ?: maxOf(room.top, room.bottom - high)
+        put(s, across(top = y == area.top).also { if (y != area.top && y + high != area.bottom) at(it, y) })
+    }
+
+    /** His finger pulls the question away from what he wants to see. */
+    private fun pull(dy: Float) {
+        val s = sheet ?: return
+        val p = shown[s] ?: return
+        val area = area()
+        at(p, (top(p, s.height, area) + dy.toInt()).coerceIn(area.top, maxOf(area.top, area.bottom - s.height)))
+        move(s)
+    }
+
+    /** The same for TalkBack. */
+    private fun toEnd(top: Boolean) {
+        val s = sheet ?: return
+        shown[s]?.let { edge(it, top) }
+        move(s)
     }
 
     fun unask() {
@@ -350,6 +413,19 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     fun change(view: View, how: (LayoutParams) -> Unit) {
         shown[view]?.let(how) ?: return
+        move(view)
+    }
+
+    /** Puts it exactly there, counted from the corner of the screen. Does nothing when it is there already. */
+    @android.annotation.SuppressLint("RtlHardcoded")
+    fun fit(view: View, box: Box) {
+        val p = shown[view] ?: return
+        if (p.x == box.left && p.y == box.top && p.width == box.width && p.height == box.height) return
+        p.gravity = Gravity.TOP or Gravity.LEFT
+        p.x = box.left
+        p.y = box.top
+        p.width = box.width
+        p.height = box.height
         move(view)
     }
 
@@ -439,13 +515,40 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     private fun edge(p: LayoutParams, top: Boolean) {
         p.gravity = if (top) Gravity.TOP else Gravity.BOTTOM
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            p.y = 0
+            return
+        }
         val whole = windows.maximumWindowMetrics.bounds
         val area = area()
         p.y = if (top) area.top - whole.top else whole.bottom - area.bottom
     }
 
-    /** Up to version 11 Android keeps such windows off the bars. On 13 "Stop" lay on the bar for swipes, and no finger reached it. */
+    /** At any height, counted from the corner of the screen. */
+    private fun at(p: LayoutParams, y: Int) {
+        p.gravity = Gravity.TOP
+        p.y = y - if (byHand) windows.maximumWindowMetrics.bounds.top else area().top
+    }
+
+    /** Where such a window begins. */
+    private fun top(p: LayoutParams, height: Int, area: Box): Int = when {
+        p.gravity == Gravity.BOTTOM -> area.bottom - height
+        byHand -> windows.maximumWindowMetrics.bounds.top + p.y
+        else -> area.top + p.y
+    }
+
+    /**
+     * Where apps get their fingers, for the glass: everything except the bars of the system that can be seen right now. Null
+     * where Android keeps the glass off them by itself, up to version 11.
+     */
+    fun appArea(): Box? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val m = windows.maximumWindowMetrics
+        val i = m.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars())
+        return Box(m.bounds.left + i.left, m.bounds.top + i.top, m.bounds.right - i.right, m.bounds.bottom - i.bottom)
+    }
+
+    /** Up to version 11 Android keeps such windows off the bars. On 13 the bar with "Stop" lay on the bar for swipes. */
     private val byHand get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     /** Every window of this app is made here. None of them ever takes the keyboard away from the app below. */

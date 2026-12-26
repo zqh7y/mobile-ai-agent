@@ -154,13 +154,13 @@ internal fun Talk.changedByShow(e: Errand.Change, s: Shown) {
     when {
         !isWhole -> {
             why(s.end)
-            say(Text.CUT_OFF_CHANGE, choices = listOf(choice(Text.TRY_AGAIN, e.act)))
+            say(if (s.end == ShowEnd.END_LOST) Text.END_LOST_CHANGE else Text.CUT_OFF_CHANGE, choices = listOf(choice(Text.TRY_AGAIN, e.act)))
         }
 
         new == null -> {
             nothingNew(t, s, if (isDraft) emptyList() else listOf(choice(Text.TRY_AGAIN, e.act)))
             if (isDraft) {
-                isThatAll(t)
+                isThatAll(t, s.end)
             } else if (hand.sent.isNotEmpty()) {
                 offerRest(t)
             }

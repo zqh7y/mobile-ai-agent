@@ -8,6 +8,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,7 @@ import com.zqh7y.showonce.brain.run.RunRequest
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.run.StopReason
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Screen
@@ -34,7 +36,9 @@ import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.YourTurnReason
 import com.zqh7y.showonce.model.screen
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.Body
@@ -98,6 +102,8 @@ class RunnerTest {
         vararg val buttons: String,
         /** Then the button stands in a list, in the row of this person. */
         @Volatile var owner: String? = null,
+        /** On this page there is no button. He writes his password at the very top, above the open keyboard. */
+        private val writes: Int? = null,
     ) {
         private val done = ArrayList<String>()
 
@@ -135,7 +141,11 @@ class RunnerTest {
         private fun page(k: Int, other: Boolean = false, twice: Boolean = false): Screen = screen(APP, title = "Page $k", width = 720, height = 1280) {
             text("Page $k")
             text("Something to read")
-            if (k == buttons.size || buttons[k] == BACK) return@screen
+            if (k == writes) {
+                field(buttons[k], id = "secret", password = true, focused = true, box = FIELD)
+                keyboard(KEYS)
+            }
+            if (k == buttons.size || buttons[k] == BACK || k == writes) return@screen
             val put = { b: ScreenBuilder -> b.button(if (other) OTHER else buttons[k], id = if (other) "x" else "button$k") }
             if (twice) {
                 button(buttons[k], id = "one")
@@ -157,6 +167,9 @@ class RunnerTest {
 
         /** Where the only button of the page is. */
         fun place(k: Int): Box = page(k).nodes.first { it.clickable }.box
+
+        /** The two buttons nobody can tell apart. */
+        val twins get() = page(doubled!!, twice = true).nodes.filter { it.clickable }.map { it.box }
 
         fun read(): Snapshot {
             val s = pressed.size.let { k -> page(k, other = k == renamed, twice = k == doubled) }
@@ -189,7 +202,10 @@ class RunnerTest {
             buttons.mapIndexed { k, name ->
                 val s = page(k)
                 val changes = Expected(newScreen = true, anyChange = true)
-                if (name == BACK) {
+                if (k == writes) {
+                    val mark = MarkMaker.mark(s, s.nodes.indexOfFirst { it.editable }, hash, after = page(k + 1))
+                    Step("s$k", StepKind.TYPE, mark, values = StepValues(yourTurn = YourTurnReason.PASSWORD), doer = Doer.USER)
+                } else if (name == BACK) {
                     Step("s$k", StepKind.BACK, expected = changes)
                 } else {
                     val mark = MarkMaker.mark(s, s.nodes.indexOfFirst { it.text == name }, hash, after = page(k + 1))
@@ -520,10 +536,35 @@ class RunnerTest {
         val frame = w.overlays.views.filterIsInstance<FrameView>().single()
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WATCHES)
         assertThat((frame.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON).isNotEqualTo(0)
+        assertThat(app.twins.map { it.intersect(place(w, w.sheet()!!)) }).containsExactly(null, null)
         w.overlays.views.flatMap { it.all() }.filterIsInstance<TextView>().first { it.text.toString() == "1" }.performClick()
         w.pass(60_000) { app.pressed.size == 2 }
         assertThat(app.pressed).containsExactly("Open", "Next").inOrder()
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WORKS)
+    }
+
+    /** Where one of our windows lies on the phone, whether Android already put it there or not. */
+    private fun place(w: Work, v: View): Box {
+        val area = w.overlays.area()
+        val most = View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST)
+        v.measure(View.MeasureSpec.makeMeasureSpec(area.width, View.MeasureSpec.EXACTLY), most)
+        val p = v.layoutParams as WindowManager.LayoutParams
+        val top = if (p.gravity == Gravity.BOTTOM) area.bottom - v.measuredHeight else p.y
+        return Box(area.left, top, area.right, top + v.measuredHeight)
+    }
+
+    /** The bar has to be below the field here, and there are the keys. */
+    @Test
+    fun `while he types at the top of the page the bar is between the field and the keys`() {
+        val app = Taxi("Open", "Password", writes = 1)
+        val w = Work(app).pass(10_000) { false }
+        assertThat(w.heard { it is RunEffect.YourTurn }).isEqualTo(1)
+        val at = place(w, w.overlays.views.filterIsInstance<BarView>().single())
+        assertWithMessage("$at on the field").that(at.intersect(FIELD)).isNull()
+        assertWithMessage("$at on the keys").that(at.bottom).isAtMost(KEYS)
+        w.goOn()
+        w.pass(60_000)
+        assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
     }
 
     private fun phone(mode: Int) {
@@ -639,6 +680,8 @@ class RunnerTest {
     private fun Work.bar(): Bar? = overlays.views.filterIsInstance<BarView>().singleOrNull()?.takeIf { it.isLaidOut && it.width > 0 }?.let { Bar(it, overlays) }
 
     private companion object {
+        val FIELD = Box(20, 60, 700, 150)
+        const val KEYS = 760
         const val APP = "com.taxi"
         const val BACK = "(back)"
         const val OTHER = "A new name"

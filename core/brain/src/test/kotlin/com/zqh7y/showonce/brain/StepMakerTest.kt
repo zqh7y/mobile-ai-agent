@@ -802,4 +802,21 @@ class StepMakerTest {
         }
         assertThat(s.steps().line()).isEqualTo("open($CHAT) type(Hello)")
     }
+
+    /** On a slow phone there was no window of anybody for a while, only our own. A task that opens "" can never begin. */
+    @Test
+    fun `a look without any app is no app`() {
+        val chats = Chats("Anna")
+        val s = Show()
+        s.see(home)
+        s.tap(home, 1)
+        s.see(screen("") {})
+        s.see(screen("") {}, after = 600)
+        s.see(chats.screen, after = 4_000)
+        assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+        // In the middle of an app it says nothing, either.
+        s.see(screen("") {})
+        s.see(chats.screen)
+        assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+    }
 }

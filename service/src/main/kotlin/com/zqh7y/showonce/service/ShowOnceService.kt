@@ -214,7 +214,7 @@ class ShowOnceService : AccessibilityService() {
 
     /** The show is complete. Usually the user says so with the red dot. */
     fun finishShow() {
-        show?.finish(ShowEnd.DONE)
+        show?.done()
     }
 
     /** Ends whatever is going on. Works at once. */

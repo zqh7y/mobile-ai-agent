@@ -157,11 +157,13 @@ enum class Text(vararg slots: Slot) {
     DANGER_APP,
     TOO_LONG(NUMBER),
     CUT_OFF,
+    END_LOST,
     SHOW_BROKE,
     SHOW_REST,
     KEEP_SO_FAR,
     THROW_AWAY,
     CUT_OFF_CHANGE,
+    END_LOST_CHANGE,
     OTHER_RULES,
 
     // ---- After the show ----------------------------------------------------------------------------------

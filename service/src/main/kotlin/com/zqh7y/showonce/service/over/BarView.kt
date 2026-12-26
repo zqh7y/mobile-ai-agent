@@ -3,13 +3,19 @@ package com.zqh7y.showonce.service.over
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Rect
+import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.LinearLayout
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.pen.TaskPicture
+import com.zqh7y.showonce.service.R
+import kotlin.math.abs
 
 /** The line of a task. What is done is black, the rest is pale. */
 @SuppressLint("ViewConstructor")
@@ -194,7 +200,15 @@ class Answer(val word: String, val acts: Boolean = false, val pressed: () -> Uni
  * the last answer keeps its place at the bottom and the rest can be moved.
  */
 @SuppressLint("ViewConstructor")
-internal class SheetView(private val paper: Paper, text: String, answers: List<Answer>) : LinearLayout(paper.context) {
+internal class SheetView(
+    private val paper: Paper,
+    text: String,
+    answers: List<Answer>,
+    /** So far his finger pulled it down. */
+    private val dragged: ((Float) -> Unit)? = null,
+    /** TalkBack wants it at the top, or at the bottom. */
+    private val toEnd: (top: Boolean) -> Unit = {},
+) : LinearLayout(paper.context) {
     private val edge = paper.fill(paper.ink.ink)
     private val words = paper.text(SIZE, LINE, bold = false, color = paper.ink.ink)
     private val choices = answers.map { ChoiceView(paper, it.word, it.acts, pressed = it.pressed) }
@@ -203,6 +217,16 @@ internal class SheetView(private val paper: Paper, text: String, answers: List<A
     private val scroller = Scroller(paper.context)
     private val last = Flow(paper)
     private val gap = paper.px(14f)
+
+    /** Never higher than this, even if Android offers more. */
+    var most = Int.MAX_VALUE
+    private val slop = ViewConfiguration.get(paper.context).scaledTouchSlop
+    private var fromY = 0f
+    private var lastY = 0f
+    private var pulls = false
+
+    /** The finger came down on a word to press, or on a text that is too long and moves itself. */
+    private var isTaken = false
 
     /** For which width and height everything has its size already. */
     private var fitted: Pair<Int, Int>? = null
@@ -219,20 +243,76 @@ internal class SheetView(private val paper: Paper, text: String, answers: List<A
             choices.forEach(flow::addView)
             page.addView(flow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
         }
+        if (dragged != null) words.accessibilityDelegate = Mover()
         scroller.addView(page)
         addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         setWillNotDraw(false)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-            val now = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(heightMeasureSpec)
+        var high = heightMeasureSpec
+        if (MeasureSpec.getMode(high) != MeasureSpec.UNSPECIFIED) {
+            if (MeasureSpec.getSize(high) > most) high = MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST)
+            val now = MeasureSpec.getSize(widthMeasureSpec) to MeasureSpec.getSize(high)
             if (now != fitted) {
                 fitted = now
                 fit(now.first - paddingLeft - paddingRight, now.second - paddingTop - paddingBottom)
             }
         }
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        super.onMeasure(widthMeasureSpec, high)
+    }
+
+    // ---- Out of the way ---------------------------------------------------------------------------------------------
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            fromY = e.rawY
+            lastY = e.rawY
+            pulls = false
+            isTaken = choices.any { it.isUnder(e) } || scroller.isUnder(e) && (scroller.canScrollVertically(1) || scroller.canScrollVertically(-1))
+        }
+        return super.dispatchTouchEvent(e)
+    }
+
+    private fun View.isUnder(e: MotionEvent): Boolean {
+        val r = Rect(0, 0, width, height)
+        this@SheetView.offsetDescendantRectToMyCoords(this, r)
+        return r.contains(e.x.toInt(), e.y.toInt())
+    }
+
+    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+        pull(e)
+        return pulls
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        pull(e)
+        return true
+    }
+
+    /** The window itself moves, so only the place on the screen counts. */
+    private fun pull(e: MotionEvent) {
+        if (e.actionMasked != MotionEvent.ACTION_MOVE || isTaken || dragged == null) return
+        if (!pulls && abs(e.rawY - fromY) > slop) pulls = true
+        if (!pulls) return
+        dragged.invoke(e.rawY - lastY)
+        lastY = e.rawY
+    }
+
+    /** What the finger does, for people who can't see where it lies. */
+    private inner class Mover : AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_to_top, resources.getString(R.string.move_to_top)))
+            info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.move_to_bottom, resources.getString(R.string.move_to_bottom)))
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            if (action != R.id.move_to_top && action != R.id.move_to_bottom) return super.performAccessibilityAction(host, action, args)
+            toEnd(action == R.id.move_to_top)
+            return true
+        }
     }
 
     private fun fit(wide: Int, high: Int) {

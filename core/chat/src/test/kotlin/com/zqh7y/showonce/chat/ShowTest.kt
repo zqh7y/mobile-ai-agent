@@ -59,6 +59,7 @@ class ShowTest {
     fun `nothing came of it, and there is always something to press`() {
         val said = mapOf(
             ShowEnd.DONE to "NOTHING_SEEN [YES] [NO]",
+            ShowEnd.END_LOST to "NOTHING_SEEN [YES] [NO]",
             ShowEnd.CANCELLED to "NOTHING_KEPT [SHOW_NEW]",
             ShowEnd.OFF_LIMITS to "BANK [SHOW_NEW]",
             ShowEnd.HIDDEN_SCREEN to "HIDDEN_SCREEN [SHOW_NEW]",
@@ -99,6 +100,24 @@ class ShowTest {
         assertThat(p.heard).containsExactly("GO_THERE [*OK] [CANCEL]")
         p.quiet().presses(Text.OK).runs().shows { tap("Go online") }
         assertThat(p.heard).containsExactly("GOT_IT(2)", "steps: open Taxi, press Go online", "NAME_IT(Taxi: go online) [OK] [RENAME]").inOrder()
+        assertThat(p.tasks.single().state).isEqualTo(TaskState.UNTESTED)
+    }
+
+    @Test
+    fun `nobody understood the last press, so the user says whether that's all`() {
+        val question = "END_LOST [SHOW_REST] [KEEP_SO_FAR] [THROW_AWAY]"
+        val p = showing().shows(ShowEnd.END_LOST) { open("Taxi") }
+        assertThat(p.heard).containsExactly("GOT_IT(1)", "steps: open Taxi", question).inOrder()
+        assertThat(p.tasks.single().state).isEqualTo(TaskState.DRAFT)
+        // He opens the same app again and is done. That brings nothing, so it is still open what was asked.
+        val same = showing().shows(ShowEnd.END_LOST) { open("Taxi") }.presses(Text.SHOW_REST).presses(Text.OK).runs().quiet().shows { open("Taxi") }
+        assertThat(same.heard.last()).isEqualTo(question)
+        // The rest ends the same way, and the task still isn't whole.
+        p.quiet().presses(Text.SHOW_REST).presses(Text.OK).runs().quiet().shows(ShowEnd.END_LOST) { tap("Go online") }
+        assertThat(p.heard.last()).isEqualTo(question)
+        assertThat(p.tasks.single().state).isEqualTo(TaskState.DRAFT)
+        p.quiet().presses(Text.KEEP_SO_FAR)
+        assertThat(p.heard).containsExactly("NAME_IT(Taxi: go online) [OK] [RENAME]")
         assertThat(p.tasks.single().state).isEqualTo(TaskState.UNTESTED)
     }
 

@@ -8,6 +8,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.brain.watch.InOrder
 import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.WatchMind
 import com.zqh7y.showonce.model.Box
@@ -134,22 +135,30 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         ready = null
     }
 
-    /** Comes on the worker. */
-    fun end() {
+    /**
+     * Comes on the worker.
+     * @param why the user may be done before the page has answered, and then one more look tells what he pressed last. After something
+     * broke nobody is told anything any more: that would only break it again. Null when it is only paused.
+     */
+    fun end(why: ShowEnd? = null) {
         if (ended) return
-        tellAll()
-        ended = true
-        body.worker.forget(LOOK)
-        body.worker.forget(TELL)
-        body.worker.forget(DOT)
-        body.main.post {
-            body.overlays.remove(sensor)
-            glass?.let(body.overlays::remove)
-            glass = null
+        try {
+            if (why != ShowEnd.BROKEN) tellAll()
+            if (why == ShowEnd.DONE && mind.isWaiting) body.eyes.look()?.let { seen(it, hides(it)) }
+        } finally {
+            ended = true
+            body.worker.forget(LOOK)
+            body.worker.forget(TELL)
+            body.worker.forget(DOT)
+            body.main.post {
+                body.overlays.remove(sensor)
+                glass?.let(body.overlays::remove)
+                glass = null
+            }
         }
     }
 
-    private fun give(s: Sign) {
+    internal fun give(s: Sign) {
         if (ended) return
         body.listener?.invoke(s)
         mind.on(s).forEach(::order)
@@ -331,15 +340,15 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             keyboardTop = top
             body.main.post {
                 glass?.let(::fit)
-                // From now on a finger beside the glass was on the keyboard.
-                body.worker.later(UNTIL_CLEAR, FITTED) {
-                    val at = clock.running()
-                    if (covered && !passing) tellInOrder(at) { give(Sign.Covered(at)) }
-                }
+                tellFitted(MOST_FITS)
             }
         }
-        val hides = s.hides || pkg !in body.phone.launchers && pkg != body.words.context.packageName && body.kinds.hides(pkg)
+        val hides = hides(s)
         tellPage { tellInOrder(s.until) { seen(s, hides) } }
+    }
+
+    private fun hides(s: Snapshot): Boolean = s.screen.packageName.let { pkg ->
+        s.hides || pkg !in body.phone.launchers && pkg != body.words.context.packageName && body.kinds.hides(pkg)
     }
 
     /** The dot goes out of the way when the page is quiet and no finger is on the screen, or on its way to it. */
@@ -520,10 +529,12 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             return
         }
         val g = Glass(body.words.context, clock, ::onScreen, ::onGlass, ::taken)
-        val p = body.overlays.window(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_NOT_TOUCH_MODAL)
+        val byHand = body.overlays.appArea() != null
+        val p = body.overlays.window(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_NOT_TOUCH_MODAL, whole = byHand)
         p.gravity = Gravity.TOP or Gravity.START
         if (body.overlays.addBelow(g, p)) {
             glass = g
+            g.turned = { if (glass === g) fit(g) }
             fit(g)
         }
     }
@@ -540,13 +551,34 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     }
 
     /**
-     * Ends where the keyboard begins. Up to Android 11 it starts below the status bar, on 13 at the top of the screen, and a
-     * gap above the keyboard would be just where "Send" is.
+     * Ends where the keyboard begins, for a gap above it would be just where "Send" is. The bars of the system stay free, so
+     * that he can pull down his messages and go home as always. Up to Android 11 it is kept off them, on 13 it lay on top.
      */
     private fun fit(g: Glass) {
-        val from = if (g.isLaidOut) IntArray(2).also(g::getLocationOnScreen)[1] else body.overlays.area().top
-        val height = keyboardTop?.let { top -> (top - from).coerceAtLeast(1) } ?: LayoutParams.MATCH_PARENT
+        val app = body.overlays.appArea()
+        if (app != null) {
+            val end = maxOf(app.top + 1, minOf(app.bottom, keyboardTop ?: app.bottom))
+            body.overlays.fit(g, Box(app.left, app.top, app.right, end))
+            return
+        }
+        val height = keyboardTop?.let { top -> (top - g.begins()).coerceAtLeast(1) } ?: LayoutParams.MATCH_PARENT
         if (g.layoutParams?.height != height) body.overlays.change(g) { it.height = height }
+    }
+
+    private fun Glass.begins(): Int = if (isLaidOut) IntArray(2).also(::getLocationOnScreen)[1] else body.overlays.area().top
+
+    /** From now on a finger beside the glass was on the keyboard. That has to be true, so the glass is asked. */
+    private fun tellFitted(tries: Int) {
+        body.worker.later(UNTIL_CLEAR, FITTED) {
+            var fits = false
+            body.worker.onMain { fits = glass?.let { g -> keyboardTop?.let { it == g.begins() + g.height } ?: true } == true }
+            val at = clock.running()
+            when {
+                !covered || passing -> Unit
+                fits -> tellInOrder(at) { give(Sign.Covered(at)) }
+                tries > 0 -> tellFitted(tries - 1)
+            }
+        }
     }
 
     private fun touchable(on: Boolean) {
@@ -570,6 +602,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         const val AFTER_CLICK = 180L
         const val AFTER_EDGE = 450L
         const val UNTIL_CLEAR = 40L
+        const val MOST_FITS = 25
         const val MOST_TRIES = 3
         const val MIN_KEYBOARD = 120
         const val AGAIN = 250L

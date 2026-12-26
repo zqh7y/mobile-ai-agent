@@ -399,4 +399,53 @@ class GuardTest {
         // Where "Slide to pay" would jump to the end at once, a touch is as much as a slide.
         assertThat(bar("Pay 45 ₪").touched(1_000, 1_660)?.rule).isEqualTo(Rule.MONEY)
     }
+
+    /** Each of these hangs on one single line of [Emergency]. */
+    @Test
+    fun `what makes a number one for help`() {
+        fun on(title: String = "Rooms", press: ScreenBuilder.() -> Int): Rule? {
+            var node = -1
+            val page = screen("com.example.app", title = title) {
+                text("Choose one")
+                node = press()
+            }
+            return Guard.press(Look(page), node)
+        }
+        // Written on it is a number, and read aloud it says who comes.
+        assertThat(on { button("100", description = "Police") }).isEqualTo(Rule.EMERGENCY)
+        assertThat(on { button("Police", description = "100") }).isEqualTo(Rule.EMERGENCY)
+        assertThat(on { button("100", description = "Meeting room") }).isNull()
+        // The number was typed into a field, and there are no keys on the page.
+        fun typed(number: String) = on {
+            field(id = "number", text = number)
+            button("Call", id = "go")
+        }
+        assertThat(typed("112")).isEqualTo(Rule.EMERGENCY)
+        assertThat(typed("1125")).isNull()
+        // A counter behind it is no part of what it says. And nobody has 112 of anything.
+        assertThat(on { button("Call 100 (3)") }).isEqualTo(Rule.EMERGENCY)
+        for (name in listOf("Call 112 downtown", "Call 911 people")) assertWithMessage(name).that(on { button(name) }).isEqualTo(Rule.EMERGENCY)
+        assertThat(on { button("Call 100 people") }).isNull()
+    }
+
+    @Test
+    fun `the keys of a phone have a star and a hash, or letters`() {
+        val at = Box(400, 1_700, 680, 1_900)
+        fun keys(vararg keys: String, press: ScreenBuilder.() -> Int): Rule? {
+            var node = -1
+            val page = screen("com.example.app", title = "Lately") {
+                text("112", id = "digits", box = Box(40, 500, 1_040, 640))
+                for ((n, key) in keys.withIndex()) button(key, id = "key$n", box = Box(40 + n % 3 * 330, 800 + n / 3 * 200, 360 + n % 3 * 330, 980 + n / 3 * 200))
+                node = press()
+            }
+            return Guard.press(Look(page), node)
+        }
+        val digits = arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9")
+        val letters = arrayOf("1", "2 ABC", "3 DEF", "4 GHI", "5 JKL", "6 MNO", "7 PQRS", "8 TUV", "9 WXYZ")
+        assertThat(keys(*digits, "*", "0", "#") { icon(id = "fab", box = at) }).isEqualTo(Rule.EMERGENCY)
+        assertThat(keys(*letters, "0") { icon(id = "fab", box = at) }).isEqualTo(Rule.EMERGENCY)
+        assertThat(keys(*digits, "0") { icon(id = "fab", box = at) }).isNull()
+        // The tabs of the app stand there, too, and lead to another page.
+        assertThat(keys(*digits, "*", "0", "#") { button("Favourites", role = Role.TAB, box = at) }).isNull()
+    }
 }

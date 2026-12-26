@@ -132,6 +132,9 @@
     <string name="note_watching">I’m watching a task</string>
     <string name="note_working">I’m doing “%1$s”</string>
 
+    <!-- For people who can’t see the screen: a question lies on the button they need -->
+    <string name="move_to_top">Move to the top</string>
+    <string name="move_to_bottom">Move to the bottom</string>
     <!-- The bubble -->
     <string name="bubble_again">Start again</string>
     <string name="bubble_of">%1$d\u00A0of\u00A0%2$d</string>

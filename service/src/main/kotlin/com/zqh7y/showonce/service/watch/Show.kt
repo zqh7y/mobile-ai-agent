@@ -21,10 +21,18 @@ import com.zqh7y.showonce.service.over.Answer
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
 
+/** Tells the listener of a test that "Done" waits for an answer to "What did you press?". */
+class Asks(val names: List<String>)
+
 /** One show, from "Go ahead" to "Done". The dot and its choices are here, the thinking is in [WatchMind]. */
-internal class Show(private val body: Body, private val request: ShowRequest, way: Way = Way.BOTH, private val over: (Shown) -> Unit) {
+internal class Show(
+    private val body: Body,
+    private val request: ShowRequest,
+    way: Way = Way.BOTH,
+    private val mind: WatchMind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way),
+    private val over: (Shown) -> Unit,
+) {
     private val words = body.words.context
-    private val mind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way)
 
     @Volatile
     var watcher: Watcher? = null
@@ -146,10 +154,12 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
         body.overlays.ask(text, answers, watches = !paused, quiet = paused)
     }
 
-    private fun done() {
+    /** "Done", wherever it was pressed. Comes on the main thread. */
+    fun done() {
         val open = question ?: return finish(ShowEnd.DONE)
         ending = true
         menu = false
+        body.listener?.invoke(Asks(open.names))
         which(open)
     }
 
@@ -169,7 +179,9 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
     private fun which(o: Order.Which) {
         body.overlays.unnote()
         val answers = o.nodes.zip(o.names) { node, name -> Answer(short(name)) { chosen(node) } }
-        body.overlays.ask(words.getString(R.string.what_pressed), answers + Answer(words.getString(R.string.choice_other)) { chosen(null) }, watches = true)
+        val other = Answer(words.getString(R.string.choice_other)) { chosen(null) }
+        val boxes = o.nodes.map { o.look.screen.nodes[it].box }
+        body.overlays.ask(words.getString(R.string.what_pressed), answers + other, watches = true, near = boxes)
     }
 
     private fun chosen(node: Int?) {
@@ -250,14 +262,23 @@ internal class Show(private val body: Body, private val request: ShowRequest, wa
     private fun end(why: ShowEnd) {
         if (ended) return
         ended = true
-        body.listen(Events.NONE)
-        watcher?.end()
-        body.worker.forgetAll()
-        val steps = if (why == ShowEnd.CANCELLED) emptyList() else mind.finish()
-        body.main.post {
-            body.main.removeCallbacks(unnote)
-            body.overlays.clear()
-            over(Shown(steps, why))
+        // If anything in here breaks, the show has to end all the same. Else it would watch for ever, and no other one could begin.
+        var shown = Shown(emptyList(), if (why == ShowEnd.CANCELLED) why else ShowEnd.BROKEN)
+        try {
+            body.listen(Events.NONE)
+            watcher?.end(why)
+            if (why != ShowEnd.CANCELLED) {
+                val steps = mind.finish()
+                // Only now the last press is judged. Whoever is interrupted hears that anyway.
+                shown = Shown(steps, if (why == ShowEnd.DONE && mind.isEndLost) ShowEnd.END_LOST else why)
+            }
+        } finally {
+            body.worker.forgetAll()
+            body.main.post {
+                body.main.removeCallbacks(unnote)
+                body.overlays.clear()
+                over(shown)
+            }
         }
     }
 

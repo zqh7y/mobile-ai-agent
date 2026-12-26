@@ -48,14 +48,24 @@ internal fun Talk.got(t: Task, end: ShowEnd) {
     steps(t)
     if (t.state != TaskState.DRAFT) return askAbout(t, t.steps.mapTo(HashSet()) { it.id }, isNew = true)
     why(end)
-    isThatAll(t)
+    isThatAll(t, end)
 }
 
-/** The show was cut off, and only the user knows what is missing. */
-internal fun Talk.isThatAll(t: Task) {
+/**
+ * The show was cut off, or nobody understood the last press. Only the user knows what is missing.
+ * @param end how the last show ended. When that one was fine and brought nothing new, it is still open what was asked before.
+ */
+internal fun Talk.isThatAll(t: Task, end: ShowEnd) {
+    val reasons = setOf(Text.CUT_OFF, Text.END_LOST)
+    val before = messages.lastOrNull { m -> (m.body as? Body.Said)?.words?.text in reasons && m.choices.any { it.act == Act.KeepSoFar(t.id) } }
+    val asked = (before?.body as? Body.Said)?.words?.text
     val full = Notes.count(t) >= Task.MAX_STEPS
     say(
-        Text.CUT_OFF,
+        when (end) {
+            ShowEnd.END_LOST -> Text.END_LOST
+            ShowEnd.DONE -> asked ?: Text.CUT_OFF
+            else -> Text.CUT_OFF
+        },
         choices = listOfNotNull(
             choice(Text.SHOW_REST, Act.AddAfter(t.id)).takeIf { !full },
             choice(Text.KEEP_SO_FAR, Act.KeepSoFar(t.id)),
@@ -80,8 +90,8 @@ internal fun Talk.why(end: ShowEnd, choices: List<Choice> = emptyList()) {
 
         ShowEnd.BROKEN -> say(Text.SHOW_BROKE, choices = choices)
 
-        // The user was there himself.
-        ShowEnd.DONE, ShowEnd.CANCELLED, ShowEnd.CALL, ShowEnd.LOCKED, ShowEnd.QUIET, ShowEnd.SERVICE_GONE -> Unit
+        // The user was there himself. And of the last press he hears with the question.
+        ShowEnd.DONE, ShowEnd.END_LOST, ShowEnd.CANCELLED, ShowEnd.CALL, ShowEnd.LOCKED, ShowEnd.QUIET, ShowEnd.SERVICE_GONE -> Unit
     }
 }
 
@@ -94,7 +104,7 @@ internal fun Talk.nothingShown(end: ShowEnd, again: Act) {
         ShowEnd.CANCELLED -> say(Text.NOTHING_KEPT, choices = another)
         ShowEnd.SERVICE_GONE -> if (canAct) say(Text.NOTHING_SEEN, choices = both) else needsSwitch()
         ShowEnd.OFF_LIMITS, ShowEnd.HIDDEN_SCREEN, ShowEnd.DANGER, ShowEnd.BROKEN, ShowEnd.TOO_LONG -> why(end, another)
-        ShowEnd.DONE, ShowEnd.CALL, ShowEnd.LOCKED, ShowEnd.QUIET -> say(Text.NOTHING_SEEN, choices = both)
+        ShowEnd.DONE, ShowEnd.END_LOST, ShowEnd.CALL, ShowEnd.LOCKED, ShowEnd.QUIET -> say(Text.NOTHING_SEEN, choices = both)
     }
 }
 

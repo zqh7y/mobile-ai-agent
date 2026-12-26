@@ -2,6 +2,7 @@ package com.zqh7y.showonce.service.watch
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import android.view.MotionEvent
 import android.view.View
@@ -59,6 +60,14 @@ internal class Glass(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         whenShown(ready)
+    }
+
+    /** The phone was turned. */
+    var turned: () -> Unit = {}
+
+    override fun onConfigurationChanged(newConfig: Configuration?) {
+        super.onConfigurationChanged(newConfig)
+        post { turned() }
     }
 
     val isTouched get() = fingers.isNotEmpty()

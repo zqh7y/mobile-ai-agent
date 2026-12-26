@@ -3,7 +3,7 @@ package com.zqh7y.showonce.brain.watch
 import com.zqh7y.showonce.model.Step
 
 /** How a show ended. */
-enum class ShowEnd { DONE, CANCELLED, OFF_LIMITS, HIDDEN_SCREEN, DANGER, TOO_LONG, CALL, LOCKED, QUIET, SERVICE_GONE, BROKEN }
+enum class ShowEnd { DONE, END_LOST, CANCELLED, OFF_LIMITS, HIDDEN_SCREEN, DANGER, TOO_LONG, CALL, LOCKED, QUIET, SERVICE_GONE, BROKEN }
 
 class Shown(val steps: List<Step>, val end: ShowEnd)
 

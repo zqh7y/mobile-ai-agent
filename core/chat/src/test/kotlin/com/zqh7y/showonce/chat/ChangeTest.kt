@@ -319,6 +319,9 @@ class ChangeTest {
             assertWithMessage("$end").that(p.heard).containsExactlyElementsIn(why + "CUT_OFF_CHANGE [TRY_AGAIN]").inOrder()
             assertThat(p.task("Morning").steps).hasSize(4)
         }
+        val p = morning().takes("Morning", "ADD_AFTER", step(4)).presses(Text.OK).runs().quiet().shows(ShowEnd.END_LOST) { back() }
+        assertThat(p.heard).containsExactly("END_LOST_CHANGE [TRY_AGAIN]")
+        assertThat(p.task("Morning").steps).hasSize(4)
     }
 
     @Test

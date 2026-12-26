@@ -382,6 +382,7 @@ private val no = setOf(Text.NO, Text.CANCEL, Text.LATER, Text.WAIT, Text.ASK_ME)
 /** What isn't one of these is only said, and the choices under it are an offer. */
 private val questions = setOf(
     Text.STILL_OFF, Text.ON_FIRST, Text.SWITCHED_OFF, Text.PAUSE_ALL_Q, Text.CLEAR_Q, Text.WHICH_TASK, Text.DID_YOU_MEAN, Text.NOTHING_SEEN, Text.CUT_OFF,
+    Text.END_LOST,
     Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,
     Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.NOTHING_LEFT, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN, Text.IT_COUNTS,
     Text.REMOVE_STEP_Q, Text.REMOVE_PERSON_Q, Text.ONLY_STEP, Text.DELETE_Q, Text.WHEN, Text.WHICH_DAY, Text.WHAT_TIME, Text.MORNING_OR_EVENING,

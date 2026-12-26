@@ -20,6 +20,7 @@ import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.WatchMind
 import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -30,6 +31,7 @@ import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.R
 import com.zqh7y.showonce.service.over.Answer
+import com.zqh7y.showonce.service.over.DotPlace
 import com.zqh7y.showonce.service.over.Hand
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
@@ -297,8 +299,21 @@ internal class Runner(
         }
         val l = Look(s.screen)
         seen = s to l
+        makeRoomToType(s.screen)
         give(RunEvent.Looked(l, now()))
     }
+
+    /** The keyboard came, or the page went up with it. The bar must not lie on the field, and not on the keys. */
+    private fun makeRoomToType(s: Screen) {
+        val turn = machine.state as? RunState.YourTurn ?: return
+        if (!turn.reason.isTyping) return
+        val field = s.nodes.firstOrNull { it.focused && it.editable && it.visible } ?: turn.node?.let(s.nodes::getOrNull)?.takeIf { it.editable }
+        val keys = s.keyboard?.box?.top
+        val wanted = DotPlace.wanted(s)
+        main { body.overlays.typing(field?.box, wanted, keys) }
+    }
+
+    private val YourTurnReason.isTyping get() = this == YourTurnReason.PASSWORD || this == YourTurnReason.CODE || this == YourTurnReason.KEYBOARD
 
     // ---- Pressing ---------------------------------------------------------------------------------------------------
 
@@ -409,7 +424,7 @@ internal class Runner(
                 val numbers = q.nodes.indices.map { i -> Answer("${i + 1}", acts = true) { answer(RunEvent.Chosen(i, now())) } }
                 val none = Answer(words.getString(R.string.choice_none)) { answer(RunEvent.Chosen(null, now())) }
                 // "Is it one of these?" can also be answered by pressing it.
-                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none + stop(), boxes, watches = true) }
+                watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none + stop(), boxes, watches = true, onPage = true) }
             }
 
             is Question.Show -> {
@@ -420,10 +435,10 @@ internal class Runner(
                     name != null -> words.getString(R.string.show_me, name)
                     else -> words.getString(R.string.show_me_nameless)
                 }
-                watchOnePress(Way.GLASS) { body.overlays.ask(text, listOf(stop()), watches = true) }
+                watchOnePress(Way.GLASS) { body.overlays.ask(text, listOf(stop()), watches = true, onPage = true, types = typing) }
             }
 
-            Question.Popup -> watchOnePress(Way.GLASS) { body.overlays.ask(words.getString(R.string.popup), listOf(stop()), watches = true) }
+            Question.Popup -> watchOnePress(Way.GLASS) { body.overlays.ask(words.getString(R.string.popup), listOf(stop()), watches = true, onPage = true) }
 
             is Question.DidItWork -> {
                 val name = body.words.name(q.step)
@@ -440,7 +455,7 @@ internal class Runner(
                 val box = seen?.second?.screen?.nodes?.getOrNull(q.node)?.box
                 val answers = listOf(yesNo(R.string.choice_replace, true), yesNo(R.string.choice_leave, false), stop())
                 main {
-                    body.overlays.ask(words.getString(R.string.field_in_use), answers, near = box)
+                    body.overlays.ask(words.getString(R.string.field_in_use), answers, near = listOfNotNull(box))
                     box?.let { body.overlays.ring(it, 0) }
                 }
             }
@@ -478,7 +493,7 @@ internal class Runner(
 
             else -> if (name != null) words.getString(R.string.your_turn, name) else words.getString(R.string.your_turn_nameless)
         }
-        val typing = e.reason == YourTurnReason.PASSWORD || e.reason == YourTurnReason.CODE || e.reason == YourTurnReason.KEYBOARD
+        val typing = e.reason.isTyping
         // What the user typed can't be seen, and must not be, and a slide isn't heard like a press. So he says when it is done.
         val isSlid = e.look?.let { l -> e.node?.let { Guard.isSlider(l, it) } } == true
         val goOn = if (typing || isSlid || box == null) Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) } else null

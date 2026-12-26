@@ -91,9 +91,9 @@ class OverlaysTest {
     @Test
     fun `a question about a field at the bottom doesn't cover it`() {
         fun at() = (overlays.views.filterIsInstance<SheetView>().single().layoutParams as WindowManager.LayoutParams).gravity
-        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = low)
+        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = listOf(low))
         assertThat(at()).isEqualTo(Gravity.TOP)
-        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = high)
+        overlays.ask("Something is in it", listOf(Answer("Leave it") {}), near = listOf(high))
         assertThat(at()).isEqualTo(Gravity.BOTTOM)
     }
 

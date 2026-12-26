@@ -172,6 +172,7 @@ class Press(
         } catch (_: RuntimeException) {
             false
         }
+        if (echoUntil != 0L) waitForEcho(count)
         return when {
             done -> Outcome.DONE
 
@@ -180,6 +181,14 @@ class Press(
 
             else -> Outcome.REFUSED
         }
+    }
+
+    /**
+     * The echo is on its way to the main thread before the app even hears of the press, so what is posted now comes after it, however
+     * busy that thread is. Android 8 makes no echo at all: there the next touch is the finger of the user.
+     */
+    private fun waitForEcho(press: Long) {
+        main.postDelayed({ if (count == press) echoUntil = 0 }, ECHO_BEHIND)
     }
 
     /** A place inside the button where nothing else lies on top. The middle, if possible. */
@@ -342,6 +351,7 @@ class Press(
         /** Android gives up after five seconds. A real "no" of an app never takes so long. */
         private const val NO_ANSWER = 4_500L
         private const val ECHO = 3_000L
+        private const val ECHO_BEHIND = 300L
         private const val AFTER_FOCUS = 250L
         private const val TEXT_LOOKS = 6
         private const val TEXT_PAUSE = 60L

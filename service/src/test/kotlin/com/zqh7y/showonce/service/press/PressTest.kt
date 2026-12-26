@@ -24,6 +24,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** The last check before something is pressed. Everything that can go wrong in this moment ends without a press. */
 @RunWith(RobolectricTestRunner::class)
@@ -329,5 +330,28 @@ class PressTest {
         shift.press(go)
         clock.now += 10_000
         assertThat(press.isOwnTouch(clock.now, finger = false)).isFalse()
+    }
+
+    /** Android 8 makes no echo. A show that began two seconds after a run lost its first press that way. */
+    @Test
+    fun `without an echo the next touch is the user`() {
+        shift.press(go)
+        clock.now += 1_900
+        shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        assertThat(press.isOwnTouch(clock.now, finger = false)).isFalse()
+    }
+
+    /** Then the echo waits in the queue of the main thread, too. */
+    @Test
+    fun `on a busy phone the echo comes late and is still ours`() {
+        shift.press(go)
+        clock.now += 2_000
+        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
+        shift.press(go)
+        // The clearing of the first press says nothing about the second one.
+        shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        shift.press(go)
+        shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
+        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
     }
 }

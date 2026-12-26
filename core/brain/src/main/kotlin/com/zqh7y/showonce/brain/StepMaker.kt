@@ -214,12 +214,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         Step(
             nextId(),
             StepKind.OPEN_APP,
-            values = StepValues(appPackage = app, appName = context.appName(app), signer = context.signer(app)),
+            values = StepValues(appPackage = app, appName = context.appName(app).ifBlank { app }, signer = context.signer(app)),
             wait = waited(at),
         )
 
-    /** Pages of the phone come between two apps, or on top of one: a question, the notifications, an empty page for a moment. */
-    private fun isBetween(pkg: String): Boolean = isSystem(pkg) || pkg in Guard.systemDialogs
+    /** Pages of the phone come between two apps, or on top of one: a question, the notifications, an empty page for a moment, or no page of anybody. */
+    private fun isBetween(pkg: String): Boolean = pkg.isBlank() || isSystem(pkg) || pkg in Guard.systemDialogs
 
     private fun touched(e: RawTouch) {
         lastTouch = e

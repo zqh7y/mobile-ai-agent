@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.watch
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 
 /** What an app says about a press: the words inside of the thing in their order. */
@@ -35,7 +36,8 @@ object Spoken {
  * then the name in the row is another one, or more than one thing changed.
  */
 internal object OwnAnswer {
-    fun which(before: Look, now: Look, told: Sign.Clicked): Int? {
+    /** @param isFresh nothing changed between the look [before] and the finger. So that is the page the finger met. */
+    fun which(before: Look, now: Look, told: Sign.Clicked, isFresh: Boolean = false): Int? {
         val a = before.screen
         val b = now.screen
         if (a.cut || b.cut || a.packageName != b.packageName || a.title != b.title || a.nodes.size != b.nodes.size) return null
@@ -54,11 +56,41 @@ internal object OwnAnswer {
             val flips = mine.any { a.nodes[it].checked != b.nodes[it].checked }
             if (!flips || before.face(i).name != now.face(i).name) return null
         }
+        // "You are offline" says something else, too, as soon as "Go online" was pressed. In a list it could be somebody else's row.
+        if (isFresh && told.other != null && row == null && others.all { before.rowOf(it) == null }) {
+            return i.takeIf { Guard.press(before, i) == Guard.press(now, i) }
+        }
         // A clock may go on meanwhile. But next to a button that says something else a number could be the name.
         if (others.any { !isTicking(before, now, it) } || others.isNotEmpty() && !sameWords && row == null) return null
         // "Next" that became "Pay" has to be asked about.
         return i.takeIf { Guard.press(before, i) == Guard.press(now, i) }
     }
+
+    /**
+     * A switch tells its new word, "on", while our look still says "off". On a page with a clock that is never the same page again. But
+     * the app names the very switch, and now the one with the same name next to it is the other way round.
+     */
+    fun flipped(before: Look, now: Look, told: Sign.Clicked): Int? {
+        val i = told.other ?: return null
+        val switch = before.screen.nodes[i]
+        if (switch.role !in switches || before.screen.packageName != now.screen.packageName) return null
+        val name = nameOf(before.screen, i) ?: return null
+        fun alike(s: Screen) = s.nodes.indices.filter { k -> s.nodes[k].role == switch.role && s.nodes[k].viewId == switch.viewId && nameOf(s, k) == name }
+        // Two alarms at 7:00 are nobody in particular.
+        if (alike(before.screen).size != 1) return null
+        val new = alike(now.screen).singleOrNull() ?: return null
+        return if (now.screen.nodes[new].checked != switch.checked) i else null
+    }
+
+    /** The first words next to it, in the smallest thing that has some. */
+    private fun nameOf(s: Screen, i: Int): String? {
+        val own = s.nodes[i].text?.takeIf { it.isNotBlank() } ?: s.nodes[i].description
+        if (!own.isNullOrBlank()) return own
+        val row = s.nodes[i].parent.takeIf { it in s.nodes.indices } ?: return null
+        return s.below(row).firstNotNullOfOrNull { k -> s.nodes[k].text?.takeIf { k != i && it.isNotBlank() } }
+    }
+
+    private val switches = setOf(Role.SWITCH, Role.CHECKBOX)
 
     /** Our own bar may have come since, so the number of a window says nothing. */
     private fun isSameThing(a: Screen, b: Screen, i: Int): Boolean {
