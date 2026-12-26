@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.unit.Dp
+import com.zqh7y.showonce.service.over.Hat
 import com.zqh7y.showonce.service.over.Slime
 
 /** What the slime is doing. Its eye is only open while it looks at something. */
@@ -32,12 +33,13 @@ enum class Mood { SLEEPS, LOOKS, HAPPY }
  * The slime. It breathes while it sleeps, and its eyelids open and close slowly.
  * @param at where it looks, each from -1 to 1.
  * @param pokes counts up whenever something touches it. Then it wobbles. @param nods the same, but only a little.
+ * @param bare without a hat, for the small ones.
  */
 @Composable
-fun SlimeView(mood: Mood, size: Dp, modifier: Modifier = Modifier, at: () -> Offset = { Offset.Zero }, pokes: Int = 0, nods: Int = 0) {
+fun SlimeView(mood: Mood, size: Dp, modifier: Modifier = Modifier, at: () -> Offset = { Offset.Zero }, pokes: Int = 0, nods: Int = 0, bare: Boolean = false) {
     val ink = Look.ink
     val still = LocalStill.current
-    val slime = remember { Slime() }
+    val slime = remember { if (bare) Slime(Hat.NONE) else Slime() }
     val awake = mood != Mood.SLEEPS
     val open by goes(if (awake) 1f else 0f, if (awake) OPENS else SHUTS, LIDS)
     val smile by goes(if (mood == Mood.HAPPY) 1f else 0f, OPENS)

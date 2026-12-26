@@ -29,15 +29,19 @@ import com.zqh7y.showonce.chat.GENERAL
 import com.zqh7y.showonce.chat.Notes
 import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.chat.Report
+import com.zqh7y.showonce.chat.TaskName
 import com.zqh7y.showonce.data.Opening
 import com.zqh7y.showonce.look.Circled
 import com.zqh7y.showonce.look.Paper
 import com.zqh7y.showonce.model.Theme
 import com.zqh7y.showonce.pages.AgreePage
 import com.zqh7y.showonce.pages.AppFace
+import com.zqh7y.showonce.pages.ChatFace
+import com.zqh7y.showonce.pages.ChatHands
 import com.zqh7y.showonce.pages.ChatPage
 import com.zqh7y.showonce.pages.FileFace
 import com.zqh7y.showonce.pages.Films
+import com.zqh7y.showonce.pages.Head
 import com.zqh7y.showonce.pages.LineChoice
 import com.zqh7y.showonce.pages.LoadPage
 import com.zqh7y.showonce.pages.LockedPage
@@ -52,6 +56,7 @@ import com.zqh7y.showonce.pages.SettingsPage
 import com.zqh7y.showonce.pages.TaskPage
 import com.zqh7y.showonce.pages.TasksPage
 import com.zqh7y.showonce.pages.TokensPage
+import com.zqh7y.showonce.pages.WithMenu
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.phone.speakingHere
 import com.zqh7y.showonce.phone.speech
@@ -147,18 +152,37 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
             val all = chat ?: return
             val here = all.memory.open
             val messages = remember(all) { Chats.messages(all, here) }
-            // Until there is a page with all chats, the general one is what lies behind the others.
             BackHandler(here != GENERAL) { graph.chats.open(GENERAL) }
-            ChatPage(
-                messages,
-                today,
-                words,
-                face = { t -> tasks.firstOrNull { it.id == t.id }?.let { faces.of(it, plan(it.id), today) } },
-                film = { b -> tasks.firstOrNull { it.id == b.taskId }?.let { t -> Films.of(t, b.lines) { words.step(it) } } },
-                watches = doing == Doing.WATCHING,
-                finish = { Link.service.value?.finishShow() },
-                tell = graph::tell,
-            )
+            val lines by graph.chats.all.collectAsStateWithLifecycle()
+            val asks by graph.chats.asks.collectAsStateWithLifecycle()
+            val deleted by graph.chats.deleted.collectAsStateWithLifecycle()
+            val chats = lines.map { ChatFace(it.id, it.name, it.app, it.taskId != null, calls = it.id != here && (it.isNew || asks?.chat == it.id)) }
+            val hands = remember(graph) {
+                ChatHands(
+                    open = graph.chats::open,
+                    new = graph.chats::new,
+                    rename = graph.chats::rename,
+                    steps = { graph.places.open(Page.TASK, it) },
+                    delete = graph.chats::delete,
+                    undo = graph.chats::undo,
+                    settings = { graph.places.open(Page.SETTINGS) },
+                )
+            }
+            WithMenu(chats, here, deleted?.let { it.name.orEmpty() }, hands) { menu ->
+                val now = chats.firstOrNull { it.id == here }
+                ChatPage(
+                    messages,
+                    today,
+                    words,
+                    face = { t -> tasks.firstOrNull { it.id == t.id }?.let { faces.of(it, plan(it.id), today) } },
+                    film = { b -> tasks.firstOrNull { it.id == b.taskId }?.let { t -> Films.of(t, b.lines) { words.step(it) } } },
+                    watches = doing == Doing.WATCHING,
+                    finish = { Link.service.value?.finishShow() },
+                    head = Head(now?.name, now?.app, chats.any { it.calls }, menu),
+                    likely = if (here == GENERAL) null else tasks.sortedByDescending { it.changed }.map { TaskName(it.id, it.name) },
+                    tell = graph::tell,
+                )
+            }
         }
 
         Page.PRACTICE -> PracticePage(real = { graph.tell(Event.Did(Act.GoReal)) }, settings.vibrate, done = { graph.tell(Event.Practised) })

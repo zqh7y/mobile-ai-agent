@@ -116,13 +116,13 @@ fun Stripe(task: TaskFace, runs: String?, modifier: Modifier = Modifier, more: S
                 if (task.note != null) Writing(task.note, Type.NOTE, color = ink.soft)
             }
         }
-        if (more != null) Dots(more, open)
+        if (more != null) Dots(more, press = open)
     }
 }
 
-/** Three dots: there is more. @param says what they open, for people who can't see them. */
+/** Three dots: there is more. @param says what they open, for people who can't see them. @param on the colour they stand on. */
 @Composable
-internal fun Dots(says: String, press: () -> Unit) {
+internal fun Dots(says: String, on: Int = Look.ink.page, press: () -> Unit) {
     val ink = Look.ink
     val touch = remember { MutableInteractionSource() }
     Box(
@@ -130,7 +130,7 @@ internal fun Dots(says: String, press: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Spacer(
-            Modifier.pressed(touch, ink.page, CircleShape).size(34.dp).drawBehind {
+            Modifier.pressed(touch, on, CircleShape).size(34.dp).drawBehind {
                 val r = 1.9.dp.toPx()
                 for (i in -1..1) drawCircle(Color(ink.soft), r, center + Offset(i * 7.dp.toPx(), 0f))
             },
