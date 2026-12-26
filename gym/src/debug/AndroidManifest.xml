@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- For tools/finished-test.py: a finger and a pair of eyes for an app that has no door for tests. -->
+    <instrumentation
+        android:name=".Fingers"
+        android:label="Fingers"
+        android:targetPackage="com.zqh7y.showonce.gym" />
+</manifest>

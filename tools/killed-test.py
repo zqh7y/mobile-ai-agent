@@ -237,6 +237,14 @@ class Phone:
         # The app comes to the front by itself now.
         time.sleep(5 * self.patience)
 
+    def fresh(self):
+        """Android waits four times longer after each death of the same service: 1, 4, 16, 64, 256 seconds and so on. Every try here
+        is about one death, so the service is switched off and on before it, and the waiting begins at one second again."""
+        self.sh("settings delete secure enabled_accessibility_services")
+        if not self.until(40, lambda: not self.pid() or not self.say()["on"], pause=1):
+            raise Trouble("Android doesn't stop our service")
+        self.switch_on()
+
     def home(self):
         self.sh("input keyevent KEYCODE_HOME")
         time.sleep(1.5 * self.patience)
@@ -550,6 +558,7 @@ class Try:
         began = p.now()
         way = getattr(self, self.state)()
         p.switch_on()
+        p.fresh()
         p.home()
         p.listen()
         self.p_before = p.say()

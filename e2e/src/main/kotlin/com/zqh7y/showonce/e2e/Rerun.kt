@@ -41,6 +41,7 @@ import java.util.concurrent.TimeUnit
 /** Our own app, as the tests see it: the real service, and a host that only remembers what it is told. */
 object Rerun : Host {
     const val ASKS = "the show asks what was pressed"
+    const val ENDED = "the show ended with "
     var settings = ServiceSettings(speed = Speed.FAST, vibrate = false)
     private val shown = LinkedBlockingQueue<Shown>()
 
@@ -131,7 +132,8 @@ object Rerun : Host {
         }
         onMain { check(s.show(ShowRequest(SALT, fromHome), way, hear)) { "the show doesn't start" } }
         // People wait for the red frame too. The first one after the start takes longest.
-        check(Phone.until(90_000) { ready }) { "the red frame doesn't come" }
+        Phone.until(90_000) { ready || (!isBusy && shown.isNotEmpty()) }
+        check(ready) { "the red frame doesn't come, ${shown.peek()?.let { "$ENDED${it.end}" } ?: "and the show goes on"}" }
     }
 
     /** Waits until the watcher has understood what the page looks like after this moment. */
@@ -295,7 +297,7 @@ object Rerun : Host {
         keep("show", signsAsText())
         keep("orders", synchronized(orders) { orders.joinToString("\n") { "$it".take(200) } })
         service.trouble?.let { throw IllegalStateException("something broke inside the service", it) }
-        check(r.end in ends) { "the show ended with ${r.end}" }
+        check(r.end in ends) { "$ENDED${r.end}" }
         return r.steps
     }
 

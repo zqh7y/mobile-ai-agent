@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.Display
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.App
+import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.service.Doing
@@ -155,7 +156,13 @@ class RandomTouchTest {
             // The random finger may have ended it with the bubble.
             if (!Rerun.isBusy && shows++ < MOST_SHOWS) {
                 did("shows again")
-                Rerun.show()
+                try {
+                    Rerun.show()
+                } catch (e: IllegalStateException) {
+                    // Android tells late that the screen was dark a moment ago. That ends the new show too, and it should.
+                    if ("${Rerun.ENDED}${ShowEnd.LOCKED}" !in "${e.message}") throw e
+                    did("ended by the dark screen")
+                }
             }
             act(GYM)
         }
