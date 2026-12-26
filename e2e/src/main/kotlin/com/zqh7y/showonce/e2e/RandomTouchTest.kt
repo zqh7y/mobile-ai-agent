@@ -152,7 +152,7 @@ class RandomTouchTest {
         Rerun.show()
         var shows = 1
         repeat(actions) {
-            // The random finger may have ended it with the red dot.
+            // The random finger may have ended it with the bubble.
             if (!Rerun.isBusy && shows++ < MOST_SHOWS) {
                 did("shows again")
                 Rerun.show()

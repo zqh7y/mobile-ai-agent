@@ -26,7 +26,7 @@ import kotlin.math.abs
  * every state leaves a picture `top-...png`.
  *
  * All states are played, also after one was wrong. At the end stands what was wrong in which state. While it works, a question may
- * lie there instead of the bar. So [Measured] writes down which of them it was, and the bar has to be there at least once upright and
+ * lie there instead. So [Measured] writes down which of them it was, and the bubble without a question has to be there at least once upright and
  * once lying. A state that couldn't be looked at is wrong.
  */
 class OnTopTest {
@@ -92,7 +92,7 @@ class OnTopTest {
             for (once in listOf(true, false)) {
                 turns(quarters)
                 Rerun.start(long)
-                check(Phone.until(60_000) { working() != null }) { "the run shows neither a bar nor a question" }
+                check(Phone.until(60_000) { working() != null }) { "the run shows neither the bubble nor a question" }
                 // And now below a run that is there already. Phones don't turn upside down.
                 if (!once) turns(if (quarters == 1) 3 else (quarters + 1) % 4)
                 val state = "works, turned $quarters" + if (once) "" else " and then once more"
@@ -103,7 +103,7 @@ class OnTopTest {
         }
         println("TOP what was measured while it works:\n${measured.table()}")
         File(Phone.results, "on-top-works.md").writeText("${measured.table()}\n")
-        wrong += measured.missing("BarView")
+        wrong += measured.missing(BUBBLE)
         assertWithMessage("states that were wrong:\n${wrong.joinToString("\n")}\n").that(wrong).isEmpty()
     }
 
@@ -115,10 +115,11 @@ class OnTopTest {
         val keys = keyboard()
         val frame = only(all, "FrameView", faults)
         if (frame != null && frame != screen) faults += "the frame is $frame, the screen is $screen"
-        val dot = only(all, "DotView", faults)
-        if (dot != null && !inside.contains(dot)) faults += "the dot $dot isn't inside of $inside"
-        if (dot != null && keys != null && Rect.intersects(dot, keys)) faults += "the dot $dot lies on the keyboard $keys"
-        val word = only(all, "TextView", faults)
+        val dot = only(all, BUBBLE, faults)
+        if (dot != null && !inside.contains(dot)) faults += "the bubble $dot isn't inside of $inside"
+        if (dot != null && keys != null && Rect.intersects(dot, keys)) faults += "the bubble $dot lies on the keyboard $keys"
+        // Words come and go. While they are there, they must not lie on the keys either.
+        val word = all.firstOrNull { it.kind == "TextView" }?.box
         if (word != null && !screen.contains(word)) faults += "the word $word isn't inside of $screen"
         if (word != null && keys != null && Rect.intersects(word, keys)) faults += "the word $word lies on the keyboard $keys"
         val glass = only(all, "Glass", faults) ?: return@look
@@ -139,19 +140,16 @@ class OnTopTest {
         val inside = inside()
         val at = working(all)
         if (at == null) {
-            faults += "there is neither a bar nor a question"
+            faults += "there is neither the bubble nor a question"
             return null
         }
         val (kind, box) = at.kind to at.box
-        if (box.left > inside.left || box.right < inside.right) faults += "$kind $box isn't as wide as $inside"
-        if (!screen().contains(box)) faults += "$kind $box isn't on the screen"
-        if (abs(box.top - inside.top) > NEAR && abs(box.bottom - inside.bottom) > NEAR) faults += "$kind $box lies at no edge of $inside"
+        if (!inside.contains(box)) faults += "$kind $box isn't inside of $inside"
         val frame = all.firstOrNull { it.kind == "FrameView" }?.box
-        if (kind == "BarView" && frame != screen()) faults += "the frame is $frame, the screen is ${screen()}"
-        if (kind == "BarView") {
-            val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
-            if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y. Android says:\n${Phone.reachable()}"
-        }
+        if (kind == BUBBLE && frame != screen()) faults += "the frame is $frame, the screen is ${screen()}"
+        // Also in a question.
+        val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
+        if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y. Android says:\n${Phone.reachable()}"
         return kind
     }
 
@@ -178,7 +176,9 @@ class OnTopTest {
         if (isOver && (r as? RunResult.Stopped)?.reason != StopReason.USER) wrong += "$state: the run ended with $r"
     }
 
-    private fun working(all: List<Ours.Window> = Ours.windows()) = all.firstOrNull { it.kind == "BarView" } ?: all.firstOrNull { it.kind == "SheetView" }
+    private fun working(all: List<Ours.Window> = Ours.windows()) = all.firstOrNull {
+        it.kind == BUBBLE
+    }?.let { if (Link.asking.value) Ours.Window(QUESTION, it.box) else it }
 
     private fun only(all: List<Ours.Window>, kind: String, faults: MutableList<String>): Rect? {
         val these = all.filter { it.kind == kind }
@@ -246,8 +246,8 @@ class OnTopTest {
     }
 
     private fun press(text: String) = word { it.pressable && it.text.equals(text, ignoreCase = true) }.box.let { box ->
-        // The dot may lie on the film. A finger next to it is meant for the app.
-        val dot = Ours.windows().firstOrNull { it.kind == "DotView" }?.box
+        // The bubble may lie on the film. A finger next to it is meant for the app.
+        val dot = Ours.windows().firstOrNull { it.kind == BUBBLE }?.box
         val x = if (dot != null && dot.contains(box.centerX(), box.centerY())) (box.left + dot.left) / 2 else box.centerX()
         Phone.tap(x, box.centerY())
         if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime())
@@ -284,6 +284,8 @@ class OnTopTest {
 
     private companion object {
         const val GYM = "com.zqh7y.showonce.gym"
+        const val BUBBLE = "BubbleView"
+        const val QUESTION = "question"
         const val SETTLES = 8_000L
 
         /** Virtual phones are slow to tell about a finger. How quick "Stop" has to be is measured in [StopTest]. */

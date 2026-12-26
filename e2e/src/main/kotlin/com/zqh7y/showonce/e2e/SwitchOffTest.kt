@@ -61,14 +61,14 @@ class SwitchOffTest {
         }
     }
 
-    /** One real press in another app, so that there is something to lose. The red dot has counted it. */
+    /** One real press in another app, so that there is something to lose. The bubble has counted it. */
     private fun shows() {
         Gym.open("go_online", alone = true)
         val page = Gym.quietPage()
         val box = checkNotNull(page[checkNotNull(page.target)]).box
-        user.sees(user.many("dot_label", 1, 1))
+        user.sees(user.many("bubble_steps", 1, 1))
         Phone.tap(box.centerX(), box.centerY())
-        user.sees(user.many("dot_label", 2, 2))
+        user.sees(user.many("bubble_steps", 2, 2))
     }
 
     /** So many steps are kept of what was shown here. That an app was opened is no press. */
@@ -130,8 +130,14 @@ class SwitchOffTest {
         val name = user.text("app_name")
         val finger = Finger(SETTINGS)
         finger.finds(name)
-        val row = checkNotNull(words().firstOrNull { it.text.equals(name, ignoreCase = true) }) { "our name went away. ${reads()}" }
-        Phone.tap(row.box.centerX(), row.box.centerY())
+        // While the list still moves, the row is sometimes not there for a moment.
+        var row: Phone.Word? = null
+        check(
+            Phone.until(10_000) {
+                words().firstOrNull { it.text.equals(name, ignoreCase = true) }.also { row = it } != null
+            },
+        ) { "our name went away. ${reads()}" }
+        row?.let { Phone.tap(it.box.centerX(), it.box.centerY()) }
         check(Phone.until(30_000) { switch() != null }) { "the page of our service has no switch. ${reads()}" }
     }
 

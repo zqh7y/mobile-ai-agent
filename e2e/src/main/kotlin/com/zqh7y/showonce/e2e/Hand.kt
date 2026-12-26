@@ -78,5 +78,5 @@ object Hand {
     private const val AIMS = 4_000L
 
     /** Our windows that a finger doesn't go through. */
-    private val SOLID = setOf("DotView", "BarView", "SheetView")
+    private val SOLID = setOf("BubbleView")
 }

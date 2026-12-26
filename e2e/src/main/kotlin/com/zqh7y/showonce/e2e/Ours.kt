@@ -19,7 +19,7 @@ object Ours {
         return views.filterIsInstance<View>()
     }
 
-    /** @param kind the name of its class: FrameView, DotView, Glass, BarView, SheetView, TextView for the word next to the dot. */
+    /** @param kind the name of its class: FrameView, BubbleView, Glass, TextView for the words next to the bubble. */
     class Window(val kind: String, val box: Rect) {
         override fun toString() = "$kind ${box.toShortString()}"
     }

@@ -11,7 +11,7 @@ class Measured {
 
     /**
      * @param lies the screen is wider than high.
-     * @param what lay there and was measured, like "BarView". Null when nothing did.
+     * @param what lay there and was measured, like "BubbleView". Null when nothing did.
      */
     fun looked(state: String, lies: Boolean, what: String?) {
         lines += Line(state, lies, what, if (what == null) "nothing was there" else null)

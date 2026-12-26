@@ -311,6 +311,7 @@ class TimeTest {
         },
         Situation("a week in a drawer") {
             plan(at(8))
+            val before = missed()
             dark()
             today = today.plusDays(7)
             clock(at(12))
@@ -319,9 +320,8 @@ class TimeTest {
             user.opensTheApp()
             val line = user.text("missed_time", task.name, shown(8))
             user.sees(line)
-            // What stands before the time is the same for each day, also in the line that names the day.
-            val each = user.text("missed_time", task.name, GAP).substringBefore(GAP)
-            assertWithMessage("lines about it").that(user.count(each)).isEqualTo(1)
+            // One line for the whole week. Those of other weeks stay in the chat of the task.
+            assertWithMessage("new lines about it").that(missed() - before).isEqualTo(1)
             // And today's evening is still to come.
             plan(at(20))
             Phone.home()
@@ -698,6 +698,9 @@ class TimeTest {
 
     private fun presses() = Gym.truth().filter { it.kind == "press" }.map { it.id }
 
+    /** How often the chat says that a time was missed. */
+    private fun missed() = runBlocking { store.messages(newest = 1_000).first() }.count { m -> Regex("\"MISSED[A-Z_]*\"").containsMatchIn(m.content) }
+
     private fun allRuns() = runBlocking { store.runs(newest = 1_000).first() }
 
     private fun nothingFor(seconds: Long) {
@@ -723,8 +726,5 @@ class TimeTest {
 
     private companion object {
         const val SECOND = "second"
-
-        /** Stands where the time comes, to find out what is before it. */
-        const val GAP = "|"
     }
 }

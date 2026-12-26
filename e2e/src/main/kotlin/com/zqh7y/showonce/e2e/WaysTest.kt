@@ -55,7 +55,7 @@ class WaysTest {
             // A second press on the same thing at once is another test. Fields only become a step when something is typed.
             val possible = page.things.filter { t ->
                 t.enabled && t.id != last && "field" !in t.id && t.box.top >= 0 && t.box.bottom < height * 15 / 16 &&
-                    !underDot(t)
+                    !underBubble(t)
             }
             val t = possible.randomOrNull(random) ?: return@repeat
             last = t.id
@@ -81,8 +81,8 @@ class WaysTest {
         report(kit, way, screen, fingers, steps)
     }
 
-    /** Our red dot lies there. A person would drag it away. */
-    private fun underDot(t: Gym.Thing): Boolean = Ours.windows().any { it.kind == "DotView" && Rect.intersects(it.box, t.box) }
+    /** Our bubble lies there. A person would drag it away. */
+    private fun underBubble(t: Gym.Thing): Boolean = Ours.windows().any { it.kind == "BubbleView" && Rect.intersects(it.box, t.box) }
 
     /** Is this the step for that finger? */
     private fun fits(s: Step, f: Finger): Boolean {

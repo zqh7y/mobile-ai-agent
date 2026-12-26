@@ -182,7 +182,7 @@ object Rerun : Host {
         var at: Pair<Int, Int>? = null
         val there = Phone.until(20_000) {
             onMain {
-                val sheet = Ours.views().firstOrNull { it.javaClass.simpleName == "SheetView" }
+                val sheet = if (Link.asking.value) Ours.views().firstOrNull { it.javaClass.simpleName == "BubbleView" } else null
                 at = sheet?.takeIf { it.isLaidOut && it.width > 0 }?.let(::middle)
             }
             at?.let { (x, y) -> Phone.isOursAt(x, y) } == true
@@ -227,9 +227,9 @@ object Rerun : Host {
     private fun find(v: View, word: String): View? {
         if (v is ViewGroup) return (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it), word) }
         // A window that was just added has no place yet.
-        if (v !is TextView || !v.isClickable || !v.isShown || !v.isLaidOut || v.width == 0) return null
+        if (!v.isClickable || !v.isShown || !v.isLaidOut || v.width == 0) return null
         // Long names are cut off.
-        val shown = v.text.toString()
+        val shown = (v.contentDescription ?: (v as? TextView)?.text ?: return null).toString()
         return v.takeIf { shown == word || shown.endsWith("…") && word.startsWith(shown.dropLast(1)) }
     }
 

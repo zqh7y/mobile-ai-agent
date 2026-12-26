@@ -93,6 +93,8 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
         val field = finds(PATIENT, "a field") { it.editable }
         Phone.tap(field.box.centerX(), field.box.centerY())
         Phone.write(text)
+        // The page has to have it first. Nobody presses Enter in the same moment as the last letter.
+        SystemClock.sleep(STILL)
         Phone.shell("input keyevent KEYCODE_ENTER")
     }
 

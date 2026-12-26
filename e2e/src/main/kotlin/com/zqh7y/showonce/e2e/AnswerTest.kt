@@ -166,8 +166,8 @@ class AnswerTest {
         assumeTrue(Phone.until(8_000) { Rerun.ordered { it is Order.Which } })
         val name = Rerun.word(R.string.choice_other)
         Rerun.where(name)
-        user.presses(user.many("dot_label", 1, 1))
-        user.presses(user.text("choice_done"))
+        // "Done" isn't on the bubble while it asks. But the show can still be ended from outside, and then it asks first.
+        Rerun.onMain { Rerun.service.finishShow() }
         Rerun.where(name)
         assertThat(Rerun.answer(0, box.centerX(), box.centerY())).isTrue()
         assertThat(Rerun.shownByHand()).hasSize(2)

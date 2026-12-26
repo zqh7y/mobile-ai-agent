@@ -97,7 +97,7 @@ class FirstStartTest {
     /** @return the secret id of the button that was pressed. */
     private fun showsOneTask(): String {
         user.presses(user.text("show_new"))
-        // The sentence makes room for the dot after a few seconds. On a slow phone it is gone before a test can read it.
+        // The sentence goes away after a few seconds. On a slow phone it is gone before a test can read it.
         user.sees(dot(0))
         user.picture("watching")
         Gym.open("go_online", lang = lang, alone = true)
@@ -108,15 +108,14 @@ class FirstStartTest {
         Phone.tap(box.centerX(), box.centerY())
         user.sees(dot(2))
         user.picture("two-steps")
-        user.presses(dot(2))
         user.sees(user.text("choice_done"))
         user.picture("finish")
         user.presses(user.text("choice_done"))
         return id
     }
 
-    /** The red dot, as somebody hears it who can't see it. */
-    private fun dot(steps: Int) = user.many("dot_label", steps, steps)
+    /** The number on the bubble, as somebody hears it who can't see it. */
+    private fun dot(steps: Int) = user.many("bubble_steps", steps, steps)
 
     private companion object {
         const val SETTINGS = "com.android.settings"
