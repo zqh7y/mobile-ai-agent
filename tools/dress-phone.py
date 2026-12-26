@@ -115,7 +115,7 @@ def settled(p):
             return
         time.sleep(3)
     # Whoever reads this wants to know why, and nothing after this can work.
-    print(p.sh("logcat -d -b crash,system,main '*:E' | grep -E 'FATAL|AndroidRuntime|Watchdog|DEBUG' | tail -60"))
+    print(p.sh("logcat -d -b all | grep -E ' F |FATAL|Watchdog|received signal|exited with|process .* exited|SYSTEM_SERVER' | cut -c1-220 | tail -80"))
     sys.exit("This phone never comes to rest")
 
 

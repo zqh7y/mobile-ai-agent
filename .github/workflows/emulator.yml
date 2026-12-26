@@ -101,7 +101,7 @@ jobs:
           # The newest systems leave too little room for the apps otherwise.
           disk-size: 8000M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu ${{ startsWith(inputs.api, '37') && 'swangle' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -no-metrics
           # Every line is a program of its own. When one fails, the ones after it aren't started.
           script: |
             python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS"
