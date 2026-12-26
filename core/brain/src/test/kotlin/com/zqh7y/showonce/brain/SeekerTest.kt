@@ -399,4 +399,30 @@ class SeekerTest {
         assertThat(p.moves.first()).isInstanceOf(Move.Scroll::class.java)
         assertThat(Play(Seeker(step, hash)) { login(isCut = true) }.play()).isInstanceOf(Move.AskWhich::class.java)
     }
+
+    private fun webChats(isFull: Boolean) = screen("com.web", title = "Web") {
+        group(role = Role.WEB, box = Box(0, 128, 1080, 2337)) {
+            button("Menu", id = "menu", box = Box(7, 135, 139, 267))
+            text("Chats", id = "title", box = Box(168, 167, 790, 235))
+            group(box = Box(0, 275, 1080, 2337)) {
+                if (isFull) for ((k, n) in listOf("Anna", "Ben", "Emil").withIndex()) button(n, id = "row", box = Box(0, 300 + k * 200, 1080, 480 + k * 200))
+            }
+        }
+    }
+
+    @Test
+    fun `a web page whose middle never comes is opened anew once`() {
+        val s = webChats(isFull = true)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Ben" }, hash))
+        val p = Play(Seeker(step, hash, justOpened = true)) { webChats(isFull = it.reopened > 0) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.reopened).isEqualTo(1)
+        // It doesn't go on like this for ever, and never after something was done in the app.
+        val stuck = Play(Seeker(step, hash, justOpened = true)) { webChats(isFull = false) }
+        assertThat(stuck.play()).isEqualTo(Move.AskShow)
+        assertThat(stuck.reopened).isEqualTo(1)
+        val later = Play(Seeker(step, hash)) { webChats(isFull = false) }
+        assertThat(later.play()).isEqualTo(Move.AskShow)
+        assertThat(later.reopened).isEqualTo(0)
+    }
 }

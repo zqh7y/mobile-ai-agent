@@ -133,4 +133,37 @@ class LabelTest {
         assertThat(groups).hasSize(1)
         assertThat(shared[1].mark?.label).isEqualTo("How many?")
     }
+
+    /** A shelf that is swiped sideways. The book begins at [left], and the shelf ends at 1040. */
+    private fun shelf(left: Int, wordIsSeen: Boolean, isHidden: Boolean = false): Pair<Screen, Int> {
+        var keep = -1
+        val s = screen("com.books", title = "Books") {
+            list(id = "shelf", box = Box(40, 400, 1_040, 960)) {
+                group(box = Box(40, 400, 390, 960)) {
+                    text("The last tram", id = "name", box = Box(40, 640, 390, 690))
+                    text("$24.00", box = Box(40, 720, 390, 760))
+                    group(id = "keep", clickable = true, box = Box(40, 800, 200, 930)) { text("Add", box = Box(80, 840, 160, 890)) }
+                }
+                group(box = Box(left, 400, left + 350, 960)) {
+                    text("Two rivers", id = "name", box = Box(left, 640, left + 350, 690))
+                    text("$25.00", box = Box(left, 720, left + 350, 760))
+                    val word = if (isHidden) Box(left + 1, 840, left + 2, 890) else Box(left + 40, 840, left + 120, 890)
+                    keep = group(id = "keep", clickable = true, box = Box(left, 800, left + 160, 930)) { text("Add", box = word, visible = wordIsSeen) }
+                }
+            }
+        }
+        return s to keep
+    }
+
+    @Test
+    fun `a button that is half behind the edge of its list keeps its word`() {
+        val (shown, node) = shelf(left = 500, wordIsSeen = true)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(shown, node, hash))
+        val (now, there) = shelf(left = 1_010, wordIsSeen = false)
+        assertThat(Look(now).face(there).text).isEqualTo("Add")
+        assertThat((Finder().find(now, step, hash) as? Answer.Found)?.node).isEqualTo(there)
+        // A word that the app hides itself isn't on the button.
+        val (hidden, same) = shelf(left = 500, wordIsSeen = false, isHidden = true)
+        assertThat(Look(hidden).face(same).text).isNull()
+    }
 }

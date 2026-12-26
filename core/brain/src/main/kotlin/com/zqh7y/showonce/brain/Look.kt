@@ -147,7 +147,20 @@ class Look(private val raw: Screen) {
     }
 
     /** Everything in a thing that isn't a button of its own. */
-    private fun inside(i: Int): List<Int> = screen.below(i).filter { c -> nodes[c].visible && !separate(c, i) && !nodes[c].editable }.toList()
+    private fun inside(i: Int): List<Int> =
+        screen.below(i).filter { c -> (nodes[c].visible || isCutOff(c, i)) && !separate(c, i) && !nodes[c].editable }.toList()
+
+    /**
+     * A button that is half behind the edge of its list still says "Add", only the word lies just behind the edge. Words that are
+     * hidden for any other reason lie where the list is, and they don't count.
+     */
+    private fun isCutOff(c: Int, i: Int): Boolean {
+        if (!nodes[i].visible || nodes[c].box.isEmpty) return false
+        val list = screen.upwards(i).drop(1).firstOrNull { nodes[it].scrollable || nodes[it].role.holdsRows } ?: return false
+        val edge = nodes[list].box
+        val b = nodes[c].box
+        return b.left >= edge.right || b.right <= edge.left || b.top >= edge.bottom || b.bottom <= edge.top
+    }
 
     /** The name line of a thing with several lines. Null when it has only one. */
     private fun title(i: Int, inside: List<Int>): String? {

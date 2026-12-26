@@ -324,6 +324,9 @@ class Seeker(
         }
         val limit = limit(look)
         if (reason == NotHere.DISABLED) return askWhenLate(look, now)
+        // The middle of a web page never came. Nothing was done in the app yet, so it can simply be opened anew, once.
+        val mine = step.mark?.packageName
+        if (justOpened && !reopened && mine != null && passed >= limit && look.screen.webGap() != null && !look.writtenText(ownTexts)) return reopen(mine, now)
 
         if (reason != NotHere.OTHER_APP && !(scrolling == null && isBehindOurList(look))) {
             val known = sameAs(step.mark?.screen, look)
