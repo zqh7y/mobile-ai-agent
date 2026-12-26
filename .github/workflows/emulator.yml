@@ -95,7 +95,7 @@ jobs:
           api-level: ${{ inputs.api }}
           arch: x86_64
           # Not the one with Google Play: there the tests may not read what they wrote down.
-          target: ${{ startsWith(inputs.api, '37') && 'google_apis_ps16k' || 'google_apis' }}
+          target: google_apis
           profile: ${{ inputs.profile }}
           ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || '' }}
           # The newest systems leave too little room for the apps otherwise.
