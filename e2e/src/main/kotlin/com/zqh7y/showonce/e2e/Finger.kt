@@ -93,6 +93,8 @@ class Finger(private val app: String) {
         }
         val x = w.box.centerX()
         val y = w.box.centerY()
+        // Our bubble goes out of the way as soon as the page is quiet. Everybody waits until they see what they want to press.
+        if (Rerun.isShown) Phone.until(FIRST_LOOK) { !Phone.isOursAt(x, y) }
         press = Press(Rerun.orderCount, x, y)
         how(x, y)
         did += what

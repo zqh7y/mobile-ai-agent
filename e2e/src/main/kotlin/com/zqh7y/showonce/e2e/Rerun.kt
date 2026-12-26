@@ -153,7 +153,9 @@ object Rerun : Host {
                 Phone.isOursAt(at.first, at.second) || false.also { at = where(word) }
             },
         ) { "no finger reaches \"$word\"\n${Phone.reachable()}" }
-        // Nobody hits a word that is still on its way.
+        // Nobody presses before the question can be read, and the app doesn't hear a press that comes so early. And nobody hits a word
+        // that is still on its way.
+        SystemClock.sleep(1_000)
         Phone.until(5_000) {
             val before = at
             SystemClock.sleep(250)

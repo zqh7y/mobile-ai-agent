@@ -86,6 +86,8 @@ class LabTest {
         val mine = LabTasks.all.filterIndexed { i, t -> i % parts == part - 1 && only?.containsMatchIn("$t") != false }
         for (t in mine) {
             val finger = Finger(t.app.packageName)
+            // An alarm that another task has set would ring in the middle of this one.
+            LabTasks.all.map { it.app.packageName }.distinct().filter { it != t.app.packageName }.forEach { Phone.shell("am force-stop $it") }
             val shown = show(t, finger) ?: continue
             for (d in days) {
                 val line = day(t, finger, shown, d)
@@ -156,7 +158,9 @@ class LabTest {
             SystemClock.sleep(1_000)
             val truth = t.truth(finger)
             val strange = pressed.filter { p -> known.did.none { alike(it, p) } }
-            val twice = pressed.size > known.did.size
+            // A text that the field didn't take is put in again. It stands there once, and the truth tells if it doesn't.
+            val once = pressed.filterIndexed { i, p -> !(p.startsWith("=") && pressed.getOrNull(i - 1) == p) }
+            val twice = once.size > known.did.size
             val outcome = when {
                 strange.isNotEmpty() || twice || truth == Truth.WRONG -> "wrong"
                 r is RunResult.Done && truth == Truth.DONE -> "right"

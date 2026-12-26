@@ -200,6 +200,8 @@ object NewerTasks {
                     press("Add title")
                     write(i)
                     press("Back")
+                    // The first one can also only end the writing.
+                    if (!sees("Add new", 4_000)) press("Back")
                 }
             },
             show = { press("to-do: Water the flowers") },

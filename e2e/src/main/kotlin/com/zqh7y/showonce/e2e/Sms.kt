@@ -25,7 +25,7 @@ object Sms {
     fun comes(number: String, text: String) = script(
         "content insert --uri content://sms/inbox --bind address:s:$number --bind body:s:'$text' --bind date:l:${System.currentTimeMillis()} " +
             "--bind read:i:0 --bind type:i:1",
-    )
+    ).also { said -> check(number in writers()) { "the message doesn't arrive: $said" } }
 
     fun rename(old: String, new: String) = script(
         "content update --uri content://com.android.contacts/data --bind data1:s:'$new' --where \"mimetype='vnd.android.cursor.item/name' AND data1='$old'\"",
@@ -38,7 +38,11 @@ object Sms {
         content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:${'$'}id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:'$name'
         content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:${'$'}id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:'$number' --bind data2:i:2
         """.trimIndent(),
-    )
+    ).also { said ->
+        check(name in people()) {
+            "$name isn't among the contacts: $said ${script("content query --uri content://com.android.contacts/contacts --projection display_name")}"
+        }
+    }
 
     fun remove(name: String) = script("content delete --uri content://com.android.contacts/raw_contacts --where \"display_name='$name'\"")
 
@@ -56,7 +60,8 @@ object Sms {
 
     /** One command with quotes in it. Android's own way to run a command doesn't know them. */
     fun script(text: String): String {
-        val f = File(Phone.results, "script.sh").apply { writeText(text) }
+        // What goes wrong in it is told, too.
+        val f = File(Phone.results, "script.sh").apply { writeText("exec 2>&1\n$text") }
         return Phone.shell("sh ${f.path}")
     }
 
