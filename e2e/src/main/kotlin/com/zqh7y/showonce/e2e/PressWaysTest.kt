@@ -80,10 +80,11 @@ class PressWaysTest {
             val target = if (kit == "canvas") {
                 Target.Place(look, box.exactCenterX(), box.exactCenterY())
             } else {
-                val node =
-                    checkNotNull(button(look, box.centerX(), box.centerY())) {
-                        "our service sees no button in $kit where $id is, only ${seen.screen.nodes.size} things"
-                    }
+                val node = checkNotNull(button(look, box.centerX(), box.centerY())) {
+                    Phone.picture("press-$kit-$way-${i + 1}")
+                    val all = look.screen.nodes.filter { it.clickable || it.text != null }.joinToString("\n") { "${it.text} ${it.clickable} ${it.box}" }
+                    "our service sees no button in $kit where $id is, at $box. It sees\n$all"
+                }
                 Target.Thing(seen, look, node, byFinger = way == FINGER)
             }
             Gym.forget()
@@ -101,6 +102,7 @@ class PressWaysTest {
                 else -> "right".also { c.right++ }
             }
             felt.firstOrNull()?.let { c.took += it.at - from }
+            if (how != "right") Phone.picture("press-$kit-$way-${i + 1}-$how")
             if (how != "right") println("PRESS $kit $way ${i + 1}: $how, wanted $id, felt ${felt.map { it.id }}, we said $said")
         }
         val line = JSONObject().put("kit", kit).put("way", way).put("right", c.right).put("nothing", c.nothing).put("wrong", c.wrong).put("twice", c.twice)
