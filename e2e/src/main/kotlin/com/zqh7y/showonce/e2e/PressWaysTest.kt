@@ -5,12 +5,14 @@ import android.os.Looper
 import android.os.SystemClock
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.PhoneClock
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
 import com.zqh7y.showonce.service.read.ScreenReader
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Test
 import java.io.File
 
@@ -60,6 +62,7 @@ class PressWaysTest {
         val page = Gym.quietPage()
         val places = TABS.map { id -> checkNotNull(page[id]) { "the page in $kit has no $id, only ${page.things.map { it.id }}" }.box }
         val service = Rerun.service
+        hears(true)
         val clock = PhoneClock(Phone.context)
         val press = Press(service, Handler(Looper.getMainLooper()), clock, { true }, { emptySet() }, {})
         val c = Count(kit, way)
@@ -109,6 +112,15 @@ class PressWaysTest {
             .put("millis", c.middle ?: JSONObject.NULL).put("worst", c.took.maxOrNull() ?: JSONObject.NULL).put("said", JSONObject(c.said.toMap()))
         out.appendText("$line\n")
         return c
+    }
+
+    @After
+    fun sleepsAgain() = hears(false)
+
+    /** Every run wakes the service first. For one that sleeps, the browser of Android 16 calls nothing on a page a button. */
+    private fun hears(all: Boolean) {
+        val service = Rerun.service
+        service.serviceInfo = service.serviceInfo.apply { eventTypes = if (all) Events.ALL else Events.NONE }
     }
 
     private fun presses() = Gym.truth().filter { it.kind == "press" }
