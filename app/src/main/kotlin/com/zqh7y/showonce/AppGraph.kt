@@ -36,6 +36,7 @@ import com.zqh7y.showonce.tokens.KnownPlan
 import com.zqh7y.showonce.tokens.Tier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -64,7 +65,7 @@ class AppGraph(
     val lock = Lock(clock::running)
     val shop: Shop = Shop(scope, GooglePlay(app), clock::wall, known = { store.tokens.value.plan }, ::keepPlan) { tell(event(it)) }
     val facts = Facts(store, clock, phone, tier = { shop.tier }, connected = { Link.since }) { offers(shop.shelf.value) }
-    val hands = Hands(app, scope, places, phone, store, shop, TimeNotice(app), ::phoneNow) { tell(it) }
+    val hands = Hands(app, scope, places, phone, store, shop, TimeNotice(app), ::phoneNow, ::due) { tell(it) }
     val talk: Talk = Talk(scope, store, facts::now, Conversation::on, ::typed, hands::does)
     val files = Files(app, scope, store, TaskFile(app.packageName, phone::appName), clock::wall, tell = ::tell)
     private val _notDeleted = MutableStateFlow(false)
@@ -93,19 +94,24 @@ class AppGraph(
         if (store.opening.value?.how == Opening.How.NOT_NOW) again()
         tell(Event.Opened)
         timed.look()
-        scope.launch { asksAgain() }
+        asking?.cancel()
+        asking = scope.launch { asksAgain() }
         shop.look()
     }
 
+    private var asking: Job? = null
+
     /**
-     * The keyboard of the app before may still be closing, and nobody is asked while a keyboard is open. The chat has just
-     * told about it and says nothing twice within seconds, so this doesn't go through the chat.
+     * The keyboard of the app before may still be closing, or it stays for a while, and nobody is asked while a keyboard is
+     * open. So it is tried until the question is there, as long as he is here. The chat has just told about it and says
+     * nothing twice within seconds, so this doesn't go through the chat.
      */
     private suspend fun asksAgain() {
-        repeat(LOOKS) {
-            delay(LOOK_MILLIS)
-            if (hands.front == null || !hands.isDue) return
+        // The notification itself may come a moment after him.
+        var left = LOOKS
+        while (hands.front != null && (hands.isDue || left-- > 0)) {
             hands.askAgain(talk.chat.value?.memory?.due.orEmpty().filter { it.asks }.map { it.taskId })
+            delay(LOOK_MILLIS)
         }
     }
 
@@ -159,6 +165,8 @@ class AppGraph(
         val service = Link.service.value ?: return PhoneNow.LOCKED
         return withTimeoutOrNull(ANSWERS_MILLIS) { suspendCancellableCoroutine { c -> service.phoneNow { if (c.isActive) c.resume(it) } } } ?: PhoneNow.BUSY
     }
+
+    private fun due(): Set<String> = talk.chat.value?.memory?.due.orEmpty().mapTo(HashSet()) { it.taskId }
 
     private suspend fun followSwitch() {
         var was = false
@@ -226,7 +234,7 @@ class AppGraph(
     }
 
     private companion object {
-        /** About as long as somebody looks at the page before he does something. */
+        /** So often it looks for a notification that isn't there yet. */
         const val LOOKS = 5
         const val LOOK_MILLIS = 1_500L
         const val MOST_RUNS = 100

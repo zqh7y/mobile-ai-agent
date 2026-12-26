@@ -31,6 +31,7 @@ import com.zqh7y.showonce.service.Host
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.ServiceSettings
 import com.zqh7y.showonce.service.read.ScreenReader
+import com.zqh7y.showonce.service.watch.Asks
 import com.zqh7y.showonce.service.words.StepWords
 import com.zqh7y.showonce.tokens.Repeat
 import com.zqh7y.showonce.tokens.Tier
@@ -76,6 +77,8 @@ class TestDoor : BroadcastReceiver() {
                 val signs = File(dir, "signs.jsonl").apply { delete() }
                 service.show(ShowRequest("door", intent.getBooleanExtra("home", true)), Way.valueOf(intent.getStringExtra("way") ?: "BOTH")) { s ->
                     if (s is Sign) signs.appendText(json.encodeToString(s) + "\n")
+                    // Nobody is there to answer. The show goes on until somebody does.
+                    if (s is Asks) File(dir, "steps.txt").writeText("ASKS ${s.names.joinToString()}\n")
                 }
             }
 

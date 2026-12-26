@@ -100,11 +100,13 @@
     <string name="danger_app">I don’t press buttons for emergencies or medical devices.</string>
     <string name="too_long">That’s more than %1$s steps. Make two tasks out of it.</string>
     <string name="cut_off">We were interrupted. I kept the steps so far.</string>
+    <string name="end_lost">I’m not sure I saw your last press. Are these all the steps?</string>
     <string name="show_broke">Something went wrong on my side. Please show it once more.</string>
     <string name="show_rest">Show the rest</string>
     <string name="keep_so_far">That’s all of it</string>
     <string name="throw_away">Throw it away</string>
     <string name="cut_off_change">We were interrupted, so I left the task as it was.</string>
+    <string name="end_lost_change">I’m not sure I saw your last press, so I left the task as it was.</string>
     <string name="other_rules">Some apps don’t like automation and can block an account for it. Use this for your own everyday things, not for mass messages.</string>
 
     <!-- After the show -->

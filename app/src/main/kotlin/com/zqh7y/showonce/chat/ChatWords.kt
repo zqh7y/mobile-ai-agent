@@ -237,11 +237,13 @@ private val Text.id: Int get() = when (this) {
     Text.DANGER_APP -> R.string.danger_app
     Text.TOO_LONG -> R.string.too_long
     Text.CUT_OFF -> R.string.cut_off
+    Text.END_LOST -> R.string.end_lost
     Text.SHOW_BROKE -> R.string.show_broke
     Text.SHOW_REST -> R.string.show_rest
     Text.KEEP_SO_FAR -> R.string.keep_so_far
     Text.THROW_AWAY -> R.string.throw_away
     Text.CUT_OFF_CHANGE -> R.string.cut_off_change
+    Text.END_LOST_CHANGE -> R.string.end_lost_change
     Text.OTHER_RULES -> R.string.other_rules
     Text.GOT_IT -> R.plurals.got_it
     Text.Q_TEXT -> R.string.q_text

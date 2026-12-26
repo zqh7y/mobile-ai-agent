@@ -102,11 +102,13 @@
     <string name="danger_app">Кнопки экстренных вызовов и медицинских приборов я не нажимаю.</string>
     <string name="too_long">Это больше %1$s шагов. Разделите на две задачи.</string>
     <string name="cut_off">Нас прервали. Всё, что уже показано, сохранено.</string>
+    <string name="end_lost">Кажется, последнее нажатие не записалось. Это все шаги?</string>
     <string name="show_broke">У меня что-то не получилось. Покажите, пожалуйста, ещё раз.</string>
     <string name="show_rest">Показать остальное</string>
     <string name="keep_so_far">Это всё</string>
     <string name="throw_away">Не сохранять</string>
     <string name="cut_off_change">Нас прервали, поэтому задача осталась прежней.</string>
+    <string name="end_lost_change">Кажется, последнее нажатие не записалось, поэтому задача осталась прежней.</string>
     <string name="other_rules">Некоторые приложения не любят автоматизацию и могут заблокировать аккаунт. Используйте это для своих обычных дел, а не для рассылок.</string>
 
     <!-- After the show -->
