@@ -16,7 +16,7 @@ on:
       api:
         description: Android version (API level). 37.2 is the newest finished one
         type: choice
-        options: ["36", "37.2", "33", "30", "26"]
+        options: ["36", "37.2", "37.0", "33", "30", "26"]
         default: "36"
       profile:
         description: Which phone. medium_tablet is a tablet

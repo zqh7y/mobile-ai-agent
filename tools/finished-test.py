@@ -106,7 +106,7 @@ def main():
     dot = lambda n: ["presses", t["page_dot"].replace("%1$d", str(n))]
     try:
         play(
-            "first start", ours, sees("hello"), picture("1-hello"), presses("try_it"), sees("practice_ask"), dot(2), dot(3), dot(1),
+            "first start", ours, sees("hello"), ["sees no", t["load_word"]], picture("1-hello"), presses("try_it"), sees("practice_ask"), dot(2), dot(3), dot(1),
             sees("practice_done"), presses("in_my_apps"), sees("disclosure_title"), picture("2-disclosure"), presses("agree"), ["wait", "5000"],
             ["shell", f"settings put secure enabled_accessibility_services {SERVICE}"], ["shell", "settings put secure accessibility_enabled 1"],
             sees("on_first"), picture("3-on"),

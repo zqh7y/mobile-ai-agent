@@ -49,6 +49,8 @@ class Fingers : Instrumentation() {
 
         "sees" -> if (finds { clean(words) in clean(it.first) } == null) nothing() else null
 
+        "sees no" -> if (words().any { clean(words) in clean(it.first) }) "is there" else null
+
         "presses" -> {
             val its = { w: Pair<String, Rect> -> clean(w.first) == clean(words) }
             if (finds(its) == null) {

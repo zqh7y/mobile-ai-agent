@@ -51,6 +51,27 @@ class LostKeyTest {
     }
 
     @Test
+    fun `ended between the first key and the first save is an ordinary first start`() = runBlocking<Unit> {
+        bench.safe.make()
+        assertThat(bench.restart()).isEqualTo(Opening(Opening.How.FINE))
+        // The file was there already, but nothing was in it.
+        bench.safe.make()
+        StoreDatabase.open(bench.context, bench.file).run {
+            openHelper.writableDatabase
+            close()
+        }
+        assertThat(bench.restart()).isEqualTo(Opening(Opening.How.FINE))
+    }
+
+    @Test
+    fun `without the file the app says that something is lost`() = runBlocking<Unit> {
+        fill()
+        assertThat(bench.file.delete()).isTrue()
+        bench.restart()
+        aFreshStart()
+    }
+
+    @Test
     fun `without the key the app begins anew and says so`() = runBlocking<Unit> {
         fill()
         bench.safe.key = null

@@ -18,7 +18,13 @@ interface KeySafe {
     /** A new key. An old one is gone after this. */
     fun make(): SecretKey
 
+    /** The key and the mark. */
     fun delete()
+
+    /** Notes that something was really saved with the key. A key alone says nothing: the app can end between making it and saving. */
+    fun mark()
+
+    fun isMarked(): Boolean
 }
 
 /** The Android Keystore. The key is made in there and never comes out, not even for this app. */
@@ -34,7 +40,19 @@ class PhoneKeySafe(private val name: String = "store") : KeySafe {
 
     override fun make(): SecretKey = make(name)
 
-    override fun delete() = safe().deleteEntry(name)
+    override fun delete() {
+        safe().deleteEntry(mark)
+        safe().deleteEntry(name)
+    }
+
+    /** It lies in the safe and not in a file, because it has to outlive the file. */
+    private val mark = "$name used"
+
+    override fun mark() {
+        make(mark)
+    }
+
+    override fun isMarked(): Boolean = safe().containsAlias(mark)
 
     private fun safe(): KeyStore = KeyStore.getInstance(ANDROID).apply { load(null) }
 

@@ -11,7 +11,7 @@ import java.io.File
 
 /** A phone with a store on it that can be closed, looked at from outside, and opened again. */
 internal class Bench(val safe: GlassSafe = GlassSafe()) : ExternalResource() {
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    val context: Context = ApplicationProvider.getApplicationContext()
     val file = File(context.noBackupFilesDir, Store.FILE)
     var store = Store(context, safe)
         private set
