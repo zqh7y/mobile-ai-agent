@@ -812,6 +812,12 @@ class Look(private val raw: Screen) {
     val isSystemAsking: Boolean
         get() = hasSystemDialog || screen.packageName in Guard.systemDialogs && nodes.indices.any(::visible)
 
+    /** Only a notification with buttons slid in at the top, like that of a message or an alarm. The page below is still the same. */
+    val isOnlyNotice: Boolean
+        get() = screen.packageName !in Guard.systemDialogs && hasSystemDialog && screen.windows.filter(::isSystemDialog).all {
+            it.packageName == "com.android.systemui" && it.box.top * 100 < screen.height * 10 && it.box.bottom * 100 < screen.height * 45
+        }
+
     /** A dialog, a menu or a sheet of an app lies on top of a page. */
     val hasDialog: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         val apps = screen.windows.filter { it.kind == WindowKind.APP }

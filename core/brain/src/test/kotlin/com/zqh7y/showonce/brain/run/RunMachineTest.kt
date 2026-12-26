@@ -14,6 +14,8 @@ import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.YourTurnReason
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
@@ -57,6 +59,17 @@ class RunMachineTest {
         /** So many looks after the app was opened show nothing but the bars of the system. */
         var onlyBars = 0
 
+        /** A notification with buttons lies at the top for so long after it was seen first. */
+        var notice = 0L
+        private var noticed = 0L
+
+        private fun noticeOn(page: Screen, now: Long): Screen {
+            if (notice == 0L || app == "com.home") return page
+            if (noticed == 0L) noticed = now
+            if (now - noticed > notice) return page
+            return page.copy(windows = page.windows + WindowInfo(WindowKind.SYSTEM, "com.android.systemui", null, Box(20, 80, 1060, 460), layer = 9))
+        }
+
         /** What the page says after a press, and for how long. */
         var complaint: String? = null
         private var complainsUntil = 0L
@@ -77,7 +90,7 @@ class RunMachineTest {
         override fun screen(now: Long): Screen {
             still.filter { it.first <= now }.forEach { (_, what) -> what() }
             still.removeAll { it.first <= now }
-            val page = page(now)
+            val page = noticeOn(page(now), now)
             return if (newIds) page.copy(nodes = page.nodes.map { n -> n.copy(viewId = n.viewId?.let { "$it.v2" }) }) else page
         }
 
@@ -1067,6 +1080,20 @@ class RunMachineTest {
         assertThat(w.onlyBars).isEqualTo(0)
         assertThat(phone.turns).isEmpty()
         assertThat(r).isInstanceOf(RunResult.Done::class.java)
+    }
+
+    @Test
+    fun `a big notification goes away by itself, and only one that stays is for the user`() {
+        val w = Taxi().apply { notice = 5_000 }
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.turns).isEmpty()
+        assertThat(w.log).containsExactly("open", "press Go online").inOrder()
+
+        val rings = Taxi().apply { notice = 60_000 }
+        val other = FakePhone(rings).apply { onTurn = { _, _ -> emptyList<RunEvent>().also { rings.notice = 0 } } }
+        assertThat(other.run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(other.turns.single().reason).isEqualTo(YourTurnReason.SYSTEM_DIALOG)
     }
 
     @Test

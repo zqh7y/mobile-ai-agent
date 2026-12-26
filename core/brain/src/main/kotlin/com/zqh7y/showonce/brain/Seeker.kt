@@ -69,6 +69,9 @@ data class Patience(
     val unsureFor: Long = 1_200,
     val popupFor: Long = 900,
     val wrongPersonFor: Long = 3_000,
+
+    /** A big notification at the top goes away by itself after about five seconds. */
+    val noticeFor: Long = 7_000,
     /** Before scrolling and before going back, the screen has to be quiet for this long. */
     val quietToScroll: Long = 350,
     val quietToGoBack: Long = 1_500,

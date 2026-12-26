@@ -546,7 +546,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.FieldInUse -> if (step.doer == Doer.USER) hisTurn(i, step, m.node, look, now) else ask(i, Question.FieldInUse(step, m.node), now)
 
-        is Move.Forbidden -> forbidden(i, m.rule, m.node, look, now)
+        is Move.Forbidden ->
+            if (m.rule == Rule.SYSTEM_DIALOG && look.isOnlyNotice && now - stateSince < patience.noticeFor) {
+                listOf(RunEffect.LookIn(patience.fast))
+            } else {
+                forbidden(i, m.rule, m.node, look, now)
+            }
     }
 
     /** A window was just told to go, by us or by the user, and its button is still there. Some need a while. */
