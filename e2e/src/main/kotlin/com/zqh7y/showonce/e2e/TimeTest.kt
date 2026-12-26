@@ -453,6 +453,7 @@ class TimeTest {
             light()
             asks()
             dark()
+            check(Phone.until(5_000) { !Rerun.shows(runIt) }) { "it still asks in the dark: ${Rerun.said()}" }
             nothingFor(3)
             clock(at(11, 30))
             light()

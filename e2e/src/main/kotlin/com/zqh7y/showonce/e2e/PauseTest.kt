@@ -12,6 +12,7 @@ class PauseTest {
     @After
     fun tidy() {
         if (Rerun.isBusy) Rerun.stop()
+        check(Phone.until(LONG) { !Rerun.isBusy }) { "it doesn't stop" }
     }
 
     /** What is pressed during a pause isn't seen, and what is pressed after "Go on" is. */

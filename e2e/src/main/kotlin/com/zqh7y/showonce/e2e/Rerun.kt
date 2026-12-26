@@ -153,6 +153,13 @@ object Rerun : Host {
                 Phone.isOursAt(at.first, at.second) || false.also { at = where(word) }
             },
         ) { "no finger reaches \"$word\"\n${Phone.reachable()}" }
+        // Nobody hits a word that is still on its way.
+        Phone.until(5_000) {
+            val before = at
+            SystemClock.sleep(250)
+            at = where(word)
+            at == before
+        }
         Phone.tap(at.first, at.second)
     }
 

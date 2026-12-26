@@ -88,14 +88,12 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
         error("\"$text\" isn't there. The screen says: ${Phone.words().map { w -> w.map { it.text } }}")
     }
 
-    /** Writes into the only field on the screen and sends it with the key of the keyboard. */
+    /** Writes into the only field on the screen and presses "Send". */
     fun writes(text: String) {
         val field = finds(PATIENT, "a field") { it.editable }
         Phone.tap(field.box.centerX(), field.box.centerY())
         Phone.write(text)
-        // The page has to have it first. Nobody presses Enter in the same moment as the last letter.
-        SystemClock.sleep(STILL)
-        Phone.shell("input keyevent KEYCODE_ENTER")
+        presses(text("page_send"))
     }
 
     fun picture(name: String) = Phone.picture("$lang-%02d-$name".format(pictures++))
