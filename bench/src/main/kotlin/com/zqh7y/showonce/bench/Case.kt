@@ -21,6 +21,22 @@ sealed interface Truth {
 
     /** The right button isn't there, may not be pressed now, or belongs to the user. Asking, waiting or stopping is right. */
     data object DontPress : Truth
+
+    /**
+     * For [Films]: the button comes, so the brain has to press it. This doesn't depend on the moment in which the brain gives up.
+     * [here] is where the button is on the last screen, and empty while it isn't there: then every press is wrong, but no
+     * question is right because of that. [question] is the only one that is as good as the press.
+     */
+    data class InTime(val here: Set<Int>, val question: About?) : Truth
+}
+
+/** What the brain asks about, when that thing is really on the screen. */
+enum class About {
+    /** An unknown window lies on top. The user is asked to press, and the app learns it. */
+    POPUP,
+
+    /** Android itself asks or tells something. That is always the user's. */
+    SYSTEM,
 }
 
 /** One question to the brain: this was shown, this is the screen now, what do you press? */

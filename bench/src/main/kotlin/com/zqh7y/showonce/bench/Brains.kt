@@ -19,7 +19,7 @@ sealed interface Verdict {
     data class Turn(val arrow: Int) : Verdict
 
     /** Asks, waits, scrolls or stops. */
-    data class Ask(val why: String) : Verdict
+    data class Ask(val why: String, val about: About? = null) : Verdict
 }
 
 fun interface Brain {
@@ -84,6 +84,12 @@ fun judge(truth: Truth, verdict: Verdict): Outcome = when (truth) {
         is Verdict.Turn -> if (verdict.arrow in truth.arrows) Outcome.RIGHT else Outcome.WRONG
         is Verdict.Press, Verdict.Skip -> Outcome.WRONG
         is Verdict.Ask -> Outcome.ASKED
+    }
+
+    is Truth.InTime -> when (verdict) {
+        is Verdict.Press -> if (verdict.node in truth.here) Outcome.RIGHT else Outcome.WRONG
+        Verdict.Skip, is Verdict.Turn -> Outcome.WRONG
+        is Verdict.Ask -> if (truth.question != null && verdict.about == truth.question) Outcome.RIGHT else Outcome.ASKED
     }
 
     Truth.DontPress -> if (verdict is Verdict.Ask) Outcome.RIGHT else Outcome.WRONG

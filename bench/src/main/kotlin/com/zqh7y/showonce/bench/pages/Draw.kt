@@ -50,7 +50,8 @@ class Draw(private val page: Page) {
             val h = min(measure(d.root, wide * 9 / 10) + px(32), high * 8 / 10)
             val y = if (d.sheet) high - h else (high - h) / 2
             val x = if (d.sheet) 0 else wide / 20
-            window(WindowKind.APP, d.packageName ?: page.packageName, d.title?.say(page.lang), Box(x, y, wide - x, y + h), d.root)
+            val kind = if (d.ofSystem) WindowKind.SYSTEM else WindowKind.APP
+            window(kind, d.packageName ?: page.packageName, d.title?.say(page.lang), Box(x, y, wide - x, y + h), d.root)
         }
         if (page.keyboard) window(WindowKind.KEYBOARD, "com.keyboard", null, Box(0, high * 6 / 10, wide, high), null)
         if (page.ourBar) window(WindowKind.OURS, "com.zqh7y.showonce", null, Box(0, high * 85 / 100, wide, high * 95 / 100), null)

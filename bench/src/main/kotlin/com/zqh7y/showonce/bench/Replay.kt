@@ -36,6 +36,40 @@ internal fun replay(file: String, way: Way = Way.BOTH) {
     for (step in mind.finish()) println("${step.kind} ${step.mark?.name ?: step.values.appName ?: ""} ${Sentences.of(step)}")
 }
 
+/**
+ * For many shows at once: would the user hear at the end that his last press may be missing, and how often did he hear "I missed that"?
+ * @param quick he presses "Done" so many milliseconds after his last finger. Null is whenever he did it then.
+ */
+internal fun ends(files: List<String>, quick: Long? = null) {
+    var lost = 0
+    for (file in files) {
+        val mind = WatchMind(ShowContext("com.zqh7y.showonce", setOf("com.android.fakesystemapp"), LocalDate.of(2026, 12, 25)), WordHash("e2e"))
+        var missed = 0
+        var asked = 0
+        val signs = File(file).readLines().filter { it.isNotBlank() }.map { Json.decodeFromString<Sign>(it) }
+        val last = signs.lastOrNull { it is Sign.Down || it is Sign.OnGlass || it is Sign.Typed || it is Sign.SystemKey }?.at ?: 0
+        for (s in signs) {
+            if (quick == null || s.at <= last + quick) {
+                mind.on(s).forEach {
+                    if (it == Order.Missed) {
+                        missed++
+                    } else if (it is Order.Which) {
+                        asked++
+                    }
+                }
+            }
+        }
+        val steps = mind.finish()
+        if (mind.isEndLost) lost++
+        println(
+            "${if (mind.isEndLost) "LOST" else "fine"} missed $missed, asked $asked, ${steps.size} steps, ends with ${steps.lastOrNull()?.let(
+                Sentences::of,
+            )}: $file",
+        )
+    }
+    println("$lost of ${files.size} shows end with a press that nobody understood")
+}
+
 /** Would the steps of this show join a group of this task? Tells which step is different. */
 internal fun joins(task: String, show: String) {
     val t = Json.decodeFromString<Task>(File(task).readText())

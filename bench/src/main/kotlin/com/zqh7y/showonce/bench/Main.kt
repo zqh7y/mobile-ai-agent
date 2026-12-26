@@ -39,8 +39,8 @@ fun main(args: Array<String>) {
             val r = Report.run("short", CaseMaker.cases(CaseMaker.tuningPages, 6, 6) + CaseMaker.cases(CaseMaker.holdoutPages, 6, 6), RealBrain())
             val evil = Report.run("evil", evilSet, RealBrain())
             val films = Films.run(CaseMaker.tuningPages + CaseMaker.holdoutPages, 1)
-            println(head("short", r) + r.line("TOTAL") + "\n" + evil.line("evil set") + "\n" + films.line("over time"))
-            stop(problems(r to TARGET - 3, evil to EVIL_TARGET, films to null))
+            println(head("short", r) + r.line("TOTAL") + "\n" + evil.line("evil set") + "\n\n" + Films.table(films))
+            stop(problems(r to TARGET - 3, evil to EVIL_TARGET) + Films.problems(films, Films.lowestShort))
         }
 
         "full" -> full()
@@ -94,7 +94,7 @@ fun main(args: Array<String>) {
         // The same pages, but they change while the brain looks at them.
         "films" -> {
             val r = Films.run(CaseMaker.tuningPages + CaseMaker.holdoutPages + CaseMaker.freshPages, 3)
-            println(show("over time", r))
+            println(head("over time", r) + Films.table(r))
             println(r.wrong.joinToString("\n") { "WRONG " + Report.describe(it) })
             println(r.judged.filter { it.outcome == Outcome.ASKED }.take(filter?.toInt() ?: 20).joinToString("\n") { "ASKED " + Report.describe(it) })
         }
@@ -121,6 +121,9 @@ fun main(args: Array<String>) {
 
         // A show that was written down on a virtual phone, sign by sign.
         "replay" -> replay(checkNotNull(filter) { "which file?" })
+
+        // A file with the names of many recordings: how often would the user hear that the end may be missing?
+        "ends" -> ends(File(checkNotNull(filter) { "which list?" }).readLines().filter { it.isNotBlank() }, args.getOrNull(2)?.toLong())
 
         // A task and a show of one more friend: would the friend join the others?
         "join" -> joins(checkNotNull(filter) { "which task?" }, args[2])
@@ -207,14 +210,14 @@ private fun full() {
         appendLine("Page types in the holdout: " + CaseMaker.holdoutPages.joinToString { it.name })
         appendLine("Different screens: ${(tuning + holdout).map { it.shown }.distinct().size}, cases: ${tuning.size + holdout.size}")
         appendLine()
-        append(show("over time", films))
+        append(head("over time", films) + Films.table(films))
         appendLine()
         append(show("evil", evil))
     }
     println(text)
     File("docs/bench").mkdirs()
     File("docs/bench/${LocalDate.now()}-brain.md").writeText("```text\n$text```\n")
-    stop(problems(real to TARGET, evil to EVIL_TARGET, fresh to null, known to null, films to null, apps to null, appsKnown to null))
+    stop(problems(real to TARGET, evil to EVIL_TARGET, fresh to null, known to null, apps to null, appsKnown to null) + Films.problems(films, Films.lowestFull))
 }
 
 /** What makes the build red: one wrong press anywhere, or fewer right ones than the set asks for. */

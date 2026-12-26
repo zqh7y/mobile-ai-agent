@@ -123,9 +123,9 @@ class El(
     }
 }
 
-/** A dialog or a sheet on top of a page. */
-class Dialog(val root: El, val title: W?, val packageName: String?, val sheet: Boolean) {
-    fun copy(): Dialog = Dialog(root.copy(), title, packageName, sheet)
+/** A dialog or a sheet on top of a page. [ofSystem]: Android itself put it there, in a window of the system. */
+class Dialog(val root: El, val title: W?, val packageName: String?, val sheet: Boolean, val ofSystem: Boolean = false) {
+    fun copy(): Dialog = Dialog(root.copy(), title, packageName, sheet, ofSystem)
 }
 
 class Page(
