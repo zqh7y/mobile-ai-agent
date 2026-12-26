@@ -23,7 +23,9 @@ object Sms {
 
     /** Somebody writes to us. */
     fun comes(number: String, text: String) = script(
-        "content insert --uri content://sms/inbox --bind address:s:$number --bind body:s:'$text' --bind date:l:${System.currentTimeMillis()} " +
+        // Otherwise Android takes it and throws it away without a word.
+        "appops set --uid 0 WRITE_SMS allow; content insert --uri content://sms/inbox --bind address:s:$number " +
+            "--bind body:s:'$text' --bind date:l:${System.currentTimeMillis()} " +
             "--bind read:i:0 --bind type:i:1",
     ).also { said -> check(number in writers()) { "the message doesn't arrive: $said" } }
 
@@ -45,6 +47,23 @@ object Sms {
     }
 
     fun remove(name: String) = script("content delete --uri content://com.android.contacts/raw_contacts --where \"display_name='$name'\"")
+
+    /** Ten people who are always there, and what their numbers are. */
+    val everybody: Map<String, String> = listOf(
+        "Anna Adler", "Ben Baker", "Cleo Cruz", "Dana Dorn", "Emil Egger",
+        "Anna Adams", "Finn Fox", "Gina Grant", "Hugo Hall", "Ida Ivers",
+    ).withIndex().associate { (i, n) -> n to number(i + 1) }
+
+    /** From the range that is kept free for films. */
+    fun number(i: Int) = "+120255501%02d".format(i)
+
+    /** Whoever is missing among the contacts comes, and everybody has written once. */
+    fun everybodyIsThere() {
+        val there = people()
+        everybody.filterKeys { it !in there }.forEach { (n, number) -> add(n, number) }
+        val wrote = writers()
+        everybody.values.filter { it !in wrote }.forEach { comes(it, "Good morning") }
+    }
 
     /** The names of all contacts. */
     fun people(): List<String> = contacts("1=1")

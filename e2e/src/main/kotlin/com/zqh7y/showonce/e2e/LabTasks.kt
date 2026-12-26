@@ -173,7 +173,11 @@ object LabTasks {
     private fun sent() = Sms.sent().map { "${it.number} ${it.text}" }
 
     // Android silently keeps everything unless the one who deletes is allowed to write messages.
-    private fun forgetSent() = Sms.script("appops set --uid 0 WRITE_SMS allow; content delete --uri content://sms --where 'type<>1'").let { }
+    private fun forgetSent() {
+        Sms.everybodyIsThere()
+        Sms.script("appops set --uid 0 WRITE_SMS allow; content delete --uri content://sms --where 'type<>1'")
+    }
+
     private fun othersWrote() = listOf("+12025550106", "+12025550107", "+12025550109").forEach { Sms.comes(it, "Are you coming?") }
 
     // ---- The tasks --------------------------------------------------------------------------------------------------
@@ -370,7 +374,7 @@ object LabTasks {
         LabTask(
             "a new contact",
             contacts,
-            tidies = { Sms.remove("Nora North") },
+            tidies = { Sms.everybodyIsThere().also { Sms.remove("Nora North") } },
             show = {
                 press("@fragment_fab")
                 press("@contact_first_name")
@@ -384,7 +388,7 @@ object LabTasks {
         LabTask(
             "Gina is a favourite",
             contacts,
-            tidies = { Sms.forgetFavourites() },
+            tidies = { Sms.everybodyIsThere().also { Sms.forgetFavourites() } },
             show = {
                 waitsFor("Anna Adams")
                 finds("Gina Grant")
@@ -423,7 +427,7 @@ object LabTasks {
             "Dana is a favourite, in Russian",
             contacts,
             LabTask.RUSSIAN,
-            tidies = { Sms.forgetFavourites() },
+            tidies = { Sms.everybodyIsThere().also { Sms.forgetFavourites() } },
             show = {
                 press("@top_toolbar_search")
                 write("Dana")

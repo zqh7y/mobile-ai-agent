@@ -148,7 +148,11 @@ object NewerTasks {
                 press("Garden Radio")
                 press("Play")
             },
-            truth = { Truth.of(played, knows(PODCAST, "select title from FeedItems order by pubDate desc limit 1").single()) },
+            truth = {
+                // It writes that down a while after it began to play.
+                Phone.until(20_000) { played.isNotEmpty() }
+                Truth.of(played, knows(PODCAST, "select title from FeedItems order by pubDate desc limit 1").single())
+            },
             other = {
                 learns(
                     PODCAST,

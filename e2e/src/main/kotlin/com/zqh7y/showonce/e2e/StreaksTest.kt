@@ -91,7 +91,7 @@ class StreaksTest {
     fun inRealMessages() {
         val app = "org.fossify.messages"
         val finger = Finger(app)
-        val numbers = names.withIndex().associate { (i, n) -> n to number(i + 1) }
+        val numbers = Sms.everybody
         fun who(number: String) = numbers.entries.firstOrNull { it.value == number }?.key ?: number
         var before = Sms.sent().size
         val messages = object : Place {
@@ -122,13 +122,12 @@ class StreaksTest {
             }
         }
         // The contacts as they always were, and everybody has written once.
-        names.zip(numbers.values).forEach { (n, number) ->
+        numbers.forEach { (n, number) ->
             Sms.remove(n)
             Sms.add(n, number)
         }
         listOf("Benny Baker", "Dana Dorm").forEach(Sms::remove)
-        val writers = Sms.writers()
-        numbers.values.filter { it !in writers }.forEach { Sms.comes(it, "Good morning") }
+        Sms.everybodyIsThere()
         val others = names.drop(5)
         play(
             messages,
@@ -140,13 +139,13 @@ class StreaksTest {
                 Day("somebody called Dana Dorm wrote") {
                     Sms.rename("Benny Baker", "Ben Baker")
                     Sms.add("Cleo Cruz", numbers.getValue("Cleo Cruz"))
-                    Sms.add("Dana Dorm", number(11))
-                    Sms.comes(number(11), "Is this the right number?")
+                    Sms.add("Dana Dorm", Sms.number(11))
+                    Sms.comes(Sms.number(11), "Is this the right number?")
                 },
                 Day("one of them wrote just now") { Sms.comes(numbers.getValue("Emil Egger"), "Hi") },
                 Day("the app was closed") { finger.closes() },
                 Day("dark, with big letters") { Looks.are(dark = true, letters = "1.3") },
-                Day("many new people") { (20..34).forEach { Sms.comes(number(it), "Hello from $it") } },
+                Day("many new people") { (20..34).forEach { Sms.comes(Sms.number(it), "Hello from $it") } },
                 Day("in Russian") {
                     Looks.usual()
                     Phone.speak("ru-RU")
@@ -232,12 +231,6 @@ class StreaksTest {
         /** How long somebody presses Back until the list is there. */
         const val MOST_BACKS = 30_000L
 
-        val names = listOf(
-            "Anna Adler", "Ben Baker", "Cleo Cruz", "Dana Dorn", "Emil Egger",
-            "Anna Adams", "Finn Fox", "Gina Grant", "Hugo Hall", "Ida Ivers",
-        )
-
-        /** From the range that is kept free for films. */
-        fun number(i: Int) = "+120255501%02d".format(i)
+        val names = Sms.everybody.keys.toList()
     }
 }
