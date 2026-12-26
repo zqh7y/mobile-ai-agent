@@ -26,7 +26,7 @@ class Paper(
 
     /** Simple black text. Sizes and weights are the ones from the look of the app. */
     fun text(size: Float, line: Float, bold: Boolean, color: Int): TextView = TextView(context).apply {
-        typeface = letters(if (bold) 500 else 400)
+        typeface = letters(if (bold) 600 else 500)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         setTextColor(color)
         includeFontPadding = false
@@ -34,9 +34,10 @@ class Paper(
         setLineSpacing(wanted - paint.fontMetrics.let { it.descent - it.ascent }, 1f)
     }
 
+    /** @param weight 400 to 600, the font has no others. */
     fun letters(weight: Int): Typeface = loaded.getOrPut(weight) {
         Paint().apply {
-            typeface = context.resources.getFont(R.font.rubik)
+            typeface = context.resources.getFont(R.font.geologica)
             fontVariationSettings = "'wght' $weight"
         }.typeface
     }
@@ -83,7 +84,7 @@ internal fun Stroke.into(path: Path, dx: Float = 0f, dy: Float = 0f, scale: Floa
     return path
 }
 
-/** A yellow line with a black edge. It can be seen on every background. */
+/** A blue line with a white edge. It can be seen on every background. */
 internal fun Canvas.marker(path: Path, edge: Paint, line: Paint) {
     drawPath(path, edge)
     drawPath(path, line)

@@ -1,0 +1,337 @@
+package com.zqh7y.showonce.pages
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.zqh7y.showonce.R
+import com.zqh7y.showonce.chat.Act
+import com.zqh7y.showonce.chat.Body
+import com.zqh7y.showonce.chat.ChatWords
+import com.zqh7y.showonce.chat.Event
+import com.zqh7y.showonce.chat.Message
+import com.zqh7y.showonce.chat.Page
+import com.zqh7y.showonce.chat.TaskName
+import com.zqh7y.showonce.chat.Text
+import com.zqh7y.showonce.look.Air
+import com.zqh7y.showonce.look.Circled
+import com.zqh7y.showonce.look.FIELD
+import com.zqh7y.showonce.look.LocalStill
+import com.zqh7y.showonce.look.Look
+import com.zqh7y.showonce.look.Mood
+import com.zqh7y.showonce.look.Orbs
+import com.zqh7y.showonce.look.Seat
+import com.zqh7y.showonce.look.SlimeView
+import com.zqh7y.showonce.look.TEXT_SIDE
+import com.zqh7y.showonce.look.TEXT_TOP
+import com.zqh7y.showonce.look.TaskFace
+import com.zqh7y.showonce.look.Type
+import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.pressed
+import java.time.LocalDate
+import kotlin.math.hypot
+import com.zqh7y.showonce.service.R as ServiceR
+
+/** What stands below the chat instead of its last messages. [folded] so many of them are shown in another way. */
+internal sealed interface Scene {
+    val folded: Int
+
+    data object Talk : Scene {
+        override val folded get() = 0
+    }
+
+    /** The first words the app says. [small] are the terms. */
+    data class Hello(val message: Message, val small: Body.Said?) : Scene {
+        override val folded get() = if (small == null) 1 else 2
+    }
+
+    /** Nothing is asked and nothing goes on. [words] only stand there as long as there are no tasks. */
+    data class Home(val message: Message, val tasks: List<TaskName>, val words: Text?) : Scene {
+        override val folded get() = if (words == null) 2 else 1
+    }
+
+    companion object {
+        fun of(messages: List<Message>): Scene {
+            val last = messages.lastOrNull() ?: return Talk
+            val before = messages.getOrNull(messages.lastIndex - 1)
+            val body = last.body
+            return when {
+                body is Body.Said && body.small && before?.says(Text.HELLO) == true && before.isOpen -> Hello(before, body)
+                last.says(Text.HELLO) && last.isOpen -> Hello(last, null)
+                last.says(Text.HOME_EMPTY) && last.isOpen -> Home(last, emptyList(), Text.HOME_EMPTY)
+                body is Body.Stripes && last.isOpen && before?.says(Text.HOME) == true -> Home(last, body.tasks, null)
+                else -> Talk
+            }
+        }
+
+        private fun Message.says(text: Text) = (body as? Body.Said)?.words?.text == text
+    }
+}
+
+/** The slime in the middle, what it says, and one thing to press. */
+@Composable
+internal fun HelloScene(scene: Scene.Hello, words: ChatWords, today: LocalDate, modifier: Modifier, seat: (Seat?) -> Unit, tell: (Event) -> Unit) {
+    val m = scene.message
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.weight(1f))
+        Middle(seat)
+        Air(28.dp)
+        val said = words.say((m.body as Body.Said).words, today)
+        Writing(said, Type.TITLE, Modifier.padding(Look.sides).padding(horizontal = 8.dp).semantics { heading() }, align = TextAlign.Center)
+        Air(Look.near)
+        m.choices.forEachIndexed { i, c -> Circled(words.say(c.word, today), acts = i == 0) { tell(Event.Chose(m.id, i)) } }
+        Spacer(Modifier.weight(1.2f))
+        if (scene.small != null) Said(scene.small, words, today, Modifier, tell, TextAlign.Center)
+    }
+}
+
+/** A place for the slime, as big as it is with its hat. */
+@Composable
+private fun Middle(seat: (Seat?) -> Unit) {
+    val density = LocalDensity.current
+    Spacer(
+        Modifier.padding(top = BIG * 0.36f).size(BIG).onGloballyPositioned {
+            val half = with(density) { BIG.toPx() } / 2
+            seat(Seat(it.positionInRoot() + Offset(half, half), BIG))
+        },
+    )
+}
+
+/** The tasks around the slime. */
+@Composable
+internal fun HomeScene(
+    scene: Scene.Home,
+    face: (TaskName) -> TaskFace?,
+    typed: String,
+    modifier: Modifier,
+    seat: (Seat?) -> Unit,
+    looks: (Offset?) -> Unit,
+    eats: () -> Unit,
+    tell: (Event) -> Unit,
+) {
+    val m = scene.message
+    Box(modifier) {
+        Orbs(
+            scene.tasks.take(MOST_TASKS).mapNotNull(face),
+            typed,
+            stringResource(ServiceR.string.choice_run),
+            stringResource(R.string.page_new),
+            stringResource(R.string.show_new),
+            Modifier.fillMaxSize(),
+            seat,
+            looks,
+            eats,
+            run = { tell(Event.PressedTask(it.id)) },
+            new = { m.choices.indexOfFirst { it.act == Act.Show }.let { if (it >= 0) tell(Event.Chose(m.id, it)) } },
+        )
+        if (scene.words != null) {
+            Writing(
+                stringResource(R.string.home_empty),
+                Type.NOTE,
+                Modifier.align(Alignment.BottomCenter).padding(Look.sides),
+                color = Look.ink.soft,
+                align = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * Where everything is that the slime needs to know, from the top left of the page. The slime reads it while it is drawn, so
+ * it stays on the writing field while the keyboard comes up.
+ */
+@Stable
+internal class Places {
+    private var root by mutableStateOf(Offset.Zero)
+    private var here by mutableStateOf<Seat?>(null)
+
+    var wide by mutableFloatStateOf(0f)
+        private set
+
+    /** The top edge of the writing field, or 0 before it is there. */
+    var top by mutableFloatStateOf(0f)
+        private set
+
+    /** Where the next letter comes, from the top left of the text. */
+    var caret by mutableStateOf(Offset.Zero)
+
+    /** Somebody has said where the middle is, or that there is none. */
+    var known by mutableStateOf(false)
+        private set
+    val hasSeat by derivedStateOf { here != null }
+    val seat: Offset get() = (here?.at ?: root) - root
+    val size: Dp get() = here?.size ?: SMALL
+
+    fun page(at: LayoutCoordinates) {
+        root = at.positionInRoot()
+        wide = at.size.width.toFloat()
+    }
+
+    fun field(at: LayoutCoordinates) {
+        top = at.positionInRoot().y - root.y
+    }
+
+    fun sits(at: Seat?) {
+        here = at
+        known = true
+    }
+}
+
+/**
+ * The slime, wherever it is right now. It jumps between the middle of the page and the writing field, and there it walks
+ * along with the letters.
+ * It stands in the column of the page, right above the writing field, so that the field hides its feet.
+ * @param middle it belongs to the middle now, if there is one.
+ * @param letters how many are written.
+ */
+@Composable
+internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks: Offset?, pokes: Int, letters: Int, poke: () -> Unit) {
+    // On a new page nobody knows yet where the middle is. Without waiting it would jump there from the field.
+    if (middle && !places.known) return
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val small = with(density) { SMALL.toPx() }
+    val edge = with(density) { FIELD_SIDE.toPx() }
+    // The letters begin after the edge of the field. On the other side is the button.
+    val text = edge + with(density) { (if (rtl) FIELD else TEXT_SIDE).toPx() }
+    val rest = edge + with(density) { 22.dp.toPx() } + small / 2
+    val deep = with(density) { SITS.toPx() } - small / 2
+    val line = places.wide - 2 * edge - with(density) { (FIELD + TEXT_SIDE).toPx() }
+    // Only these two take their time. Where the field and the middle are can change under the slime, and it stays on them.
+    val up by springy(if (middle && places.hasSeat) 1f else 0f)
+    val goes = if (!awake) 0f else (if (rtl) line - places.caret.x else places.caret.x) * WALKS
+    val walk by springy(goes)
+    fun onField(far: Float) = Offset(if (rtl) places.wide - rest - far else rest + far, places.top + deep)
+    val look = when {
+        looks != null -> looks
+
+        awake && places.caret != Offset.Zero -> {
+            val letter = Offset(text + places.caret.x, places.top + with(density) { TEXT_TOP.toPx() } + places.caret.y)
+            towards(letter - onField(goes), with(density) { 90.dp.toPx() })
+        }
+
+        awake -> Offset(-0.3f, 0.9f)
+
+        else -> Offset.Zero
+    }
+    Box(
+        // It takes no room between the chat and the writing field, and it is drawn from there.
+        Modifier.layout { m, _ ->
+            val slime = m.measure(Constraints())
+            layout(0, 0) { slime.place(0, 0) }
+        }.graphicsLayer {
+            val at = if (places.hasSeat) lerp(onField(walk), places.seat, up) else onField(walk)
+            translationX = at.x - small / 2
+            translationY = at.y - places.top - small / 2
+            scaleX = 1 + (places.size / SMALL - 1) * up
+            scaleY = scaleX
+            alpha = if (places.top == 0f) 0f else 1f
+        }.size(SMALL).clearAndSetSemantics {}.clickable(remember { MutableInteractionSource() }, null, onClick = poke),
+    ) {
+        SlimeView(if (awake || looks != null) Mood.LOOKS else Mood.SLEEPS, SMALL, at = { look }, pokes = pokes, nods = letters)
+    }
+}
+
+@Composable
+private fun springy(to: Float): State<Float> =
+    if (LocalStill.current) rememberUpdatedState(to) else animateFloatAsState(to, spring(dampingRatio = 0.66f, stiffness = 190f), label = "springy")
+
+/** The direction, and how far the eye turns. What is [far] away is looked at from the corner of the eye. */
+private fun towards(way: Offset, far: Float): Offset {
+    val d = hypot(way.x, way.y)
+    if (d == 0f) return Offset.Zero
+    val part = (d / far * 1.6f).coerceAtMost(1f)
+    return Offset(way.x / d * part, way.y / d * part)
+}
+
+/** Under the clock and the camera of the phone. What is said fades away below it. */
+@Composable
+internal fun TopBar(menu: Boolean, tell: (Event) -> Unit) {
+    val page = Color(Look.ink.page)
+    Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to page, 0.7f to page, 1f to page.copy(alpha = 0f))).statusBarsPadding().height(56.dp)) {
+        if (!menu) return@Box
+        val ink = Look.ink
+        val says = stringResource(R.string.all_tasks)
+        val touch = remember { MutableInteractionSource() }
+        Box(
+            Modifier.padding(start = 8.dp, top = 4.dp).size(Look.finger).semantics { contentDescription = says }
+                .clickable(touch, null, role = Role.Button) { tell(Event.Did(Act.Open(Page.TASKS))) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Spacer(
+                Modifier.pressed(touch, ink.page, CircleShape).size(38.dp).drawBehind {
+                    val line = 2.2.dp.toPx()
+                    val left = center.x - 8.dp.toPx()
+                    val start = if (layoutDirection == LayoutDirection.Rtl) center.x + 8.dp.toPx() else left
+                    val short = if (layoutDirection == LayoutDirection.Rtl) -10.dp.toPx() else 10.dp.toPx()
+                    drawLine(Color(ink.ink), Offset(left, center.y - 4.dp.toPx()), Offset(left + 16.dp.toPx(), center.y - 4.dp.toPx()), line, StrokeCap.Round)
+                    drawLine(Color(ink.ink), Offset(start, center.y + 4.dp.toPx()), Offset(start + short, center.y + 4.dp.toPx()), line, StrokeCap.Round)
+                },
+            )
+        }
+    }
+}
+
+/** Between the edge of the screen and the writing field. */
+internal val FIELD_SIDE = 14.dp
+
+private val BIG = 132.dp
+private val SMALL = 46.dp
+
+/** So deep the slime sits behind the writing field. */
+private val SITS = 7.dp
+
+/** It doesn't walk as far as the letters, so that it can look after them. */
+private const val WALKS = 0.72f
+
+/** With bigger letters than these there is no room for a slime in the middle, and the chat stays a chat. */
+internal const val MOST_LETTERS = 1.3f
+private const val MOST_TASKS = 5

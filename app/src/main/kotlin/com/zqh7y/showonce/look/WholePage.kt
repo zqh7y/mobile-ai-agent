@@ -41,7 +41,7 @@ fun WholePage(bottom: @Composable () -> Unit, scroll: ScrollState = rememberScro
 /** What a page is about. */
 @Composable
 fun Title(text: String, modifier: Modifier = Modifier) {
-    Writing(text, Type.TASK, modifier.padding(Look.sides).widthIn(max = Look.line).semantics { heading() })
+    Writing(text, Type.TITLE, modifier.padding(Look.sides).widthIn(max = Look.line).semantics { heading() })
 }
 
 /** The app says something. */

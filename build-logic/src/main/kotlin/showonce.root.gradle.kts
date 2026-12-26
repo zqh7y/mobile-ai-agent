@@ -122,7 +122,7 @@ tasks.register<SitePages>("site") {
     store.from(sources("docs/play/store.*.md"))
     owner = here.file("config/owner.properties")
     appName = here.file("app/src/main/res/values/name.xml")
-    letters = here.file("service/src/main/res/font/rubik.ttf")
+    letters = here.file("service/src/main/res/font/geologica.ttf")
     lettersLicence = here.file("config/licences/OFL-1.1.txt")
     strict = forStore
     into = here.dir("site")

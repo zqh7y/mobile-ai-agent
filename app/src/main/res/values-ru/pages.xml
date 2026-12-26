@@ -7,6 +7,7 @@
     <string name="page_you_wrote">Вы: %1$s</string>
     <string name="page_finish">Закончить показ</string>
     <string name="page_send">Отправить</string>
+    <string name="page_new">Новое</string>
 
     <string name="tasks_search">Поиск</string>
     <string name="tasks_none_found">Ничего с таким названием.</string>

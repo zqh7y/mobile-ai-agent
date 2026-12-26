@@ -15,13 +15,24 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.core.graphics.createBitmap
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
 /** Somebody who reads a page, scrolls it, presses words on it and writes. The finger comes the same way as on the phone. */
 class Finger(private val activity: Activity) {
+    init {
+        // Some things on the pages never stop moving. Without this all of their pictures would come at once, for ever.
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(PICTURE_MILLIS))
+    }
+
     /** Time goes by, and the page is drawn. Before that nothing new has a place on it, and no finger could hit it. */
     fun pass(millis: Long = READ_MILLIS) {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+        var left = millis
+        while (left > 0) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(minOf(left, PICTURE_MILLIS)))
+            left -= PICTURE_MILLIS
+        }
         val v = activity.window.decorView
         if (v.width > 0) v.draw(Canvas(createBitmap(v.width, v.height)))
     }
@@ -125,6 +136,7 @@ class Finger(private val activity: Activity) {
     private companion object {
         /** So long that somebody can have read what is new. */
         const val READ_MILLIS = 600L
+        const val PICTURE_MILLIS = 16L
         const val FINGER_MILLIS = 60L
         const val SCROLL_PICTURES = 12
         const val LOOK_MILLIS = 50L

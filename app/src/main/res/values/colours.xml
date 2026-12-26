@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Only what Android draws for us: the window before the app is there, and the icon. Everything else is in Ink.kt, and a test compares the two. -->
 <resources>
-    <color name="page">#FFFFFF</color>
-    <color name="ink">#111111</color>
-    <color name="works">#FFDD33</color>
-    <color name="on_works">#111111</color>
+    <color name="page">#FFE6ED</color>
+    <color name="ink">#2B0D1B</color>
+    <color name="slime">#2B0D1B</color>
+    <color name="on_slime">#FFFFFF</color>
+    <color name="lid">#553D49</color>
+    <color name="icon">#FF9DB8</color>
 </resources>

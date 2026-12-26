@@ -96,8 +96,8 @@ abstract class SitePages : DefaultTask() {
             ),
         )
         out.resolve("style.css").writeText(STYLE)
-        out.resolve("rubik.ttf").writeBytes(letters.get().asFile.readBytes())
-        out.resolve("rubik-licence.txt").writeText(lettersLicence.get().asFile.readText())
+        out.resolve("geologica.ttf").writeBytes(letters.get().asFile.readBytes())
+        out.resolve("geologica-licence.txt").writeText(lettersLicence.get().asFile.readText())
         // GitHub Pages would otherwise run the files through its own page builder.
         out.resolve(".nojekyll").writeText("")
     }
@@ -171,10 +171,10 @@ abstract class SitePages : DefaultTask() {
 
         /** 1 rem is 16 px. Whoever has bigger letters in the browser gets bigger letters here. */
         val STYLE = """
-            |@font-face { font-family: Rubik; src: url(rubik.ttf); font-weight: 300 900; }
+            |@font-face { font-family: Geologica; src: url(geologica.ttf); font-weight: 400 600; }
             |:root { color-scheme: light dark; --page: #ffffff; --ink: #111111; }
             |@media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #f4f4f0; } }
-            |body { margin: 0; padding: 26px 20px; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.47 Rubik, sans-serif; }
+            |body { margin: 0; padding: 26px 20px; background: var(--page); color: var(--ink); font: 400 1.0625rem/1.47 Geologica, sans-serif; }
             |main, nav, footer { max-width: 40rem; }
             |h1 { margin: 0 0 14px; font-size: 1.5rem; line-height: 1.25; font-weight: 500; }
             |h2 { margin: 24px 0 6px; font-size: 1.25rem; line-height: 1.3; font-weight: 500; }

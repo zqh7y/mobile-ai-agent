@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/play/pictures"
-FONT = ROOT / "service/src/main/res/font/rubik.ttf"
+FONT = ROOT / "service/src/main/res/font/geologica.ttf"
 ICON = ROOT / "app/src/main/res/drawable/icon_line.xml"
 WORDS = ROOT / "docs/play/pictures.md"
 ANDROID = "{http://schemas.android.com/apk/res/android}"

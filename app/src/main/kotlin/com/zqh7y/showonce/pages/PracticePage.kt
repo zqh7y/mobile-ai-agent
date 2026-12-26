@@ -48,7 +48,6 @@ import com.zqh7y.showonce.look.keepRoom
 import com.zqh7y.showonce.look.moves
 import com.zqh7y.showonce.look.path
 import com.zqh7y.showonce.look.pen
-import com.zqh7y.showonce.look.ring
 import com.zqh7y.showonce.pen.Dot
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.pen.Stroke
@@ -121,7 +120,7 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
                         dots.forEachIndexed { i, d ->
                             drawCircle(Color(ink.ink), r, at(d))
                             if (state == Practice.WATCHES && i in order) drawCircle(Color(ink.ink), r * 1.45f, at(d), style = pen(3.dp))
-                            if (now == i) ring(at(d), r * 1.5f, Color(ink.works), Color(ink.onWorks))
+                            if (now == i) ring(at(d), r * 1.5f, ink)
                         }
                     },
                 )
@@ -151,7 +150,13 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
     }
 }
 
-/** The same frame as later around the whole phone: red while it watches, yellow with a black line while it works. */
+/** Where the app presses right now. The bright line keeps the blue away from the dot. */
+private fun DrawScope.ring(at: Offset, radius: Float, ink: Ink) {
+    drawCircle(Color(ink.onWorks), radius, at, style = pen(8.dp))
+    drawCircle(Color(ink.works), radius, at, style = pen(5.dp))
+}
+
+/** The same frame as later around the whole phone: red while it watches, blue while it works. */
 private fun DrawScope.frame(state: Practice, ink: Ink) {
     if (state == Practice.DONE) return
     val wide = 4.dp.toPx()
