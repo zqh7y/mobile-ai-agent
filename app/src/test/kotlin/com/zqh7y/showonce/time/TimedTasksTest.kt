@@ -2,6 +2,7 @@ package com.zqh7y.showonce.time
 
 import android.app.AlarmManager
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import java.time.Duration
 import java.time.LocalDateTime
@@ -81,8 +83,9 @@ class TimedTasksTest {
             scope.runCurrent()
         }
 
-        fun unlock() {
-            phone = PhoneNow.FREE
+        /** @param now a phone may need a moment until the lock, or the keyboard for its password, is really gone. */
+        fun unlock(now: PhoneNow = PhoneNow.FREE) {
+            phone = now
             app.sendBroadcast(Intent(Intent.ACTION_USER_PRESENT))
             shadowOf(Looper.getMainLooper()).idle()
             scope.runCurrent()
@@ -247,5 +250,71 @@ class TimedTasksTest {
         assertThat(d.heard).isEmpty()
         d.unlock()
         assertThat(d.heard).containsExactly("ask morning 08:00:20")
+    }
+
+    /**
+     * The lock screen isn't Android itself but an app with a number of its own (seen on Android 11 and 13). A receiver that is
+     * closed to other apps never hears it. Nobody else can send these two, Android sees to that.
+     */
+    @Test
+    @Config(sdk = [30, 36])
+    fun `the lock screen may tell us that somebody has opened the phone`() = runTest {
+        val d = Day(this, at("2026-12-25T07:00"))
+        d.begin()
+        for (what in listOf(Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON)) {
+            val ours = shadowOf(app).registeredReceivers.single { it.intentFilter.hasAction(what) }
+            assertThat(ours.broadcastPermission).isNull()
+            assertThat(ours.flags and Context.RECEIVER_NOT_EXPORTED).isEqualTo(0)
+            // Whatever isn't on this list could come from anybody.
+            assertThat(ours.intentFilter.actionsIterator().asSequence().toList()).containsExactly(what)
+        }
+    }
+
+    /** Not even the quiet notification comes, though it is late enough for it. */
+    private fun opensSlowly(first: PhoneNow) = runTest {
+        val d = Day(this, at("2026-12-25T07:00"))
+        d.plan(daily("morning", 8 * 60))
+        d.phone = PhoneNow.LOCKED
+        d.begin()
+        d.pass(Duration.ofMinutes(100))
+        d.unlock(first)
+        assertThat(d.heard).isEmpty()
+        d.phone = PhoneNow.FREE
+        d.pass(Duration.ofSeconds(1))
+        assertThat(d.heard).containsExactly("ask morning 08:40:01")
+    }
+
+    @Test
+    fun `a lock that is still going away is looked at again a moment later`() = opensSlowly(PhoneNow.LOCKED)
+
+    @Test
+    fun `the keyboard for the password is still going away, too`() = opensSlowly(PhoneNow.BUSY)
+
+    @Test
+    fun `whoever unlocks the phone for a call gets the quiet notification a few seconds later`() = runTest {
+        val d = Day(this, at("2026-12-25T07:00"))
+        d.plan(daily("morning", 8 * 60))
+        d.phone = PhoneNow.LOCKED
+        d.begin()
+        d.pass(Duration.ofMinutes(100))
+        d.unlock(PhoneNow.BUSY)
+        d.pass(Duration.ofSeconds(10))
+        assertThat(d.heard).containsExactly("ask morning 08:40:05")
+    }
+
+    @Test
+    fun `a phone that locks itself again at once isn't looked at for the rest of the day`() = runTest {
+        val d = Day(this, at("2026-12-25T07:00"))
+        d.plan(daily("morning", 8 * 60))
+        d.phone = PhoneNow.LOCKED
+        d.begin()
+        d.pass(Duration.ofMinutes(100))
+        d.unlock(PhoneNow.LOCKED)
+        d.pass(Duration.ofSeconds(10))
+        val before = d.asked
+        d.pass(Duration.ofMinutes(60))
+        assertThat(d.heard).isEmpty()
+        assertThat(d.asked).isEqualTo(before)
+        assertThat(d.alarm).isEqualTo(LocalDateTime.parse("2026-12-26T08:00"))
     }
 }

@@ -42,6 +42,8 @@ class Hands(
     private val shop: Shop,
     private val notice: TimeNotice,
     private val phone: suspend () -> PhoneNow,
+    /** The tasks whose time has come and that nobody has taken care of, as the chat knows it now. */
+    private val due: () -> Set<String>,
     private val tell: (Event) -> Unit,
 ) {
     /** While our own page is in front. For everything that needs a page to come from. */
@@ -87,23 +89,35 @@ class Hands(
 
     /** On top of whatever is in front. If the user is in the middle of something, only a quiet notification comes. */
     private fun askTime(taskIds: List<String>) {
-        val names = taskIds.mapNotNull { store.task(it)?.name }
         scope.launch {
             val now = phone()
-            if (names.isEmpty() || now == PhoneNow.LOCKED) return@launch
-            val asked = now == PhoneNow.FREE && Link.service.value?.askToRun(names) { answer(taskIds, it) } == true
-            if (asked) announced = taskIds.toSet()
-            if (asked) notice.take() else notice.show(speech(), names)
+            val open = whichWait(taskIds)
+            // As long as the question stands there, nothing else has to remind anybody of it.
+            if (open.isEmpty() || now == PhoneNow.LOCKED || announced.containsAll(open)) return@launch
+            if (now != PhoneNow.FREE || !ask(open)) notice.show(speech(), names(open))
         }
     }
 
     /** He has only seen the notification, and now he is here himself. While he is busy it stays the way it is. */
     fun askAgain(taskIds: List<String>) {
-        val names = taskIds.mapNotNull { store.task(it)?.name }
         scope.launch {
-            if (names.isEmpty() || phone() != PhoneNow.FREE || !isDue) return@launch
-            if (Link.service.value?.askToRun(names) { answer(taskIds, it) } == true) notice.take()
+            if (phone() != PhoneNow.FREE || !isDue) return@launch
+            whichWait(taskIds).takeIf { it.isNotEmpty() }?.let(::ask)
         }
+    }
+
+    /** Looking at the phone takes a moment. A time that was taken away or changed meanwhile isn't asked about. */
+    private fun whichWait(taskIds: List<String>): List<String> = due().let { all -> taskIds.filter { it in all && store.task(it) != null } }
+
+    private fun names(taskIds: List<String>): List<String> = taskIds.mapNotNull { store.task(it)?.name }
+
+    private fun ask(taskIds: List<String>): Boolean {
+        val asked = Link.service.value?.askToRun(names(taskIds)) { answer(taskIds, it) } == true
+        if (asked) {
+            announced = taskIds.toSet()
+            notice.take()
+        }
+        return asked
     }
 
     /** A notification says that it is time for something, and nobody has answered yet. */

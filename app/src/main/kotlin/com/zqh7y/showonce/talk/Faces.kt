@@ -23,7 +23,14 @@ class Faces(private val context: Context, private val words: ChatWords) {
     private val pictures = HashMap<String, Pair<List<Step>, TaskPicture>>()
 
     fun of(t: Task, plan: TimePlan?, today: LocalDate): TaskFace =
-        TaskFace(t.id, picture(t), t.name, Notes.of(t, plan).joinToString(", ") { words.say(it, today) })
+        TaskFace(
+            t.id,
+            picture(t),
+            t.name,
+            Notes.of(t, plan).joinToString(", ") { words.say(it, today) },
+            app = t.steps.firstNotNullOfOrNull { it.values.appPackage },
+            at = plan?.takeIf { it.on }?.let { words.time(it.minute) },
+        )
 
     /** Drawing the line of a task takes longer than remembering it. */
     private fun picture(t: Task): TaskPicture {

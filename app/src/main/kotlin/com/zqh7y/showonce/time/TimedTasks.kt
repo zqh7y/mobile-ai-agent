@@ -51,9 +51,17 @@ class TimedTasks(
     /** When somebody began to use the phone. Before the service was there nobody could know it. */
     private var since: ZonedDateTime? = null
 
-    private val used = object : BroadcastReceiver() {
+    /** The same moment for a phone with a lock, by the clock that nobody can turn. */
+    private var unlocked: Long? = null
+
+    /** One for each, so nobody has to look at what was sent. */
+    private val lightOn = heard {}
+    private val lockOpened = heard { unlocked = clock.running() }
+
+    private fun heard(what: () -> Unit) = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             since = clock.here()
+            what()
             look()
         }
     }
@@ -84,18 +92,26 @@ class TimedTasks(
     /**
      * Android tells only living parts of an app that the phone is in use again. As long as the service is switched on,
      * the app is one. Without a screen lock nobody unlocks, so the light counts, too.
+     *
+     * The unlock is told by the lock screen, and that is an app of its own. So this has to be open to other apps. Only parts
+     * of Android may send these two, and nothing is taken from them except that it is time to look.
      */
     fun listen(on: Boolean) {
         if (on == listens) return
         listens = on
         if (on) {
             since = clock.here()
-            val what = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
-            ContextCompat.registerReceiver(app, used, what, ContextCompat.RECEIVER_NOT_EXPORTED)
+            listenTo(Intent.ACTION_SCREEN_ON, lightOn)
+            listenTo(Intent.ACTION_USER_PRESENT, lockOpened)
             look()
         } else {
-            app.unregisterReceiver(used)
+            app.unregisterReceiver(lightOn)
+            app.unregisterReceiver(lockOpened)
         }
+    }
+
+    private fun listenTo(what: String, how: BroadcastReceiver) {
+        ContextCompat.registerReceiver(app, how, IntentFilter(what), ContextCompat.RECEIVER_EXPORTED)
     }
 
     private suspend fun lookNow() {
@@ -111,9 +127,17 @@ class TimedTasks(
         fun at(state: PhoneNow) = Timetable.look(plans, now, state, done, sends = { tasks[it]?.warnBeforeRun == true }, moment, since)
         val wish = at(PhoneNow.FREE)
         val state = if (wish.wantsToStart) phone() else PhoneNow.FREE
-        val timely = if (state == PhoneNow.FREE) wish else at(state)
-        // Should the question or the countdown be cut off by something, it is still open a minute later.
-        val soon = now.plusMinutes(1).takeIf { state == PhoneNow.FREE && wish.wantsToStart }
+        // Right after the unlock the lock, or the keyboard for its password, may still be going away. That isn't a busy user.
+        val opens = state != PhoneNow.FREE && unlocked.let { it != null && clock.running() - it in 0 until OPENS_MILLIS }
+        val timely = if (state == PhoneNow.FREE) wish else at(if (opens) PhoneNow.LOCKED else state)
+        val soon = when {
+            opens -> now.plusSeconds(1)
+
+            // Should the question or the countdown be cut off by something, it is still open a minute later.
+            state == PhoneNow.FREE && wish.wantsToStart -> now.plusMinutes(1)
+
+            else -> null
+        }
         wait(listOfNotNull(timely.again, soon).minOrNull())
         if (timely.isSomething) tell(Event.TimeCame(timely.start, timely.ask, timely.missed))
     }
@@ -131,5 +155,10 @@ class TimedTasks(
             delay(Duration.between(clock.here(), until).toMillis().coerceAtLeast(0))
             look()
         }
+    }
+
+    private companion object {
+        /** So long an open phone may still look as if it was locked or busy. */
+        const val OPENS_MILLIS = 5_000L
     }
 }
