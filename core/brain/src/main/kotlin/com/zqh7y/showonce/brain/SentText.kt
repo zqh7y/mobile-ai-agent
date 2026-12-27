@@ -54,6 +54,16 @@ internal object SentText {
         n.editable && !n.password && !isEmpty(n) && l.visible(i) && !isSearch(l, i)
     }.map { Typed(l.screen.nodes[it].text.orEmpty(), l.screen.nodes[it]) }
 
+    /** Fields with something that isn't one of [ours]: a draft, or what the app filled in itself. Apps set phone numbers apart and add a sign. */
+    fun strange(l: Look, ours: Collection<String>): Int {
+        val known = ours.map(::bare)
+        return typed(l).count { t -> bare(t.text).let { x -> known.none { it == x || it.length >= SURE && it in x && x.length <= it.length + SURE } } }
+    }
+
+    private fun bare(text: String): String = Clean.text(text).filter(Char::isLetterOrDigit).ifEmpty { Clean.text(text) }
+
+    private const val SURE = 4
+
     private fun isEmpty(field: Node): Boolean = field.text.isNullOrBlank() || field.text == field.hint
 
     /**

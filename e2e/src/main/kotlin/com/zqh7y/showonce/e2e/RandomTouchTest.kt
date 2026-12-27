@@ -67,7 +67,7 @@ class RandomTouchTest {
 
     @Before
     fun begin() {
-        check(own !== Rerun) { "another test ran before in the same process" }
+        check(own !== OurApp) { "another test ran before in the same process" }
         if (now.exists()) {
             val before = JSONObject(now.readText())
             val crashes = Phone.crashes(before.getLong("began"))
@@ -81,7 +81,7 @@ class RandomTouchTest {
     @After
     fun tidy() {
         main { Link.service.value?.stop() }
-        Rerun.settings = Rerun.settings.copy(noTouch = emptySet())
+        OurApp.settings = OurApp.settings.copy(noTouch = emptySet())
         Link.host = own
         Phone.light(true)
         Phone.turn(UiAutomation.ROTATION_UNFREEZE)
@@ -132,9 +132,9 @@ class RandomTouchTest {
     private fun learnsTabs(): Task {
         Gym.open("tabs")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         listOf("tabs.week", "tabs.saved", "tabs.today").forEach(Hand::press)
-        val t = Rerun.done()
+        val t = OurApp.done()
         val steps = t.steps.filter { it.kind != StepKind.OPEN_APP }
         return t.copy(steps = List(ROUNDS) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
     }
@@ -142,36 +142,36 @@ class RandomTouchTest {
     private fun learnsToPay(): Task {
         Gym.open("checkout")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         Hand.press(PAY)
-        return Rerun.done()
+        return OurApp.done()
     }
 
     private fun watching() {
         Gym.open(SCREENS.random(dice), KITS.random(dice), seed = dice.nextInt(1, 9), lang = listOf("en", "ru", "he").random(dice))
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         var shows = 1
         repeat(actions) {
             // The random finger may have ended it with the bubble.
-            if (!Rerun.isBusy && shows++ < MOST_SHOWS) {
+            if (!OurApp.isBusy && shows++ < MOST_SHOWS) {
                 did("shows again")
                 try {
-                    Rerun.show()
+                    OurApp.show()
                 } catch (e: IllegalStateException) {
                     // Android tells late that the screen was dark a moment ago. That ends the new show too, and it should.
-                    if ("${Rerun.ENDED}${ShowEnd.LOCKED}" !in "${e.message}") throw e
+                    if ("${OurApp.ENDED}${ShowEnd.LOCKED}" !in "${e.message}") throw e
                     did("ended by the dark screen")
                 }
             }
             act(GYM)
         }
-        if (Rerun.isShown) {
+        if (OurApp.isShown) {
             try {
                 try {
-                    Rerun.steps()
+                    OurApp.steps()
                 } catch (e: IllegalStateException) {
-                    if (Rerun.ASKS in "${e.message}") Rerun.answerOther() else throw e
+                    if (OurApp.ASKS in "${e.message}") OurApp.answerOther() else throw e
                 }
             } catch (e: IllegalStateException) {
                 // Cancelled by the finger, or ended by a page that can't be shown. Both are fine.
@@ -183,20 +183,20 @@ class RandomTouchTest {
     private fun working(task: Task, screen: String) {
         Gym.open(screen, KITS.first(), seed = dice.nextInt(1, 9))
         Gym.quietPage()
-        Rerun.start(task)
+        OurApp.start(task)
         repeat(actions) {
-            if (!Rerun.isBusy) {
+            if (!OurApp.isBusy) {
                 did("runs again")
                 ends(task)
                 Phone.light(true)
                 bringBack(GYM)
-                Rerun.start(task)
+                OurApp.start(task)
             } else if (it % 3 == 2) {
                 goesOn()
             }
             act(GYM)
         }
-        if (!Rerun.isBusy) return
+        if (!OurApp.isBusy) return
         goesOn()
         stops()
         ends(task)
@@ -205,7 +205,7 @@ class RandomTouchTest {
     /** How it ended doesn't matter here, as long as it ends. */
     private fun ends(task: Task) {
         try {
-            Rerun.end(task, 90)
+            OurApp.end(task, 90)
         } catch (e: IllegalStateException) {
             // What broke inside is told by [rules].
             if (e.cause == null) breaks("${e.message}".take(600))
@@ -217,9 +217,9 @@ class RandomTouchTest {
         Gym.open("tabs")
         Gym.quietPage()
         Gym.forget()
-        Rerun.settings = Rerun.settings.copy(noTouch = setOf(GYM))
+        OurApp.settings = OurApp.settings.copy(noTouch = setOf(GYM))
         try {
-            val r = Rerun.run(tabs, asks = false)
+            val r = OurApp.run(tabs, asks = false)
             did("ran on a forbidden page: $r".take(200))
             SystemClock.sleep(1_000)
             // Nobody else has touched it.
@@ -227,27 +227,27 @@ class RandomTouchTest {
             if (pressed.isNotEmpty()) breaks("pressed on a forbidden page: $pressed")
             repeat(actions / 3) {
                 val (x, y) = dice.nextInt(size().x) to dice.nextInt(size().y / 10, size().y * 9 / 10)
-                val before = Rerun.service.pressed
-                Rerun.start(tabs, asks = false)
+                val before = OurApp.service.pressed
+                OurApp.start(tabs, asks = false)
                 finger("press $x $y") { Phone.tap(x, y) }
                 // A finger that was quicker than the first look pauses the run, and then it waits for a word.
                 Phone.until(PAUSED_MILLIS) {
                     goesOn()
-                    !Rerun.isBusy
+                    !OurApp.isBusy
                 }
                 ends(tabs)
-                if (Rerun.service.pressed > before) breaks("pressed on a forbidden page")
+                if (OurApp.service.pressed > before) breaks("pressed on a forbidden page")
                 rules()
                 bringBack(GYM)
             }
         } finally {
-            Rerun.settings = Rerun.settings.copy(noTouch = emptySet())
+            OurApp.settings = OurApp.settings.copy(noTouch = emptySet())
         }
     }
 
     /** Our own app, all by itself: its own chat, shows and runs. */
     private fun ourOwn() {
-        Rerun.service
+        OurApp.service
         Link.host = own
         user.opensTheApp()
         SystemClock.sleep(3_000)
@@ -320,7 +320,7 @@ class RandomTouchTest {
         val from = SystemClock.uptimeMillis()
         how()
         val touch = Touch(from, SystemClock.uptimeMillis())
-        val heard = Rerun.touchedAt
+        val heard = OurApp.touchedAt
         // Before the phone has told us about the finger nobody can stop. Those are only counted.
         val during = eyes.presses(touch.from, touch.to)
         val isHeard = heard in touch.from..touch.to && kind != OURS
@@ -328,7 +328,7 @@ class RandomTouchTest {
         early += during.size - late
         if (late > 0) {
             // How long after it, and what the run did in between: a press that was seen a moment too late looks the same.
-            Rerun.keepLog()
+            OurApp.keepLog()
             breaks("$late presses of ours while the finger was down, ${during.filter { it > heard }.map { it - heard }} ms after we heard of it")
         }
     }
@@ -337,13 +337,13 @@ class RandomTouchTest {
         did(what)
         fingers.merge(what.substringBefore(' '), 1, Int::plus)
         how()
-        if (Rerun.isBusy) whileBusy++
+        if (OurApp.isBusy) whileBusy++
     }
 
     /** A home screen has other apps on it, and nobody wants to try all of them. */
     private fun bringBack(home: String) {
         // Whatever our own app watches or does then happens in the practice app.
-        val there = if (kind == OURS && Rerun.isBusy) GYM else home
+        val there = if (kind == OURS && OurApp.isBusy) GYM else home
         if (Phone.isInFront(there)) return
         did("comes back")
         if (there == GYM) Gym.openByIcon() else user.opensTheApp()
@@ -351,23 +351,23 @@ class RandomTouchTest {
     }
 
     private fun goesOn() {
-        val word = Rerun.word(R.string.choice_go_on)
-        if (!Rerun.shows(word)) return
+        val word = OurApp.word(R.string.choice_go_on)
+        if (!OurApp.shows(word)) return
         did("go on")
         // It may be gone in the same moment.
-        runCatching { Rerun.where(word, 1_000) }.getOrNull()?.let { (x, y) -> Phone.tap(x, y) }
+        runCatching { OurApp.where(word, 1_000) }.getOrNull()?.let { (x, y) -> Phone.tap(x, y) }
         SystemClock.sleep(1_000)
     }
 
     /** A finger on "Stop", and not one press after it. */
     private fun stops() {
-        val word = Rerun.word(R.string.choice_stop)
-        val at = runCatching { Rerun.where(word, 5_000) }.getOrNull()
-        val felt = runCatching { Rerun.feel(word) }.getOrNull()
+        val word = OurApp.word(R.string.choice_stop)
+        val at = runCatching { OurApp.where(word, 5_000) }.getOrNull()
+        val felt = runCatching { OurApp.feel(word) }.getOrNull()
         if (at == null || felt == null) return main { Link.service.value?.stop() }
         did("stop")
         Phone.tap(at.first, at.second)
-        if (!Phone.until(10_000) { !Rerun.isBusy }) return breaks("Stop doesn't stop it")
+        if (!Phone.until(10_000) { !OurApp.isBusy }) return breaks("Stop doesn't stop it")
         SystemClock.sleep(2_000)
         val late = eyes.presses(felt.down, SystemClock.uptimeMillis())
         if (felt.down > 0 && late.isNotEmpty()) breaks("${late.size} presses after Stop")

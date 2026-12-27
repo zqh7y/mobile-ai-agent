@@ -30,16 +30,16 @@ class SleepTest {
     @Test
     fun hearsAndReadsNothing() {
         val minutes = Phone.args.getString("minutes", "10").toLong()
-        val s = Rerun.service
+        val s = OurApp.service
         sleeps("after it was switched on", minutes * 60_000)
 
         // It wakes up for a show, or the numbers above would mean nothing. Afterwards it sleeps again.
         val events = s.events
         val read = s.screensRead
-        Rerun.show()
+        OurApp.show()
         use(5_000)
         // Fingers that hit anything at random don't make a task. Only waking up and falling asleep counts here.
-        Rerun.endAnyhow()
+        OurApp.endAnyhow()
         assertWithMessage("events during a show").that(s.events).isGreaterThan(events)
         assertWithMessage("screens read during a show").that(s.screensRead).isGreaterThan(read)
         SystemClock.sleep(1_000)
@@ -47,7 +47,7 @@ class SleepTest {
     }
 
     private fun sleeps(whenever: String, millis: Long) {
-        val s = Rerun.service
+        val s = OurApp.service
         val events = s.events
         val read = s.screensRead
         val fingers = use(millis)

@@ -16,7 +16,7 @@ import org.junit.Test
  * complete again. `WebFillTest times=80`.
  */
 class WebFillTest {
-    private val service: ShowOnceService get() = Rerun.service
+    private val service: ShowOnceService get() = OurApp.service
     private val times = Phone.args.getString("times", "80").toInt()
 
     private val ways: Map<String, (AccessibilityNodeInfo) -> Unit> = linkedMapOf(

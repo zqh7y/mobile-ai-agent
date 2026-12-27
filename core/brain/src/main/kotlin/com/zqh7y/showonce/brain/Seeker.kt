@@ -96,6 +96,8 @@ class Seeker(
     private val patience: Patience = Patience(),
     /** Texts the app wrote itself in this run. Nobody loses anything when they go. */
     private val ownTexts: Set<String> = emptySet(),
+    /** He said that his text may go. */
+    private val mayReplace: Boolean = false,
     /** One of several people: a missing one is skipped, not asked about. */
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
@@ -241,7 +243,7 @@ class Seeker(
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
-        if (step.kind == StepKind.TYPE && step.values.intoEmpty && !n.password) {
+        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace) && !n.password) {
             val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
             if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
         }
@@ -426,7 +428,9 @@ class Seeker(
             return reopen(app, now)
         }
         val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
-        val wait = if (look.isLoading) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
+        // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
+        val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
+        val wait = if (look.isLoading && !turnsForGood) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
         if (app != null && !reopened && !look.writtenText(ownTexts)) {
@@ -488,6 +492,8 @@ class Seeker(
     private fun again(now: Long) {
         started = now
         quietSince = now
+        // However long it took on the page before, this one has to get the time to show its list.
+        began = maxOf(began, now - patience.longest + patience.shortest * 2)
         scrolledThrough = false
         scrolling = null
         toppedUp = false

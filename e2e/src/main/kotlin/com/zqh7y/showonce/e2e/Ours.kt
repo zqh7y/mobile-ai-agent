@@ -27,7 +27,7 @@ object Ours {
     /** What lies over other apps, without our own pages. */
     fun windows(): List<Window> {
         val out = ArrayList<Window>()
-        Rerun.onMain {
+        OurApp.onMain {
             for (v in views()) {
                 if (!v.isLaidOut || v.width == 0 || v.javaClass.simpleName == "DecorView") continue
                 val at = IntArray(2).also(v::getLocationOnScreen)

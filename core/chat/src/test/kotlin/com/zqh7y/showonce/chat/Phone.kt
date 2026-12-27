@@ -472,7 +472,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
 
     // ---- The rest of the app ----------------------------------------------------------------------------------------
 
-    fun tell(e: Event) = apply {
+    fun tell(e: Event): Phone = apply {
         val before = chat
         val world = world()
         log += "$now ${e.line}"
@@ -489,6 +489,7 @@ class Phone(val lab: Lab = Lab(), var now: ZonedDateTime = ZonedDateTime.parse("
         }
         reply.effects.forEach(::carryOut)
         if (e is Event.TookBack || e == Event.DeletedForGood) back = null
+        if (Effect.TakeBack in reply.effects) tell(Event.TookBack(checkNotNull(back), typed = true))
     }
 
     private fun carryOut(e: Effect) {

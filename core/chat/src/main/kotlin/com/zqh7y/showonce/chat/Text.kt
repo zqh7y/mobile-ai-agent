@@ -146,6 +146,9 @@ enum class Text(vararg slots: Slot) {
     /** Letters were guessed, and this one sends something. */
     DID_YOU_MEAN(NAME),
     NO_SUCH_TASK(NAME),
+
+    /** Only once in a run, not "3 times". */
+    ONCE_EACH,
     GONE,
     OUTDATED,
 
@@ -208,6 +211,10 @@ enum class Text(vararg slots: Slot) {
     // ---- A run and how it ended -------------------------------------------------------------------
     ASK_TEXT(NAME),
     ASK_TEXT_NAMELESS,
+
+    /** "Stop" may be the text, or it may mean that nothing should be written at all. */
+    WRITE_OR_CANCEL(NAME),
+    WRITE_IT,
     FINISHED(COUNT),
     FINISHED_MINUTES(COUNT),
     ALREADY_ON(NAME),
@@ -307,6 +314,8 @@ enum class Text(vararg slots: Slot) {
 
     /** The same, as soon as nothing of it is left. */
     DELETED_NAMELESS,
+    BROUGHT_BACK(NAME),
+    NOTHING_BACK,
 
     // ---- Time --------------------------------------------------------------------------------------------
     WHEN,
@@ -333,6 +342,13 @@ enum class Text(vararg slots: Slot) {
     TIME_REMOVED(NAME),
     NO_TIME(NAME),
     REMOVE_TIME,
+    REMOVE_TIME_Q(NAME),
+
+    /** "Not today" */
+    SKIP_DAY(NAME),
+
+    /** "Every other day" */
+    EVERY_OTHER_DAY,
     MISSED_TIME(NAME, TIME),
     MISSED_DAY(NAME, DAY, TIME),
 

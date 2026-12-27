@@ -29,6 +29,7 @@ import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.over.TimeAnswer
 import com.zqh7y.showonce.time.TimeNotice
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -61,7 +62,7 @@ class Hands(
             is Effect.CountDown -> countDown(e.taskId)
             is Effect.AskTime -> askTime(e.taskIds)
             Effect.ComeBack -> comeBack(because)
-            Effect.OpenAccessibility -> openAccessibility()
+            Effect.OpenAccessibility -> openAccessibilitySoon()
             Effect.OpenAppInfo -> openAppInfo()
             Effect.SwitchOff -> Link.service.value?.switchOff()
             Effect.AskNotifications -> front?.askNotifications()
@@ -164,6 +165,17 @@ class Hands(
 
     private fun home() = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /** The chat has just said what to look for there. Whoever goes away in the meantime isn't sent after it. */
+    private fun openAccessibilitySoon() {
+        opening?.cancel()
+        opening = scope.launch {
+            delay(READ_MILLIS)
+            if (isInFront && Link.service.value == null) openAccessibility()
+        }
+    }
+
+    private var opening: Job? = null
+
     /**
      * As close to our own switch as this phone allows. The two extras aren't promised by Android: phones that know them
      * jump to our line and light it up, all others simply open the list.
@@ -194,6 +206,7 @@ class Hands(
 
     private companion object {
         const val LOOK_MILLIS = 1_400L
+        const val READ_MILLIS = 2_000L
         const val LINE = ":settings:fragment_args_key"
         const val LINE_TOO = ":settings:show_fragment_args"
     }

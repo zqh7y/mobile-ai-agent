@@ -814,11 +814,21 @@ class Look(private val raw: Screen) {
         things < 2
     }
 
+    /** So many texts are only on a page that is there already, whatever still turns on it. */
+    val saysMuch: Boolean
+        get() = nodes.indices.count { visible(it) && nodes[it].text.usable() != null } >= MUCH
+
     /** A field with something in it that a person may have written. */
     fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
         val n = nodes[i]
         n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except
     }
+
+    /** Everything with a check mark, by its name. */
+    fun checks(hash: WordHash): Set<Long> = nodes.indices.filter { nodes[it].checkable && nodes[it].checked == true && visible(it) }.mapNotNull { i ->
+        val row = rowOf(i)?.let { (list, r) -> rows(list).firstOrNull { it.node == r }?.name }
+        hash.line(row ?: face(i).run { name ?: label })
+    }.toSet()
 
     /** Is this text on the page, outside of text fields? */
     fun shows(text: String): Boolean {
@@ -937,6 +947,7 @@ class Look(private val raw: Screen) {
         const val MAX_NEIGHBOURS = 4
         const val MAX_PATH = 6
         private const val EDGE = 0.04f
+        private const val MUCH = 6
         private val nameIds = listOf("name", "title", "contact", "from", "sender")
 
         /** Where one thing ends and the next one begins when a whole entry is read aloud. */

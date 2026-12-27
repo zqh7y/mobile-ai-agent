@@ -15,15 +15,15 @@ import org.junit.Test
 class AnswerTest {
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     private fun show(screen: String, kit: String, vararg way: String): Task {
         Gym.open(screen, kit)
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         way.forEach(Hand::press)
-        return Rerun.done()
+        return OurApp.done()
     }
 
     private class Day(val result: RunResult, val asked: List<String>, val pressed: List<String?>)
@@ -38,23 +38,23 @@ class AnswerTest {
         Phone.home()
         Gym.forget()
         val asked = ArrayList<String>()
-        Rerun.start(task)
+        OurApp.start(task)
         val end = SystemClock.uptimeMillis() + 150_000
-        while (Rerun.isBusy && SystemClock.uptimeMillis() < end) {
-            val q = Rerun.asked
+        while (OurApp.isBusy && SystemClock.uptimeMillis() < end) {
+            val q = OurApp.asked
             if (q != null) {
                 asked += q
-                Rerun.asked = null
-                if (!quick && q != "YourTurn") Rerun.questionIsThere()
+                OurApp.asked = null
+                if (!quick && q != "YourTurn") OurApp.questionIsThere()
                 // When nobody should have been asked, the run is written down first, so that it can be seen why.
                 runCatching { answer(q) }.onFailure {
-                    runCatching { Rerun.breakOff(task) }
+                    runCatching { OurApp.breakOff(task) }
                     throw it
                 }
             }
             SystemClock.sleep(50)
         }
-        val r = Rerun.end(task)
+        val r = OurApp.end(task)
         SystemClock.sleep(700)
         val pressed = Gym.truth().filter { it.kind == "press" || it.kind == "hold" }.map { it.id }
         println("$screen $kit $changes $seed: asked $asked, pressed $pressed, $r")
@@ -69,13 +69,13 @@ class AnswerTest {
         // Another name and another id: nobody can know that this is the same button.
         val changes = "id_changed,other_wording"
         val first = day(task, "go_online", "views", changes, SEED) {
-            if (it == "Which") Rerun.choose(Rerun.word(R.string.choice_none))
+            if (it == "Which") OurApp.choose(OurApp.word(R.string.choice_none))
             if (it == "Show") Hand.press(Hand.TARGET)
         }
         assertThat(first.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(first.asked).contains("Show")
         assertThat(first.pressed).containsExactly("shift.go")
-        val again = day(checkNotNull(Rerun.learned), "go_online", "views", changes, SEED, answer = nobody)
+        val again = day(checkNotNull(OurApp.learned), "go_online", "views", changes, SEED, answer = nobody)
         assertThat(again.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(again.pressed).containsExactly("shift.go")
     }
@@ -85,7 +85,7 @@ class AnswerTest {
         val task = show("ads", "views", Hand.TARGET)
         val r = day(task, "ads", "views", "twice", 2) {
             assertThat(it).isEqualTo("Which")
-            Rerun.choose("1")
+            OurApp.choose("1")
         }
         assertThat(r.result).isInstanceOf(RunResult.Done::class.java)
         assertWithMessage("one of the two, once").that(r.pressed.single()).startsWith("ads.download")
@@ -111,7 +111,7 @@ class AnswerTest {
             if (first.asked.isEmpty()) continue
             assertWithMessage("seed $seed").that(first.pressed).containsExactly("popup.no", "snackbar.save").inOrder()
             met = true
-            t = checkNotNull(Rerun.learned)
+            t = checkNotNull(OurApp.learned)
             val again = day(t, NOTE, "views", "popup_before", seed, answer = nobody)
             assertThat(again.pressed).containsExactly("popup.no", "snackbar.save").inOrder()
             break
@@ -141,7 +141,7 @@ class AnswerTest {
         val r = day(task, "form", "views", "", 3) {
             assertThat(it).isEqualTo("YourTurn")
             Hand.press("form.password=secret2")
-            Rerun.choose(Rerun.word(R.string.choice_go_on))
+            OurApp.choose(OurApp.word(R.string.choice_go_on))
         }
         assertThat(r.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(r.asked).containsExactly("YourTurn")
@@ -167,18 +167,18 @@ class AnswerTest {
         val user = User("en")
         Gym.open("sends", "views")
         val button = checkNotNull(Gym.quietPage().target)
-        Rerun.show()
+        OurApp.show()
         val box = Hand.reach(button).box
         Phone.tap(box.centerX(), box.centerY())
         // Some phones are quick enough to know it without asking.
-        assumeTrue(Phone.until(8_000) { Rerun.ordered { it is Order.Which } })
-        val name = Rerun.word(R.string.choice_other)
-        Rerun.where(name)
+        assumeTrue(Phone.until(8_000) { OurApp.ordered { it is Order.Which } })
+        val name = OurApp.word(R.string.choice_other)
+        OurApp.where(name)
         // "Done" isn't on the bubble while it asks. But the show can still be ended from outside, and then it asks first.
-        Rerun.onMain { Rerun.service.finishShow() }
-        Rerun.where(name)
-        assertThat(Rerun.answer(0, box.centerX(), box.centerY())).isTrue()
-        assertThat(Rerun.shownByHand()).hasSize(2)
+        OurApp.onMain { OurApp.service.finishShow() }
+        OurApp.where(name)
+        assertThat(OurApp.answer(0, box.centerX(), box.centerY())).isTrue()
+        assertThat(OurApp.shownByHand()).hasSize(2)
     }
 
     private companion object {

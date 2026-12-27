@@ -39,7 +39,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** Our own app, as the tests see it: the real service, and a host that only remembers what it is told. */
-object Rerun : Host {
+object OurApp : Host {
     const val ASKS = "the show asks what was pressed"
     const val ENDED = "the show ended with "
     var settings = ServiceSettings(speed = Speed.FAST, vibrate = false)
@@ -262,15 +262,15 @@ object Rerun : Host {
     /** Did the watcher ask for this? */
     fun ordered(what: (Order) -> Boolean): Boolean = synchronized(orders) { orders.any(what) }
 
-    fun done(name: String = "Test"): Task {
-        val (steps, groups) = Groups.group(steps())
+    fun done(name: String = "Test", ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): Task {
+        val (steps, groups) = Groups.group(steps(ends))
         return Task("t", name, steps, groups, salt = SALT)
     }
 
     /** Ends the show. What was shown, one step after the other. */
-    fun steps(): List<Step> {
+    fun steps(ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): List<Step> {
         onMain { service.finishShow() }
-        return shownByHand()
+        return shownByHand(ends)
     }
 
     /** "Done" waits for an answer. It was something else, and then the show has to end. */

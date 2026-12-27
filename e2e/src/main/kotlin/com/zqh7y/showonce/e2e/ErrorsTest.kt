@@ -56,7 +56,7 @@ class ErrorsTest {
 
     @Test
     fun everyText() {
-        check(own !== Rerun) { "another test ran before in the same process" }
+        check(own !== OurApp) { "another test ran before in the same process" }
         val had = store.tokens.value
         val task = learns()
         val only = Phone.args.getString("only")?.split(',')
@@ -153,9 +153,9 @@ class ErrorsTest {
     private fun learns(): Task {
         Gym.open("go_online")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         Hand.press(Hand.TARGET)
-        val t = Rerun.done("Go online for a test")
+        val t = OurApp.done("Go online for a test")
         Link.host = own
         return t.copy(id = TASK, hasRun = true, state = TaskState.WORKS)
     }
@@ -191,7 +191,7 @@ class ErrorsTest {
     }
 
     private fun turnOn() {
-        Rerun.service
+        OurApp.service
         Link.host = own
     }
 

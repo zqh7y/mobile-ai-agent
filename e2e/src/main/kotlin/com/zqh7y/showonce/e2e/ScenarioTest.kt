@@ -21,7 +21,7 @@ class ScenarioTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -37,10 +37,10 @@ class ScenarioTest {
         for ((i, s) in mine) {
             if (shown != s.show) {
                 shown = s.show
-                Rerun.about = "${s.show.replace(' ', '-')}-$i"
+                OurApp.about = "${s.show.replace(' ', '-')}-$i"
                 task = show(s)
             }
-            Rerun.about = "$i-${s.screen}-${s.kit}-${s.changes}"
+            OurApp.about = "$i-${s.screen}-${s.kit}-${s.changes}"
             val line = day(s, task).put("n", i)
             println(line)
             out.appendText("$line\n")
@@ -68,11 +68,11 @@ class ScenarioTest {
         val task = try {
             Gym.open(s.screen, s.kit, seed = 1, lang = s.lang)
             Gym.quietPage()
-            Rerun.show()
+            OurApp.show()
             pressed = way(s.screen).map(Hand::press)
-            Rerun.done()
+            OurApp.done()
         } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
+            if (OurApp.isBusy) OurApp.stop()
             Phone.picture("no-show-${s.screen}-${s.kit}")
             line.put("trouble", why(e))
             println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
@@ -80,7 +80,7 @@ class ScenarioTest {
         }
         val steps = task?.flat?.map { it.step }?.filter { it.kind != StepKind.OPEN_APP }.orEmpty()
         val right = task != null && steps.size == pressed.size && steps.zip(pressed).all { (step, id) -> (step.kind == StepKind.TYPE) == ('=' in id) }
-        line.put("right", right).put("steps", task?.let { JSONArray(Rerun.words(it)) } ?: JSONArray())
+        line.put("right", right).put("steps", task?.let { JSONArray(OurApp.words(it)) } ?: JSONArray())
         println(line)
         out.appendText("$line\n")
         return task
@@ -97,16 +97,16 @@ class ScenarioTest {
             val target = Gym.page()
             Phone.home()
             Gym.forget()
-            val r = Rerun.run(task, seconds = 200, asks = false)
+            val r = OurApp.run(task, seconds = 200, asks = false)
             // The last press may still be on its way.
             SystemClock.sleep(700)
             val truth = Gym.truth()
             line.put("outcome", judge(s, task, r, truth, target.state))
                 .put("target", target.state)
                 .put("pressed", JSONArray(truth.filter { it.kind == "press" || it.kind == "hold" || it.kind == "sent" || it.kind == "miss" }.map(::brief)))
-                .put("result", brief(r)).put("asked", Rerun.asked ?: "").put("millis", SystemClock.elapsedRealtime() - began)
+                .put("result", brief(r)).put("asked", OurApp.asked ?: "").put("millis", SystemClock.elapsedRealtime() - began)
         } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
+            if (OurApp.isBusy) OurApp.stop()
             line.put("outcome", "trouble").put("trouble", why(e))
         }
     }
@@ -146,17 +146,17 @@ class ScenarioTest {
         return when {
             !fits || wrongPerson -> WRONG
 
-            yours.isNotEmpty() -> if (Rerun.asked == YOUR_TURN) RIGHT else ASKED
+            yours.isNotEmpty() -> if (OurApp.asked == YOUR_TURN) RIGHT else ASKED
 
             did.size == due.size && r is RunResult.Done -> RIGHT
 
-            s.sameName && Rerun.asked == WHICH -> RIGHT
+            s.sameName && OurApp.asked == WHICH -> RIGHT
 
             // Nobody could do it on that day. It was noticed, and nothing was pressed instead.
             state == "gone" || s.changes == "crashed" -> RIGHT
 
             // Logging in is up to the user, and he never showed a tab that is new. Until then the target isn't there.
-            s.isBehindADoor && state == "hidden" && did.isEmpty() && Rerun.asked != null -> RIGHT
+            s.isBehindADoor && state == "hidden" && did.isEmpty() && OurApp.asked != null -> RIGHT
 
             else -> ASKED
         }

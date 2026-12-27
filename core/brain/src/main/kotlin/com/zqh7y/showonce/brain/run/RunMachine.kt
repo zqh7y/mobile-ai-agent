@@ -28,6 +28,7 @@ import com.zqh7y.showonce.brain.saysNothing
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
 import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
@@ -258,6 +259,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         spread(e.task)
         // The app can write these again, so nobody loses them.
         ownTexts.clear()
+        wasHis = false
         steps.mapNotNullTo(ownTexts) { it.step.values.text?.let(Clean::text) }
         served = steps.filter { it.member != null && it.step.once }.groupBy { it.step.group to it.member }.filterValues { l -> l.all { it.key in sent } }.keys
         state = RunState.Checking
@@ -392,6 +394,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
+        if (wasHis) {
+            // What he wrote when it was his turn belongs to the task.
+            wasHis = false
+            SentText.typed(look).mapTo(ownTexts) { Clean.text(it.text) }
+        }
         closing = closing?.takeIf { c -> look.screen.nodes.indices.any { look.visible(it) && same(c.look, c.node, look, it) } }
         return when (s) {
             is RunState.Finding -> if (acting) emptyList() else find(s.i, look, now)
@@ -452,6 +459,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             finder,
             patience,
             ownTexts,
+            replaceText,
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
@@ -583,6 +591,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun press(i: Int, step: Step, n: Int, look: Look, now: Long): List<RunEffect> {
         if (mayBeDone(step, look)) return askIfDone(i, step, now)
+        if (step.doer == Doer.APP && hasMore(step, look)) return hisTurn(i, step, n, look, now)
         node = n
         val action = when (step.kind) {
             StepKind.TYPE -> {
@@ -602,6 +611,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** He may have been quicker than we were. One question more is better than a second message. */
     private fun mayBeDone(step: Step, look: Look): Boolean = step.once &&
         (fingers.mayHaveSent(isTextThere = SentText.typed(look).isNotEmpty()) || touchedOn?.let { aftermath.mayBeSent(it, look) } == true)
+
+    /** Something would go out that wasn't there in the show: a text he had begun, or somebody who is still checked from the last time. */
+    private fun hasMore(step: Step, look: Look): Boolean {
+        val mark = step.mark ?: return false
+        return step.once &&
+            (mark.filled?.let { SentText.strange(look, ownTexts) > it } == true || mark.checks?.let { (look.checks(hash) - it).isNotEmpty() } == true)
+    }
 
     private fun askIfDone(i: Int, step: Step, now: Long): List<RunEffect> = ask(i, Question.DidItWork(step, byUser = true), now)
 
@@ -821,10 +837,17 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val page = step.expected.screen ?: return false
         // Nobody knows what a button without a name does. It may send.
         if (m.saysNothing) return false
-        if (step.once || mayTakeText(step) || !step.expected.newScreen || m.after != null || step.kind !in opening) return false
+        if (step.once || mayTakeText(step) || finishes(step, page) || !step.expected.newScreen || m.after != null || step.kind !in opening) return false
         val stays = m.viewId?.let { hash.of(it) in page.ids } == true || hash.line(m.text ?: m.description)?.let { it in page.texts } == true
         return !stays
     }
+
+    /** It leads back to a page that was here before. So something was chosen or sent, and it may be on its way. */
+    private fun finishes(step: Step, page: ScreenPrint): Boolean = !step.onlyLeaves && step.mark?.role != Role.TAB &&
+        (0 until index()).mapNotNull { steps[it].step.mark?.screen }.any { was ->
+            val all = was.ids.union(page.ids).size + was.texts.union(page.texts).size
+            (was.ids.intersect(page.ids).size + was.texts.intersect(page.texts).size) * 2 > all
+        }
 
     /** The page of the next step is a proof that this one worked. After the last one there is no such proof. */
     private fun nextIsHere(i: Int, look: Look): Boolean {
@@ -858,7 +881,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun wrongPerson(i: Int, name: String, look: Look, now: Long): List<RunEffect> {
         val pick = (i downTo 0).firstOrNull {
-            steps[it].step.kind == StepKind.PICK_IN_LIST && steps[it].member == steps[i].member &&
+            steps[it].step.kind == StepKind.PICK_IN_LIST && steps[it].step.person == null && steps[it].member == steps[i].member &&
                 steps[it].step.group == steps[i].step.group
         }
         val somethingSent = pick != null && (pick..i).any { steps[it].key in sent }
@@ -1028,7 +1051,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val f = steps[i]
         // "The first in the list" doesn't get better by knowing today's first.
         if (f.step.values.byPosition || f.step.mark == null || Guard.press(look, n) != null) return emptyList()
-        val mark = MarkMaker.mark(look, n, hash, f.step.mark?.signer)
+        // He pressed on a page that is called something else. Then this name is right as well.
+        val heading = f.step.mark?.heading?.let { hash.line(Persons.heading(look)) }
+        val mark = MarkMaker.mark(look, n, hash, f.step.mark?.signer).copy(heading = heading)
         if (mark.packageName != f.step.mark?.packageName) return emptyList()
         return save(Learner.learn(t, f, mark, now))
     }
@@ -1236,6 +1261,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private var goneSince = -1L
 
+    /** His turn is just over, and the page wasn't seen since then. */
+    private var wasHis = false
+
     /** It is his turn, and he pressed another button. That may have been "Cancel". */
     private var elsewhere = false
 
@@ -1270,6 +1298,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun turnOver(s: RunState.YourTurn, now: Long): List<RunEffect> {
+        wasHis = true
         goneSince = -1
         val step = steps[s.i].step
         if (step.once && !turnBlocksStep) {

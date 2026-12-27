@@ -29,7 +29,7 @@ internal class Show(
     private val body: Body,
     private val request: ShowRequest,
     private val way: Way = Way.BOTH,
-    mind: WatchMind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way),
+    mind: WatchMind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way),
     private val over: (Shown) -> Unit,
 ) {
     private val words = body.words.context
@@ -173,7 +173,7 @@ internal class Show(
         if (ended) return
         body.main.removeCallbacks(unnote)
         // From here on the old one is a stranger.
-        mind = WatchMind(context(body), WordHash(request.salt), body.settings.hiding, way)
+        mind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way)
         count = 0
         paused = false
         menu = false
@@ -333,7 +333,7 @@ internal class Show(
         private const val LONG = 4_500L
         private const val LONGEST_NAME = 28
 
-        fun context(body: Body): ShowContext {
+        fun context(body: Body, inMiddle: Boolean = false): ShowContext {
             body.phone.looksAround()
             return ShowContext(
                 ownPackage = body.words.context.packageName,
@@ -342,6 +342,7 @@ internal class Show(
                 noTouch = body.settings.noTouch,
                 appName = body.phone::name,
                 signer = body.phone::signer,
+                inMiddle = inMiddle,
             )
         }
     }

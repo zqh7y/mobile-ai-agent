@@ -68,13 +68,8 @@ import kotlinx.coroutines.delay
 enum class Practice { WATCHES, WORKS, DONE }
 
 /**
-<<<<<<< ours
- * The whole app in half a minute, without any permission: the user presses three dots, then the app presses
- * the same dots in the same order, and the line of this little task is born.
-=======
  * The whole app in half a minute, without any permission: the user presses three dots, then the app presses
  * the same dots in the same order, and that is the whole idea of the app.
->>>>>>> theirs
  * @param done the dots were pressed again.
  * @param start only for pictures of the page: where to begin, with these dots pressed already.
  */

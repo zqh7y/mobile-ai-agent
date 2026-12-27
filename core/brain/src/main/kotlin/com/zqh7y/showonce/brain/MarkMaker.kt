@@ -105,11 +105,12 @@ object MarkMaker {
         val stateBefore = before.stateHolder(node)?.let { before.screen.nodes[it].checked }
         val stateAfter = after.stateHolder(twin)?.let { after.screen.nodes[it].checked }
         val state = after.screen.nodes[twin].state
+        val chosen = after.screen.nodes[twin].selected.takeIf { it != old.selected }
         val textBefore = was.title ?: was.text
         val textAfter = now.title ?: now.text
         val descriptionAfter = now.description.takeIf { now.title == null }
-        if (textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == state) return null
-        return AfterPress(textAfter, descriptionAfter, state, stateAfter)
+        if (textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == state && chosen == null) return null
+        return AfterPress(textAfter, descriptionAfter, state, stateAfter, chosen)
     }
 
     /** A box with its own name, "to-do: Milk". What stands in its place now stood somewhere else before, under the same name. */

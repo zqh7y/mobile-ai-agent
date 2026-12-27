@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.chat.parse
 
+import com.zqh7y.showonce.chat.Limit
 import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.model.Language
 import com.zqh7y.showonce.model.Theme
@@ -22,8 +23,11 @@ internal object Phrases {
         "can you", "could you", "would you", "will you", "can i", "could i", "may i", "let me", "i want", "i want to", "i want you to", "i need", "i need to",
         "i need you to", "i would like to", "id like to", "lets", "let us", "ok", "okay", "hi", "hello", "and",
         "можешь", "можете", "можно", "ты можешь", "вы можете", "я хочу", "хочу", "надо", "нужно", "мне надо", "мне нужно", "давай", "давайте",
-        "привет", "и", "а",
+        "привет", "и", "а", "hey", "ok google", "okay google", "hey google", "окей гугл", "ок гугл", "слушай", "эй",
     ).map { it.split(' ') }
+
+    /** Whoever says one of these and a name means the task for that person. */
+    val write = setOf("message", "text", "write", "напиши", "написать", "напишите", "сообщи")
 
     /** With one of these it is a sentence and not the name of a task. */
     val noNames = setOf(
@@ -111,11 +115,42 @@ internal object Phrases {
             run/start/launch/play/do * again/once
             run/start/launch/play/do * once/one more/time
             * again/go/run/start
-            сделай/сделать/делай/давай/проверь/жми/включай/запускай/выполняй *
+            сделай/сделать/делай/зделай/давай/проверь/жми/включай/запускай/выполняй *
             запусти/запустить/включи/сделай * снова/опять/заново
             запусти/запустить/включи/сделай * еще раз
             * еще раз
             * снова/опять/запусти/запустить/включи/старт
+            """
+        }
+        // The task may be called "Telegram: Anna".
+        task({ Command.Run(it.asked()) }, known = true) {
+            """
+            message/text/write *
+            message/text/write to *
+            send/write message/text to *
+            напиши/написать/сообщи *
+            напиши/написать/отправь/отправить сообщение *
+            """
+        }
+        task({ Command.Cant(it, Limit.SEVERAL_TIMES) }, known = true) {
+            """
+            * twice/thrice
+            * 2/3/4/5/6/7/8/9/10/two/three/four/five/six/seven/eight/nine/ten/several/many times
+            run/start/launch/play/do/repeat/make/message/text/write * twice/thrice
+            run/start/launch/play/do/repeat/make/message/text/write * 2/3/4/5/6/7/8/9/10/two/three/four/five/six/seven/eight/nine/ten/several/many times
+            * дважды/трижды
+            * 2/3/4/5/6/7/8/9/10/два/три/четыре/пять/шесть/семь/восемь/девять/десять/несколько/много раз/раза
+            запусти/запустить/включи/сделай/повтори/выполни/напиши * дважды/трижды
+            запусти/запустить/включи/сделай/повтори/выполни/напиши * 2/3/4/5/6/7/8/9/10/два/три/четыре/пять/шесть/семь/восемь/девять/десять/несколько/много раз/раза
+            """
+        }
+        say(Command.Cant(Which.Unsaid, Limit.SEVERAL_TIMES)) {
+            """
+            run/start/do/repeat it/this/that twice/thrice
+            run/start/do/repeat it/this/that 2/3/4/5/6/7/8/9/10/two/three/four/five/six/seven/eight/nine/ten/several/many times
+            run/start/do/repeat 2/3/4/5/6/7/8/9/10/two/three/four/five/six/seven/eight/nine/ten/several/many times
+            запусти/запустить/сделай/повтори/выполни дважды/трижды
+            запусти/запустить/сделай/повтори/выполни 2/3/4/5/6/7/8/9/10/два/три/четыре/пять/шесть/семь/восемь/девять/десять/несколько/много раз/раза
             """
         }
         say(Command.Run(Which.Unsaid)) {
@@ -202,8 +237,23 @@ internal object Phrases {
             как работает/работают *
             """
         }
+        // Which step it is can only be pressed.
+        task(Command::Steps, known = true) {
+            """
+            delete/remove/change/edit step/steps + from/of/in *
+            delete/remove/change/edit last/first/second/third step from/of/in *
+            удали/удалить/убери/убрать/измени/изменить шаг/шаги + из/у/в *
+            удали/удалить/убери/убрать/измени/изменить первый/второй/третий/последний шаг из/у/в *
+            """
+        }
         say(Command.Steps(Which.Unsaid)) {
             """
+            delete/remove/change/edit step/steps
+            delete/remove/change/edit step 1/2/3/4/5/6/7/8/9/10/one/two/three/four/five
+            delete/remove/change/edit last/first/second/third/one step
+            удали/удалить/убери/убрать/измени/изменить шаг/шаги
+            удали/удалить/убери/убрать/измени/изменить шаг 1/2/3/4/5/6/7/8/9/10/один/два/три/четыре/пять
+            удали/удалить/убери/убрать/измени/изменить первый/второй/третий/последний/один шаг
             steps
             show/see steps
             шаги
@@ -401,7 +451,12 @@ internal object Phrases {
             not what i wanted
             that/this/it is/was not what i wanted
             thats/its not what i wanted
-            wrong button/step
+            wrong button/step/person/chat
+            that/this/it was wrong person/chat/button/one
+            it/you did wrong thing
+            sent to wrong person/chat
+            it/you sent it/this/that to wrong person/chat
+            what went/is wrong
             it/you pressed wrong button/thing/one
             step went wrong
             step is wrong
@@ -415,7 +470,12 @@ internal object Phrases {
             все вышло/получилось неправильно/неверно
             не то что нужно/надо
             не та кнопка
-            не тот шаг
+            не тот шаг/человек/чат
+            отправил/отправила/отправило/отправлено/ушло/написал/написала/написало не тому/туда/той/то/тем
+            ты/оно/это отправил/отправила/отправило/написал/написала/написало/сделал/сделала/сделало не тому/туда/той/то/тем/так
+            сделал/сделала/сделало не то/так
+            не туда/то/ту нажал/нажала/нажало
+            что пошло не так
             нажало/нажал/нажала/нажимает/нажато не то/туда/ту
             нажало/нажал/нажала/нажимает/нажата не та/ту кнопка/кнопку
             """
@@ -429,36 +489,62 @@ internal object Phrases {
             * without time/schedule
             stop doing/running/starting * every/each day
             stop doing/running/starting * daily/automatically
-            stop doing/running/starting *
             dont do/run/start * every/each day
             dont do/run/start * anymore/automatically
             dont do/run/start * any more
-            dont do/run/start *
             do not do/run/start * every/each day
             do not do/run/start * anymore/automatically
             do not do/run/start * any more
-            do not do/run/start *
             remove/delete/cancel time/schedule *
             remove/delete/cancel time/schedule of/from *
             * remove/delete/cancel time/schedule
             unschedule *
             * без времени/расписания
-            больше не запускай/делай/запускать/делать/включай *
-            не запускай/делай/запускать/делать/включай * каждый день
-            не запускай/делай/запускать/делать/включай * больше
-            не запускай/делай/запускать/делать/включай больше *
-            не запускай/делай/запускать/делать/включай *
-            * больше не запускай/делай/запускать/делать/включай
-            * не запускай/делай/запускать/делать/включай
-            * не запускай/делай/запускать/делать/включай больше
+            больше не запускай/делай/запускать/делать/включай/выключай *
+            не запускай/делай/запускать/делать/включай/выключай * каждый день
+            не запускай/делай/запускать/делать/включай/выключай * больше
+            не запускай/делай/запускать/делать/включай/выключай больше *
+            * больше не запускай/делай/запускать/делать/включай/выключай
+            * не запускай/делай/запускать/делать/включай/выключай больше
             * не каждый день
-            хватит/перестань запускать/делать *
             убери/удали/отмени/сними время/расписание *
             убери/удали/отмени/сними время/расписание у/для/с *
             * убери/удали/отмени/сними время/расписание
             """
         }
-        // "Turn off the lights", "stop the music" and "no time for love" may be about anything else.
+        // Nobody said a word about its time.
+        task({ Command.RemoveTime(it, isGuess = true) }) {
+            """
+            stop doing/running/starting *
+            dont do/run/start *
+            do not do/run/start *
+            не запускай/делай/запускать/делать/включай/выключай *
+            * не запускай/делай/запускать/делать/включай/выключай
+            хватит/перестань запускать/делать *
+            """
+        }
+        task({ Command.Cant(it, Limit.ONE_DAY) }, known = true) {
+            """
+            skip *
+            skip/cancel/stop * today/tomorrow
+            skip/cancel/stop * for today/tomorrow
+            * not today/tomorrow
+            not * today/tomorrow
+            no * today/tomorrow
+            dont do/run/start * today
+            do not do/run/start * today
+            пропусти/пропустить *
+            пропусти/пропустить/отмени/отменить * сегодня/завтра
+            пропусти/пропустить/отмени/отменить * на сегодня/завтра
+            пропусти/пропустить/отмени/отменить сегодня/завтра *
+            * не сегодня/завтра
+            сегодня/завтра без *
+            не запускай/делай/включай * сегодня
+            не запускай/делай/включай сегодня *
+            сегодня не запускай/делай/включай *
+            """
+        }
+        // "No time for love" may be about anything else.
         task(Command::RemoveTime, known = true) {
             """
             no/without time/schedule *
@@ -466,6 +552,11 @@ internal object Phrases {
             без времени/расписания *
             без времени/расписания для/у/с *
             не надо/нужно время/времени для/у *
+            """
+        }
+        // And so may "turn off the lights" and "stop the music".
+        task({ Command.RemoveTime(it, isGuess = true) }, known = true) {
+            """
             stop/cancel/disable/pause *
             turn/switch off *
             turn/switch * off
@@ -904,8 +995,52 @@ internal object Phrases {
             вылетает/вылетело/зависло/зависает
             """
         }
+        say(Command.Why(Which.Unsaid)) {
+            """
+            what happened
+            why did it/you/that stop
+            why it/you stopped
+            why stopped
+            почему остановился/остановилась/остановилось/остановились
+            почему ты/вы/он/она/оно/это/все остановился/остановилась/остановилось/остановились
+            что случилось/произошло
+            """
+        }
+        task(Command::Why, known = true) {
+            """
+            why did * stop
+            почему * остановился/остановилась/остановилось/остановились
+            """
+        }
+        say(Command.Undo) {
+            """
+            undo
+            undo it/this/that/delete/deleting
+            undo +
+            bring/give/put/take it/this/that back
+            bring/give + back
+            bring back
+            bring back +
+            restore it/this/that
+            верни/вернуть/верните
+            верни/вернуть/верните ее/его/это/обратно/назад/задачу
+            верни/вернуть/верните ее/его/это/задачу обратно/назад
+            верни/вернуть/верните +
+            отмени/отменить удаление
+            """
+        }
         say(Command.Help) {
             """
+            what can/does this do
+            how to start/begin
+            where to start/begin
+            where do i start/begin
+            what do i do next
+            what next
+            как/чем начать
+            с чего начать/начинать
+            что делать дальше
+            что дальше делать
             help
             i need help
             what can you do
@@ -1096,6 +1231,65 @@ internal object Phrases {
             отмена/отмени/отменить/назад/потом/позже/закрой/закрыть/выйти/выход
             не надо/нужно/сейчас
             забудь
+            """
+        }
+    }
+
+    /** A no to whatever was asked. Nobody means one of these as a command of its own then, not even "stop". */
+    val refusals: List<Pattern> = buildList {
+        say(Command.Cancel) {
+            """
+            stop/wait/no/nope
+            stop stop
+            stop it/that/this
+            wait/no wait/no
+            keep it/this/that/everything
+            leave it/this/that
+            leave it alone/there
+            oh no
+            no no
+            better not
+            rather not
+            of course not
+            certainly not
+            dont
+            dont do/run/start/delete/remove/clear/send/write/type it/this/that/anything
+            dont do/run/start/delete/remove/clear/send/write/type
+            do not
+            do not do/run/start/delete/remove/clear/send/write/type it/this/that/anything
+            do not do/run/start/delete/remove/clear/send/write/type
+            cancel it/this/that/everything
+            i changed mind
+            i dont want/want to
+            i dont want this/that/it
+            стоп/стой/стойте/подожди/подождите/погоди/оставь/оставьте/нельзя
+            стоп стоп
+            стоп/нет/ой/ай стоп/нет/подожди/стой
+            оставь/оставьте ее/его/это/все/как/так
+            оставь/оставьте как/так есть
+            пусть останется
+            лучше не надо/нужно
+            лучше не
+            ой/ни не надо
+            конечно/точно нет/не
+            ни в коем случае
+            не удаляй/удаляйте/убирай/убирайте/запускай/запускайте/делай/делайте/отправляй/отправляйте/пиши/пишите/трогай/трогайте/очищай/выключай/выключайся
+            не удаляй/удаляйте/убирай/убирайте/запускай/запускайте/делай/делайте/отправляй/отправляйте/пиши/пишите/трогай/трогайте/очищай ее/его/это/ничего
+            не удалять/убирать/запускать/делать/отправлять/писать
+            не хочу
+            я/уже передумал/передумала
+            передумал/передумала
+            я уже передумал/передумала
+            отмени/отменить ее/его/это/все
+            """
+        }
+        task({ Command.Cancel }) {
+            """
+            keep/leave *
+            dont delete/remove *
+            do not delete/remove *
+            оставь/оставьте *
+            не удаляй/удаляйте/убирай/убирайте/трогай *
             """
         }
     }

@@ -91,11 +91,15 @@ AfterPress.text: String?
 AfterPress.description: String?
 AfterPress.state: String?
 AfterPress.checked: Boolean?
+AfterPress.selected: Boolean?
 Mark.rtl: Boolean
 Mark.windowsAbove: Int
 Mark.tab: Long?
 Mark.question: [Long]
 Mark.textVaries: Boolean
+Mark.heading: Long?
+Mark.filled: Int?
+Mark.checks: [Long]?
 Step.learned: [LearnedMark]
 LearnedMark.mark: Mark
 LearnedMark.learnedAt: Long

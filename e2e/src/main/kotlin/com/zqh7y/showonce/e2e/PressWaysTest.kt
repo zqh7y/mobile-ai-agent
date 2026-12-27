@@ -47,7 +47,7 @@ class PressWaysTest {
         val counts = kits.flatMap { kit -> WAYS.filter { it == FINGER || kit != "canvas" }.map { way -> count(kit, way) } }
         val table = (listOf(ROW.format("app", "way", "right", "nothing", "wrong", "twice", "middle", "worst")) + counts.map(::row)).joinToString("\n")
         println(table)
-        Rerun.keep("press-ways", table)
+        OurApp.keep("press-ways", table)
         for (c in counts) {
             assertWithMessage("${c.kit}, ${c.way}: presses that hit another button\n$table").that(c.wrong).isEqualTo(0)
             assertWithMessage("${c.kit}, ${c.way}: buttons that felt it twice\n$table").that(c.twice).isEqualTo(0)
@@ -61,7 +61,7 @@ class PressWaysTest {
         Gym.open("tabs", kit)
         val page = Gym.quietPage()
         val places = TABS.map { id -> checkNotNull(page[id]) { "the page in $kit has no $id, only ${page.things.map { it.id }}" }.box }
-        val service = Rerun.service
+        val service = OurApp.service
         hears(true)
         val clock = PhoneClock(Phone.context)
         val press = Press(service, Handler(Looper.getMainLooper()), clock, { true }, { emptySet() }, {})
@@ -119,7 +119,7 @@ class PressWaysTest {
 
     /** Every run wakes the service first. For one that sleeps, the browser of Android 16 calls nothing on a page a button. */
     private fun hears(all: Boolean) {
-        val service = Rerun.service
+        val service = OurApp.service
         service.serviceInfo = service.serviceInfo.apply { eventTypes = if (all) Events.ALL else Events.NONE }
     }
 

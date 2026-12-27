@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Neighbour
 import com.zqh7y.showonce.model.Node
@@ -211,6 +212,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                     hash.line(mark.after?.text),
                     hash.line(mark.after?.description),
                 )
+            // Left in the kitchen, and not in the bedroom.
+            val around = mark.screen.texts - own - setOfNotNull(mark.heading)
+            val isTranslated = around.size >= WORDS && around.count { it in print.texts } * FEW < around.size
+            if (!isTranslated && mark.heading?.let { Persons.isCalledElse(look, it, hash) } == true) return@lazy true
             val was = (mark.screen.ids + mark.screen.texts) - own
             // The same bar of tabs at the bottom, but another tab is open.
             val tab = look.openTab(hash)
@@ -913,7 +918,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (said.isEmpty || before.isEmpty ||
             Compare.texts(said, before).let { it == TextMatch.SAME || it == TextMatch.COUNTER }
         ) {
-            return isInState(scene, step, after.state)
+            return isInState(scene, step, after)
         }
         var done = false
         for (i in look.screen.nodes.indices) {
@@ -943,12 +948,17 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /** "Like" is still called "Like", but its state says "Liked", as it did after the press. */
-    private fun isInState(scene: Scene, step: Step, state: String?): Boolean {
-        if (state.isNullOrBlank()) return false
+    private fun isInState(scene: Scene, step: Step, after: AfterPress): Boolean {
+        val state = after.state?.takeIf(String::isNotBlank)
+        // A chip or a star without words for it only looks pressed. On a tab or in a menu the press opens something, too.
+        val chosen = after.selected?.takeIf { scene.mark.role != Role.TAB && !step.expected.newScreen }
+        if (state == null && chosen == null) return false
         val best = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }.sortedByDescending { it.score }
         val first = best.firstOrNull()?.takeIf { it.score >= config.found } ?: return false
         if (best.drop(1).any { !sameSpot(scene, it.node, first.node) && first.score - it.score < config.lead }) return false
-        return isProven(scene, first.node) && Clean.text(scene.s.nodes[first.node].state) == Clean.text(state) && scene.look.coveredBy(first.node) == null
+        val now = scene.s.nodes[first.node]
+        val isSo = if (state != null) Clean.text(now.state) == Clean.text(state) else now.selected == chosen
+        return isSo && isProven(scene, first.node) && scene.look.coveredBy(first.node) == null
     }
 
     private fun hashOf(scene: Scene, text: String?): Long? = scene.hash.line(text)
@@ -1060,6 +1070,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private companion object {
         /** More than this share of what stood around the button has to be there again. */
         const val HALF = 0.5
+
+        /** If so many lines were around a button and hardly any of them is left, the phone speaks another language now. */
+        const val WORDS = 2
+        const val FEW = 4
 
         /** A quarter of the screen: further than a banner or a new line pushes a button. */
         const val NEAR = 0.25

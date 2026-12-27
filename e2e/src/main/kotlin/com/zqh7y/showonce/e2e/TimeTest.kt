@@ -55,9 +55,9 @@ class TimeTest {
     /** Every situation gets days of its own, far away from those of the others. The first one is a Monday. */
     private var today: LocalDate = LocalDate.of(2027, 1, 11)
 
-    private val now by lazy { Rerun.word(R.string.choice_now) }
-    private val notToday by lazy { Rerun.word(R.string.choice_not_today) }
-    private val runIt by lazy { Rerun.word(R.string.choice_run) }
+    private val now by lazy { OurApp.word(R.string.choice_now) }
+    private val notToday by lazy { OurApp.word(R.string.choice_not_today) }
+    private val runIt by lazy { OurApp.word(R.string.choice_run) }
 
     private val realTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
@@ -120,7 +120,7 @@ class TimeTest {
             val line = "${i + 1}. ${s.name}: $how (${(SystemClock.uptimeMillis() - began) / 1000} s)"
             println("TIME $line")
             told += line
-            Rerun.keep("times-$from", told.joinToString("\n"))
+            OurApp.keep("times-$from", told.joinToString("\n"))
         }
         assertWithMessage(told.joinToString("\n")).that(wrong).isEqualTo(0)
     }
@@ -137,14 +137,14 @@ class TimeTest {
             plan(at(8))
             clock(at(7, 59, 55))
             countsDown()
-            Rerun.choose(now)
+            OurApp.choose(now)
             runs()
         },
         Situation("\"Not today\", and the next day it is there again") {
             plan(at(8))
             clock(at(7, 59, 55))
             countsDown()
-            Rerun.choose(notToday)
+            OurApp.choose(notToday)
             nothingFor(15)
             clock(at(8, 31))
             nothingFor(10)
@@ -203,7 +203,7 @@ class TimeTest {
             nothingFor(15)
             light()
             asks()
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
         },
 
@@ -216,12 +216,12 @@ class TimeTest {
             clock(at(7, 59, 55))
             SystemClock.sleep(20_000)
             check(Link.doing.value == Doing.WATCHING) { "the show was interrupted" }
-            check(!Rerun.shows(now)) { "it counts down in the middle of a show" }
+            check(!OurApp.shows(now)) { "it counts down in the middle of a show" }
             clock(at(8, 5))
             main { Link.service.value?.stop() }
             // A phone that is still busy with it in that moment is looked at again a minute later.
             asks(100)
-            Rerun.choose(notToday)
+            OurApp.choose(notToday)
             nothingFor(5)
         },
         Situation("somebody writes, and stops after five minutes") {
@@ -233,7 +233,7 @@ class TimeTest {
             nothingFor(5)
             stopsWriting()
             asks(90)
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
         },
         Situation("somebody writes for half an hour, then a quiet notification comes") {
@@ -247,7 +247,7 @@ class TimeTest {
             stopsWriting()
             user.opensTheApp()
             asks()
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
             check(notes().none { task.name in it }) { "the notification is still there" }
         },
@@ -260,7 +260,7 @@ class TimeTest {
             nothingFor(5)
             call(false)
             asks(90)
-            Rerun.choose(notToday)
+            OurApp.choose(notToday)
             nothingFor(5)
         },
 
@@ -273,7 +273,7 @@ class TimeTest {
             clock(at(8, 5))
             light()
             asks()
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
         },
         Situation("dark for nearly three hours, and then \"Not today\"") {
@@ -282,7 +282,7 @@ class TimeTest {
             clock(at(10, 55))
             light()
             asks()
-            Rerun.choose(notToday)
+            OurApp.choose(notToday)
             nothingFor(10)
             dark()
             light()
@@ -304,7 +304,7 @@ class TimeTest {
             clock(at(8, 40))
             light()
             asks(names = listOf(task.name, second.name))
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
             Gym.forget()
             runs(second, presses = 0)
@@ -336,7 +336,7 @@ class TimeTest {
             plan(at(8), setAt = at(7, 50))
             clock(at(8, 20))
             asks()
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
         },
         Situation("the clock is turned back after it ran") {
@@ -431,7 +431,7 @@ class TimeTest {
             clock(at(8, 10))
             turnOn()
             asks()
-            Rerun.choose(runIt)
+            OurApp.choose(runIt)
             runs()
         },
         Situation("no tokens left") {
@@ -453,7 +453,7 @@ class TimeTest {
             light()
             asks()
             dark()
-            check(Phone.until(5_000) { !Rerun.shows(runIt) }) { "it still asks in the dark: ${Rerun.said()}" }
+            check(Phone.until(5_000) { !OurApp.shows(runIt) }) { "it still asks in the dark: ${OurApp.said()}" }
             nothingFor(3)
             clock(at(11, 30))
             light()
@@ -469,7 +469,7 @@ class TimeTest {
             today = today.plusDays(1)
             clock(at(9))
             asks()
-            Rerun.choose(notToday)
+            OurApp.choose(notToday)
             nothingFor(5)
         },
         Situation("locked with a PIN: nothing before it is typed, and then the question") {
@@ -486,7 +486,7 @@ class TimeTest {
                 check(Phone.isLocked) { "the phone opened itself without the PIN" }
                 Phone.typePin()
                 asks()
-                Rerun.choose(runIt)
+                OurApp.choose(runIt)
                 runs()
             } finally {
                 Phone.clearPin()
@@ -578,9 +578,9 @@ class TimeTest {
         val isQuiet = Phone.until(60_000) {
             main { Link.service.value?.stop() }
             SystemClock.sleep(1_000)
-            Link.doing.value == Doing.NOTHING && !Rerun.shows(now) && !Rerun.shows(runIt)
+            Link.doing.value == Doing.NOTHING && !OurApp.shows(now) && !OurApp.shows(runIt)
         }
-        check(isQuiet) { "something from before is still going on: ${Link.doing.value}, ${Rerun.said()}" }
+        check(isQuiet) { "something from before is still going on: ${Link.doing.value}, ${OurApp.said()}" }
         if (ZoneId.systemDefault() != here) zone(here)
         today = maxOf(today, java.time.Instant.ofEpochMilli(System.currentTimeMillis()).atZone(here).toLocalDate()).plusDays(3)
         clock(at(6))
@@ -667,19 +667,19 @@ class TimeTest {
 
     /** @return the one it counts down for. */
     private fun countsDown(tasks: List<Task> = listOf(task)): Task {
-        check(Phone.until(45_000) { Rerun.shows(now) }) { "nothing counts down" }
-        val bar = Rerun.said()
+        check(Phone.until(45_000) { OurApp.shows(now) }) { "nothing counts down" }
+        val bar = OurApp.said()
         return checkNotNull(tasks.firstOrNull { t -> bar.any { t.name in it } }) { "it counts down for another one: $bar" }
     }
 
     /** The countdown goes away long before it would be over. */
-    private fun isGone() = check(Phone.until(5_000) { !Rerun.shows(now) }) { "it still counts down: ${Rerun.said()}" }
+    private fun isGone() = check(Phone.until(5_000) { !OurApp.shows(now) }) { "it still counts down: ${OurApp.said()}" }
 
     private fun asks(seconds: Long = 45, names: List<String> = listOf(task.name)) {
-        check(Phone.until(seconds * 1_000) { Rerun.shows(runIt) }) { "nobody asks" }
-        val question = Rerun.said()
+        check(Phone.until(seconds * 1_000) { OurApp.shows(runIt) }) { "nobody asks" }
+        val question = OurApp.said()
         check(names.all { n -> question.any { n in it } }) { "it asks something else: $question" }
-        check(!Rerun.shows(now)) { "it counts down and asks at once" }
+        check(!OurApp.shows(now)) { "it counts down and asks at once" }
     }
 
     /** The button in the gym was pressed once, or not at all when it was done already, and the app says that it is done. */
@@ -708,8 +708,8 @@ class TimeTest {
         val pressed = Gym.truth().size
         val end = SystemClock.uptimeMillis() + seconds * 1_000
         while (SystemClock.uptimeMillis() < end) {
-            check(!Rerun.shows(now)) { "it counts down: ${Rerun.said()}" }
-            check(!Rerun.shows(runIt)) { "it asks: ${Rerun.said()}" }
+            check(!OurApp.shows(now)) { "it counts down: ${OurApp.said()}" }
+            check(!OurApp.shows(runIt)) { "it asks: ${OurApp.said()}" }
             check(Link.doing.value != Doing.WORKING) { "it runs" }
             SystemClock.sleep(400)
         }

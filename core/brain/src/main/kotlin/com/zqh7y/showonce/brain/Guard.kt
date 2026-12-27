@@ -237,7 +237,7 @@ private object SystemPlaces {
 
     private fun isPower(text: String): Boolean = dangerous.matches(text) || isOurs(text)
 
-    /** "Rerun", "Stop Rerun?", but not "Prerunner". */
+    /** "Do It For Me", "Stop Do It For Me?", but not "Prerunner". */
     private fun isOurs(text: String): Boolean {
         val own = Clean.text(Guard.ownName)
         if (own.isEmpty()) return false

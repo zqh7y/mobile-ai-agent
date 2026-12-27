@@ -33,6 +33,8 @@ class ShowContext(
     val noTouch: Set<String> = emptySet(),
     val appName: (String) -> String = { it.substringAfterLast('.') },
     val signer: (String) -> String? = { null },
+    /** Only one step is shown again or added. What is on the page then, the task has opened and written. */
+    val inMiddle: Boolean = false,
 )
 
 /** Why watching has to end by itself. */
@@ -99,6 +101,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** What stood in the title before the last blind press. */
     private var knownTitles = emptySet<String>()
+
+    /** The app chose this page itself, by coming back where it was left. Nothing that was pressed led here. */
+    private var asLeft = false
+
+    /** Something with a check mark was pressed on this page. */
+    private var hasChecked = false
     private var pendingSwipes = ArrayList<Pair<Swipe, RawTouch>>()
     private var ids = 0
 
@@ -546,10 +554,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         carried.filter { it.at < lookAt }.forEach { it.didNothing = true }
         // Whoever goes back is only quicker than the page.
         if (!leadsAway) carried.removeAll { it.didNothing }
-        carriers[step.id] = whose(before) ?: Persons.leftOpen(before)
+        carriers[step.id] = whose(before) ?: leftOpen(before)
         if (carriers[step.id] == null) nobodyKnows += step.id
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
     }
+
+    private fun leftOpen(before: Look): String? = Persons.leftOpen(before, if (asLeft) context.appName(before.screen.packageName) else null)
 
     private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
 
@@ -557,8 +567,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun forPerson(step: Step, before: Look, hasText: Boolean): Step {
         val picked = whose(before)
         val isBlind = Persons.isBehindBlind(before, done)
-        val person = picked ?: if (step.once && !isBlind) Persons.leftOpen(before) else null
-        val nobodyKnows = person == null && (isBlind || step.once && hasText)
+        val person = picked ?: if (!isBlind && (step.once || step.kind !in writing)) leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) } else null
+        val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText)
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
 
@@ -641,9 +651,20 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
         val texts = if (before != null && step.kind in taking) typedOn(before) else emptyList()
         close()
-        val careful = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER || step.once
+        // In a chat a sticker or a photo goes to somebody, too.
+        val inChat = before != null && step.kind in pressing && !step.onlyLeaves && Persons.isChat(before)
+        val careful = step.isCareful || inChat
         if (before != null && Persons.isBlind(step.copy(expected = Expected(newScreen = true)))) knownTitles = Persons.windowTitles(before)
-        val checked = if (careful && before != null) forPerson(step, before, texts.isNotEmpty()) else step
+        val checked = (
+            if (careful &&
+                before != null
+            ) {
+                forPerson(step, before, texts.isNotEmpty())
+            } else {
+                step
+            }
+            ).let { if (before == null) it else noted(it, before) }
+        if (before != null && node != null && before.stateHolder(node) != null) hasChecked = true
         if (checked.once) typedFor(checked.person)
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
@@ -651,6 +672,28 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // Whatever is typed from here on goes along with the next press.
         if (key != null) carried.clear()
         if (before != null && texts.isNotEmpty()) mayTake(step, at, before, node, texts)
+    }
+
+    private val Step.isCareful: Boolean get() = kind in writing || once
+
+    /** What has to be the same on the page before this is done again. */
+    private fun noted(step: Step, before: Look): Step {
+        val mark = step.mark ?: return step
+        val filled = if (!step.once) {
+            null
+        } else if (!context.inMiddle) {
+            SentText.strange(before, steps.mapNotNull { it.values.text })
+        } else {
+            0
+        }
+        val new = mark.copy(
+            heading = if (asLeft && !step.onlyLeaves) hash.line(Persons.heading(before)) else null,
+            filled = filled,
+            checks = if (step.once && hasChecked) before.checks(hash) else null,
+        )
+        // Only "Send" was shown. What stood in the chat isn't known, and today it is something else.
+        val isUnknown = filled != null && filled > 0 && step.doer == Doer.APP && Persons.isChat(before) && done.lastOrNull()?.kind != StepKind.TYPE
+        return step.copy(mark = new, doer = if (isUnknown) Doer.USER else step.doer)
     }
 
     /** What the screen became after the press belongs to the press: the state of a switch, the new label, the new page. */
@@ -696,8 +739,18 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (s.kind == StepKind.TYPE && s.values.text.isNullOrEmpty() && s.values.intoEmpty) return
         // A press on a field without typing, and nothing happened: only the keyboard opened.
         if (s.kind == StepKind.PRESS && s.mark?.role == Role.FIELD && !s.expected.newScreen) return
-        done += s
+        val led = s.kind == StepKind.OPEN_APP || s.expected.newScreen
+        if (s.kind == StepKind.OPEN_APP) {
+            asLeft = !context.inMiddle
+        } else if (led && !s.onlyLeaves) {
+            asLeft = false
+        }
+        if (led) hasChecked = false
+        done += if (s.person != null && !s.isCareful && leadsToAnother(s.person)) s.copy(person = null) else s
     }
+
+    /** The list stands next to the chat, and somebody else was picked there. */
+    private fun leadsToAnother(person: String?): Boolean = look?.let { person != null && Persons.isChat(it) && !Persons.isOpen(it, person) } == true
 
     private fun dropLeadingTo(packageName: String, at: Long) {
         val o = open ?: return
@@ -748,6 +801,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         const val APP_FILLS_MILLIS = 900L
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L
+        private val writing = setOf(StepKind.TYPE, StepKind.ENTER)
         private val pressing =
             setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST, StepKind.PRESS_PLACE, StepKind.ENTER, StepKind.PICK_DATE, StepKind.SET_SWITCH)
 

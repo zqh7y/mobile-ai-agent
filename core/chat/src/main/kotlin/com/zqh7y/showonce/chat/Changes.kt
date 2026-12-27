@@ -117,7 +117,7 @@ internal fun Talk.arrived(e: Errand.Change, r: RunResult) {
         is RunResult.Done -> {
             if (!canAct) return needsSwitch()
             begin(e.copy(showing = true))
-            effect(Effect.Show(ShowRequest(t.salt, fromHome = false)))
+            effect(Effect.Show(ShowRequest(t.salt, fromHome = false, inMiddle = true)))
         }
 
         is RunResult.Stopped -> {

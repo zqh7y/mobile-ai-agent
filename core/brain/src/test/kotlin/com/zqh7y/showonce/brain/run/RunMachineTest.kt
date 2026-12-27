@@ -78,6 +78,9 @@ class RunMachineTest {
         /** So many other pages lie on top of the first one. */
         var news = 0
 
+        /** A circle on the page that never stops, like at a message that can't go out. */
+        var turns = false
+
         /** After a big update no word and no id is what it was. */
         var renewed = false
 
@@ -105,6 +108,10 @@ class RunMachineTest {
                 text("Autumn prices, part $news")
                 text("Written yesterday")
                 button("Share", id = "share")
+                if (turns) {
+                    listOf("Petrol", "Tyres", "Oil", "Washing", "Parking").forEach { text(it) }
+                    node(com.zqh7y.showonce.model.Node(role = com.zqh7y.showonce.model.Role.PROGRESS, box = Box(500, 1200, 580, 1280)))
+                }
             }
 
             renewed -> screen("com.taxi", title = "Work") {
@@ -304,6 +311,20 @@ class RunMachineTest {
         }
         assertThat(FakePhone(w).run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
         assertThat(w.log).containsExactly("open", "Back", "Back", "press Go online").inOrder()
+    }
+
+    @Test
+    fun `a page that was left open is closed although a circle turns on it for good`() {
+        val w = Taxi().apply {
+            news = 1
+            turns = true
+            backLeaves = true
+        }
+        val phone = FakePhone(w)
+        val r = phone.run(task(open, go))
+        assertThat(r).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.log).containsExactly("open", "Back", "press Go online").inOrder()
+        assertThat(phone.now).isLessThan(20_000)
     }
 
     @Test

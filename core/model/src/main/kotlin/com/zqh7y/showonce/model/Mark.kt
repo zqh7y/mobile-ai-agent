@@ -43,7 +43,13 @@ data class Place(val left: Float, val top: Float, val right: Float, val bottom: 
 
 /** What the button said after the press: "Go online" became "Go offline". */
 @Serializable
-data class AfterPress(val text: String? = null, val description: String? = null, val state: String? = null, val checked: Boolean? = null)
+data class AfterPress(
+    val text: String? = null,
+    val description: String? = null,
+    val state: String? = null,
+    val checked: Boolean? = null,
+    val selected: Boolean? = null,
+)
 
 /** The fixed texts and ids of a screen, as hashes. Enough to say "I know this screen", useless to read. */
 @Serializable
@@ -111,6 +117,15 @@ data class Mark(
     val question: List<Long> = emptyList(),
     /** Learned: the same button carries another text each time, so its text says nothing. */
     val textVaries: Boolean = false,
+    /**
+     * What the page was called, as a hash, when the app itself had chosen that page: the room, the chat or the account it was left in.
+     * Under another name the same button does something else.
+     */
+    val heading: Long? = null,
+    /** For what sends: how many text fields were filled, and not by the show. One more is something the user began to write. */
+    val filled: Int? = null,
+    /** For what sends, after something was checked: everything with a check mark, as hashes. */
+    val checks: Set<Long>? = null,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

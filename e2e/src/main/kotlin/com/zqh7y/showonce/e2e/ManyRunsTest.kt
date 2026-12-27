@@ -28,7 +28,7 @@ class ManyRunsTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     /** A task, and what the practice app wrote down when it was shown by hand. */
@@ -75,9 +75,9 @@ class ManyRunsTest {
         Gym.open(screen)
         Gym.quietPage()
         Gym.forget()
-        Rerun.show()
+        OurApp.show()
         way.forEach(Hand::press)
-        val task = Rerun.done(screen)
+        val task = OurApp.done(screen)
         val did = did()
         check(did.isNotEmpty()) { "nothing was pressed by hand" }
         return Known(screen, task, did)
@@ -90,7 +90,7 @@ class ManyRunsTest {
     private fun play(t: Known): String? {
         Gym.forget()
         val r = try {
-            Rerun.run(t.task, seconds = 180, asks = false)
+            OurApp.run(t.task, seconds = 180, asks = false)
         } catch (e: IllegalStateException) {
             return "trouble: ${e.message?.take(300)}, pressed ${did()}"
         }
@@ -101,7 +101,7 @@ class ManyRunsTest {
         return when {
             did == t.did && r is RunResult.Done -> null
             did.size != did.distinct().size -> "pressed twice: $did, $r".take(500)
-            else -> "$did instead of ${t.did}, asked ${Rerun.asked}, $r".take(500)
+            else -> "$did instead of ${t.did}, asked ${OurApp.asked}, $r".take(500)
         }
     }
 

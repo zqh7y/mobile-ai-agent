@@ -37,7 +37,7 @@ class OnTopTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
         Phone.isTurned(0)
         Phone.navigate(byButtons = false)
         Phone.home()
@@ -46,7 +46,7 @@ class OnTopTest {
     @Test
     fun whileItWatches() {
         film()
-        Rerun.show(Way.GLASS)
+        OurApp.show(Way.GLASS)
         for (quarters in listOf(0, 1, 3, 0)) {
             turns(quarters)
             watches("turned $quarters")
@@ -74,7 +74,7 @@ class OnTopTest {
             turns(quarters)
             watches("film, turned $quarters")
         }
-        Rerun.onMain { Rerun.service.finishShow() }
+        OurApp.onMain { OurApp.service.finishShow() }
         nothingLeft()
         assertWithMessage("states that were wrong:\n${wrong.joinToString("\n")}\n").that(wrong).isEmpty()
     }
@@ -82,16 +82,16 @@ class OnTopTest {
     @Test
     fun whileItWorks() {
         film()
-        Rerun.show()
+        OurApp.show()
         press("Film")
-        val task = Rerun.done()
+        val task = OurApp.done()
         val steps = task.steps.filter { it.kind != StepKind.OPEN_APP }
         // Long enough to look at it. Should it ask instead, the question has to lie right as well.
         val long = task.copy(steps = List(100) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
         for (quarters in listOf(0, 1, 3, 0)) {
             for (once in listOf(true, false)) {
                 turns(quarters)
-                Rerun.start(long)
+                OurApp.start(long)
                 check(Phone.until(60_000) { working() != null }) { "the run shows neither the bubble nor a question" }
                 // And now below a run that is there already. Phones don't turn upside down.
                 if (!once) turns(if (quarters == 1) 3 else (quarters + 1) % 4)
@@ -148,7 +148,7 @@ class OnTopTest {
         val frame = all.firstOrNull { it.kind == "FrameView" }?.box
         if (kind == BUBBLE && frame != screen()) faults += "the frame is $frame, the screen is ${screen()}"
         // Also in a question.
-        val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
+        val (x, y) = OurApp.where(OurApp.word(R.string.choice_stop))
         if (!Phone.until(5_000) { Phone.isOursAt(x, y) }) faults += "no finger reaches \"Stop\" at $x,$y. Android says:\n${Phone.reachable()}"
         return kind
     }
@@ -157,30 +157,30 @@ class OnTopTest {
 
     /** What the lists of Android say about "Stop" is one thing. Here a real finger presses it, and it ends the run. */
     private fun stops(state: String, task: Task) {
-        if (!Rerun.isBusy) {
+        if (!OurApp.isBusy) {
             wrong += "$state: the run was over before anybody pressed \"Stop\""
-            Rerun.end(task)
+            OurApp.end(task)
             return
         }
-        val word = Rerun.word(R.string.choice_stop)
-        var felt = Rerun.feel(word)
-        var at = Rerun.where(word)
+        val word = OurApp.word(R.string.choice_stop)
+        var felt = OurApp.feel(word)
+        var at = OurApp.where(word)
         var up = Phone.tap(at.first, at.second)
         // The bubble went out of the way of the next press just then. A finger that missed has to make it wait, and stays a miss.
-        if (felt.down == 0L && Phone.until(STOPS) { Rerun.shows(Rerun.word(R.string.choice_go_on)) }) {
+        if (felt.down == 0L && Phone.until(STOPS) { OurApp.shows(OurApp.word(R.string.choice_go_on)) }) {
             println("TOP $state: the finger missed \"Stop\" at $at, and the run waits")
-            felt = Rerun.feel(word)
-            at = Rerun.where(word)
+            felt = OurApp.feel(word)
+            at = OurApp.where(word)
             up = Phone.tap(at.first, at.second)
         }
         val (x, y) = at
-        val isOver = Phone.until(STOPS) { !Rerun.isBusy && working() == null }
+        val isOver = Phone.until(STOPS) { !OurApp.isBusy && working() == null }
         val gone = SystemClock.uptimeMillis()
         val told = "\"Stop\" at $x,$y: felt ${felt.down > 0 && felt.up > 0}, everything gone $isOver, ${gone - up} ms after the finger"
         println("TOP $state: $told")
         if (felt.down == 0L || felt.up == 0L || !isOver) wrong += "$state: a real finger on $told. Android says:\n${Phone.reachable()}"
-        if (Rerun.isBusy) Rerun.stop()
-        val r = Rerun.end(task)
+        if (OurApp.isBusy) OurApp.stop()
+        val r = OurApp.end(task)
         if (isOver && (r as? RunResult.Stopped)?.reason != StopReason.USER) wrong += "$state: the run ended with $r"
     }
 
@@ -205,7 +205,7 @@ class OnTopTest {
             faults.isEmpty()
         }
         val took = SystemClock.uptimeMillis() - began
-        if (Rerun.isShown) passesOn(faults)
+        if (OurApp.isShown) passesOn(faults)
         Phone.picture("top-%02d-%s".format(++number, state.replace(Regex("\\W+"), "-")))
         val line = JSONObject().put("state", state).put("screen", screen().toShortString()).put("inside", inside().toShortString())
             .put("keyboard", keyboard()?.toShortString() ?: JSONObject.NULL).put("windows", "$all").put("millis", took).put("faults", "$faults")
@@ -233,7 +233,7 @@ class OnTopTest {
     // ---- What happens to the phone --------------------------------------------------------------------------------------
 
     private fun film() {
-        Rerun.service
+        OurApp.service
         Phone.isTurned(0)
         Gym.openFilm()
     }
@@ -259,7 +259,7 @@ class OnTopTest {
         val dot = Ours.windows().firstOrNull { it.kind == BUBBLE }?.box
         val x = if (dot != null && dot.contains(box.centerX(), box.centerY())) (box.left + dot.left) / 2 else box.centerX()
         Phone.tap(x, box.centerY())
-        if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime())
+        if (OurApp.isShown) OurApp.seenAfter(SystemClock.elapsedRealtime())
     }
 
     private fun word(which: (Phone.Word) -> Boolean): Phone.Word {

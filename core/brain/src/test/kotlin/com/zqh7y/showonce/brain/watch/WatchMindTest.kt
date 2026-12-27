@@ -1839,7 +1839,7 @@ class WatchMindTest {
             save = button("Save", id = "save")
             button("Delete", id = "delete")
         }
-        val ours = screen("com.own", title = "Rerun") { repeat(40) { button("Choice $it", id = "c$it") } }
+        val ours = screen("com.own", title = "Do It For Me") { repeat(40) { button("Choice $it", id = "c$it") } }
         fun after(sign: (Long) -> Sign): WatchMind {
             orders.clear()
             val m = mind()
@@ -1939,7 +1939,7 @@ class WatchMindTest {
             button("Monday", id = "day", box = Box(0, 300, 1_080, 440))
             button("Tuesday", id = "day", box = Box(0, 440, 1_080, 580))
         }
-        val ours = screen("com.own", title = "Rerun") { button("Choice", id = "c", box = Box(0, 300, 1_080, 440)) }
+        val ours = screen("com.own", title = "Do It For Me") { button("Choice", id = "c", box = Box(0, 300, 1_080, 440)) }
         fun shown(inFront: Long, between: Boolean = false): WatchMind {
             orders.clear()
             val m = mind()

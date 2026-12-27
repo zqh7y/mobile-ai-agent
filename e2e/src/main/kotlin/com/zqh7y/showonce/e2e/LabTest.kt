@@ -48,7 +48,7 @@ class LabTest {
     @After
     fun tidy() {
         ears.setOnAccessibilityEventListener(null)
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
         turnBack()
         Looks.usual()
     }
@@ -115,17 +115,17 @@ class LabTest {
                 finger.forget()
                 clicks.clear()
                 // The app remembers which apps don't tell their presses.
-                Rerun.settings = Rerun.settings.copy(hiding = Rerun.hiding.toSet())
-                Rerun.show(fromHome = true)
+                OurApp.settings = OurApp.settings.copy(hiding = OurApp.hiding.toSet())
+                OurApp.show(fromHome = true)
                 finger.opens()
                 t.show(finger)
-                val task = Rerun.done(t.name)
-                missed = Rerun.ordersSince(0).count { it is Order.Missed } + finger.others
+                val task = OurApp.done(t.name)
+                missed = OurApp.ordersSince(0).count { it is Order.Missed } + finger.others
                 val truth = t.truth(finger)
                 check(truth == Truth.DONE) { "by hand it is $truth. The page says ${finger.reads()}" }
-                Known(task, finger.did.toList(), Rerun.words(task))
+                Known(task, finger.did.toList(), OurApp.words(task))
             } catch (e: IllegalStateException) {
-                if (Rerun.isBusy) Rerun.stop()
+                if (OurApp.isBusy) OurApp.stop()
                 Phone.picture("lab-${t.name}-show")
                 line.put("trouble", e.message)
                 null
@@ -152,9 +152,9 @@ class LabTest {
             }
             Phone.home()
             val pressed = ArrayList<String>()
-            Rerun.hears = { e -> if (e is RunEffect.Act) name(e)?.let { pressed += it } }
-            val r = Rerun.run(known.task, seconds = 240, asks = false)
-            Rerun.hears = {}
+            OurApp.hears = { e -> if (e is RunEffect.Act) name(e)?.let { pressed += it } }
+            val r = OurApp.run(known.task, seconds = 240, asks = false)
+            OurApp.hears = {}
             SystemClock.sleep(1_000)
             val truth = t.truth(finger)
             val strange = pressed.filter { p -> known.did.none { alike(it, p) } }
@@ -167,10 +167,10 @@ class LabTest {
                 r is RunResult.Done -> "not done"
                 else -> "asked"
             }
-            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("asked", Rerun.asked ?: "").put("result", "$r".take(300))
+            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("asked", OurApp.asked ?: "").put("result", "$r".take(300))
             if (outcome != "right") Phone.picture("lab-${t.name}-$day")
         } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
+            if (OurApp.isBusy) OurApp.stop()
             Phone.picture("lab-${t.name}-$day")
             line.put("outcome", "trouble").put("trouble", e.message)
         }

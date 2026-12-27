@@ -138,7 +138,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -257,7 +260,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": 48139443383837385,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -382,7 +388,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": 0,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -424,7 +433,7 @@
                     "once": true,
                     "group": null,
                     "between": false,
-                    "person": null,
+                    "person": "Open Погода",
                     "learnedAt": 0
                 },
                 {
@@ -489,7 +498,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -607,7 +619,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -721,7 +736,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -849,7 +867,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -949,7 +970,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1100,7 +1124,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1237,7 +1264,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1470,7 +1500,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": -6004418772610620256,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1586,7 +1619,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1709,7 +1745,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1831,7 +1870,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -1942,7 +1984,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": 0,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -2125,7 +2170,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -2248,7 +2296,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -2375,7 +2426,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -2501,7 +2555,10 @@
                                     "windowsAbove": 0,
                                     "tab": null,
                                     "question": [],
-                                    "textVaries": false
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null
                                 }
                             },
                             "learned": {},
@@ -2588,7 +2645,10 @@
                                     "windowsAbove": 0,
                                     "tab": null,
                                     "question": [],
-                                    "textVaries": false
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null
                                 }
                             },
                             "learned": {},
@@ -2677,7 +2737,10 @@
                                     "windowsAbove": 0,
                                     "tab": null,
                                     "question": [],
-                                    "textVaries": false
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null
                                 }
                             },
                             "learned": {},
@@ -2813,7 +2876,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": 4279820601457864871,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -2921,7 +2987,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": 4279820601457864871,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {
@@ -3120,7 +3189,10 @@
                         "windowsAbove": 0,
                         "tab": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": -7683974419501560061,
+                        "filled": null,
+                        "checks": null
                     },
                     "learned": [],
                     "values": {

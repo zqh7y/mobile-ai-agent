@@ -10,7 +10,10 @@ import com.zqh7y.showonce.model.Task
 object Learner {
     /** The user showed the right button for this step. */
     fun learn(task: Task, at: FlatStep, shown: Mark, now: Long): Task {
-        val mark = if (saysNothing(at.step.mark, shown)) shown.copy(textVaries = true) else shown
+        val old = at.step.mark
+        // What was noticed about the page belongs to the step, whichever button does it.
+        val same = shown.copy(filled = old?.filled, checks = old?.checks)
+        val mark = if (saysNothing(old, shown)) same.copy(textVaries = true) else same
         return change(task, at) { list ->
             val known = list.filterNot { it.mark == mark }
             // At most three. The one that was useful the longest time ago goes first.

@@ -423,6 +423,12 @@ internal val Act.task: String? get() = when (this) {
 
     is Act.RemoveTime -> taskId
 
+    is Act.AskNoTime -> taskId
+
+    is Act.Cant -> taskId
+
+    is Act.WriteIt -> taskId
+
     Act.Nothing, Act.GoReal, Act.TurnOn, Act.WontTurnOn, Act.OpenAppInfo, Act.PauseAll, Act.ClearChat, Act.Help, Act.Show, is Act.Buy, Act.Restore,
     Act.OpenSubscriptions,
     -> null

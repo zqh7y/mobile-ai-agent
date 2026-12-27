@@ -112,14 +112,15 @@ sealed interface Waiting {
     @SerialName("name")
     data class NewName(val taskId: String) : Waiting
 
+    /** @property doubt a word like "stop" was typed, and now it is asked whether that is the text. */
     @Serializable
     @SerialName("text")
-    data class NewText(val taskId: String, val stepId: String) : Waiting
+    data class NewText(val taskId: String, val stepId: String, val doubt: String? = null) : Waiting
 
     /** Texts that are asked before a run, one after the other. */
     @Serializable
     @SerialName("run")
-    data class RunTexts(val wish: RunWish) : Waiting
+    data class RunTexts(val wish: RunWish, val doubt: String? = null) : Waiting
 
     @Serializable
     @SerialName("time")

@@ -362,6 +362,21 @@ sealed interface Act {
     @SerialName("no_time")
     data class RemoveTime(val taskId: String) : Act
 
+    /** Asks before it takes the time away, because that was only a guess. */
+    @Serializable
+    @SerialName("ask_no_time")
+    data class AskNoTime(val taskId: String) : Act
+
+    /** Says that this can't be done, and offers what comes next to it. */
+    @Serializable
+    @SerialName("cant")
+    data class Cant(val taskId: String, val what: Limit, val minute: Int? = null) : Act
+
+    /** The text was only a word like "stop", but the user means it. Which one it was says [Waiting]. */
+    @Serializable
+    @SerialName("write_it")
+    data class WriteIt(val taskId: String) : Act
+
     /** Google Play asks before anything is paid. */
     @Serializable
     @SerialName("buy")
@@ -376,6 +391,10 @@ sealed interface Act {
     @SerialName("subscriptions")
     data object OpenSubscriptions : Act
 }
+
+/** What somebody may ask for and nobody can do here. */
+@Serializable
+enum class Limit { EVERY_OTHER_DAY, ONE_DAY, SEVERAL_TIMES }
 
 /** What is known so far about the time a task should run at. Whatever is still open is asked, one thing at a time. */
 @Serializable

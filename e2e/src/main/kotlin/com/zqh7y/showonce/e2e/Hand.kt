@@ -15,7 +15,7 @@ object Hand {
     fun press(what: String): String {
         val id = if (what == TARGET) reachTarget() else what.substringBefore('=')
         val (x, y) = free(id)
-        val orders = Rerun.orderCount
+        val orders = OurApp.orderCount
         Phone.tap(x, y)
         val isField = '=' in what
         if (!isField) {
@@ -29,9 +29,9 @@ object Hand {
             Phone.shell("input text ${what.substringAfter('=').replace(" ", "%s")}")
             check(Phone.until(15_000) { Gym.truth().any { it.kind == "type" && it.id == id } }) { "nothing was written into $id" }
         }
-        if (Rerun.isShown) {
-            Rerun.seenAfter(SystemClock.elapsedRealtime())
-            Rerun.answer(orders, x, y)
+        if (OurApp.isShown) {
+            OurApp.seenAfter(SystemClock.elapsedRealtime())
+            OurApp.answer(orders, x, y)
         }
         return if (what == TARGET) id else what
     }

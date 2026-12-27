@@ -39,8 +39,8 @@ class SpeedTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
-        Rerun.settings = Rerun.settings.copy(speed = Speed.FAST)
+        if (OurApp.isBusy) OurApp.stop()
+        OurApp.settings = OurApp.settings.copy(speed = Speed.FAST)
     }
 
     @Test
@@ -63,13 +63,13 @@ class SpeedTest {
             try {
                 what()
             } catch (e: IllegalStateException) {
-                if (Rerun.isBusy) Rerun.stop()
+                if (OurApp.isBusy) OurApp.stop()
                 broken += "$name: ${e.message}"
                 say(JSONObject().put("what", name).put("trouble", "${e.message}".take(400)))
             }
         }
         val phone = "${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${Runtime.getRuntime().availableProcessors()} processors, debug build"
-        Rerun.keep("speed", (listOf(phone, ROW.format("what", "limit", "middle", "worst", "times", "")) + rows).joinToString("\n"))
+        OurApp.keep("speed", (listOf(phone, ROW.format("what", "limit", "middle", "worst", "times", "")) + rows).joinToString("\n"))
         assertWithMessage("couldn't be measured").that(broken).isEmpty()
         if (Phone.args.getString("strict") == "yes") assertWithMessage("limits that were missed").that(missed).isEmpty()
     }
@@ -80,10 +80,10 @@ class SpeedTest {
     private fun finds() {
         Gym.open("feed")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         Hand.press(Hand.TARGET)
-        val task = Rerun.done()
-        val step = checkNotNull(task.steps.lastOrNull { it.mark != null }) { "no step has a mark: ${Rerun.words(task)}" }
+        val task = OurApp.done()
+        val step = checkNotNull(task.steps.lastOrNull { it.mark != null }) { "no step has a mark: ${OurApp.words(task)}" }
         Gym.open("feed")
         Gym.quietPage()
         val page = longer(reader().read().screen, NODES)
@@ -135,7 +135,7 @@ class SpeedTest {
     }
 
     private fun reader(): ScreenReader {
-        val s = Rerun.service
+        val s = OurApp.service
         return ScreenReader(s, SystemClock::elapsedRealtime) { s.serviceInfo = s.serviceInfo }
     }
 
@@ -153,9 +153,9 @@ class SpeedTest {
             (at - up).toDouble()
         }
         val without = fingers()
-        Rerun.show(Way.GLASS)
+        OurApp.show(Way.GLASS)
         val with = fingers()
-        Rerun.done()
+        OurApp.done()
         row("finger until press, without a show", null, without, "ms")
         row("finger until press, through the glass", null, with, "ms")
         row("extra delay of the glass", 120.0, listOf(middle(with) - middle(without)), "ms")
@@ -163,16 +163,16 @@ class SpeedTest {
 
     private fun stops() {
         val task = tabs(rounds = 40)
-        val s = Rerun.service
-        val word = Rerun.word(R.string.choice_stop)
+        val s = OurApp.service
+        val word = OurApp.word(R.string.choice_stop)
         val whole = ArrayList<Double>()
         val ours = ArrayList<Double>()
         repeat(maxOf(3, n / 4)) {
             val before = s.pressed
-            Rerun.start(task)
+            OurApp.start(task)
             check(Phone.until(60_000) { s.pressed > before }) { "the run doesn't press anything" }
-            val (x, y) = Rerun.where(word)
-            val felt = Rerun.feel(word)
+            val (x, y) = OurApp.where(word)
+            val felt = OurApp.feel(word)
             var gone = 0L
             val eyes = thread {
                 val end = SystemClock.uptimeMillis() + 20_000
@@ -181,7 +181,7 @@ class SpeedTest {
             }
             val up = Phone.tap(x, y)
             eyes.join()
-            Rerun.end(task)
+            OurApp.end(task)
             check(felt.up > 0) { "Android didn't tell us about the finger" }
             whole += (gone - up).toDouble()
             ours += (gone - felt.up).toDouble()
@@ -191,7 +191,7 @@ class SpeedTest {
     }
 
     private fun asleep() {
-        val s = Rerun.service
+        val s = OurApp.service
         Gym.open("tabs")
         SystemClock.sleep(1_000)
         val events = s.events
@@ -242,10 +242,10 @@ class SpeedTest {
 
     private fun presses() {
         for (speed in listOf(Speed.FAST, Speed.NORMAL)) {
-            Rerun.settings = Rerun.settings.copy(speed = speed)
+            OurApp.settings = OurApp.settings.copy(speed = speed)
             val task = tabs(rounds = maxOf(2, n / 3))
             Gym.forget()
-            Rerun.run(task, seconds = 600)
+            OurApp.run(task, seconds = 600)
             val at = Gym.truth().filter { it.kind == "press" }.map { it.at }
             check(at.size > 1) { "nothing was pressed" }
             row("one press after the other, ${speed.name.lowercase()}", null, at.zipWithNext { a, b -> (b - a).toDouble() }, "ms")
@@ -253,22 +253,22 @@ class SpeedTest {
     }
 
     private fun memory() {
-        Rerun.service
+        OurApp.service
         Phone.home()
         SystemClock.sleep(5_000)
         fun mb() = listOf(Phone.memory().all / 1024.0)
         row("memory asleep, with the test inside", null, mb(), "MB")
         Gym.open("tabs")
-        Rerun.show()
+        OurApp.show()
         row("memory while it watches", null, mb(), "MB")
-        Rerun.done()
+        OurApp.done()
         val task = tabs(rounds = 20)
-        val before = Rerun.service.pressed
-        Rerun.start(task)
-        check(Phone.until(60_000) { Rerun.service.pressed > before + 3 }) { "the run doesn't press anything" }
+        val before = OurApp.service.pressed
+        OurApp.start(task)
+        check(Phone.until(60_000) { OurApp.service.pressed > before + 3 }) { "the run doesn't press anything" }
         row("memory while it works", null, mb(), "MB")
-        Rerun.stop()
-        Rerun.end(task)
+        OurApp.stop()
+        OurApp.end(task)
     }
 
     private fun size() {
@@ -279,17 +279,17 @@ class SpeedTest {
 
     /** A virtual phone has no battery. What our process makes the processor do is the part of it that belongs to us. */
     private fun battery() {
-        Rerun.service
+        OurApp.service
         Phone.home()
         SystemClock.sleep(3_000)
         row("processor time in a minute asleep", null, listOf(busy { SystemClock.sleep(60_000) }), "ms")
         Gym.open("tabs")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         row("processor time in a minute of watching a quiet page", null, listOf(busy { SystemClock.sleep(60_000) }), "ms")
-        Rerun.done()
+        OurApp.done()
         val task = tabs(rounds = 5)
-        row("processor time of a run with ${task.steps.size} presses", null, (1..3).map { busy { Rerun.run(task, seconds = 300) } }, "ms")
+        row("processor time of a run with ${task.steps.size} presses", null, (1..3).map { busy { OurApp.run(task, seconds = 300) } }, "ms")
     }
 
     /** What all threads of our process have used in the meantime, from Linux's own list. */
@@ -307,9 +307,9 @@ class SpeedTest {
     private fun tabs(rounds: Int): Task {
         Gym.open("tabs")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         TABS.forEach(Hand::press)
-        val t = Rerun.done()
+        val t = OurApp.done()
         val steps = t.steps.filter { it.kind != StepKind.OPEN_APP }
         return t.copy(steps = List(rounds) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
     }

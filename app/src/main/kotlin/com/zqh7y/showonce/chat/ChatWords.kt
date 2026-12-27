@@ -227,6 +227,11 @@ private val Text.id: Int get() = when (this) {
     Text.JUST_NAME -> R.string.just_name
     Text.WHICH_TASK -> R.string.which_task
     Text.DID_YOU_MEAN -> R.string.did_you_mean
+    Text.ONCE_EACH -> R.string.once_each
+    Text.WRITE_OR_CANCEL -> R.string.write_or_cancel
+    Text.WRITE_IT -> R.string.write_it
+    Text.BROUGHT_BACK -> R.string.brought_back
+    Text.NOTHING_BACK -> R.string.nothing_back
     Text.NO_SUCH_TASK -> R.string.no_such_task
     Text.GONE -> R.string.gone
     Text.OUTDATED -> R.string.outdated
@@ -381,6 +386,9 @@ private val Text.id: Int get() = when (this) {
     Text.TIME_REMOVED -> R.string.time_removed
     Text.NO_TIME -> R.string.no_time
     Text.REMOVE_TIME -> R.string.remove_time
+    Text.REMOVE_TIME_Q -> R.string.remove_time_q
+    Text.SKIP_DAY -> R.string.skip_day
+    Text.EVERY_OTHER_DAY -> R.string.every_other_day
     Text.MISSED_TIME -> R.string.missed_time
     Text.MISSED_DAY -> R.string.missed_day
     Text.MISSED -> R.string.missed

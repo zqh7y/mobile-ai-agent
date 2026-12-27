@@ -35,6 +35,9 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
         private var cost = 0
         private val rest = ArrayList<Token>()
 
+        /** Words like "to" and «на» say nothing about a time, so they may belong to the name. */
+        private val skipped = ArrayList<Token>()
+
         private var daily = false
         private var weekly = false
         private var once = false
@@ -57,15 +60,15 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
 
         fun run(): Reading? {
             while (i < t.size && !broken) {
-                val found = attempt(::later) || attempt(::every) || attempt(::except) || attempt(::weekdays) || attempt(::day) || attempt(::clock) ||
-                    attempt(::partOfDay) || attempt(::onlyOnce) || small()
+                val found = attempt(::later) || attempt(::fromNow) || attempt(::every) || attempt(::except) || attempt(::weekdays) ||
+                    attempt(::day) || attempt(::clock) || attempt(::partOfDay) || attempt(::onlyOnce) || small()
                 if (!found) rest += t[i++]
             }
             val said = wish() ?: return null
             val middle = rest.ifEmpty { return Reading(said, cost, rest) }
             // The name of the task stands in one piece.
             val between = t.subList(t.indexOf(middle.first()), t.indexOf(middle.last()) + 1)
-            if (between.any { it !in middle && it.word !in Phrases.fillers }) return null
+            if (between.any { it !in middle && it !in skipped && it.word !in Phrases.fillers }) return null
             return Reading(said, cost, between)
         }
 
@@ -164,8 +167,18 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
 
         // ---- "In 20 minutes", «через полчаса» -----------------------------------------------------------------------
 
-        private fun later(): Boolean {
-            if (!eat(TimeWords.after)) return false
+        private fun later(): Boolean = eat(TimeWords.after) && passes()
+
+        /** "5 minutes from now", "an hour later" */
+        private fun fromNow(): Boolean {
+            val at = i
+            if (amount() == null || !(attempt { eat(TimeWords.fromHere) && eat(TimeWords.now) } || eat(TimeWords.later))) return false
+            val behind = i
+            i = at
+            return passes().also { i = behind }
+        }
+
+        private fun passes(): Boolean {
             var minutes = 0
             var some = false
             while (true) {
@@ -387,6 +400,7 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
                 val (y, m, d) = if (pieces[0] > 31) pieces else pieces.reversed()
                 return dateOf(y, m, d)?.let(::setDate) ?: false
             }
+            if (attempt { inWords()?.let { day -> month()?.let { comes(it, day) } } == true }) return true
             val at = i
             val first = dayOfMonth()
             if (first != null) {
@@ -401,6 +415,17 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
             i = at
             val month = month() ?: return false
             return dayOfMonth()?.let { comes(month, it.first) } ?: false
+        }
+
+        /** «Первого», «двадцать пятого» */
+        private fun inWords(): Int? {
+            val tens = t.getOrNull(i)?.word?.let { w -> listOf("двадцать" to 20, "тридцать" to 30).firstOrNull { it.first == w }?.second }
+            if (tens != null) i++
+            val w = t.getOrNull(i)?.word ?: return null
+            if (tens == null && w == "тридцатого") return 30.also { i++ }
+            val n = TimeWords.datesInWords.indexOf(w) + 1
+            i++
+            return if (n == 0 || tens != null && n > 9) null else n + (tens ?: 0)
         }
 
         /** 27, and whether "27th" or «27-го» said that it is a day. */
@@ -436,11 +461,13 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
 
         private fun clock(): Boolean {
             val at = attempt { eat(TimeWords.at) }
-            val found = special() ?: hands() ?: digits(at) ?: return false
+            val found = special() ?: lunch(at) ?: hands() ?: digits(at) ?: return false
             if (clock != null) broken = true
             clock = found
             return true
         }
+
+        private fun lunch(at: Boolean): Clock? = if (at && eat(TimeWords.lunch)) Clock(12, 0, null, isSure = true) else null
 
         private fun special(): Clock? = when {
             eat(TimeWords.noon) -> Clock(12, 0, null, isSure = true)
@@ -623,6 +650,7 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
         private fun small(): Boolean {
             val w = t[i].word
             if (w !in TimeWords.small) return false
+            if (w in TimeWords.at || w in TimeWords.on) skipped += t[i]
             i++
             return true
         }

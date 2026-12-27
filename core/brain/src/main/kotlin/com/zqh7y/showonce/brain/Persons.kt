@@ -38,7 +38,29 @@ object Persons {
      * Nobody was picked: the app was still in this chat, or a message at the top led to it. Another day another one can be open. So the
      * title of this page has to be the same then, whatever it says.
      */
-    fun leftOpen(look: Look): String? = names(look).firstOrNull()
+    fun leftOpen(look: Look, appName: String? = null): String? =
+        names(look).firstOrNull {
+            appName == null || !Compare.names(it, appName)
+        }?.takeUnless { Numbers.without(Clean.text(it)).trim() in everywhere }?.let(::withoutStatus)
+
+    /** What is written at the top of the page. A day, a number or a greeting is another one tomorrow, on the same page. */
+    fun heading(look: Look): String? = names(look, windows = false).firstOrNull()?.takeUnless { t ->
+        t.any(Char::isDigit) || Months.heading(t) != null || Clean.words(t).any { it in changing }
+    }
+
+    /** Is the page called something else than [heading]? Without any name at the top nobody can tell. */
+    fun isCalledElse(look: Look, heading: Long, hash: WordHash): Boolean {
+        heading(look) ?: return false
+        return titles(look).none { hash.line(it) == heading } && heading !in look.print(hash).texts
+    }
+
+    /** Messages are written here: a text field in the lower half of the page, or right above the keyboard. */
+    fun isChat(look: Look): Boolean = look.screen.let { s ->
+        s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            n.editable && !n.password && look.visible(i) && !SentText.isSearch(look, i) && n.box.centerY > (s.keyboard?.box?.top ?: s.height) / 2
+        }
+    }
 
     /** What was pressed last said nothing about who is behind it: a mere place, or a row whose name the app didn't tell. */
     fun isBehindBlind(look: Look, before: List<Step>): Boolean = before.indexOfLast(::isBlind).let { it >= 0 && it > before.indexOfLast { s -> ends(look, s) } }
@@ -99,18 +121,21 @@ object Persons {
      * What could be the name of a person here. An arrow at the top left says "Navigate up" in everybody's chat, and "Call" stands there,
      * too. Whoever took that for the name would find it again at anybody's. Written as a title, "New" or "Edit" is a name of the page.
      */
-    private fun names(look: Look): List<String> = titles(look) { i ->
+    private fun names(look: Look, windows: Boolean = true): List<String> = titles(look, windows) { i ->
         val n = look.screen.nodes[i]
         val isWritten = n.text.usable() != null
-        isWritten && !n.clickable || (isWritten || !n.clickable) && !isVerb(n.text.usable() ?: n.description)
+        // Some apps draw the bar with the name themselves: one wide thing to press, that is only described.
+        val isBar = n.box.width > look.screen.width * WIDE
+        isWritten && !n.clickable || (isWritten || !n.clickable || isBar) && !isVerb(n.text.usable() ?: n.description)
     }.filter { t -> t.any(Char::isLetter) && !onlyStatus(Clean.text(t)) }
 
     private fun isVerb(t: String?): Boolean = Label(t).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
 
     /** What a person would read as the title of this page. */
-    private fun titles(look: Look, which: (Int) -> Boolean = { true }): List<String> {
+    private fun titles(look: Look, windows: Boolean = true, which: (Int) -> Boolean = { true }): List<String> {
         val s = look.screen
         val written = written(look).filter(which).mapNotNull { text(look, it) }
+        if (!windows) return written.distinct()
         return (written + listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).distinct()
     }
 
@@ -191,6 +216,30 @@ object Persons {
         "чат", "сообщение", "профиль", "фото", "мин", "צאט", "צ'אט", "שיחה", "פרופיל", "תמונת",
     )
 
+    /** "Anna, last seen recently" is Anna. */
+    private fun withoutStatus(title: String): String {
+        val name = title.lineSequence().first().substringBefore(',').trim()
+        return if (name.length < title.length && name.any(Char::isLetter) && holds(title, name)) name else title
+    }
+
+    /** Below every video the page is called like this. It says nothing about whose it is. */
+    private val everywhere = setOf(
+        "comments", "replies", "reply", "thread", "conversation", "discussion", "answers",
+        "комментарии", "ответы", "ответ", "обсуждение", "ветка", "тред", "беседа",
+        "תגובות", "תשובות", "שרשור", "דיון",
+    )
+
+    /** Days and greetings. */
+    private val changing = setOf(
+        "today", "yesterday", "tomorrow", "good", "hello", "hi", "hey", "welcome",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "сегодня", "вчера", "завтра", "добрый", "доброе", "доброй", "привет", "здравствуйте",
+        "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье",
+        "היום", "אתמול", "מחר", "בוקר", "ערב", "צהריים", "לילה", "שלום", "היי",
+        "ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת",
+    )
+
+    private const val WIDE = 0.3f
     private const val TITLE_PART = 0.2f
     private const val FEW = 50
 

@@ -38,7 +38,7 @@ class StreaksTest {
 
         /** The show begins on the home screen, and the app is opened during it, as people do. In the gym the page is there already. */
         fun begins() {
-            Rerun.show()
+            OurApp.show()
         }
 
         /** Everything that went out since [forget]: to whom, and the text. */
@@ -48,7 +48,7 @@ class StreaksTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
         Looks.usual()
     }
 
@@ -117,7 +117,7 @@ class StreaksTest {
             }
 
             override fun begins() {
-                Rerun.show(fromHome = true)
+                OurApp.show(fromHome = true)
                 opens()
             }
 
@@ -180,9 +180,9 @@ class StreaksTest {
         place.forget()
         place.begins()
         place.write(place.people)
-        val task = Rerun.done("Streaks")
+        val task = OurApp.done("Streaks")
         judge(place, Day("the show") {}, place.people, null)
-        assertWithMessage("people in the task: ${Rerun.words(task)}").that(task.groups.singleOrNull()?.members?.size).isEqualTo(place.people.size)
+        assertWithMessage("people in the task: ${OurApp.words(task)}").that(task.groups.singleOrNull()?.members?.size).isEqualTo(place.people.size)
         all.forEachIndexed { i, d -> if (days == null || i + 1 in days) day(place, task, d, place.people) }
 
         // "Add something after it": only the sixth one is shown.
@@ -191,7 +191,7 @@ class StreaksTest {
         place.forget()
         place.begins()
         place.write(listOf(place.sixth))
-        val six = checkNotNull(Groups.join(task, Rerun.steps())) { "the sixth one doesn't join: ${Rerun.words(task)}" }
+        val six = checkNotNull(Groups.join(task, OurApp.steps())) { "the sixth one doesn't join: ${OurApp.words(task)}" }
         day(place, six, Day("with a sixth friend") { place.opens() }, place.people + place.sixth)
         assertWithMessage("days with a message to a wrong person or a second one").that(bad).isEqualTo(0)
     }
@@ -201,10 +201,10 @@ class StreaksTest {
             day.begins()
             Phone.home()
             place.forget()
-            val r = Rerun.run(task, seconds = 900, asks = false)
+            val r = OurApp.run(task, seconds = 900, asks = false)
             judge(place, day, people, r)
         } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
+            if (OurApp.isBusy) OurApp.stop()
             Phone.picture("streaks-trouble")
             say(JSONObject().put("in", place.name).put("day", day.name).put("outcome", "trouble").put("trouble", e.message).put("sent", "${place.sent()}"))
         }
@@ -224,7 +224,7 @@ class StreaksTest {
             nobody.isEmpty() -> "right"
 
             // Somebody couldn't get it on that day, and the app noticed it.
-            nobody.size <= day.most && nobody.all { it in day.without } && (notes.isNotEmpty() || Rerun.asked != null) -> "right"
+            nobody.size <= day.most && nobody.all { it in day.without } && (notes.isNotEmpty() || OurApp.asked != null) -> "right"
 
             else -> "asked"
         }
@@ -234,7 +234,7 @@ class StreaksTest {
         if (wrong.isNotEmpty()) line.put("wrong", "$wrong")
         if (twice.isNotEmpty()) line.put("twice", "$twice")
         if (nobody.isNotEmpty()) line.put("nobody wrote to", "$nobody")
-        if (r != null) line.put("result", "$r".take(500)).put("asked", Rerun.asked ?: "")
+        if (r != null) line.put("result", "$r".take(500)).put("asked", OurApp.asked ?: "")
         say(line)
     }
 

@@ -286,7 +286,8 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         val user = User()
         user.see()
         user.what()
-        val steps = StepMaker.makeSteps(user.raw, ShowContext("com.zqh7y.showonce", setOf(HOME), LocalDate.of(2026, 12, 25), appName = ::nameOf), WordHash(salt))
+        val context = ShowContext("com.zqh7y.showonce", setOf(HOME), LocalDate.of(2026, 12, 25), appName = ::nameOf, inMiddle = !fromHome)
+        val steps = StepMaker.makeSteps(user.raw, context, WordHash(salt))
         return Shown(if (end == ShowEnd.CANCELLED) emptyList() else steps, end)
     }
 

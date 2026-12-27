@@ -39,14 +39,20 @@ class GuardTest {
         }
         val settings = "com.android.settings"
         try {
-            Guard.ownName = "Rerun"
-            for ((title, name) in listOf("Stop Rerun?" to "Stop", "Turn off Rerun?" to "Turn off", "Rerun" to "Force stop", "Downloaded apps" to "Rerun", "«Rerun»" to "OK")) {
+            Guard.ownName = "Do It For Me"
+            for ((title, name) in listOf(
+                "Stop Do It For Me?" to "Stop",
+                "Turn off Do It For Me?" to "Turn off",
+                "Do It For Me" to "Force stop",
+                "Downloaded apps" to "Do It For Me",
+                "«Do It For Me»" to "OK",
+            )) {
                 assertWithMessage(title).that(rule(settings, title, name)).isEqualTo(Rule.DANGER_SETTINGS)
             }
             assertThat(rule(settings, "Prerunner", "OK")).isNull()
             assertThat(rule(settings, "Display", "Dark theme")).isNull()
             // A friend or a song may be called like that.
-            assertThat(rule("com.example.app", "Rerun", "Play")).isNull()
+            assertThat(rule("com.example.app", "Do It For Me", "Play")).isNull()
         } finally {
             Guard.ownName = ""
         }

@@ -18,7 +18,7 @@ class StoreTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     private fun picture(name: String) = Phone.picture("$lang-$name")
@@ -26,35 +26,35 @@ class StoreTest {
     private fun show(screen: String): Task {
         Gym.open(screen, lang = lang)
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         Hand.press(Hand.TARGET)
-        return Rerun.done()
+        return OurApp.done()
     }
 
     /** What the app shows over other apps. */
     @Test
     fun overOtherApps() {
         if (!isWanted) return
-        Rerun.speaking = user.speaking
+        OurApp.speaking = user.speaking
         Gym.open("go_online", lang = lang, seed = SEED)
         Gym.quietPage()
-        Rerun.show()
-        Rerun.seenAfter(SystemClock.elapsedRealtime())
+        OurApp.show()
+        OurApp.seenAfter(SystemClock.elapsedRealtime())
         SystemClock.sleep(2_000)
         picture("show")
         Hand.press(Hand.TARGET)
-        val online = Rerun.done()
+        val online = OurApp.done()
 
         // The ring is there for less than a second.
-        Rerun.settings = Rerun.settings.copy(speed = Speed.CAREFUL)
+        OurApp.settings = OurApp.settings.copy(speed = Speed.CAREFUL)
         Gym.open("go_online", lang = lang, seed = SEED)
         Gym.quietPage()
         Phone.home()
         var n = 0
-        Rerun.hears = { e -> if (e is RunEffect.Act && e.ring > 0) Thread { repeat(4) { picture("works-${n++}") } }.start() }
-        Rerun.run(online)
+        OurApp.hears = { e -> if (e is RunEffect.Act && e.ring > 0) Thread { repeat(4) { picture("works-${n++}") } }.start() }
+        OurApp.run(online)
         SystemClock.sleep(3_000)
-        Rerun.hears = {}
+        OurApp.hears = {}
 
         // Two people have the same name, so it always asks.
         asksOrWaits("contacts", "asks")
@@ -66,12 +66,12 @@ class StoreTest {
         Gym.open(screen, lang = lang, seed = SEED)
         Gym.quietPage()
         Phone.home()
-        Rerun.start(task)
-        Phone.until(60_000) { Rerun.asked != null || !Rerun.isBusy }
+        OurApp.start(task)
+        Phone.until(60_000) { OurApp.asked != null || !OurApp.isBusy }
         SystemClock.sleep(3_000)
         picture(name)
-        Rerun.stop()
-        Rerun.end(task)
+        OurApp.stop()
+        OurApp.end(task)
     }
 
     /** Our own pages. The first start has to be over, with one task in the app. */
