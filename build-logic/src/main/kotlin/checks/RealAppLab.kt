@@ -69,15 +69,20 @@ abstract class RealAppLab : OnVirtualPhone() {
         val file = File(home, "build/lab/$name.apk").apply { parentFile.mkdirs() }
         if (file.exists() && sum(file) == checksum) return file
         // The shelf is sometimes not there for a moment. What comes from it has to be the right file all the same.
-        for (shelf in List(TIMES) { listOf("repo", "archive") }.flatten()) {
-            try {
-                URI("https://f-droid.org/$shelf/${name}_$version.apk").toURL().openStream().use { i -> file.outputStream().use(i::copyTo) }
-            } catch (e: IOException) {
-                logger.info("$name isn't in $shelf", e)
-                Thread.sleep(PAUSE)
-                continue
+        repeat(TIMES) {
+            for (shelf in SHELVES) {
+                try {
+                    val way = URI("$shelf/${name}_$version.apk").toURL().openConnection()
+                    way.connectTimeout = PATIENCE
+                    way.readTimeout = PATIENCE
+                    way.getInputStream().use { i -> file.outputStream().use(i::copyTo) }
+                    if (sum(file) == checksum) return file
+                    logger.lifecycle("$name from $shelf is another file")
+                } catch (e: IOException) {
+                    logger.lifecycle("$name isn't on $shelf: $e")
+                }
             }
-            if (sum(file) == checksum) return file
+            Thread.sleep(PAUSE)
         }
         file.delete()
         throw GradleException("$name, version $version, can't be fetched, or it isn't the file that is written down in ${apps.get().asFile.name}.")
@@ -132,5 +137,15 @@ abstract class RealAppLab : OnVirtualPhone() {
         const val LEAST = 90
         const val TIMES = 3
         const val PAUSE = 20_000L
+        const val PATIENCE = 60_000
+
+        /** F-Droid, and other computers that keep a copy of it. */
+        val SHELVES = listOf(
+            "https://f-droid.org/repo",
+            "https://mirror.cyberbits.eu/fdroid/repo",
+            "https://mirror.fcix.net/fdroid/repo",
+            "https://f-droid.org/archive",
+            "https://mirror.cyberbits.eu/fdroid/archive",
+        )
     }
 }

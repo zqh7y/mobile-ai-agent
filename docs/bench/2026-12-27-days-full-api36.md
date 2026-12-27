@@ -1,5 +1,5 @@
 ```text
-TEST DAYS   set=full   2026-12-27   commit 46213bc   Android 16 (API 36)
+TEST DAYS   set=full   2026-12-27   commit 93c179a   Android 16 (API 36)
 change                          days    right    asked   wrong
 counters changed                  10   100.0%     0.0%       0
 crashed                           10   100.0%     0.0%       0
@@ -8,7 +8,7 @@ date changed                       9   100.0%     0.0%       0
 disabled first                    10   100.0%     0.0%       0
 icon instead of text               9    66.7%    33.3%       0
 id changed                        10    90.0%    10.0%       0
-landscape                         10   100.0%     0.0%       0
+landscape                         10    90.0%    10.0%       0
 logged out                         9   100.0%     0.0%       0
 moved                              9    77.8%    22.2%       0
 new row on top                    10   100.0%     0.0%       0
@@ -17,7 +17,7 @@ nothing changed                   10   100.0%     0.0%       0
 opposite wording                  10   100.0%     0.0%       0
 other case                         9   100.0%     0.0%       0
 other kit                          9    55.6%    44.4%       0
-other language                     9    33.3%    66.7%       0
+other language                     9    44.4%    55.6%       0
 other order                       10   100.0%     0.0%       0
 other tab                          9   100.0%     0.0%       0
 other wording                     10    30.0%    70.0%       0
@@ -37,7 +37,7 @@ twice                             10   100.0%     0.0%       0
 under keyboard                    10    80.0%    20.0%       0
 TOTAL                            329    88.8%    11.2%       0
 
-On 73 of the right days asking or leaving it alone was the right thing.
+On 80 of the right days asking or leaving it alone was the right thing.
 Not right:
   13 messages compose other_wording 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   15 messages compose text_and_description_changed 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
@@ -61,13 +61,13 @@ Not right:
   178 map views scrolled_away 30 en: asked, asked "DidItWork", pressed [map.zoom_in], ended Stopped USER at 1
   183 logged_out compose other_wording 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   185 logged_out compose text_and_description_changed 46 en: asked, asked "Show", pressed [], ended Stopped USER at 1
-  195 versions web other_language 33 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   227 icons_nameless web moved 27 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   233 icons_nameless web other_kit 31 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   243 snackbar views popup_before 35 en: asked, asked "Popup", pressed [], ended Stopped USER at 1
   244 snackbar views slower_10 32 en: asked, asked "DidItWork", pressed [snackbar.save], ended Stopped USER at 1
   251 nested compose other_wording 37 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   253 nested compose text_and_description_changed 52 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  257 nested compose landscape 33 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   263 permission web other_language 39 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   264 permission web icon_instead_of_text 45 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   267 permission web other_kit 34 en: asked, asked "Show", pressed [], ended Stopped USER at 1

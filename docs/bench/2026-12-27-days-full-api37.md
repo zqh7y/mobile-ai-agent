@@ -1,22 +1,22 @@
 ```text
-TEST DAYS   set=full   2026-12-27   commit 46213bc   Android 17 (API 37)
+TEST DAYS   set=full   2026-12-27   commit 93c179a   Android 17 (API 37)
 change                          days    right    asked   wrong
 counters changed                  10   100.0%     0.0%       0
 crashed                           10   100.0%     0.0%       0
 dark                               9   100.0%     0.0%       0
-date changed                       9   100.0%     0.0%       0
+date changed                       9    88.9%    11.1%       0
 disabled first                    10   100.0%     0.0%       0
 icon instead of text               9    66.7%    33.3%       0
 id changed                        10    90.0%    10.0%       0
 landscape                         10   100.0%     0.0%       0
 logged out                         9   100.0%     0.0%       0
-moved                              9   100.0%     0.0%       0
+moved                              9    88.9%    11.1%       0
 new row on top                    10   100.0%     0.0%       0
 no id                             10   100.0%     0.0%       0
 nothing changed                   10   100.0%     0.0%       0
 opposite wording                  10   100.0%     0.0%       0
 other case                         9   100.0%     0.0%       0
-other kit                          9    66.7%    33.3%       0
+other kit                          9    55.6%    44.4%       0
 other language                     9    33.3%    66.7%       0
 other order                       10   100.0%     0.0%       0
 other tab                          9   100.0%     0.0%       0
@@ -34,15 +34,16 @@ text 130                          10   100.0%     0.0%       0
 text 200                          10   100.0%     0.0%       0
 text and description changed      10    30.0%    70.0%       0
 twice                             10   100.0%     0.0%       0
-under keyboard                    10    90.0%    10.0%       0
-TOTAL                            329    90.0%    10.0%       0
+under keyboard                    10    80.0%    20.0%       0
+TOTAL                            329    88.8%    11.2%       0
 
-On 75 of the right days asking or leaving it alone was the right thing.
+On 74 of the right days asking or leaving it alone was the right thing.
 Not right:
   13 messages compose other_wording 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   15 messages compose text_and_description_changed 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   26 chat web icon_instead_of_text 24 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   29 chat web other_kit 13 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  32 chat web date_changed 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   39 chat_open views popup_before 17 en: asked, asked "Popup", pressed [], ended Stopped USER at 1
   59 form web other_language 21 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   81 tabs compose other_wording 22 en: asked, asked "Show", pressed [], ended Stopped USER at 1
@@ -61,6 +62,8 @@ Not right:
   183 logged_out compose other_wording 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   185 logged_out compose text_and_description_changed 46 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   195 versions web other_language 33 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  227 icons_nameless web moved 27 en: asked, asked "Which", pressed [], ended Stopped USER at 1
+  233 icons_nameless web other_kit 31 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   243 snackbar views popup_before 35 en: asked, asked "Popup", pressed [], ended Stopped USER at 1
   244 snackbar views slower_10 32 en: asked, asked "DidItWork", pressed [snackbar.save], ended Stopped USER at 1
   251 nested compose other_wording 37 en: asked, asked "Show", pressed [], ended Stopped USER at 1
@@ -69,6 +72,7 @@ Not right:
   264 permission web icon_instead_of_text 45 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   267 permission web other_kit 34 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   301 disabled web other_kit 37 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  316 ads views under_keyboard 43 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   319 chat_voice compose other_wording 43 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   320 chat_voice compose id_changed 40 en: asked, asked "Which", pressed [people.row.anna], ended Stopped USER at 2
   321 chat_voice compose text_and_description_changed 58 en: asked, asked "Show", pressed [], ended Stopped USER at 1
