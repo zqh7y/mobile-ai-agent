@@ -208,9 +208,9 @@ object Persons {
         }.sortedBy { nodes[it].box.top / 40 }
     }
 
-    /** "A lake in the evening" is what is on the photo, and nobody's name. A little picture beside the name may say whose chat it is. */
+    /** "A lake in the evening" is what is on the photo, and nobody's name. On a web page these words come as a text. A little picture beside the name may say whose chat it is. */
     private fun isBigPicture(look: Look, i: Int): Boolean = look.screen.nodes[i].let { n ->
-        n.role == Role.IMAGE && n.text.usable() == null && n.box.width > look.screen.width * WIDE && n.box.height > look.screen.height * TALL
+        n.role == Role.IMAGE && n.box.width > look.screen.width * WIDE && n.box.height > look.screen.height * TALL
     }
 
     private fun text(look: Look, i: Int): String? = look.screen.nodes[i].let { it.text.usable() ?: it.description.usable() }

@@ -39,8 +39,8 @@ class SettingsInTheAppTest : WholeAppTest() {
     private fun <T> choose(line: Int, word: Int, now: T, what: () -> T) {
         finger.press(say(word), under = say(line))
         finger.until("$now") { what() == now }
-        finger.pass()
-        assertThat(finger.isChosen(say(word), under = say(line))).isTrue()
+        // Saved first, drawn a moment later.
+        finger.until("$now is shown") { finger.isChosen(say(word), under = say(line)) }
     }
 
     @Test

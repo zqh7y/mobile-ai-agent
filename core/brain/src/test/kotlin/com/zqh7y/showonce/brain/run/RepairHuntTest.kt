@@ -242,6 +242,16 @@ class RepairHuntTest {
     }
 
     @Test
+    fun `the words of a big picture on a web page are nobody either`() {
+        fun page(role: Role, height: Int) = screen("com.web", title = null) {
+            node(Node(role = role, text = "A lake in the evening", box = Box(40, 260, 1040, 260 + height)))
+            button("Share", id = "share", box = Box(340, 1_100, 1040, 1_230))
+        }
+        assertThat(Persons.leftOpen(Look(page(Role.IMAGE, 580)))).isNull()
+        assertThat(Persons.leftOpen(Look(page(Role.TEXT, 70)))).isEqualTo("A lake in the evening")
+    }
+
+    @Test
     fun `what is on a big picture is not whose chat it is`() {
         assertThat(show(Photo(isFirst = true)) { tap("Share") }.steps.last().person).isNull()
         assertThat(run(show(Photo(isFirst = true)) { tap("Like") }, Photo(isFirst = true)).got).containsExactly("Like")
