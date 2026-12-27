@@ -1,6 +1,6 @@
 """Makes a virtual phone into another one before the tests: smaller, with big letters, with buttons, in another language.
 
-    python tools/dress-phone.py --size small --letters 2.0 --navigation buttons --language he-IL --animations off
+    python tools/dress-phone.py --size small --letters 2.0 --navigation buttons --language he-IL --animations off --airplane on
 
 Only what is named is changed. Everything is looked at again afterwards, and it ends with an error when the phone didn't take it: a
 test on a phone that only seems to be small would prove nothing. A real phone is never touched.
@@ -98,6 +98,13 @@ def dress(p, args):
             p.sh(f"settings put global {scale} {number}")
         if any(p.sh(f"settings get global {scale}") != number for scale in SCALES):
             wrong.append(f"animations: the phone doesn't switch them {args.animations}")
+    if args.airplane:
+        p.sh(f"cmd connectivity airplane-mode {'enable' if args.airplane == 'on' else 'disable'}")
+        number = "1" if args.airplane == "on" else "0"
+        # Nothing may get out any more, whatever the switch says.
+        reached = "1 received" in p.sh("ping -c 1 -W 3 8.8.8.8")
+        if p.sh("settings get global airplane_mode_on") != number or (args.airplane == "on" and reached):
+            wrong.append(f"airplane: the phone doesn't switch it {args.airplane}")
     return wrong
 
 
@@ -126,6 +133,7 @@ def main():
     parser.add_argument("--navigation", choices=["", *NAVIGATION], default="")
     parser.add_argument("--language", default="", help="of the whole phone, like ru-RU. he-IL is written from right to left. Needs adb root")
     parser.add_argument("--animations", choices=["", "on", "off"], default="")
+    parser.add_argument("--airplane", choices=["", "on", "off"], default="", help="since Android 11")
     args = parser.parse_args()
     if args.letters and not re.fullmatch(r"\d\.\d+", args.letters):
         parser.error("letters look like 2.0")
