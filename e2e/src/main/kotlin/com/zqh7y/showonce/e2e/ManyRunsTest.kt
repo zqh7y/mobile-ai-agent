@@ -153,7 +153,8 @@ class ManyRunsTest {
         fun grew(what: (Count) -> Int) = middle(late.map(what)) - middle(early.map(what))
         val driver = grew { it.driver }
         val memory = grew { it.memory.all - it.driver }
-        val threads = grew { it.threads.size }
+        val threads = grew { c -> c.threads.count { !it.startsWith(BINDER) } }
+        val answering = late.maxOf { c -> c.threads.count { it.startsWith(BINDER) } }
         val files = grew { it.files.size }
         val roots = grew { it.memory.windows }
         val crashes = Phone.crashes(began)
@@ -172,6 +173,7 @@ class ManyRunsTest {
         assertWithMessage("our windows between the runs").that(left).isEmpty()
         assertWithMessage("KB of memory more at the end. $sum").that(memory).isAtMost(MOST_KB)
         assertWithMessage("threads more at the end. $sum").that(threads).isAtMost(MOST_THREADS)
+        assertWithMessage("threads that answer other apps. $sum").that(answering).isAtMost(MOST_ANSWERING)
         assertWithMessage("open files more at the end. $sum").that(files).isAtMost(MOST_FILES)
         assertWithMessage("windows in our process more at the end. $sum").that(roots).isAtMost(0)
     }
@@ -205,6 +207,10 @@ class ManyRunsTest {
 
         /** Android's own helpers come and go. One lost with every tenth run would be found. */
         const val MOST_THREADS = 4
+
+        /** Android starts these when several calls come at once, keeps them, and never has more than about sixteen. */
+        const val BINDER = "binder:"
+        const val MOST_ANSWERING = 20
         const val MOST_FILES = 8
     }
 }

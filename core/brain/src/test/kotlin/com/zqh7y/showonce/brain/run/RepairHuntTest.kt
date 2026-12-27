@@ -269,6 +269,42 @@ class RepairHuntTest {
     }
 
     @Test
+    fun `the form for a new note is for nobody, although its name goes along with OK`() {
+        class Notes : App() {
+            var file: String? = null
+            var isAsked = false
+            override fun page(now: Long) = screen("com.files", title = null) {
+                if (isAsked) {
+                    text("Name", box = Box(60, 360, 1000, 420))
+                    field(hint = "Title", id = "file", text = file, box = Box(60, 430, 1000, 560))
+                    text("Files are not overwritten", box = Box(60, 700, 1000, 760))
+                    button("Cancel", id = "button2", box = Box(500, 1200, 740, 1330))
+                    button("OK", id = "button1", box = Box(760, 1200, 1000, 1330))
+                } else {
+                    text(file ?: "Notes", id = "title")
+                    icon("New", id = "add", box = Box(880, 2100, 1040, 2260))
+                }
+            }
+
+            override fun write(text: String) {
+                file = text
+            }
+
+            override fun press(name: String, row: String?, hold: Boolean, now: Long) {
+                if (name == "New") isAsked = true
+                if (name == "OK") isAsked = false.also { got += "made $file" }
+            }
+        }
+        val task = show(Notes()) {
+            tap("New")
+            typeIn("file", "plumber")
+            tap("OK")
+        }
+        assertThat(task.steps.last().doer).isEqualTo(Doer.APP)
+        assertThat(run(task, Notes()).got).containsExactly("made plumber")
+    }
+
+    @Test
     fun `a name that is gone from a page is asked about, and somebody else's chat still ends the run`() {
         val shown = show(Photo(isFirst = true, note = false)) { tap("Like") }
         val task = shown.copy(steps = shown.steps.map { if (it.kind == StepKind.PRESS) it.copy(person = "A lake in the evening", mark = it.mark?.copy(heading = null)) else it })

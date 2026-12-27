@@ -43,6 +43,9 @@ object Persons {
             appName == null || !Compare.names(it, appName)
         }?.takeUnless { Numbers.without(Clean.text(it)).trim(' ', ':').let { t -> t in everywhere || t in fields } || isOnlyChanging(it) }?.let(::withoutStatus)
 
+    /** "Name" stands at the top, and the first field below it: that is no chat, whatever goes out of it. */
+    fun isForm(look: Look): Boolean = names(look, windows = false).firstOrNull()?.let { Clean.text(it).trim(' ', ':') in fileNames } == true
+
     /** What is written at the top of the page. A day, a number or a greeting is another one tomorrow, on the same page. */
     fun heading(look: Look): String? = names(look, windows = false).firstOrNull()?.takeUnless { t ->
         t.any(Char::isDigit) || Months.heading(t) != null || Clean.words(Clean.text(t)).any { it in changing }
@@ -292,6 +295,11 @@ object Persons {
         "comments", "replies", "reply", "thread", "conversation", "discussion", "answers",
         "комментарии", "ответы", "ответ", "обсуждение", "ветка", "тред", "беседа",
         "תגובות", "תשובות", "שרשור", "דיון",
+    )
+
+    /** Whoever is asked for this makes a thing of his own. A "Title" may also be for a post that others see. */
+    private val fileNames = setOf(
+        "name", "file name", "filename", "название", "имя файла", "назва", "שם", "שם הקובץ", "שם קובץ",
     )
 
     /** What stands above the first field of a form. Nobody is called so. */

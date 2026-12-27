@@ -173,6 +173,12 @@ internal object SentText {
         val fields = l.screen.nodes.indices.filter { l.screen.nodes[it].editable }
         fun hasItsId(i: Int) = was.viewId != null && l.screen.nodes[i].viewId == was.viewId
         fun isInItsPlace(i: Int) = l.screen.nodes[i].box == was.box
+
+        // When the keyboard goes, some pages move by a hair.
+        fun isBesideIt(i: Int) = l.screen.nodes[i].let { n ->
+            n.hint == was.hint && n.box.left == was.box.left && n.box.right == was.box.right && abs(n.box.top - was.box.top) * 8 <= was.box.height
+        }
         return fields.firstOrNull { hasItsId(it) && isInItsPlace(it) } ?: fields.firstOrNull(::hasItsId) ?: fields.firstOrNull(::isInItsPlace)
+            ?: fields.firstOrNull(::isBesideIt)
     }
 }

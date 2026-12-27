@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.RawTouch
@@ -1337,6 +1338,19 @@ class WatchMindTest {
         val step = m.finish().last()
         assertThat(step.mark?.name).isEqualTo("Send")
         assertThat(step.mark?.row?.name).isEqualTo("My place")
+    }
+
+    @Test
+    fun `Pay that says Paid was Pay, and nobody has to be asked which it was`() {
+        fun bill(said: String) = screen(APP, title = "Bill") {
+            text("Total 43.99 $")
+            cards = listOf(button(said, id = "go"))
+        }
+        val old = bill("Pay")
+        val m = mind()
+        m.answers(old, cards[0], bill("Paid"), listOf("Paid"))
+        assertThat(isAsked()).isFalse()
+        assertThat(m.finish().last().doer).isEqualTo(Doer.USER)
     }
 
     @Test

@@ -603,8 +603,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (asLeft) Persons.leftOpen(before, app) else Persons.leftOpen(before)?.takeUnless { Compare.names(it, app) }
     }
 
-    /** The show led here, and the page is only called like the app. */
-    private fun isOnlyTheApp(before: Look): Boolean = !asLeft && leftOpen(before) == null && Persons.leftOpen(before) != null
+    /** The show led here, and the page is only called like the app. Or it begins with the name of its first field, like the form for a new note. */
+    private fun isOnlyTheApp(before: Look): Boolean = !asLeft && leftOpen(before) == null && Persons.leftOpen(before) != null || Persons.isForm(before)
 
     /**
      * Whose chat it is was checked a moment ago, and this page says nothing about it: a bar for the message that was held, "1 selected",

@@ -322,7 +322,7 @@ class EnterTest {
     fun `taking the keyboard away is no key, although the page has grown since the first letter`() {
         fun note(typed: String?, isReady: Boolean, keyboard: Boolean = true) = screen(PKG, title = "Note") {
             icon("Back")
-            field(hint = "Title", text = typed, box = Box(40, 200, 1_040, 320))
+            field(hint = "Title", text = typed, box = if (keyboard) Box(40, 200, 1_040, 320) else Box(40, 201, 1_040, 321))
             if (isReady) for (n in listOf("Bold", "Italic", "Code", "Math", "Ordered list", "Attach a file")) icon(n)
             if (keyboard) keyboard(top = 1_440)
         }
