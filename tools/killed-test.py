@@ -156,8 +156,12 @@ class Phone:
         self.first = f"begin-{time.time_ns()}"
         self.sh(f"log -p i -t GYM {self.first}")
 
+    def lines(self):
+        """What the practice app wrote down."""
+        return self.sh("logcat -d -v raw -s GYM:I").splitlines()
+
     def gym(self, *kinds):
-        lines = self.sh("logcat -d -v raw -s GYM:I").splitlines()
+        lines = self.lines()
         # Without our own line, presses from before would count as well.
         if self.first not in lines:
             raise Trouble("the log of the phone is too short")

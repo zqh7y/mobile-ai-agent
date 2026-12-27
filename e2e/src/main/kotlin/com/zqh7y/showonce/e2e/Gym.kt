@@ -99,13 +99,17 @@ object Gym {
         checkNotNull(asked()) { "the gym doesn't tell where things are" }
     }
 
+    /** A line of the log can get lost, so it is asked again after a while. The first web page of a slow phone takes a minute. */
     private fun asked(): Page? {
         listen()
+        return (1..QUESTIONS).firstNotNullOfOrNull { answered() }
+    }
+
+    private fun answered(): Page? {
         val before = all().count { it.kind == "layout" }
         Phone.context.sendBroadcast(Intent("$PACKAGE.LAYOUT").setPackage(PACKAGE))
         fun new() = all().filter { it.kind == "layout" }.drop(before)
-        // The first web page of a slow phone takes that long.
-        val told = Phone.until(60_000) { new().let { n -> n.isNotEmpty() && n.size >= n.first().json.optInt("parts", 1) } }
+        val told = Phone.until(15_000) { new().let { n -> n.isNotEmpty() && n.size >= n.first().json.optInt("parts", 1) } }
         if (!told) return null
         val parts = new()
         val target = parts.first().json.getJSONObject("target")
@@ -131,4 +135,6 @@ object Gym {
         }
         return last
     }
+
+    private const val QUESTIONS = 4
 }

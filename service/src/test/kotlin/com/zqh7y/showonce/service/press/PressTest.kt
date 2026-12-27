@@ -314,31 +314,59 @@ class PressTest {
     fun `a press by name makes one echo, the next touch is the user`() {
         shift.press(go)
         clock.now += 50
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
+    }
+
+    /** The run and the open question both listen. The second one stopped the run, as if the user had touched the page. */
+    @Test
+    fun `everybody who listens hears the echo once`() {
+        shift.press(go)
+        clock.now += 50
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "question")).isTrue()
+        clock.now += 5
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "run")).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "question")).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "run")).isFalse()
     }
 
     @Test
     fun `a real finger is never taken for ours`() {
         shift.press(go)
-        assertThat(press.isOwnTouch(clock.now, finger = true)).isFalse()
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = true, by = this)).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
     }
 
     @Test
     fun `an echo that never came is forgotten`() {
         shift.press(go)
         clock.now += 10_000
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
     }
 
     /** Android 8 makes no echo. A show that began two seconds after a run lost its first press that way. */
     @Test
+    @Config(sdk = [26])
     fun `without an echo the next touch is the user`() {
         shift.press(go)
         clock.now += 1_900
         shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
+    }
+
+    /** On Android 17 it took a second. The echo of an answer paused the run that had just gone on. */
+    @Test
+    fun `an echo that comes after the next press is still ours`() {
+        shift.press(go)
+        clock.now += 400
+        shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        shift.press(go)
+        clock.now += 500
+        shadowOf(Looper.getMainLooper()).idleFor(500, TimeUnit.MILLISECONDS)
+        assertThat(press.isOwnTouch(clock.now, finger = true, by = this)).isFalse()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
     }
 
     /** Then the echo waits in the queue of the main thread, too. */
@@ -346,12 +374,12 @@ class PressTest {
     fun `on a busy phone the echo comes late and is still ours`() {
         shift.press(go)
         clock.now += 2_000
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
         shift.press(go)
         // The clearing of the first press says nothing about the second one.
         shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
         shift.press(go)
         shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
-        assertThat(press.isOwnTouch(clock.now, finger = false)).isTrue()
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
     }
 }

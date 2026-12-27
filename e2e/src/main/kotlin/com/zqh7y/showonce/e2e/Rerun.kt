@@ -335,6 +335,12 @@ object Rerun : Host {
         onMain { s.run(RunRequest(t, counted = true, sent = sent), hear) }
     }
 
+    /** Stops the run and keeps what it saw. */
+    fun breakOff(t: Task) {
+        onMain { service.stop() }
+        end(t)
+    }
+
     /** Waits for the end of the run. */
     fun end(t: Task, seconds: Long = 60): RunResult {
         val s = service

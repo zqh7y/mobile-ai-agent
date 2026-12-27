@@ -145,6 +145,10 @@ class Seeker(
         var before = 0L
         var at = 0L
         var turned = false
+
+        /** So many rows with the right name came into view on the way down. Only the last one can still be the one in view. */
+        var met = 0
+        var inView = false
     }
 
     fun next(look: Look, now: Long): Move {
@@ -167,7 +171,7 @@ class Seeker(
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
-        if (answer !is Answer.Unsure) unsureSince = -1
+        if (answer !is Answer.Unsure && !(answer is Answer.Found && isSecond(look))) unsureSince = -1
         if (answer !is Answer.InTheWay) popupSince = -1
         if (answer !is Answer.OtherMonth) otherSince = -1
         if (answer !is Answer.InTheWay && answer !is Answer.Forbidden) {
@@ -181,7 +185,13 @@ class Seeker(
         return when (answer) {
             is Answer.Forbidden -> Move.Forbidden(answer.rule, answer.node)
 
-            is Answer.Found -> found(look, answer, now)
+            is Answer.Found -> if (answer.learned == null &&
+                isSecond(look)
+            ) {
+                unsure(look, Answer.Unsure(listOf(Candidate(answer.node, answer.score, answer.why))), now)
+            } else {
+                found(look, answer, now)
+            }
 
             is Answer.AlreadyDone -> {
                 if (doneSince < 0) doneSince = now
@@ -495,12 +505,31 @@ class Seeker(
         s.count++
         s.at = now
         s.before = look.signatureOf(list)
+        meet(s, look)
         return Move.Scroll(list, s.forward)
+    }
+
+    /** The same name on two shelves: the first one went by without its button in view, so the button of the second one may be the wrong one. */
+    private fun isSecond(look: Look): Boolean {
+        val s = scrolling ?: return false
+        return s.met + (if (!s.turned && !s.inView && isNamed(look)) 1 else 0) > 1
+    }
+
+    private fun meet(s: Scrolling, look: Look) {
+        val named = isNamed(look)
+        if (named && !s.inView && !s.turned) s.met++
+        s.inView = named
+    }
+
+    private fun isNamed(look: Look): Boolean {
+        val row = step.mark?.row?.takeIf { !it.whole } ?: return false
+        return row.name != null && ourRows(look).any { Compare.rows(it.name, row.name) }
     }
 
     /** The bottom is reached. What we look for may also be above the place where we started. */
     private fun turnAround(s: Scrolling, list: Int, look: Look, now: Long): Move? {
         if (s.turned) return end()
+        meet(s, look)
         s.turned = true
         s.forward = false
         s.pages.clear()

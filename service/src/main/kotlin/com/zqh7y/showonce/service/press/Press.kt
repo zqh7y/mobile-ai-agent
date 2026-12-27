@@ -16,6 +16,8 @@ import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.service.read.Snapshot
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -71,30 +73,28 @@ class Press(
     var count = 0L
         private set
 
-    @Volatile
-    private var ownTouchUntil = 0L
+    /** One press of ours, and everybody who has heard its touch already. The run and an open question both listen. */
+    private class Own(@Volatile var until: Long) {
+        val heard: MutableSet<Any> = ConcurrentHashMap.newKeySet()
+    }
 
-    /** Our own finger is heard once. If one more is heard, it was the user. */
-    @Volatile
-    private var stillToHear = false
-
-    @Volatile
-    private var echoUntil = 0L
+    /** The presses whose touch may still be on its way, oldest first. */
+    private val own = CopyOnWriteArrayList<Own>()
 
     /**
-     * Was this touch ours, and not the user's? Comes on the main thread.
+     * Was this touch ours, and not the user's? Comes on the main thread. Everybody hears each press once. What the same one hears after
+     * that was the user.
      * @param finger true when it surely was a finger.
+     * @param by who heard it.
      */
-    fun isOwnTouch(at: Long, finger: Boolean): Boolean {
-        if (finger) return false
-        if (at <= ownTouchUntil && stillToHear) {
-            stillToHear = false
-            return true
-        }
-        // When a button is pressed without a finger, Android makes up one touch for everybody who listens for touches.
-        if (at > echoUntil) return false
-        echoUntil = 0
-        return true
+    fun isOwnTouch(at: Long, finger: Boolean, by: Any): Boolean = !finger && own.any { at <= it.until && it.heard.add(by) }
+
+    /** From now on one more touch is ours. */
+    private fun expect(until: Long): Own {
+        val now = clock.running()
+        // Before Android 12 a finger looks like a touch of ours. There only the last press counts, so that no finger gets lost.
+        own.removeAll { it.until < now || !knowsFingers }
+        return Own(until).also(own::add)
     }
 
     /** Waits until it is done. Never call it on the main thread. */
@@ -165,14 +165,16 @@ class Press(
     private fun act(live: AccessibilityNodeInfo, action: Int, with: Bundle?, reason: Reason): Outcome {
         if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
         count++
-        if (action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK) echoUntil = clock.running() + ECHO
+        val isPress = action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK
+        // When a button is pressed without a finger, Android makes up one touch for everybody who listens for touches.
+        val echo = if (isPress) expect(clock.running() + ECHO) else null
         val from = clock.running()
         val done = try {
             live.performAction(action, with)
         } catch (_: RuntimeException) {
             false
         }
-        if (echoUntil != 0L) waitForEcho(count)
+        echo?.let(::waitForEcho)
         return when {
             done -> Outcome.DONE
 
@@ -184,11 +186,11 @@ class Press(
     }
 
     /**
-     * The echo is on its way to the main thread before the app even hears of the press, so what is posted now comes after it, however
-     * busy that thread is. Android 8 makes no echo at all: there the next touch is the finger of the user.
+     * Android 8 makes no echo at all: there the next touch is the finger of the user. So the echo is only waited for a moment, but as
+     * long as the main thread is busy. From Android 12 on a finger is known as one, and a busy phone may take its time.
      */
-    private fun waitForEcho(press: Long) {
-        main.postDelayed({ if (count == press) echoUntil = 0 }, ECHO_BEHIND)
+    private fun waitForEcho(echo: Own) {
+        if (!knowsFingers) main.postDelayed({ own.remove(echo) }, ECHO_BEHIND)
     }
 
     /** A place inside the button where nothing else lies on top. The middle, if possible. */
@@ -308,11 +310,10 @@ class Press(
             }
         }
         if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
-        ownTouchUntil = Long.MAX_VALUE
-        stillToHear = true
+        val touch = expect(Long.MAX_VALUE)
         count++
         if (!service.dispatchGesture(gesture, callback, main)) {
-            ownTouchUntil = 0
+            own.remove(touch)
             return Outcome.REFUSED
         }
         try {
@@ -321,7 +322,7 @@ class Press(
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
-        ownTouchUntil = clock.running() + AFTER_TOUCH
+        touch.until = clock.running() + AFTER_TOUCH
         return result
     }
 
@@ -351,6 +352,9 @@ class Press(
         /** Android gives up after five seconds. A real "no" of an app never takes so long. */
         private const val NO_ANSWER = 4_500L
         private const val ECHO = 3_000L
+
+        /** Since then every touch says whether a finger made it. */
+        private val knowsFingers = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         private const val ECHO_BEHIND = 300L
         private const val AFTER_FOCUS = 250L
         private const val TEXT_LOOKS = 6
