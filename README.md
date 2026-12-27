@@ -1,4 +1,4 @@
-# Show Once
+# Do It For Me
 
 An Android app that learns a small task by watching you do it once. After that it does the task for you.
 
