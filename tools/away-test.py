@@ -141,6 +141,7 @@ class Phone(killed.Phone):
         """@return the last moment it still answered, and the last one at which its start wasn't over yet. By its own clock."""
         before = self.sh("cat /proc/sys/kernel/random/boot_id").strip()
         ahead = self.now() - time.time()
+        self.sh("setprop persist.logd.size 8M")
         self.run("-s", self.serial, "reboot")
         there = unfinished = time.time()
 
@@ -168,6 +169,8 @@ class Phone(killed.Phone):
 
         if not self.until(300, is_new, pause=1):
             raise Trouble("the phone doesn't come back after the restart")
+        # The start of a phone writes so much that our line would be gone before it is over.
+        self.sh("logcat -G 8M")
         self.listen()
         if not self.until(300, is_ready, pause=1):
             raise Trouble("the phone doesn't finish its start")
