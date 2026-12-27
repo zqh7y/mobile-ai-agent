@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.pages
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -24,6 +25,7 @@ import com.zqh7y.showonce.look.Stripe
 import com.zqh7y.showonce.look.TaskFace
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.WriteLine
+import com.zqh7y.showonce.look.softEdges
 import com.zqh7y.showonce.service.R as ServiceR
 
 /** All tasks, with a search. @param search what stands in the search line at the beginning, only for pictures of the page. */
@@ -34,7 +36,7 @@ fun TasksPage(tasks: List<TaskFace>, search: String = "", run: (String) -> Unit,
     val runs = stringResource(ServiceR.string.choice_run)
     val more = stringResource(R.string.more)
     Column(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().softEdges(), contentPadding = PaddingValues(bottom = Look.between)) {
             item {
                 Column(Modifier.statusBarsPadding()) {
                     Air()
