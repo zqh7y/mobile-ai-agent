@@ -26,7 +26,17 @@ internal object SameThing {
         if (x.enabled != y.enabled || x.password != y.password || x.editable != y.editable) return false
         // A text somebody began to write belongs to him.
         if (x.editable) return x.text == y.text
-        return names(old, a) == names(now, b) && isOn(old, a) == isOn(now, b)
+        val names = names(old, a)
+        if (names.isEmpty() && x.viewId == null && !isSamePage(old, now)) return false
+        return names == names(now, b) && isOn(old, a) == isOn(now, b)
+    }
+
+    /** For a thing without a name: does the page still say what it said? */
+    private fun isSamePage(old: Look, now: Look): Boolean {
+        fun said(l: Look) = l.screen.nodes.filter { it.visible && !it.editable }.mapNotNullTo(HashSet()) { n -> n.text?.takeIf { it.none(Char::isDigit) } }
+        val a = said(old)
+        val b = said(now)
+        return a.intersect(b).size * 2 >= a.union(b).size
     }
 
     private fun isSameOwner(old: Look, a: Int, now: Look, b: Int): Boolean {

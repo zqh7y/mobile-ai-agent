@@ -624,7 +624,9 @@ class Try:
         for what in ("plans", "settings"):
             if self.state != "loading" and self.lasting(before[what]) != self.lasting(now[what]):
                 self.fault(f"{what} are different now: {before[what]} and {now[what]}")
-        lost = {m["id"] for m in before["messages"]} - {m["id"] for m in now["messages"]}
+        # An open question that nobody has read is taken back when a newer one says it better. Everything else has to stay.
+        there = {m["id"] for m in now["messages"]}
+        lost = [m for m in before["messages"] if m["id"] not in there and (not m.get("choices") or m.get("closed") or m.get("chosen") is not None)]
         if lost:
             self.fault(f"{len(lost)} messages of the chat are gone")
         if now["opening"] != "FINE":

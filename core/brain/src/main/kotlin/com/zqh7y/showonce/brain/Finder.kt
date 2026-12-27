@@ -614,7 +614,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val face = scene.look.face(i)
         val own = listOf(face.title, face.text, face.description)
         // By its place only. If it says something by now, nobody has read that yet.
-        val told = Sentences.wordsOf(mark, step.kind) ?: return face.hasName
+        val told =
+            Sentences.wordsOf(mark, step.kind) ?: return face.hasName || mark.viewId == null && mark.scopes.isEmpty() && face.label?.any(Char::isLetter) == true
         fun fits(words: List<String?>): Boolean = words.any { Compare.names(told, it) || relation(scene, Label(told), Label(it)) in alike }
         if (fits(own)) return false
         val isOwn = told == mark.title || told == mark.text || told == mark.description
@@ -696,7 +697,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     /** The best one could be one of the look-alikes from the show, and the right one isn't here at all. */
     private fun mayBeDouble(scene: Scene, scored: List<Candidate>): Boolean {
         val mark = scene.mark
-        if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER || weakButSure(scene, scored[0])) return false
+        if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER) return false
         // All of them are here again, and this one is clearly the best.
         return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
     }
@@ -750,7 +751,19 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return hypot(abs(scene.place.centerX - now.centerX).toDouble(), abs(scene.place.centerY - now.centerY).toDouble())
     }
 
-    private fun weakButSure(scene: Scene, best: Candidate): Boolean = scene.sameScreen >= config.weakScreen && farFrom(scene, best.node) <= config.weakPlace
+    private fun weakButSure(scene: Scene, best: Candidate): Boolean =
+        scene.sameScreen >= config.weakScreen && farFrom(scene, best.node) <= config.weakPlace && !isUntold(scene, best.node)
+
+    /**
+     * A button without any name can only be known by its page. When the page of the show told nothing, every page is like it.
+     * And in a web page a wide button without a name is one whose name got lost: only little pictures really have none.
+     */
+    private fun isUntold(scene: Scene, i: Int): Boolean {
+        if (!scene.mark.saysNothing || scene.mark.viewId != null) return false
+        if (scene.mark.screen.let { it.ids.isEmpty() && it.texts.isEmpty() }) return true
+        val box = scene.s.nodes[i].box
+        return scene.s.isInWeb(i) && (box.width * 2 > box.height * 3 || box.height * 12 > scene.s.height)
+    }
 
     /** The last checks before a press: usable, in reach, allowed. */
     private fun press(scene: Scene, step: Step, best: Candidate): Answer {

@@ -69,7 +69,7 @@ object Hand {
                 it.enabled && (id == "message_action" || message == null || it.box.centerY() !in message.top..message.bottom)
             }?.let { return it }
             val popup = page["popup.no"]
-            if (page[id] != null && message != null) {
+            if (id != "message_action" && message != null) {
                 // Nobody swipes at a message that is about to go away.
                 tries = 0
             } else if (popup != null) {

@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 
@@ -18,6 +19,13 @@ fun Screen.webGap(): Box? {
             n.role in plain && n.box.area * GAP_PART > width.toLong() * height && upwards(i).any { nodes[it].role == Role.WEB }
     }?.let { nodes[it].box }
 }
+
+/** Is this part of a web page? */
+fun Screen.isInWeb(i: Int): Boolean = upwards(i).any { nodes[it].role == Role.WEB }
+
+/** Nothing on it or next to it tells what this is. */
+internal val Mark.saysNothing: Boolean
+    get() = text.isNullOrBlank() && description.isNullOrBlank() && title.isNullOrBlank() && label.isNullOrBlank() && row?.name == null
 
 /** Is something missing in the middle of a web page, or in one row of a list that the others have? */
 fun Screen.webIsIncomplete(): Boolean {

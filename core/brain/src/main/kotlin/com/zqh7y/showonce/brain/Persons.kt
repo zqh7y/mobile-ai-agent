@@ -12,13 +12,16 @@ object Persons {
     /**
      * Who gets what is typed or sent on this screen: the name of the row that led here, as the title writes it.
      * @param hash with it, words that stood on the page with the list are known. They are no person's name either
+     * @param known titles that already stood there before a blind press. They fit every chat of the app
      */
-    fun whose(look: Look, before: List<Step>, hash: WordHash? = null): String? {
-        val place = before.indexOfLast { it.kind == StepKind.PRESS_PLACE }
-        val left = before.indexOfLast { it.kind in ending || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen }
+    fun whose(look: Look, before: List<Step>, hash: WordHash? = null, known: Set<String> = emptySet()): String? {
+        val place = before.indexOfLast { isBlind(it) }
+        val left = before.indexOfLast { ends(look, it) }
         // Behind a mere place anybody can be tomorrow. Then only the title of this page says whose it is, and it has to say so every time.
-        if (place > left) return whose(look, before.filter { it.kind != StepKind.PRESS_PLACE }, hash)?.takeIf { isOpen(look, it) } ?: names(look).firstOrNull()
-        val pick = before.lastOrNull { it.kind in ending || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen } ?: return null
+        if (place > left) {
+            return whose(look, before.filterNot(::isBlind), hash)?.takeIf { isOpen(look, it) } ?: names(look).firstOrNull { it !in known }
+        }
+        val pick = before.lastOrNull { ends(look, it) } ?: return null
         val mark = pick.mark ?: return null
         val name = mark.row?.name
         if (pick.kind != StepKind.PICK_IN_LIST || name == null) return null
@@ -27,6 +30,21 @@ object Persons {
         val page = mark.screen.texts + mark.windowTitle
         // If nothing on the page looks like a name, the list has the last word. Then the app asks, and that is better than to trust an arrow.
         return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } } ?: name
+    }
+
+    /** What was pressed last said nothing about who is behind it: a mere place, or a row whose name the app didn't tell. */
+    fun isBehindBlind(look: Look, before: List<Step>): Boolean = before.indexOfLast(::isBlind).let { it >= 0 && it > before.indexOfLast { s -> ends(look, s) } }
+
+    fun isBlind(s: Step): Boolean = s.kind == StepKind.PRESS_PLACE ||
+        s.kind == StepKind.PRESS && s.expected.newScreen && s.mark?.let { it.row != null && it.row?.name == null && it.saysNothing } == true
+
+    private fun ends(look: Look, s: Step): Boolean = s.kind in ending || s.onlyLeaves ||
+        // List and chat can stand side by side. Then no new page comes, only the title is another one.
+        s.kind == StepKind.PICK_IN_LIST && (s.expected.newScreen || s.mark?.row?.name?.let { isOpen(look, it) } == true)
+
+    /** The titles of the page itself and of its windows, without what is written on it. */
+    fun windowTitles(look: Look): Set<String> = look.screen.let { s ->
+        (listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).toSet()
     }
 
     private val ending = setOf(StepKind.OPEN_APP, StepKind.HOME)
