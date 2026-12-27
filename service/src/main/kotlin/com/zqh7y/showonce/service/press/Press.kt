@@ -89,6 +89,9 @@ class Press(
      */
     fun isOwnTouch(at: Long, finger: Boolean, by: Any): Boolean = !finger && own.any { at <= it.until && it.heard.add(by) }
 
+    /** From now on [by] listens for touches. Android tells nobody about a press from before that. */
+    fun listens(by: Any) = own.forEach { it.heard.add(by) }
+
     /** From now on one more touch is ours. */
     private fun expect(until: Long): Own {
         val now = clock.running()
@@ -167,7 +170,7 @@ class Press(
         count++
         val isPress = action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK
         // When a button is pressed without a finger, Android makes up one touch for everybody who listens for touches.
-        val echo = if (isPress) expect(clock.running() + ECHO) else null
+        val echo = if (isPress && makesEcho) expect(clock.running() + ECHO) else null
         val from = clock.running()
         val done = try {
             live.performAction(action, with)
@@ -186,7 +189,7 @@ class Press(
     }
 
     /**
-     * Android 8 makes no echo at all: there the next touch is the finger of the user. So the echo is only waited for a moment, but as
+     * Before Android 12 a finger of the user looks like an echo. So there the echo is only waited for a moment, but as
      * long as the main thread is busy. From Android 12 on a finger is known as one, and a busy phone may take its time.
      */
     private fun waitForEcho(echo: Own) {
@@ -352,6 +355,9 @@ class Press(
         /** Android gives up after five seconds. A real "no" of an app never takes so long. */
         private const val NO_ANSWER = 4_500L
         private const val ECHO = 3_000L
+
+        /** Android 8 makes no touch for a press by name. There every touch is the user, or a finger of ours. */
+        private val makesEcho = Build.VERSION.SDK_INT > Build.VERSION_CODES.O
 
         /** Since then every touch says whether a finger made it. */
         private val knowsFingers = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S

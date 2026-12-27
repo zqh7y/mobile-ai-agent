@@ -349,9 +349,20 @@ class PressTest {
     @Config(sdk = [26])
     fun `without an echo the next touch is the user`() {
         shift.press(go)
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
         clock.now += 1_900
         shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
         assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
+    }
+
+    /** A show that begins right after a run has a listener of its own, which never heard that press. Its first press got lost. */
+    @Test
+    fun `whoever begins to listen later hears the user`() {
+        shift.press(go)
+        clock.now += 50
+        press.listens("show")
+        clock.now += 1_000
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "show")).isFalse()
     }
 
     /** On Android 17 it took a second. The echo of an answer paused the run that had just gone on. */
