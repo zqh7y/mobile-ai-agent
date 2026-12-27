@@ -85,7 +85,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Boot
         run: |
-          cd "$ANDROID_HOME"; ls cmdline-tools; cat cmdline-tools/latest/source.properties | grep Revision
+          set +e +o pipefail; cd "$ANDROID_HOME"; ls cmdline-tools; cat cmdline-tools/latest/source.properties | grep Revision
           (yes || true) | cmdline-tools/latest/bin/sdkmanager --install "cmdline-tools;latest" emulator platform-tools "$IMAGE" > /dev/null 2>&1 || true
           ls cmdline-tools; T=$(ls -d cmdline-tools/latest-2 2>/dev/null || echo cmdline-tools/latest); grep Revision $T/source.properties
           ls -d system-images/*/*/*
