@@ -110,6 +110,10 @@ class Phone(killed.Phone):
 
     def set_pin(self):
         said = self.sh(f"locksettings set-pin {PIN}")
+        if "old credential" in said:
+            # A try that broke off left its PIN behind.
+            self.sh(f"locksettings clear --old {PIN}")
+            said = self.sh(f"locksettings set-pin {PIN}")
         if "set to" not in said:
             raise Trouble(f"this phone takes no PIN: {said.strip()[:200]}")
         self.has_pin = True
@@ -550,8 +554,10 @@ class Away(killed.Try):
 
     def tidy(self):
         p = self.p
-        p.unlock()
-        p.clear_pin()
+        try:
+            p.unlock()
+        finally:
+            p.clear_pin()
         if self.state == "protected" and p.api >= 36:
             p.sh("cmd advanced_protection set-protection-enabled false")
         if self.state == "saver":

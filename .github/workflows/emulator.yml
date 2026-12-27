@@ -90,6 +90,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: ./gradlew :app:assembleDebug :gym:assembleDebug :e2e:assembleDebug ${{ inputs.what == 'finished' && ':app:assembleRelease' || '' }} --console=plain
+      - name: Bring the SDK tools up to date
+        # The ones on this machine don't know Android 17 and build a phone for it that never starts.
+        run: |
+          cd "$ANDROID_HOME/cmdline-tools"
+          (yes || true) | latest/bin/sdkmanager --install "cmdline-tools;latest" > /dev/null
+          if [ -d latest-2 ]; then rm -rf latest && mv latest-2 latest; fi
+          grep Revision latest/source.properties
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ inputs.api }}
@@ -97,11 +104,11 @@ jobs:
           # Not the one with Google Play: there the tests may not read what they wrote down.
           target: google_apis
           profile: ${{ inputs.profile }}
-          ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || '' }}
+          ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || startsWith(inputs.api, '37') && '6144M' || '' }}
           # The newest systems leave too little room for the apps otherwise.
           disk-size: 8000M
           disable-animations: false
-          emulator-options: -no-window -gpu ${{ startsWith(inputs.api, '37') && 'swangle' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           # Every line is a program of its own. When one fails, the ones after it aren't started.
           script: |
             python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS"
