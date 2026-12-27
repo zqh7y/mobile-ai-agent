@@ -156,7 +156,8 @@ object LabTasks {
     private fun folder(name: String) = Phone.shell("ls -d $HOME/$name").trim().lines().filter { it == "$HOME/$name" }.map { name }
 
     private fun Finger.writesTo(person: String, text: String) {
-        waitsFor("Ida Ivers")
+        // Where many others wrote since, the last one of the ten is further down.
+        if (!sees("Ida Ivers", 30_000)) waitsFor("@conversations_fab")
         finds(person)
         press(person)
         press("@thread_type_message")

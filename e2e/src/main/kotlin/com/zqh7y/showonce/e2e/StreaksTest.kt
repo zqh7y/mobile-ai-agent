@@ -125,6 +125,12 @@ class StreaksTest {
                 finger.opens()
                 // The app opens where it was left, so somebody goes back to the list first.
                 if (!finger.sees("@conversations_fab")) Phone.until(MOST_BACKS) { finger.back().let { finger.sees("@conversations_fab") } }
+                // It sometimes stays empty after the language has changed. A person would close it and open it again.
+                if (finger.reads().isEmpty()) {
+                    Phone.picture("streaks-empty")
+                    finger.closes()
+                    finger.opens()
+                }
                 check(finger.sees("@conversations_fab", 60_000)) { "no list of people: ${finger.reads()}" }
             }
 

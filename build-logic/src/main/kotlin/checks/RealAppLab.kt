@@ -68,11 +68,13 @@ abstract class RealAppLab : OnVirtualPhone() {
     private fun fetch(name: String, version: String, checksum: String): File {
         val file = File(home, "build/lab/$name.apk").apply { parentFile.mkdirs() }
         if (file.exists() && sum(file) == checksum) return file
-        for (shelf in listOf("repo", "archive")) {
+        // The shelf is sometimes not there for a moment. What comes from it has to be the right file all the same.
+        for (shelf in List(TIMES) { listOf("repo", "archive") }.flatten()) {
             try {
                 URI("https://f-droid.org/$shelf/${name}_$version.apk").toURL().openStream().use { i -> file.outputStream().use(i::copyTo) }
             } catch (e: IOException) {
                 logger.info("$name isn't in $shelf", e)
+                Thread.sleep(PAUSE)
                 continue
             }
             if (sum(file) == checksum) return file
@@ -128,5 +130,7 @@ abstract class RealAppLab : OnVirtualPhone() {
 
         /** At least so many runs of a hundred have to be right. */
         const val LEAST = 90
+        const val TIMES = 3
+        const val PAUSE = 20_000L
     }
 }
