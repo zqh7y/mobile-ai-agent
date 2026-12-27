@@ -390,6 +390,17 @@ class DistrustTest {
             assertThat(check(step(StepKind.PRESS).copy(expected = Expected(screen = print)))).isNotNull()
             assertThat(check(step(StepKind.PRESS).copy(expected = Expected(screen = more)))).isNull()
         }
+        val sets = listOf<(Mark, Set<Long>) -> Mark>(
+            { m, h -> m.copy(checks = h) },
+            { m, h -> m.copy(chips = h) },
+            { m, h -> m.copy(chosen = listOf(h)) },
+            { m, h -> m.copy(after = AfterPress(came = h)) },
+            { m, h -> m.copy(after = AfterPress(went = h)) },
+        )
+        for ((i, write) in sets.withIndex()) {
+            assertWithMessage("$i").that(check(step(StepKind.PRESS, write(mark("Next"), hashes)))).isNotNull()
+            assertWithMessage("$i").that(check(step(StepKind.PRESS, write(mark("Next"), hashes + 0L)))).isNull()
+        }
         val many = List(101) { it.toLong() }
         val lists = listOf(
             mark("Next").copy(scopes = many.map { "$it" }),
@@ -428,6 +439,13 @@ class DistrustTest {
         }
         for (f in listOf(0f, 0.5f, 1f)) assertWithMessage("$f").that(fits(mark("Next").copy(doublesFit = f))).isTrue()
         for (f in listOf(-0.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) assertWithMessage("$f").that(fits(mark("Next").copy(doublesFit = f))).isFalse()
+    }
+
+    @Test
+    fun `nobody else can say yes to another choice`() {
+        val m = mark("OK").copy(chosen = listOf(setOf(1L), setOf(2L), setOf(3L)))
+        assertThat(check(step(StepKind.PRESS, m))?.mark?.chosen).isEqualTo(listOf(setOf(1L)))
+        assertThat(check(step(StepKind.PRESS, m.copy(chosen = null)))?.mark?.chosen).isNull()
     }
 
     // ---- What the user reads is what happens ------------------------------------------------------------------------

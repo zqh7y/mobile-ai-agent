@@ -135,6 +135,7 @@ object Groups {
         val chips = same.map { it.mark?.chips }
         return mark.copy(
             heading = mark.heading.takeIf { same.mapNotNull { it.mark?.heading }.distinct().size < 2 },
+            chosen = mark.chosen.takeIf { same.map { it.mark?.chosen }.distinct().size < 2 },
             chips = if (chips.any { it == null }) null else chips.filterNotNull().reduce { a, b -> a intersect b },
         )
     }

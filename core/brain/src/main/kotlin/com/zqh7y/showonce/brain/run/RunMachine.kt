@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.BrainConfig
 import com.zqh7y.showonce.brain.CalendarPage
 import com.zqh7y.showonce.brain.Clean
+import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Danger
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Guard
@@ -162,6 +163,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private class Closing(val look: Look, val node: Int, val at: Long)
     private var closing: Closing? = null
 
+    /** While the run was paused, he pressed the button of this step himself. */
+    private class HisPress(val i: Int, val look: Look)
+    private var hisPress: HisPress? = null
+
+    /** What else is chosen on the page where he has to press the button himself, because it isn't what was chosen in the show. */
+    private var otherChoice: Set<Long>? = null
+
     private class Chosen(val at: Look, val node: Int)
 
     fun on(e: RunEvent): List<RunEffect> {
@@ -262,6 +270,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         before = null
         cameFrom = null
         closing = null
+        hisPress = null
         askedAt = -1
         spread(e.task)
         // The app can write these again, so nobody loses them.
@@ -432,6 +441,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun find(i: Int, look: Look, now: Long): List<RunEffect> {
         Guard.screen(look.screen, noTouch)?.let { return forbidden(i, it, null, look, now) }
         val step = step(i)
+        hisPress?.let { h -> if (h.i == i) afterHisPress(h, step, look, now)?.let { return it } else hisPress = null }
         chosen?.let { c -> pressChosen(i, step, c, look, now)?.let { return it } }
         val isHis = step.doer == Doer.USER
         when (step.kind) {
@@ -482,10 +492,43 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             replaceText,
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
+            mayReopen = losesNothing(i),
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
             seen = seen,
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
+    }
+
+    /** Pressing it again could undo what he did, or do it twice. So either the page says that it worked, or he does. */
+    private fun afterHisPress(h: HisPress, step: Step, look: Look, now: Long): List<RunEffect>? {
+        if (aftermath.isThere(step, h.look, look)) {
+            hisPress = null
+            hisOwn(step)
+            return next(now)
+        }
+        if (finder.find(look, step, hash) == Answer.AlreadyDone) return null
+        if (now - stateSince < HIS_PRESS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+        hisPress = null
+        return askIfDone(h.i, step, now)
+    }
+
+    /** Until now only pages were opened. Whatever was chosen or pressed in the app may be gone when it starts anew. */
+    private fun losesNothing(i: Int): Boolean = (i - 1 downTo 0)
+        .takeWhile { steps[it].step.kind != StepKind.OPEN_APP && !(steps[it].step.once && steps[it].key in sent) }
+        .all { k -> steps[k].step.let { it.kind == StepKind.HOME || it.kind == StepKind.SWIPE || it.onlyLeaves || it.expected.newScreen && !it.once } }
+
+    /** Which step did he do himself just now? What sends is watched by [fingers], and a switch shows how it is. */
+    private fun noteHisPress(s: RunState, e: RunEvent.UserPressed) {
+        val i = if (s is RunState.Paused && s.resume is RunState.Verifying) s.resume.i + 1 else index()
+        if (i !in steps.indices) return
+        val step = step(i)
+        if (step.once || !hasButton(step) || step.kind == StepKind.SET_SWITCH && step.values.switchOn != null) return
+        val isIt = when (val a = finder.find(e.look, step, hash)) {
+            is Answer.Found -> a.node == e.node || e.look.pressable(a.node).let { it != null && it == e.look.pressable(e.node) }
+            is Answer.Unsure -> a.candidates.any { it.node == e.node }
+            else -> false
+        }
+        if (isIt) hisPress = HisPress(i, e.look)
     }
 
     /** A place doesn't know whose chat it is in. */
@@ -628,6 +671,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (mayBeDone(step, look)) return askIfDone(i, step, now)
         if (step.doer == Doer.APP && isOtherAccount(look)) return ask(i, Question.Show(step), now)
         if (step.doer == Doer.APP && hasMore(i, step, look)) return hisTurn(i, step, n, look, now)
+        if (step.doer == Doer.APP && isChosenOtherwise(i, step, look, n)) {
+            return hisTurn(i, step, n, look, now).also { otherChoice = look.chosenAround(n, hash) }
+        }
         node = n
         val action = when (step.kind) {
             StepKind.TYPE -> {
@@ -657,6 +703,22 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                     mark.checks?.let { (look.checks(hash) - it).isNotEmpty() } == true ||
                     mark.chips?.let { known -> Persons.chips(look).any { hash.of(Clean.text(it)) !in known && !isChosen(i, it) } } == true
                 )
+    }
+
+    /**
+     * "PM" stayed from the last time, and nobody chose anything in the show. Then "OK" is right and the alarm is wrong. Only what can be
+     * seen counts: what isn't on the page at all today was perhaps never a choice.
+     */
+    private fun isChosenOtherwise(i: Int, step: Step, look: Look, n: Int): Boolean {
+        val known = step.mark?.chosen?.takeIf { it.isNotEmpty() } ?: return false
+        // What he or the list decides anew each time is another thing each time.
+        val isOpen = (i - 1 downTo 0).takeWhile { !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP }
+            .any { k -> steps[k].step.let { it.values.byPosition || it.doer == Doer.USER || it.kind == StepKind.PICK_DATE && it.values.date == null } }
+        if (isOpen) return false
+        val today = look.chosenAround(n, hash)
+        if (today in known) return false
+        val off = look.notChosenAround(n, hash)
+        return known.none { k -> (today - k).isEmpty() && (k - today).none { it in off } }
     }
 
     /** Did the task put this name there itself, since the last thing it sent? */
@@ -871,10 +933,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (step.kind == StepKind.BACK || step.kind == StepKind.HOME) return next(now)
         val typing = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER
         if (typing && !step.once) return yourTurn(i, YourTurnReason.KEYBOARD, node, look, now, blocks = false)
-        val opens = canRepeat(step)
+        val opens = leadsOn(step)
+        val harmless = opens && isHarmless(step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
         val isLast = (i + 1 until steps.size).all(::isLeftOut)
-        if (opens && !secondTry && !isLast) {
+        val isSlow = look.isLoading && before?.isLoading == false
+        if (harmless && !secondTry && !isLast && !(isSlow && since < patience.longest)) {
             // Once more, the other way.
             secondTry = true
             // A web page can be on the next page already and still tell the old one. A finger would hit whatever is there now.
@@ -885,22 +949,43 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return listOf(RunEffect.LookIn(0))
         }
         if (opens && nextIsHere(i, look)) return next(now)
-        val limit = if (look.isLoading && before?.isLoading == false) patience.longest else patience.shortest
+        // The page that should come may be slow, and there is no second press that could bring it.
+        val limit = if (isSlow) {
+            patience.longest
+        } else if (opens && !harmless && !isLast) {
+            SLOW_PAGE
+        } else {
+            patience.shortest
+        }
         if (since < limit) {
             val say = !saidSlow
             saidSlow = true
             return listOfNotNull(if (say) RunEffect.StillLoading else null, RunEffect.LookIn(patience.slow))
         }
         pressedAt = stateSince
-        return ask(i, if (opens && !isLast) Question.Show(step) else Question.DidItWork(step), now)
+        return ask(i, if (harmless && !isLast) Question.Show(step) else Question.DidItWork(step), now)
+    }
+
+    /**
+     * Does it surely open a page and do nothing else? A tab, a row, "Settings", or "Help" above a page called "Help". "Add a cup" and
+     * "Check in" lead to another page as well, but they count, and that page may only be slow.
+     */
+    private fun isHarmless(step: Step): Boolean {
+        val m = step.mark ?: return false
+        if (m.role == Role.TAB) return true
+        if (step.kind == StepKind.PICK_IN_LIST && m.row?.whole == true) return !Compare.begins(Clean.text(m.row?.name ?: m.name))
+        if (step.kind != StepKind.PRESS) return false
+        val name = Clean.text(m.name)
+        val title = step.expected.title
+        return Compare.onlyLeads(name) || title != null && title != m.windowTitle && title == hash.line(name) && !Compare.begins(name)
     }
 
     /**
      * May it be pressed once more when nothing is to be seen? The first press may only be late, because the app asks its
      * server or the phone is busy. Then a second one would undo it ("Go online"), count twice or leave out a page ("Next").
-     * Only what opens a page without this button can be pressed again without harm.
+     * Only what opens a page without this button can be pressed again without harm, and only when it [isHarmless].
      */
-    private fun canRepeat(step: Step): Boolean {
+    private fun leadsOn(step: Step): Boolean {
         val m = step.mark ?: return false
         val page = step.expected.screen ?: return false
         // Nobody knows what a button without a name does. It may send.
@@ -1063,7 +1148,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             // Two alike buttons don't become one because one of them is out of sight.
             q !is Question.Show || finger || step.doer != Doer.APP || unasked >= MOST_UNASKED -> null
 
-            answer is Answer.Found && finder.find(on, step, hash) is Answer.NotHereYet -> Sign.CAME
+            answer is Answer.Found && finder.find(on, step, hash) is Answer.NotHereYet ->
+                Sign.CAME.takeIf { on.screen.packageName == look.screen.packageName || losesNothing(s.i) }
 
             else -> null
         }
@@ -1142,13 +1228,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             } else if (s.isAtWork) {
                 fingers.pressedIt()
             }
+            if (s is RunState.Finding || s is RunState.Pressing || s is RunState.Paused) noteHisPress(s, e)
         }
         if (s is RunState.YourTurn) {
             if (steps[s.i].step.opensSomebody) whoIsIn(e.look, e.node)?.let { row = it }
             // Without a ring it is the one that was half right.
             val his = s.node ?: halfRight
             val mine = his != null && before?.let { same(it, his, e.look, e.node) } == true
-            if (mine && !s.reason.isTyping) return turnOver(s, e.now)
+            if (mine && !s.reason.isTyping) return agreed(s, e) + turnOver(s, e.now)
             if (isPerhapsHis(s, e)) return ask(s.i, Question.DidItWork(step(s.i), byUser = true), e.now)
             hisPressAt = e.now
             elsewhere = elsewhere || steps[s.i].step.kind != StepKind.PICK_IN_LIST
@@ -1330,6 +1417,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         turnBlocksStep = blocks
         elsewhere = false
         halfRight = null
+        otherChoice = null
         ringFor = null
         hisPressAt = now
         goneSince = -1
@@ -1412,6 +1500,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return if (now - hisPressAt >= LEFT_MILLIS && now - stateSince >= LEFT_MILLIS) ask(s.i, Question.DidItWork(step, byUser = true), now) else null
     }
 
+    /** He saw what is chosen today and said yes to it. So the next time it is no question. What goes out is asked about every time. */
+    private fun agreed(s: RunState.YourTurn, e: RunEvent.UserPressed): List<RunEffect> {
+        val t = task?.takeIf { otherChoice != null && !steps[s.i].step.once } ?: return emptyList()
+        val now = e.look.chosenAround(e.node, hash)
+        val known = steps[s.i].step.mark?.chosen
+        return if (known == null || now in known) emptyList() else save(Learner.agreed(t, steps[s.i], now))
+    }
+
     private fun turnOver(s: RunState.YourTurn, now: Long): List<RunEffect> {
         wasHis = true
         goneSince = -1
@@ -1492,6 +1588,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** What happens so soon after a press comes from that press. */
         const val AT_ONCE = 1_000L
+
+        /** So long a page may take after a button that can't be pressed again. */
+        const val SLOW_PAGE = 12_000L
+
+        /** So long the page gets to show that his own press worked. */
+        const val HIS_PRESS_MILLIS = 2_000L
 
         val sureNo = setOf(StepKind.OPEN_APP, StepKind.ENTER, StepKind.PRESS_PLACE)
 

@@ -105,6 +105,8 @@ class Seeker(
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
     private val justOpened: Boolean = false,
+    /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
+    private val mayReopen: Boolean = true,
     /** Only for the days of a calendar. */
     private val turner: PageTurner? = null,
     /** What an earlier try of the same step has seen. After a pause it goes on from there. */
@@ -429,7 +431,9 @@ class Seeker(
         val app = step.mark?.packageName ?: step.values.appPackage
         // Going back led out of the app, so there is nothing to wait for out here.
         // But somebody may have been writing there. Then the user is asked, like everywhere else.
-        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll && !look.writtenText(ownTexts)) {
+        if (reason == NotHere.OTHER_APP && backs > 0 && mayReopen && !reopened && app != null && quiet >= patience.quietToScroll &&
+            !look.writtenText(ownTexts)
+        ) {
             return reopen(app, now)
         }
         // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
@@ -442,7 +446,7 @@ class Seeker(
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
         if (app != null && !reopened && !look.writtenText(ownTexts)) {
-            if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return reopen(app, now)
+            if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return if (mayReopen) reopen(app, now) else Move.AskShow
             backs++
             again(now)
             return Move.Back

@@ -92,6 +92,8 @@ AfterPress.description: String?
 AfterPress.state: String?
 AfterPress.checked: Boolean?
 AfterPress.selected: Boolean?
+AfterPress.came: [Long]
+AfterPress.went: [Long]
 Mark.rtl: Boolean
 Mark.windowsAbove: Int
 Mark.tab: Long?
@@ -102,6 +104,7 @@ Mark.filled: Int?
 Mark.checks: [Long]?
 Mark.chips: [Long]?
 Mark.account: Long?
+Mark.chosen: [[Long]]?
 Step.learned: [LearnedMark]
 LearnedMark.mark: Mark
 LearnedMark.learnedAt: Long

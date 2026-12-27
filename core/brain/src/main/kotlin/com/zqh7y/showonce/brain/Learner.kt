@@ -12,7 +12,7 @@ object Learner {
     fun learn(task: Task, at: FlatStep, shown: Mark, now: Long): Task {
         val old = at.step.mark
         // What was noticed about the page belongs to the step, whichever button does it.
-        val same = shown.copy(filled = old?.filled, checks = old?.checks, chips = old?.chips)
+        val same = shown.copy(filled = old?.filled, checks = old?.checks, chips = old?.chips, chosen = old?.chosen)
         val isAnywhere = isUnderAnyName(at.step, shown)
         val mark = (if (saysNothing(old, shown)) same.copy(textVaries = true) else same).let { if (isAnywhere) it.copy(heading = null) else it }
         val free = if (isAnywhere && at.step.person != null) step(task, at) { it.copy(person = null) } else task
@@ -83,6 +83,11 @@ object Learner {
     /** This button only listens to a finger. */
     fun needsFinger(task: Task, at: FlatStep): Task = step(task, at) { it.copy(byFinger = true) }
 
+    /** He pressed "OK" himself while something else was chosen than in the show. */
+    fun agreed(task: Task, at: FlatStep, chosen: Set<Long>): Task = step(task, at) { s ->
+        s.copy(mark = s.mark?.let { m -> m.copy(chosen = m.chosen?.let { it.take(1) + (it.drop(1) + listOf(chosen)).takeLast(MOST_CHOSEN) }) })
+    }
+
     /** The user said that it worked, although nothing was to be seen. So nothing has to be seen from now on. */
     fun showsNothing(task: Task, at: FlatStep): Task = step(task, at) { it.copy(expected = it.expected.copy(anyChange = false)) }
 
@@ -137,4 +142,5 @@ object Learner {
     }
 
     private const val IN_A_ROW = 3
+    private const val MOST_CHOSEN = 4
 }

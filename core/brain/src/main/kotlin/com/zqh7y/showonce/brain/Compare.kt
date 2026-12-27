@@ -41,6 +41,9 @@ class Label(raw: CharSequence?) {
     val steady: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.withoutChanging(clean) }
     val bare: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.without(clean) }
     val words: List<String> by lazy(LazyThreadSafetyMode.NONE) { Clean.words(steady.ifEmpty { clean }) }
+
+    /** The amounts in "Add 250 ml" or "Set 7:00". They belong to the name. */
+    internal val doses: List<String> by lazy(LazyThreadSafetyMode.NONE) { if (Compare.doesSomething(clean)) Numbers.doses(clean) else emptyList() }
     internal val reading: Reading by lazy(LazyThreadSafetyMode.NONE) { Meaning.read(words) }
 
     override fun toString(): String = clean
@@ -71,11 +74,53 @@ object Compare {
         "die", "das", "jetzt", "ahora", "maintenant",
     )
 
+    /**
+     * In front of a number these say what is done with it. "Reply 12", "Continue, 5 min left" and "Download 45%" aren't here: their numbers
+     * change by themselves.
+     */
+    private val doing = WordList(
+        *Meaning.ADD.words, *Meaning.START.words, *Meaning.ON.words, *Meaning.OFF.words, *Meaning.MUTE.words,
+        "set", "snooze", "heat", "cool", "warm", "dim", "repeat", "wake", "take", "skip", "book", "remind", "wait", "sleep", "record", "drink", "log",
+        "fill", "pour", "increase", "decrease", "raise", "lower", "boil", "brew", "cook", "bake", "walk", "focus", "rest", "eat",
+        "поставить", "поставь", "установи*", "задать", "отложи*", "нагре*", "подогре*", "охлади*", "пробежать", "повтори*", "разбуди*", "принять",
+        "прими", "выпи*", "записать", "напомни*", "забронировать", "взять", "налить", "увеличить", "уменьшить", "пропустить", "добавь", "начни",
+        "הגדר", "קבע", "נודניק", "חמם", "קרר", "חזור על", "העיר", "קח", "שתה", "הזכר", "דלג", "רוץ", "מלא",
+        "встанови*", "відкла*", "нагрі*", "повтори*", "розбуди*", "випи*", "нагада*",
+        "poner", "repetir", "calentar", "tomar", "régler", "répéter", "chauffer", "stellen", "wiederholen", "heizen", "ayarla", "imposta", "ustaw",
+    )
+
+    /** "Add a cup", "Save", "Check in": something is done, whatever page comes after it. */
+    internal fun begins(clean: String): Boolean {
+        val words = Clean.words(clean)
+        return doing.lengthAt(words, 0) > 0 || Meaning.read(words).let { r -> r.meanings.any { it !in leading } && r.rest.size + r.meanings.size <= 5 }
+    }
+
+    /** Nothing but the name of a place in the app, like "My orders" or "Open settings". */
+    internal fun onlyLeads(clean: String): Boolean = Meaning.read(Clean.words(clean)).let {
+        it.rest.isEmpty() && it.meanings.isNotEmpty() &&
+            it.meanings.all { m -> m in leading }
+    }
+
+    private val leading = setOf(
+        Meaning.OPEN, Meaning.SHOW, Meaning.SEARCH, Meaning.SETTINGS, Meaning.HOME, Meaning.PROFILE, Meaning.MESSAGES, Meaning.HELP, Meaning.MENU,
+        Meaning.OPTIONS, Meaning.PHOTOS, Meaning.MUSIC, Meaning.FILES, Meaning.FOLDER, Meaning.MAP, Meaning.CALENDAR, Meaning.CLOCK, Meaning.ALARM,
+        Meaning.TIMER, Meaning.STOPWATCH, Meaning.WEATHER, Meaning.NOTES, Meaning.REMINDER, Meaning.TASKS, Meaning.CONTACTS, Meaning.FRIENDS,
+        Meaning.FAMILY, Meaning.GROUP, Meaning.CHANNEL, Meaning.CHAT, Meaning.CHATS, Meaning.MAIL, Meaning.NEWS, Meaning.SPORT, Meaning.STATISTICS,
+        Meaning.INFO, Meaning.ABOUT, Meaning.LANGUAGE, Meaning.SOUND, Meaning.NOTIFICATIONS, Meaning.DISPLAY, Meaning.BATTERY, Meaning.STORAGE,
+        Meaning.SECURITY, Meaning.PRIVACY, Meaning.ACCOUNT, Meaning.THEME, Meaning.HISTORY, Meaning.RECENT, Meaning.LIBRARY, Meaning.EARNINGS,
+        Meaning.ORDERS, Meaning.CART,
+    )
+
+    internal fun doesSomething(clean: String): Boolean =
+        clean.any(Char::isDigit) && clean.first().isLetter() && doing.lengthAt(Clean.words(clean), 0) > 0
+
     fun texts(a: Label, b: Label): TextMatch {
         if (a.isEmpty || b.isEmpty) return TextMatch.UNKNOWN
         if (a.clean == b.clean) return TextMatch.SAME
         // "10 min" and "20 min" are two choices.
         if (Numbers.isAmount(a.clean) && Numbers.isAmount(b.clean)) return TextMatch.OTHER
+        // So are "Add 250 ml" and "Add 500 ml".
+        if (a.doses.isNotEmpty() && b.doses.isNotEmpty() && a.doses != b.doses) return TextMatch.OTHER
         // A text that is only a number, like a key of a calculator, is its number.
         if (a.bare.isEmpty() || b.bare.isEmpty()) {
             return if (a.steady.isEmpty() && b.steady.isEmpty()) TextMatch.COUNTER else TextMatch.OTHER

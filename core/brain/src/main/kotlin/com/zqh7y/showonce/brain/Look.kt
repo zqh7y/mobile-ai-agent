@@ -341,11 +341,13 @@ class Look(private val raw: Screen) {
     fun isOneOfMany(i: Int): Boolean {
         val mine = own(i)
         if (mine.clean.none(Char::isDigit)) return false
+        // "Today, Dec 25" stands above "Sunday, Dec 27", and tomorrow that one is called "Tomorrow".
+        val isDated = Numbers.hasDay(mine.clean) && mine.reading.meanings.none { it == Meaning.TODAY || it == Meaning.TOMORROW || it == Meaning.YESTERDAY }
         val id = nodes[i].viewId?.filterNot(Char::isDigit)
         return nodes.indices.any { t ->
             t != i && visible(t) && nodes[t].role == nodes[i].role && nodes[t].clickable == nodes[i].clickable && nodes[t].window == nodes[i].window &&
                 nodes[t].viewId?.filterNot(Char::isDigit) == id && !screen.isAbove(t, i) && !screen.isAbove(i, t) &&
-                own(t).let { it.clean != mine.clean && it.bare == mine.bare && it.clean.any(Char::isDigit) }
+                own(t).let { it.clean != mine.clean && it.clean.any(Char::isDigit) && (it.bare == mine.bare || isDated && Numbers.hasDay(it.clean)) }
         }
     }
 
@@ -854,6 +856,89 @@ class Look(private val raw: Screen) {
         hash.line(row ?: face(i).run { name ?: label })
     }.toSet()
 
+    /**
+     * The short words and pictures in a thing that may say how it is: "On", "Selected", a tick. Numbers and longer lines are news. So are
+     * those with a colon, like "Last: tea".
+     */
+    fun signs(i: Int, hash: WordHash): Set<Long> {
+        val out = HashSet<Long>()
+        for (c in listOf(i) + inside(i)) {
+            val n = nodes[c]
+            val said = n.text.usable()?.lines().orEmpty() + n.description.usable()?.split(partEnds).orEmpty() + listOfNotNull(n.state.usable())
+            said.map(Clean::text).filterTo(ArrayList()) {
+                it.isNotEmpty() && it.length <= SIGN_LENGTH && it.none { x -> x.isDigit() || x == ':' } &&
+                    Clean.words(it).size <= SIGN_WORDS
+            }
+                .mapTo(out) { hash.of(it) }
+            // A picture without any name.
+            if (c != i && said.isEmpty() && n.role == Role.IMAGE && n.viewId != null) out += hash.of("picture ${n.viewId}")
+        }
+        return out
+    }
+
+    /**
+     * What is chosen on the page around a button that ends it: "PM", "Also on my story", "View once". Left out are the open tab, the bar at
+     * the bottom, the days of a calendar and the rows of long lists. All of those are other ones every day.
+     */
+    fun chosenAround(i: Int, hash: WordHash): Set<Long> {
+        val days = CalendarPage.days(this).mapTo(HashSet()) { it.node }
+        val out = nodes.indices.filter { c ->
+            val n = nodes[c]
+            visible(c) && n.window == nodes[i].window && c != i && !screen.isAbove(c, i) && !screen.isAbove(i, c) && n.role != Role.TAB && !n.editable &&
+                (if (n.checkable) n.checked else n.selected && !isInBar(c)) && c !in days && !isInLongList(c)
+        }.mapNotNullTo(HashSet()) { c ->
+            choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) }?.let { MarkMaker.nameHash(it, hash) }
+        }
+        // "Send tomorrow at 8:00" above "Send": then that one doesn't send now.
+        if (nodes.indices.any { it != i && visible(it) && nodes[it].clickable && rowOf(it) == null && isSentLater(it) }) out += hash.of("sent later")
+        return out
+    }
+
+    /** The names of everything that could be chosen there and isn't. */
+    fun notChosenAround(i: Int, hash: WordHash): Set<Long> = nodes.indices
+        .filter { c ->
+            visible(c) && nodes[c].window == nodes[i].window && (nodes[c].clickable || nodes[c].checkable) && !nodes[c].selected &&
+                nodes[c].checked != true
+        }
+        .filter { c -> stateHolder(c).let { it == null || nodes[it].checked != true } }
+        .mapNotNullTo(HashSet()) { c -> choice(c)?.let { MarkMaker.nameHash(it, hash) } }
+
+    private fun choice(c: Int): String? = rowOf(c)?.let { (list, r) -> rows(list).firstOrNull { it.node == r }?.name } ?: face(c).run { name ?: label }
+        // The switch at the end of a line doesn't know its name, but the line does.
+        ?: pressable(c)?.let { face(it).name } ?: nodes[c].viewId
+
+    /** The day that is open in a line of days. Tomorrow it is the next one. */
+    private fun isDaily(name: String): Boolean = Clean.text(name).let {
+        Numbers.hasDay(it) || Numbers.isWeekday(it) ||
+            it.none(Char::isDigit) && Numbers.isNews(it)
+    }
+
+    private fun isSentLater(c: Int): Boolean {
+        val name = Label(face(c).name)
+        return name.words.isNotEmpty() && name.clean.length <= SHORT_LINE && later.lengthAt(name.words, 0) > 0 &&
+            name.clean.any(Char::isDigit) && Numbers.hasTime(name.clean)
+    }
+
+    /** One of several things side by side at the very bottom that fill its whole width. They lead to other pages. */
+    private fun isInBar(c: Int): Boolean {
+        val whole = windowBox(c)
+        return screen.upwards(c).take(3).any { up ->
+            val bar = nodes[up].parent.takeIf { it >= 0 } ?: return@any false
+            val b = nodes[bar].box
+            val all = screen.children(bar).filter(::visible)
+            all.size >= 3 && b.width * 10 >= whole.width * 9 && b.height * 6 <= whole.height && (whole.bottom - b.bottom) * 20 <= whole.height &&
+                all.all { nodes[it].box.centerY in b.top..b.bottom && nodes[it].box.width * 2 < b.width }
+        }
+    }
+
+    private fun isInLongList(c: Int): Boolean {
+        val (list, row) = rowOf(c) ?: return false
+        val all = screen.children(list).filter(::visible)
+        val isLine = all.all { abs(nodes[it].box.centerY - nodes[row].box.centerY) * 2 < nodes[row].box.height }
+        // The rows of a short list can only be told apart from people when they have a real check mark.
+        return !isLine && (!nodes[c].checkable || all.size > FEW_ROWS || (nodes[list].rows ?: 0) > all.size)
+    }
+
     /** Is this text on the page, outside of text fields? */
     fun shows(text: String): Boolean {
         val first = Clean.text(text.lineSequence().firstOrNull { it.isNotBlank() })
@@ -985,6 +1070,17 @@ class Look(private val raw: Screen) {
         const val MAX_TEXTS = 3
         const val MAX_NEIGHBOURS = 4
         const val MAX_PATH = 6
+        private const val SIGN_WORDS = 3
+        private const val SIGN_LENGTH = 24
+        private const val SHORT_LINE = 40
+
+        /** A list with more rows than this is a long one. */
+        private const val FEW_ROWS = 8
+        private val later =
+            WordList(
+                *Meaning.SEND.words, "schedule", "scheduled", "запланировано", "запланировать",
+                "отложенн*", "отправится", "מתוזמן", "תזמון", "заплановано",
+            )
         private const val EDGE = 0.04f
         private const val MUCH = 6
 

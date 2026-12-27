@@ -200,6 +200,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         print(m.screen)
         insist(listOf(m.scopes, m.labelWords, m.neighbours, m.path, m.question).all { it.size <= MOST_THINGS })
         insist(m.neighbours.all { it.words.size <= MOST_THINGS })
+        val sets = listOfNotNull(m.checks, m.chips, after?.came, after?.went) + m.chosen.orEmpty()
+        insist(sets.all { it.size <= Screen.MAX_NODES } && m.chosen.orEmpty().size <= MOST_THINGS)
         insist(listOf(m.place.left, m.place.top, m.place.right, m.place.bottom).all(Float::isFinite))
         // How many things lie in between, and how many look the same. There can't be more of them than things on a screen.
         insist(listOf(m.away, m.lineAway, m.doubles).all { it in 0..Screen.MAX_NODES } && m.doublesFit in 0f..1f)
@@ -213,6 +215,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             row = m.row?.let { it.copy(name = it.name?.let(::upright)) },
             // The app only learns this from the user of this phone. It means that the words don't matter.
             textVaries = false,
+            // The same goes for every other choice he said yes to. Only what was chosen in the show comes along.
+            chosen = m.chosen?.take(1),
             // Whatever lies on top of more windows than this is hidden by something.
             windowsAbove = m.windowsAbove.coerceIn(0, MOST_WINDOWS),
         )

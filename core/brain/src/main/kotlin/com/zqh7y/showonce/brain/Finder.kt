@@ -994,6 +994,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             return look.screen.nodes[holder].checked == want
         }
         val after = mark.after ?: return false
+        if (step.kind == StepKind.PICK_IN_LIST && mark.row?.whole == true) return isRowDone(scene, step, after)
         if (step.kind != StepKind.PRESS && !(step.kind == StepKind.PICK_IN_LIST && mark.row?.whole == false && !step.values.byPosition)) return false
         // Only when the button said something else before. A button that always says the same tells nothing.
         val said = Label(after.text ?: after.description)
@@ -1032,16 +1033,45 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** "Like" is still called "Like", but its state says "Liked", as it did after the press. */
     private fun isInState(scene: Scene, step: Step, after: AfterPress): Boolean {
-        val state = after.state?.takeIf(String::isNotBlank)
-        // A chip or a star without words for it only looks pressed. On a tab or in a menu the press opens something, too.
-        val chosen = after.selected?.takeIf { scene.mark.role != Role.TAB && !step.expected.newScreen }
-        if (state == null && chosen == null) return false
+        val isLater = scene.mark.role == Role.TAB || step.expected.newScreen
+        if (after.state.isNullOrBlank() && (isLater || !after.tells)) return false
         val best = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }.sortedByDescending { it.score }
         val first = best.firstOrNull()?.takeIf { it.score >= config.found } ?: return false
         if (best.drop(1).any { !sameSpot(scene, it.node, first.node) && first.score - it.score < config.lead }) return false
-        val now = scene.s.nodes[first.node]
-        val isSo = if (state != null) Clean.text(now.state) == Clean.text(state) else now.selected == chosen
-        return isSo && isProven(scene, first.node) && scene.look.coveredBy(first.node) == null
+        return isSo(scene, step, after, first.node) && isProven(scene, first.node) && scene.look.coveredBy(first.node) == null
+    }
+
+    /** Does more than its name tell how it is? A word or a picture that only went away was perhaps only news. */
+    private val AfterPress.tells: Boolean get() = selected != null || came.isNotEmpty()
+
+    /** Every sign from after the press is there again. On a tab or in a menu the press opens something, too: there only its state counts. */
+    private fun isSo(scene: Scene, step: Step, after: AfterPress, i: Int): Boolean {
+        val now = scene.s.nodes[i]
+        val state = after.state?.takeIf(String::isNotBlank)
+        if (state != null && Clean.text(now.state) != Clean.text(state)) return false
+        if (scene.mark.role == Role.TAB || step.expected.newScreen) return state != null
+        if (after.selected != null && now.selected != after.selected) return false
+        if (after.came.isEmpty()) return true
+        val signs = scene.look.signs(i, scene.hash)
+        return signs.containsAll(after.came) && after.went.none { it in signs }
+    }
+
+    /**
+     * A tile, a chip or a row with a tick. When the press opened no other page in the show, it changed the row itself, and a second one
+     * would change it back.
+     */
+    private fun isRowDone(scene: Scene, step: Step, after: AfterPress): Boolean {
+        if (step.expected.newScreen) return false
+        val row = (pickInList(scene, step) as? Answer.Found)?.node
+        if (row != null) return after.tells && isSo(scene, step, after, row)
+        // "Desk lamp, On" as one text: then the row has another name now.
+        val name = scene.mark.row?.name
+        if (step.values.byPosition || scene.isOtherPage || !MarkMaker.isSpokenAlike(name, after.description)) return false
+        val lists = scene.s.nodes.indices.filter { scene.s.nodes[it].role.holdsRows && scene.look.visible(it) && samePackage(scene, it) }
+        val rows = lists.flatMap { l -> scene.look.rows(l).filter { !it.ad } }
+        fun named(n: String?) = rows.filter { Clean.text(it.name) == Clean.text(n) }
+        return named(name).isEmpty() &&
+            named(after.description).singleOrNull()?.let { isProven(scene, it.node) && scene.look.coveredBy(it.node) == null } == true
     }
 
     private fun hashOf(scene: Scene, text: String?): Long? = scene.hash.line(text)

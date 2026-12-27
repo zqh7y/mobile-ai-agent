@@ -49,6 +49,10 @@ data class AfterPress(
     val state: String? = null,
     val checked: Boolean? = null,
     val selected: Boolean? = null,
+    /** Short words and pictures in it that came with the press, as hashes: "On" below "Desk lamp", or a tick. */
+    val came: Set<Long> = emptySet(),
+    /** Those that went away with it, like the "Off" from before. */
+    val went: Set<Long> = emptySet(),
 )
 
 /** The fixed texts and ids of a screen, as hashes. Enough to say "I know this screen", useless to read. */
@@ -130,6 +134,11 @@ data class Mark(
     val chips: Set<Long>? = null,
     /** The account that was signed in, when the page said so, as a hash. */
     val account: Long? = null,
+    /**
+     * For "OK", "Save", "Send" and the like: what else was chosen on the page, like "AM", as hashes. The first one is from the show.
+     * The others are what he said yes to in a run, once for every time.
+     */
+    val chosen: List<Set<Long>>? = null,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

@@ -14,7 +14,7 @@ The service only carries out what the machine says and tells it what it sees.
 | CHECK, ASK_TEXTS | the user touched the screen after the start | PAUSED, as soon as COUNTDOWN or FIND 1 would begin | a finger from before the start, like the one on "Do it", doesn't count |
 | ASK_TEXTS | all texts are there | COUNTDOWN or FIND 1 | |
 | COUNTDOWN | one second later | COUNTDOWN or FIND 1 | |
-| FIND i | button not there yet | FIND i | waits, scrolls, goes back up to three times, starts the app anew once, never goes back after that |
+| FIND i | button not there yet | FIND i | waits, scrolls, goes back up to three times, starts the app anew once, never goes back after that. Only if nothing but pages was opened in the app so far: a choice made there would be lost. Otherwise ASK i |
 | FIND i | known pop-up | FIND i | presses the learned button. One that sends, calls or deletes is never learned, the user is asked every time |
 | FIND i | button there and still | PRESS i | ring, then press |
 | FIND i | already done | FIND i+1 | remembers it for the end |
@@ -34,6 +34,7 @@ The service only carries out what the machine says and tells it what it sees.
 | FIND i | a swipe, and on its way lies a button that must not be pressed | PRESS i | swipes beside it, if that moves the same page. Otherwise YOUR_TURN i |
 | FIND i | a swipe or a place, and there is a slider that pays, orders, confirms, unlocks or calls | YOUR_TURN i | ring, waits up to two minutes or until the user says "Go on" |
 | FIND i | a place, and today a button with a name or a small window lies there | ASK i | waits a moment, then "press the right one yourself" |
+| FIND i | "OK", "Save", "Send" or the like, and something else is chosen on the page than in the show, like "PM" | YOUR_TURN i | ring. His press says yes to that choice from now on, but not for what goes out: that is his every time |
 | FIND i | the step belongs to the user, whatever kind it is | YOUR_TURN i | ring, or none for a swipe. The app never does it itself |
 | FIND i | emergency, medical device, bank | FAILED | stops at once |
 | PRESS i | about to send, post, call or delete | PRESS i | writes down who is next, so that a dying phone sends nothing twice |
@@ -43,8 +44,8 @@ The service only carries out what the machine says and tells it what it sees.
 | PRESS i | the user touched the screen | PAUSED | if the press was already out, it goes on with VERIFY i later |
 | VERIFY i | the expected thing happened | FIND i+1, or DONE | |
 | VERIFY i | only a little changed, but the button is gone or other words stand there | FIND i+1, or DONE | |
-| VERIFY i | nothing changed for 2.5 s, and the button opens another page | PRESS i the other way, once | the only case with a second press. Not while a text stands in a field: whatever the button is called, it could send it |
-| VERIFY i | nothing changed yet, any other button | VERIFY i | waits 8 s, or 45 s while the page says that it is loading |
+| VERIFY i | nothing changed for 2.5 s, nothing is loading, and a second press can do no harm: a tab, a row, or a button that only names the page it opens | PRESS i the other way, once | the only case with a second press. Not while a text stands in a field: whatever the button is called, it could send it |
+| VERIFY i | nothing changed yet, any other button | VERIFY i | waits 12 s, or 45 s while the page says that it is loading |
 | VERIFY i | nothing changed at all | ASK i | "Did it work?" Never a second press |
 | VERIFY i | the page says that it failed | ASK i | "Did it work?" |
 | ASK i | "Yes, it worked" | FIND i+1, or DONE | from now on nothing has to be seen after this step |
@@ -65,6 +66,7 @@ The service only carries out what the machine says and tells it what it sees.
 | YOUR_TURN i | two minutes without it | STOPPED | no error |
 | any of them, the countdown too | the user touched the screen | PAUSED | nothing is pressed. The countdown goes on where it was |
 | ASK i, YOUR_TURN i | the page shows that it is done, and after that the user touches the screen | PAUSED, as soon as the next step would begin | that finger is no answer any more |
+| PAUSED | go on, and he pressed the button of this step himself meanwhile | ASK i | "Did it work?", unless the page shows it within two seconds |
 | PAUSED | go on | where it was | looks again first |
 | PAUSED | go on, the step sends something, and his finger was on the page since the text was typed (without a text: since that page came), also while an earlier step was at work, and the app didn't tell that it pressed something harmless (a button with a name that doesn't send, or a text field) | ASK i | "I missed that one. Did it work?" He may have sent it himself. The same if the page isn't what it was before the finger. A finger on our own bar doesn't count |
 | any but IDLE | a finger lies on our own bar | stays | nothing is pressed and nothing goes on until the finger is gone. Next to "Stop": PAUSED |

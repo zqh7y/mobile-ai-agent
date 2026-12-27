@@ -48,7 +48,7 @@ object MarkMaker {
             path = look.path(node),
             row = row,
             place = look.place(node),
-            after = after?.let { afterPress(Look(it), look, node) },
+            after = after?.let { afterPress(Look(it), look, node, hash) },
             rtl = screen.rtl,
             windowsAbove = look.windowsAbove(node).size,
         )
@@ -83,7 +83,7 @@ object MarkMaker {
     }
 
     /** What the same button says after the press. Null when it is gone or nothing about it changed. */
-    private fun afterPress(after: Look, before: Look, node: Int): AfterPress? {
+    private fun afterPress(after: Look, before: Look, node: Int, hash: WordHash): AfterPress? {
         val old = before.screen.nodes[node]
         val same = after.screen.nodes.indices.filter { after.visible(it) && after.screen.nodes[it].role == old.role }
         val byId = same.filter { old.viewId != null && after.screen.nodes[it].viewId == old.viewId && after.idCount[old.viewId] == 1 }
@@ -99,18 +99,37 @@ object MarkMaker {
         }
         val twin = byId.singleOrNull() ?: byBox.singleOrNull() ?: byPath.singleOrNull().takeIf { old.viewId == null } ?: return null
         // Whatever is done leaves the list, and the next one moves up to its place. That one says nothing about this press.
-        if (nameOfRow(before, node) != nameOfRow(after, twin) || isNeighbour(before, node, after, twin)) return null
+        if (nameOfRow(before, node) != nameOfRow(after, twin) && !isSpokenAlike(before, node, after, twin) ||
+            isNeighbour(before, node, after, twin)
+        ) {
+            return null
+        }
         val was = before.face(node)
         val now = after.face(twin)
         val stateBefore = before.stateHolder(node)?.let { before.screen.nodes[it].checked }
         val stateAfter = after.stateHolder(twin)?.let { after.screen.nodes[it].checked }
-        val state = after.screen.nodes[twin].state
+        val state = after.screen.nodes[twin].state.takeIf { it != old.state }
         val chosen = after.screen.nodes[twin].selected.takeIf { it != old.selected }
         val textBefore = was.title ?: was.text
         val textAfter = now.title ?: now.text
         val descriptionAfter = now.description.takeIf { now.title == null }
-        if (textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == state && chosen == null) return null
-        return AfterPress(textAfter, descriptionAfter, state, stateAfter, chosen)
+        val signsBefore = before.signs(node, hash)
+        val signsAfter = after.signs(twin, hash)
+        val isSame = textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == after.screen.nodes[twin].state
+        if (isSame && chosen == null && signsBefore == signsAfter) return null
+        return AfterPress(textAfter, descriptionAfter, state, stateAfter, chosen, came = signsAfter - signsBefore, went = signsBefore - signsAfter)
+    }
+
+    /** "Desk lamp, Off" became "Desk lamp, On": a row that is read aloud as a whole. */
+    private fun isSpokenAlike(before: Look, node: Int, after: Look, twin: Int): Boolean =
+        isSpokenAlike(before.face(node).takeIf { it.text == null }?.description, after.face(twin).takeIf { it.text == null }?.description)
+
+    /** The same name and then something short that may be how it is. */
+    internal fun isSpokenAlike(a: String?, b: String?): Boolean {
+        val x = Clean.text(a).split(", ")
+        val y = Clean.text(b).split(", ")
+        return x.size > 1 && x.size == y.size && x.dropLast(1) == y.dropLast(1) &&
+            listOf(x.last(), y.last()).all { s -> Clean.words(s).size <= 2 && s.none(Char::isDigit) }
     }
 
     /** A box with its own name, "to-do: Milk". What stands in its place now stood somewhere else before, under the same name. */

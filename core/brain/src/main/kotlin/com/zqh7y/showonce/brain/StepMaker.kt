@@ -71,6 +71,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private var lastPressNode: Int? = null
     private var usedTouchAt = Long.MIN_VALUE
     private var lastStepAt = 0L
+
+    /** The last press that could choose something. Typing only ends with the press after it, so it doesn't count. */
+    private var lastChoiceAt = 0L
     private var front: String? = null
     private var typedSincePress = false
 
@@ -714,12 +717,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             } else {
                 step
             }
-            ).let { if (before == null) it else noted(it, before) }
+            ).let { if (before == null) it else noted(it, before, node) }
         if (before != null && node != null && before.stateHolder(node) != null) hasChecked = true
         if (checked.once) typedFor(checked.person)
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
         lastStepAt = at
+        if (step.kind != StepKind.TYPE) lastChoiceAt = at
         // Whatever is typed from here on goes along with the next press.
         if (key != null) carried.clear()
         if (before != null && texts.isNotEmpty()) mayTake(step, at, before, node, texts)
@@ -728,7 +732,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private val Step.isCareful: Boolean get() = kind in writing || once
 
     /** What has to be the same on the page before this is done again. */
-    private fun noted(step: Step, before: Look): Step {
+    private fun noted(step: Step, before: Look, node: Int?): Step {
         val mark = step.mark ?: return step
         val filled = if (!step.once) {
             null
@@ -745,6 +749,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             checks = if (step.once && hasChecked) before.checks(hash) else null,
             chips = if (step.once) Persons.chips(before).mapTo(HashSet()) { hash.of(Clean.text(it)) } else null,
             account = hash.line(Persons.account(before)),
+            // Whoever is quick presses "OK" before anybody could see what he chose. Then nothing is known.
+            chosen = if (node != null && lookAt > lastChoiceAt && Danger.ends(step, before, node)) listOf(before.chosenAround(node, hash)) else null,
         )
         // Only "Send" was shown. What stood in the chat isn't known, and today it is something else.
         val isUnknown = filled != null && filled > 0 && step.doer == Doer.APP && Persons.isChat(before) && !hasTypedHere()
@@ -931,6 +937,22 @@ object Danger {
         if (sendingId.containsMatchIn(whole) || otherId.containsMatchIn(whole)) return true
         val (perhaps, rest) = id.partition(perhapsId::matches)
         return perhaps.isNotEmpty() && (!face.hasName || rest.all { it in buttonWords })
+    }
+
+    private val ending = setOf(Meaning.OK, Meaning.SAVE, Meaning.DONE, Meaning.YES, Meaning.ACCEPT, Meaning.APPROVE, Meaning.SEND, Meaning.START)
+    private val endingWords = WordList(
+        "set", "apply", "применить", "установить", "задать", "הגדר", "קבע", "החל", "застосувати", "встановити", "aplicar", "appliquer", "anwenden",
+        "übernehmen", "uygula", "ayarla", "applica", "imposta", "zastosuj", "ustaw",
+    )
+
+    /** "OK", "Save", "Set", "Post": whatever is chosen on the page goes along with it. */
+    internal fun ends(step: Step, look: Look, node: Int): Boolean {
+        if (step.once) return step.kind != StepKind.ENTER
+        if (step.kind != StepKind.PRESS) return false
+        return look.namesOf(node).any { n ->
+            Label(n).let { it.words.size <= 4 && it.reading.meanings.any { m -> m in ending } } ||
+                endingWords.matches(Clean.text(n))
+        }
     }
 
     /** Does a text go out with this one? */

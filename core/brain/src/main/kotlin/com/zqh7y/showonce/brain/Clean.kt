@@ -11,8 +11,8 @@ object Clean {
     /** Korean letters that are only a gap. Java calls them letters. */
     private val fillers = setOf('\u115F', '\u1160', '\u3164', '\uFFA0')
 
-    /** More signs that nobody sees, too far away for one Char. */
-    private val farAway = Regex("[\\x{E0000}-\\x{E0FFF}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}]")
+    /** More signs that nobody sees, too far away for one Char. Behind a black flag they say whose flag it is: England or Scotland. */
+    private val farAway = Regex("(\\x{1F3F4}[\\x{E0020}-\\x{E007F}]+)|[\\x{E0000}-\\x{E0FFF}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}]")
 
     /** So much of the beginning is kept of a long text, and as much of its end. No button and no name is longer. */
     private const val HALF = 400
@@ -37,7 +37,7 @@ object Clean {
         val cut = short(raw.toString())
         val ascii = cut.all { it.code in 32..126 }
         val normal = if (ascii) cut else Normalizer.normalize(cut, Normalizer.Form.NFKC)
-        val lower = (if (ascii) normal else farAway.replace(normal, "")).lowercase(Locale.ROOT)
+        val lower = (if (ascii) normal else farAway.replace(normal) { it.groups[1]?.value.orEmpty() }).lowercase(Locale.ROOT)
         val out = StringBuilder(lower.length)
         for (c in lower) {
             when {
@@ -176,7 +176,26 @@ object Numbers {
         "x|sec(?:onds?)?|s|min(?:s|utes?)?|m|h|hrs?|hours?|d|days?|weeks?|months?|years?|km|mi|kg|g|lbs?|kb|mb|gb|tb|px|p|%|fps|hz|" +
             "с|сек(?:унд[аы]?)?|мин(?:ут[аы]?)?|ч|час(?:а|ов)?|дн|день|дня|дней|нед(?:ел[яьи])?|мес(?:яц(?:а|ев)?)?|год|года|лет|км|кг|г|м|гб|мб|" +
             "שניות|שנייה|שנ|מ|מטר|מטרים|דק|דקות|דקה|שע|שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|שנה|שנים|ק\"מ|ק\"ג|хв|год|sek|std|stunden?|heures?|jours?|horas?|días?|dk|saat"
-    private val amount = Regex("^[+-]?\\d[\\d.,:/]*\\s*(?:$UNITS)[.'׳]?$")
+
+    /** These never say how long ago something was. */
+    private const val MORE_UNITS = "ml|cl|dl|l|oz|°c?|°f|times|kcal|cal|мл|л|раза?|ккал|градус(?:а|ов)?|מ\"ל|מל|ליטר|פעמים|מעלות|veces|fois"
+    private val amount = Regex("^[+-]?\\d[\\d.,:/]*\\s*(?:$UNITS|$MORE_UNITS)[.'׳]?$")
+
+    /** A clock time, or a number with what it counts. Not when it says how much is left or how long ago it was. */
+    private val dose = Regex(
+        "(?<![\\d\\p{L}.,:])(?:\\d{1,2}[:.]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$UNITS|$MORE_UNITS))(?![\\d\\p{L}:%])" +
+            "(?!\\.?\\s+(?:left|ago|remaining|to go|осталось|назад|тому|נותרו|נותר))",
+    )
+    private val loneNumber = Regex("^\\D*?(?<![\\p{L}(\\[])(\\d+)$")
+
+    /**
+     * How much a button does when it says so: "250 ml", "7:00", "20%". Nothing of that changes by itself, as the 3 in "Inbox (3)" does.
+     * Only for buttons that begin with a word for doing something. The 2 in "Add 2" counts as well, but only alone at the end.
+     */
+    internal fun doses(clean: String): List<String> {
+        val all = dose.findAll(clean).map { it.value.filterNot { c -> c == ' ' || c == '.' && it.value.none { x -> x.isLetter() } }.trimStart('0') }.toList()
+        return all.ifEmpty { listOfNotNull(loneNumber.find(clean)?.groupValues?.get(1)) }
+    }
 
     /** "10 min", "1.5x", "720p": the number is the name of the button, not a counter on it. */
     fun isAmount(clean: String): Boolean = clean.length <= 16 && amount.matches(clean)
