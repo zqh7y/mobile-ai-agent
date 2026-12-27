@@ -75,6 +75,7 @@ abstract class OnVirtualPhone : DefaultTask() {
         lock.writeText("gradle $name\n")
         try {
             openUp()
+            comeToRest()
             listOf(app, gym, tests).forEach { install(it.get().asFile) }
             // The keyboard of the phone also comes when the computer has one.
             adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
@@ -95,6 +96,24 @@ abstract class OnVirtualPhone : DefaultTask() {
             if (System.nanoTime() > end) throw GradleException("This virtual phone can't be opened up for the tests. Take one without Google Play.")
             Thread.sleep(1_000)
         }
+    }
+
+    /**
+     * In its first minutes a virtual phone starts so many programs that everything stands still for seconds, also drawing the
+     * smallest window. Nobody uses a phone like that. So the tests wait until there is less to do than it has processors.
+     */
+    private fun comeToRest() {
+        val processors = adb("shell", "nproc").trim().toDoubleOrNull() ?: return
+        val began = System.nanoTime()
+        fun busy() = adb("shell", "cat", "/proc/loadavg").substringBefore(' ').toDoubleOrNull() ?: 0.0
+        val first = busy()
+        var last = first
+        while (last > processors && System.nanoTime() - began < TimeUnit.MINUTES.toNanos(REST)) {
+            Thread.sleep(5_000)
+            last = busy()
+        }
+        val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - began)
+        logger.lifecycle("The phone has $processors processors and was busy with $first, now with $last, after $seconds seconds.")
     }
 
     private fun sdkOfThisComputer(): String? {
@@ -199,6 +218,9 @@ abstract class OnVirtualPhone : DefaultTask() {
         const val FIRST = "emulator-5554"
         const val SERVICES = "enabled_accessibility_services"
         const val ROOT = "uid=0(root)"
+
+        /** Minutes. */
+        const val REST = 6L
         const val NOTES = "/sdcard/Android/data/$APP/files/e2e"
         val ENDS = listOf("\nOK (", "FAILURES!!!", "Process crashed", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ABORTED")
     }

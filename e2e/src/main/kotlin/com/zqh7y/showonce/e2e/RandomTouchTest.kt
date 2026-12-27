@@ -453,7 +453,9 @@ class RandomTouchTest {
             if (!Phone.isInFront(Phone.context.packageName)) user.opensTheApp()
             SystemClock.sleep(2_000)
             // A password has a field, too. Then nobody answers, and it goes on with "Back".
-            if (Phone.words().flatten().count { it.editable && it.app == Phone.context.packageName } == 1) {
+            // The field for searching in the side menu is at the top, and nobody answers there either.
+            val field = Phone.words().flatten().singleOrNull { it.editable && it.app == Phone.context.packageName }
+            if (field != null && field.box.top > size().y / 5) {
                 val before = newest()
                 user.writes("help")
                 if (Phone.until(20_000) { newest() >= before + 2 }) return
