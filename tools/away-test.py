@@ -41,6 +41,7 @@ import json
 import os
 import random
 import re
+import subprocess
 import sys
 import time
 from datetime import date, datetime, timezone
@@ -98,6 +99,7 @@ class Phone(killed.Phone):
         super().__init__(serial, patience)
         self.api = int(self.sh("getprop ro.build.version.sdk").strip())
         self.has_pin = False
+        self.follower = None
 
     def alarms(self):
         return alarms_in(self.sh("dumpsys alarm"))
@@ -141,6 +143,7 @@ class Phone(killed.Phone):
         """@return the last moment it still answered, and the last one at which its start wasn't over yet. By its own clock."""
         before = self.sh("cat /proc/sys/kernel/random/boot_id").strip()
         ahead = self.now() - time.time()
+        self.stop_following()
         self.sh("setprop persist.logd.size 8M")
         self.run("-s", self.serial, "reboot")
         there = unfinished = time.time()
@@ -183,14 +186,40 @@ class Phone(killed.Phone):
 
     def listen_on(self):
         """Android 17 loses our line while it starts. As long as nothing was pressed before that, a new one is as good."""
-        lines = self.sh("logcat -d -v raw -s GYM:I").splitlines()
-        if self.first in lines:
-            return
-        if any(line.startswith("{") for line in lines):
-            raise Trouble("the log lost our line, and the practice app wrote something before that")
-        oldest = [line for line in self.sh("logcat -d -v epoch").splitlines()[:5] if not line.startswith("-")]
-        print(f"our line got lost while the phone started. The log begins with: {oldest[:1]}", flush=True)
-        self.listen()
+        lines = super().lines()
+        if self.first not in lines:
+            if any(line.startswith("{") for line in lines):
+                raise Trouble("the log lost our line, and the practice app wrote something before that")
+            print("our line got lost while the phone started", flush=True)
+            self.listen()
+        self.follow()
+
+    def follow(self):
+        """It also throws its log away a while after the start. So everything is written down here as it comes."""
+        self.stop_following()
+        self.heard = OUT / "heard.txt"
+        with open(self.heard, "wb") as f:
+            self.follower = subprocess.Popen([self.adb, "-s", self.serial, "shell", "logcat -v raw -s GYM:I"], stdout=f, stderr=subprocess.DEVNULL)
+
+    def stop_following(self):
+        if self.follower:
+            self.follower.kill()
+            self.follower.wait()
+            self.follower = None
+
+    def lines(self):
+        if not self.follower:
+            return super().lines()
+        # Our own line needs a moment to get here.
+        self.until(10, lambda: self.first in self.written() or self.follower.poll() is not None, pause=0.1)
+        lines = self.written()
+        if self.follower.poll() is not None:
+            raise Trouble(f"the phone stopped telling its log after {len(lines)} lines")
+        return lines
+
+    def written(self):
+        """The last line may be only half there."""
+        return self.heard.read_text(encoding="utf-8", errors="replace").replace("\r", "").split("\n")[:-1]
 
     def install_over(self):
         said = self.run("-s", self.serial, "install", "-r", "-t", "-g", str(ROOT / "app/build/outputs/apk/debug/app-debug.apk"), seconds=900)
@@ -667,6 +696,7 @@ def main():
                 with open(OUT / "away.jsonl", "a", encoding="utf-8") as f:
                     f.write(json.dumps(line, ensure_ascii=False) + "\n")
     finally:
+        phone.stop_following()
         lock.unlink(missing_ok=True)
         if lines:
             print("\n" + table(lines))

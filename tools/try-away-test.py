@@ -58,6 +58,7 @@ class MadeUp(away.Phone):
     def __init__(self, down=3, up=20, done=40, locks=True, late="asks", show="kept", deaf=False, quick=False):
         self.serial, self.patience, self.api, self.has_pin, self.first = "made-up", 1, 30, False, None
         self.times, self.locks, self.late, self.show, self.deaf, self.quick = (down, up, done), locks, late, show, deaf, quick
+        self.follower = None
         self.off_at = None
         self.starts = 1
         self.is_locked = False
@@ -115,6 +116,9 @@ class MadeUp(away.Phone):
         self.presses(what)
 
     def picture(self, name):
+        pass
+
+    def follow(self):
         pass
 
     # ---- The commands --------------------------------------------------------------------------------------------------

@@ -400,6 +400,64 @@ class SeekerTest {
         assertThat(Play(Seeker(step, hash)) { login(isCut = true) }.play()).isInstanceOf(Move.AskWhich::class.java)
     }
 
+    /** Books, every one with its own "Keep" below it. [hidden] have their button below the edge. */
+    private fun shelf(vararg books: String, hidden: Set<String> = emptySet()): Screen = screen("com.books", title = "Books") {
+        text("Books", id = "headline")
+        list(id = "shelf", box = Box(0, 200, 1_080, 1_900)) {
+            for (n in books) {
+                row(id = "book", clickable = false) {
+                    text(n, id = "name")
+                    text("180 pages", id = "size")
+                    if (n !in hidden) button("Keep", id = "keep")
+                }
+            }
+        }
+        button("My books", id = "mine")
+    }
+
+    private val garden = "The garden"
+
+    private fun keep(): Step {
+        val s = shelf("The road", garden, "The river")
+        val mark = s.nodes.indices.filter { s.nodes[it].clickable }.map { MarkMaker.mark(s, it, hash) }.single { it.row?.name == garden }
+        assertThat(mark.row?.whole).isFalse()
+        return Step("s1", StepKind.PRESS, mark)
+    }
+
+    @Test
+    fun `the same name again further down is asked about when the first one went by without its button`() {
+        val pages = listOf(shelf("The road", garden, hidden = setOf(garden)), shelf("The river", "The sea"), shelf("The hill", garden))
+        val p = Play(Seeker(keep(), hash)) { pages[it.at] }.apply {
+            first = 0
+            last = 2
+        }
+        assertThat(p.play()).isInstanceOf(Move.AskWhich::class.java)
+        assertThat(p.at).isEqualTo(2)
+    }
+
+    @Test
+    fun `the same name still in view after a scroll is the same one`() {
+        val pages = listOf(shelf("The road", garden, hidden = setOf(garden)), shelf(garden, "The river"))
+        val p = Play(Seeker(keep(), hash)) { pages[it.at] }.apply {
+            first = 0
+            last = 1
+        }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.at).isEqualTo(1)
+    }
+
+    @Test
+    fun `on the way back the only one is pressed`() {
+        val pages = listOf(shelf("The hill", garden), shelf(garden, "The road", hidden = setOf(garden)), shelf("The river", "The sea"))
+        val p = Play(Seeker(keep(), hash)) { pages[it.at] }.apply {
+            at = 1
+            first = 0
+            last = 2
+        }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.at).isEqualTo(0)
+    }
+
     private fun webChats(isFull: Boolean) = screen("com.web", title = "Web") {
         group(role = Role.WEB, box = Box(0, 128, 1080, 2337)) {
             button("Menu", id = "menu", box = Box(7, 135, 139, 267))

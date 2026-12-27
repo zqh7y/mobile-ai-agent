@@ -46,7 +46,11 @@ class AnswerTest {
                 asked += q
                 Rerun.asked = null
                 if (!quick && q != "YourTurn") Rerun.questionIsThere()
-                answer(q)
+                // When nobody should have been asked, the run is written down first, so that it can be seen why.
+                runCatching { answer(q) }.onFailure {
+                    runCatching { Rerun.breakOff(task) }
+                    throw it
+                }
             }
             SystemClock.sleep(50)
         }
