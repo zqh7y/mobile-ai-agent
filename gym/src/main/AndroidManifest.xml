@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- Above all no internet: every page of the gym is made on the phone. Only what a messenger needs for a call. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- It is never shipped, so it needs no icon and has nothing worth a backup. -->
     <application
         android:allowBackup="false"
@@ -31,9 +33,10 @@
             android:taskAffinity=".video"
             android:theme="@android:style/Theme.Material.Light.NoActionBar"
             android:windowSoftInputMode="stateHidden|adjustResize" />
-        <receiver
-            android:name=".CallReceiver"
+        <service
+            android:name=".CallService"
             android:exported="true"
-            tools:ignore="ExportedReceiver" />
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService" />
     </application>
 </manifest>
