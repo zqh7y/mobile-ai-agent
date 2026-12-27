@@ -2,6 +2,8 @@ package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.ScreenPrint
+import kotlin.math.abs
 
 /**
  * No app tells what became of a text: whether the Enter key of the keyboard sent it, or a button that is called "OK", "→" or
@@ -115,6 +117,35 @@ internal object SentText {
         }
         return Chat(all, height)
     }
+
+    /**
+     * "Edit message" or "Reply to Anna" stands right above the field, with a cross to get out of it, and in the show it didn't. "Send" would
+     * change an old message then. "Anna is typing" stands there too, but nobody can close it.
+     * @param button what sends
+     * @param known the page of the show, right before it was pressed
+     */
+    fun isInOtherMode(l: Look, button: Int, known: ScreenPrint, hash: WordHash): Boolean {
+        val nodes = l.screen.nodes
+        val field = nodes.indices.filter { nodes[it].editable && !nodes[it].password && l.visible(it) && !isSearch(l, it) }
+            .minByOrNull { abs(nodes[it].box.centerY - nodes[button].box.centerY) } ?: return false
+        val bar = nodes[field].box
+        fun isAboveIt(i: Int) = l.visible(i) && !nodes[i].editable && nodes[i].window == nodes[field].window && l.rowOf(i) == null &&
+            nodes[i].box.let { it.bottom <= bar.top + EDGE && it.bottom >= bar.top - bar.height * 2 && it.height <= bar.height * 2 }
+        val above = nodes.indices.filter(::isAboveIt)
+        val crosses = above.filter { i -> nodes[i].clickable && isCross(l, i) }
+        return crosses.isNotEmpty() && above.any { t ->
+            val says = nodes[t].text
+            says?.any(Char::isLetterOrDigit) == true && l.pressable(t).let { it == null || it !in crosses } &&
+                crosses.any { abs(nodes[it].box.centerY - nodes[t].box.centerY) <= bar.height } && hash.line(says)?.let { it !in known.texts } == true
+        }
+    }
+
+    private fun isCross(l: Look, i: Int): Boolean = l.face(i).let { f ->
+        !f.hasName || Label(f.name).reading.let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all { m -> m in closing } }
+    }
+
+    private val closing = setOf(Meaning.CLOSE, Meaning.CANCEL, Meaning.REMOVE, Meaning.DELETE, Meaning.BACK)
+    private const val EDGE = 10
 
     /** A search field only looks something up. */
     fun isSearch(l: Look, field: Int): Boolean {

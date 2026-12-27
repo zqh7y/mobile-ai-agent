@@ -59,11 +59,15 @@ object MarkMaker {
     internal fun beside(look: Look, node: Int, hash: WordHash): Long = hash.of(look.near(node).take(BESIDE).joinToString("\n") { Clean.text(it) })
 
     private const val BESIDE = 4
+    private const val MOST_LINES = 12
 
     private val finder = Finder()
 
     /** Names are compared without their counter: "Family (3)". */
     fun nameHash(name: String, hash: WordHash): Long = hash.of("=" + Numbers.withoutCounter(Clean.text(name)))
+
+    /** The same for something that is chosen. "Visa •••• 1234" ends with no counter. */
+    internal fun choiceHash(name: String, hash: WordHash): Long = hash.of("=" + name)
 
     private fun row(look: Look, node: Int, hash: WordHash): RowMark? {
         val (list, row) = look.rowOf(node) ?: return null
@@ -77,9 +81,16 @@ object MarkMaker {
             whole = look.isWholeRow(node, row) && !(look.screen.nodes[row].clickable && look.screen.nodes[node].box != look.screen.nodes[row].box),
             lead = me.lead?.let { nameHash(it, hash) },
             exact = rows.any { it !== me && Compare.names(it.name, me.name) },
-            isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) },
+            // "Light" below "Kitchen" and "Light" below "Bedroom" are told apart by their headlines.
+            isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) && isSameSection(look, list, it.node, row) },
             headline = hash.line(look.headline(list, row) ?: look.shelf(list)),
         )
+    }
+
+    private fun isSameSection(look: Look, list: Int, a: Int, b: Int): Boolean {
+        val x = look.section(list, a) ?: return true
+        val y = look.section(list, b) ?: return true
+        return Clean.text(x) == Clean.text(y)
     }
 
     /** What the same button says after the press. Null when it is gone or nothing about it changed. */
@@ -117,7 +128,16 @@ object MarkMaker {
         val signsAfter = after.signs(twin, hash)
         val isSame = textBefore == textAfter && was.description == now.description && stateBefore == stateAfter && old.state == after.screen.nodes[twin].state
         if (isSame && chosen == null && signsBefore == signsAfter) return null
-        return AfterPress(textAfter, descriptionAfter, state, stateAfter, chosen, came = signsAfter - signsBefore, went = signsBefore - signsAfter)
+        // "On air" at the bottom of the page. A mark on the row alone may be the one from yesterday.
+        val isMark = stateAfter == null && (chosen != null || (signsAfter - signsBefore).isNotEmpty())
+        val lines = if (isMark) before.print(hash).texts to after.print(hash).texts else emptySet<Long>() to emptySet()
+        return AfterPress(
+            textAfter, descriptionAfter, state, stateAfter, chosen,
+            came = signsAfter - signsBefore,
+            went = signsBefore - signsAfter,
+            cameElsewhere = (lines.second - lines.first).take(MOST_LINES).toSet(),
+            wentElsewhere = (lines.first - lines.second).take(MOST_LINES).toSet(),
+        )
     }
 
     /** "Desk lamp, Off" became "Desk lamp, On": a row that is read aloud as a whole. */

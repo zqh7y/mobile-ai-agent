@@ -87,10 +87,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
 
         val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
-        if (alreadyDone(scene, step)) return Answer.AlreadyDone
+        if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
-        if (step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null && !step.values.byPosition)) return pickInList(scene, step)
+        if (step.values.byPosition || step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null)) return pickInList(scene, step)
         if (step.kind == StepKind.PICK_DATE && (step.values.date ?: step.values.dateLabel) != null) return pickDay(scene, step, today)
 
         val fits = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }
@@ -353,16 +353,20 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /**
-     * Pages of settings say "Vibrate" once more below every headline, and "Garden" on another shelf is another "Garden": a used one, or
-     * one that costs more. Elsewhere, like "Today" above a chat, headlines change every day.
+     * Pages of settings say "Vibrate" once more below every headline, every room has a "Light", and "Garden" on another shelf is another
+     * "Garden": a used one, or one that costs more. Headlines that only sort, like "Today" above a chat, change every day.
      */
     private fun isBelowOtherHeadline(scene: Scene, i: Int): Boolean {
-        val was = scene.mark.row?.headline ?: return false
-        val (list, row) = scene.look.rowOf(i) ?: return false
-        val own = scene.look.headline(list, row)
-        if (own != null && scene.look.stateHolder(i) == null) return false
-        val now = own ?: scene.look.shelf(list) ?: return false
-        return scene.hash.line(now) != was
+        val mark = scene.mark.row ?: return false
+        val look = scene.look
+        val (list, row) = look.rowOf(i) ?: return false
+        val own = look.headline(list, row)
+        val was = mark.headline
+        // Anna was one of the people at the top, and today she only stands below "People you may know". A headline out of view says nothing.
+        if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list)
+        val now = own ?: look.shelf(list) ?: return false
+        if (scene.hash.line(now) == was) return false
+        return own == null || look.stateHolder(i) != null || !Headlines.isPassing(own) && !Headlines.isPassing(was, scene.hash)
     }
 
     private fun isExactly(mark: Mark, face: Face): Boolean {
@@ -994,6 +998,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             return look.screen.nodes[holder].checked == want
         }
         val after = mark.after ?: return false
+        // What was learned about one episode says nothing about the next.
+        if (step.first != null && step.values.byPosition) return false
         if (step.kind == StepKind.PICK_IN_LIST && mark.row?.whole == true) return isRowDone(scene, step, after)
         if (step.kind != StepKind.PRESS && !(step.kind == StepKind.PICK_IN_LIST && mark.row?.whole == false && !step.values.byPosition)) return false
         // Only when the button said something else before. A button that always says the same tells nothing.
@@ -1025,7 +1031,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                 val new = hashOf(scene, after.text ?: after.description).let { it != null && it !in mark.screen.texts }
                 place(scene.place, look.place(i)) > (if (new) 0.4 else 0.85) && sameRole(mark.role, n.role)
             }
-            val saysDone = Compare.texts(said, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER || it == TextMatch.NUMBER }
+            // "Working for 0 min" is "Working for 47 min" by now.
+            val saysDone = Compare.texts(said, now).let { it == TextMatch.SAME || it == TextMatch.COUNTER || it == TextMatch.NUMBER } ||
+                said.bare.isNotEmpty() && said.bare == now.bare
             if (sameButton && saysDone && isProven(scene, i)) done = true
         }
         return done
@@ -1051,10 +1059,44 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (state != null && Clean.text(now.state) != Clean.text(state)) return false
         if (scene.mark.role == Role.TAB || step.expected.newScreen) return state != null
         if (after.selected != null && now.selected != after.selected) return false
+        if (isOnlyMarked(scene, after)) return false
         if (after.came.isEmpty()) return true
         val signs = scene.look.signs(i, scene.hash)
         return signs.containsAll(after.came) && after.went.none { it in signs }
     }
+
+    /**
+     * The station of yesterday is still marked, but it doesn't play: in the show the press also started something, the rest of the page said so,
+     * and today it doesn't. Either it says "Paused" again, or the mark itself is called "Playing". A tick or "On" is what it is, and a second
+     * press would take it away.
+     */
+    private fun isOnlyMarked(scene: Scene, after: AfterPress): Boolean {
+        if (after.cameElsewhere.isEmpty() || after.cameElsewhere.any { it in scene.print.texts }) return false
+        return paused.any { scene.hash.of(it).let { h -> h in after.wentElsewhere && h in scene.print.texts } } ||
+            playing.any { scene.hash.of(it) in after.came }
+    }
+
+    /**
+     * The mark is there, but the rest of the page is back to what it said before the press. Perhaps it said "Lamp is on" for a moment only, and
+     * perhaps something has stopped since then. Nobody can tell, so he is asked.
+     */
+    private fun isOnlyPerhaps(scene: Scene, step: Step): Boolean {
+        val after = scene.mark.after?.takeIf { it.cameElsewhere.isNotEmpty() } ?: return false
+        return step.kind != StepKind.SET_SWITCH && after.cameElsewhere.none { it in scene.print.texts } &&
+            after.wentElsewhere.any { it in scene.print.texts }
+    }
+
+    private val paused = setOf(
+        "paused", "stopped", "not playing", "nothing playing", "nothing is playing", "off air", "на паузе", "пауза", "остановлено", "ничего не играет",
+        "не играет", "מושהה", "בהשהיה", "עצור", "לא מתנגן", "на паузі", "зупинено", "en pausa", "en pause", "pausiert", "duraklatıldı", "in pausa",
+        "wstrzymano",
+    )
+
+    private val playing = setOf(
+        "playing", "now playing", "is playing", "on air", "играет", "сейчас играет", "воспроизводится", "в эфире", "מתנגן", "מתנגן עכשיו", "грає",
+        "відтворюється",
+        "reproduciendo", "en cours de lecture", "wird abgespielt", "wird wiedergegeben", "çalıyor", "in riproduzione", "odtwarzanie",
+    )
 
     /**
      * A tile, a chip or a row with a tick. When the press opened no other page in the show, it changed the row itself, and a second one
@@ -1110,6 +1152,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             val wanted = oneOfUs ?: look.rows(list).firstOrNull { it.real && it.position == row.position } ?: return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
             // A grey box where the row will be in a moment, or "No episodes yet".
             if (scene.mark.pressable && look.isEmptyRow(wanted.node) || row.name != null && wanted.name == null) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            // Nobody said "the first one". It was learned from what he pressed, so any doubt is a question.
+            val learned = step.first
+            if (learned != null) {
+                if (look.isLoading) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+                if (isBelowOtherHeadline(scene, wanted.node) || !FirstRows.isSure(look, list, wanted, scene.mark, learned)) return Answer.Unsure(emptyList())
+            }
             if (!row.whole) return buttonInRow(scene, step, wanted.node)
             val target = pressableIn(look, wanted.node)
             if (scene.mark.pressable && !s.nodes[target].clickable) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
@@ -1122,7 +1170,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val hits = all.filter { Compare.names(it.name, row.name) }.ifEmpty { all.filter { Compare.rows(it.name, row.name) } }
         // The exact name wins over the name with a changed counter.
         val named = hits.filter { Clean.text(it.name) == Clean.text(row.name) }.ifEmpty { if (row.exact) emptyList() else hits }
-        val exact = if (scene.mark.line == null) named else named.filter { inCard(scene, pressableIn(look, it.node)) }
+        val inCard = if (scene.mark.line == null) named else named.filter { inCard(scene, pressableIn(look, it.node)) }
+        // Every room has a "Light". The one below the right headline is it.
+        val exact = if (inCard.size < 2 || row.headline == null || row.isTwin) {
+            inCard
+        } else {
+            inCard.filterNot { isBelowOtherHeadline(scene, it.node) }.ifEmpty { inCard }
+        }
         // There were two of them, and nothing told them apart. The one that is left may be the other one.
         if (row.isTwin && scene.mark.line == null &&
             exact.size == 1

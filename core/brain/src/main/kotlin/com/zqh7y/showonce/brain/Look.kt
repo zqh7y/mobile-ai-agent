@@ -288,7 +288,7 @@ class Look(private val raw: Screen) {
         if (row != null && whole && (isOnlyRow(row) || !nodes[i].clickable)) return null
         // The name of a row is enough, unless another row is called the same or this one has several such buttons.
         val twins = twins(i).let { all -> if (row != null && isOnlyRow(row)) all.filter { screen.isAbove(row.second, it) } else all }
-        if (twins.isEmpty()) return null
+        if (twins.isEmpty()) return if (row == null) pageOfMany(i) else null
         val near = nearNodes(i, twins)
         val mine = whoseNodes(i, twins, whole)
         val theirs = twins.map { t -> nearNodes(t, twins - t + i) }
@@ -317,6 +317,17 @@ class Look(private val raw: Screen) {
             ?: number(i, mine, theirs, Numbers::isHour)
             ?: return null
         return Card(line(name) ?: return null, mine.indexOf(name))
+    }
+
+    /** Of cards that are pushed aside only one is in view, so its button has no twins. What the card is called tells which one it is. */
+    private fun pageOfMany(i: Int): Card? {
+        val pager = screen.upwards(i).drop(1).firstOrNull { nodes[it].role == Role.PAGER } ?: return null
+        // A pager as high as the page turns whole pages, and those have their tabs.
+        if (nodes[pager].box.height * 4 > windowBox(i).height * 3) return null
+        val near = nearNodes(i, emptyList())
+        val inside = near.filter { screen.isAbove(pager, it) && isSteady(it) && !isOtherButton(i, it) }
+        val name = inside.firstOrNull(::isCalledName) ?: inside.minWithOrNull(reading) ?: return null
+        return Card(line(name) ?: return null, near.indexOf(name))
     }
 
     /** Whose button is this? The name of its card or row, and how many texts lie between. Null when nothing tells. */
@@ -586,6 +597,15 @@ class Look(private val raw: Screen) {
 
     /** The line above a row that belongs to all rows below it. Null when there is none, or when it is out of view. */
     fun headline(list: Int, row: Int): String? = rows(list).takeWhile { it.node != row }.lastOrNull { !it.ad && looksLikeHeader(it.node) }?.name
+
+    /**
+     * The headline of a row, when it says where the row belongs: "Kitchen", "People you may know". "Today", "Pinned" or "Good morning" only sort
+     * the rows, and tomorrow the same row stands below another one.
+     */
+    fun section(list: Int, row: Int): String? = headline(list, row)?.takeUnless(Headlines::isPassing)
+
+    /** Something can be pressed above the first headline of this list, so the rows there have none. */
+    fun beginsWithout(list: Int): Boolean = rows(list).firstOrNull { !it.ad && it.name != null }?.let { !looksLikeHeader(it.node) } == true
 
     /** The headline of a list that lies in another one: "New books" above a shelf that goes sideways. */
     fun shelf(list: Int): String? {
@@ -887,7 +907,7 @@ class Look(private val raw: Screen) {
             visible(c) && n.window == nodes[i].window && c != i && !screen.isAbove(c, i) && !screen.isAbove(i, c) && n.role != Role.TAB && !n.editable &&
                 (if (n.checkable) n.checked else n.selected && !isInBar(c)) && c !in days && !isInLongList(c)
         }.mapNotNullTo(HashSet()) { c ->
-            choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) }?.let { MarkMaker.nameHash(it, hash) }
+            choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) }?.let { MarkMaker.choiceHash(steadyChoice(it), hash) }
         }
         // "Send tomorrow at 8:00" above "Send": then that one doesn't send now.
         if (nodes.indices.any { it != i && visible(it) && nodes[it].clickable && rowOf(it) == null && isSentLater(it) }) out += hash.of("sent later")
@@ -901,7 +921,20 @@ class Look(private val raw: Screen) {
                 nodes[c].checked != true
         }
         .filter { c -> stateHolder(c).let { it == null || nodes[it].checked != true } }
-        .mapNotNullTo(HashSet()) { c -> choice(c)?.let { MarkMaker.nameHash(it, hash) } }
+        .mapNotNullTo(HashSet()) { c -> choice(c)?.let { MarkMaker.choiceHash(steadyChoice(it), hash) } }
+
+    /** "Car, 24 min" is "Car", unless something else on the page is called the same but for its number. */
+    private fun steadyChoice(name: String): String {
+        val short = Numbers.withoutNews(Clean.text(name))
+        val isOne = short == Clean.text(name) || choices.none { it != Clean.text(name) && Numbers.withoutNews(it) == short }
+        return if (isOne) short else Clean.text(name)
+    }
+
+    /** The names of everything with a number that can be pressed here. */
+    private val choices: Set<String> by lazy(LazyThreadSafetyMode.NONE) {
+        nodes.indices.filter { visible(it) && (nodes[it].clickable || nodes[it].checkable) }
+            .mapNotNullTo(HashSet()) { c -> choice(c)?.takeIf { it.any(Char::isDigit) }?.let(Clean::text) }
+    }
 
     private fun choice(c: Int): String? = rowOf(c)?.let { (list, r) -> rows(list).firstOrNull { it.node == r }?.name } ?: face(c).run { name ?: label }
         // The switch at the end of a line doesn't know its name, but the line does.

@@ -41,7 +41,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s2",
@@ -192,7 +193,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s3",
@@ -304,7 +306,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s4",
@@ -445,7 +448,8 @@
                     "group": null,
                     "between": false,
                     "person": "Open Погода",
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s5",
@@ -558,7 +562,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s6",
@@ -674,7 +679,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s7",
@@ -794,7 +800,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s8",
@@ -933,7 +940,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s9",
@@ -1048,7 +1056,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s10",
@@ -1191,7 +1200,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s11",
@@ -1337,7 +1347,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s12",
@@ -1376,7 +1387,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s13",
@@ -1415,7 +1427,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s14",
@@ -1454,7 +1467,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s15",
@@ -1581,7 +1595,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s16",
@@ -1704,7 +1719,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s17",
@@ -1834,7 +1850,8 @@
                     "group": "g1",
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s18",
@@ -1952,7 +1969,8 @@
                     "group": "g1",
                     "between": false,
                     "person": "José 0",
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s19",
@@ -2071,7 +2089,8 @@
                     "group": "g1",
                     "between": false,
                     "person": "José 0",
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s20",
@@ -2110,7 +2129,8 @@
                     "group": "g1",
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s21",
@@ -2269,7 +2289,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s22",
@@ -2400,7 +2421,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s23",
@@ -2529,7 +2551,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 }
             ],
             "groups": [
@@ -2870,7 +2893,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s2",
@@ -2984,7 +3008,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s3",
@@ -3107,7 +3132,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 }
             ],
             "groups": [],
@@ -3159,7 +3185,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 },
                 {
                     "id": "s2",
@@ -3314,7 +3341,8 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null
                 }
             ],
             "groups": [],

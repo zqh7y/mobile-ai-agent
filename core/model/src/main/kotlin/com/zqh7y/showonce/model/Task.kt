@@ -43,7 +43,7 @@ data class StepValues(
     val intoEmpty: Boolean = false,
     /** SET_SWITCH: the wanted position. Null means flip it. */
     val switchOn: Boolean? = null,
-    /** PICK_IN_LIST: always this name, or whatever is at this position. */
+    /** PICK_IN_LIST: always this name, or whatever is at this position. PRESS: the same for a button in a row, but only when [Step.first] says so. */
     val byPosition: Boolean = false,
     /** PICK_DATE: a fixed date (ISO), or null for "always today". */
     val date: String? = null,
@@ -76,6 +76,26 @@ data class Expected(
 @Serializable
 data class LearnedMark(val mark: Mark, val learnedAt: Long, val worked: Int = 0, val lastUsed: Long = 0)
 
+/** When he was asked for one of a list that is called by its day or number, he took the one at the top. */
+@Serializable
+data class FirstRow(
+    /** One for each day, and each time something else. */
+    val answers: List<FirstAnswer> = emptyList(),
+    /** The newest stands on top. Null as long as nobody knows. */
+    val falls: Boolean? = null,
+    /** Since then the first one is meant, whatever it is called. 0 as long as it isn't sure. */
+    val since: Long = 0,
+) {
+    companion object {
+        /** So many days it takes. */
+        const val ENOUGH = 2
+    }
+}
+
+/** @param day days since 1970 */
+@Serializable
+data class FirstAnswer(val day: Long, val name: String)
+
 @Serializable
 data class Step(
     val id: String,
@@ -100,6 +120,8 @@ data class Step(
     val person: String? = null,
     /** When the app learned this step during a run, or 0 when it was shown. */
     val learnedAt: Long = 0,
+    /** Learned from his answers during runs. When he said it himself after a show, only [StepValues.byPosition] is set. */
+    val first: FirstRow? = null,
 ) {
     companion object {
         const val MAX_LEARNED = 3

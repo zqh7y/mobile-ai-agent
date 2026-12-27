@@ -13,6 +13,23 @@ import com.zqh7y.showonce.model.StepKind
  */
 val Step.onlyLeaves: Boolean get() = kind == StepKind.BACK || kind == StepKind.PRESS && !once && doer == Doer.APP && mark?.isWayBack == true
 
+/**
+ * Does it surely open a page and do nothing else? A tab, "Settings", or whatever is called like the page that came: "Help", "Living room".
+ * "Vitamin D" above a page that says "Well done" counted something, and "Check in" does it whatever page comes.
+ */
+internal fun Step.onlyOpens(hash: WordHash): Boolean {
+    val m = mark ?: return false
+    if (m.role == Role.TAB) return true
+    if (kind != StepKind.PRESS && kind != StepKind.PICK_IN_LIST) return false
+    val name = Clean.text(m.row?.takeIf { it.whole }?.name ?: m.name)
+    if (kind == StepKind.PRESS && Compare.onlyLeads(name)) return true
+    val line = hash.line(name) ?: return false
+    if (Compare.begins(name)) return false
+    val isTitle = expected.title == line && m.windowTitle != line
+    // In the list it stood in a row, and those are in no print. Now it stands on the page itself.
+    return isTitle || line in expected.screen?.texts.orEmpty() && line !in m.screen.texts
+}
+
 /** By its name, in any language the app knows. An arrow without a name is one when it is in the corner where pages are left. */
 private val Mark.isWayBack: Boolean get() {
     if (row != null || place.centerY > TOP) return false

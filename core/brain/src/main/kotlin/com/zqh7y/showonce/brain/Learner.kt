@@ -117,7 +117,8 @@ object Learner {
     fun last(task: Task): Step? {
         fun marks(s: Step, learned: List<LearnedMark>?) = learned.orEmpty().map { s.copy(mark = it.mark, learnedAt = it.learnedAt) }
         val marks = task.steps.flatMap { s -> marks(s, s.learned) + task.groups.flatMap { g -> g.members.flatMap { marks(s, it.learned[s.id]) } } }
-        return (task.steps.filter { it.sometimes } + marks).filter { it.learnedAt > 0 }.maxByOrNull { it.learnedAt }
+        val firsts = task.steps.mapNotNull { s -> s.first?.takeIf { it.since > 0 }?.let { s.copy(learnedAt = it.since) } }
+        return (task.steps.filter { it.sometimes } + marks + firsts).filter { it.learnedAt > 0 }.maxByOrNull { it.learnedAt }
     }
 
     /** Takes back the last learned thing. Null when nothing was learned. */
@@ -127,7 +128,15 @@ object Learner {
         if (step.sometimes) return task.copy(steps = task.steps.filterNot { it.sometimes && it.learnedAt == last }, changed = now)
         fun List<LearnedMark>.without() = filterNot { it.learnedAt == last }
         return task.copy(
-            steps = task.steps.map { it.copy(learned = it.learned.without()) },
+            steps = task.steps.map { s ->
+                val left = s.learned.without()
+                // That press was perhaps one of those that told "the first one".
+                if (s.first?.since == last) {
+                    s.copy(learned = left, first = null, values = s.values.copy(byPosition = false))
+                } else {
+                    s.copy(learned = left, first = s.first.takeIf { left.size == s.learned.size })
+                }
+            },
             groups = task.groups.map { g -> g.copy(members = g.members.map { m -> m.copy(learned = m.learned.mapValues { (_, l) -> l.without() }) }) },
             changed = now,
         )

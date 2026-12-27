@@ -94,6 +94,8 @@ AfterPress.checked: Boolean?
 AfterPress.selected: Boolean?
 AfterPress.came: [Long]
 AfterPress.went: [Long]
+AfterPress.cameElsewhere: [Long]
+AfterPress.wentElsewhere: [Long]
 Mark.rtl: Boolean
 Mark.windowsAbove: Int
 Mark.tab: Long?
@@ -156,6 +158,12 @@ Step.group: String?
 Step.between: Boolean
 Step.person: String?
 Step.learnedAt: Long
+Step.first: FirstRow?
+FirstRow.answers: [FirstAnswer]
+FirstAnswer.day: Long
+FirstAnswer.name: String
+FirstRow.falls: Boolean?
+FirstRow.since: Long
 Task.groups: [StepGroup]
 StepGroup.id: String
 StepGroup.members: [Member]

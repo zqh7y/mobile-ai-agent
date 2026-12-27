@@ -103,6 +103,11 @@ class StepWordsTest {
             "Press number 3 in the list",
             "Нажать в списке номер 3",
         )
+        check(
+            step(StepKind.PRESS, mark("Play", row = anna.copy(whole = false)), StepValues(byPosition = true)),
+            "Press “Play” on the first one in the list",
+            "Нажать «Play» у первого в списке",
+        )
         check(step(StepKind.PICK_DATE, mark("25")), "Pick today’s date", "Выбрать сегодняшнюю дату")
         check(step(StepKind.PICK_DATE, mark("25"), StepValues(date = "2026-12-26")), "Pick December 26, 2026", "Выбрать 26 декабря 2026 г.")
 

@@ -17,7 +17,9 @@ The service only carries out what the machine says and tells it what it sees.
 | FIND i | button not there yet | FIND i | waits, scrolls, goes back up to three times, starts the app anew once, never goes back after that. Only if nothing but pages was opened in the app so far: a choice made there would be lost. Otherwise ASK i |
 | FIND i | known pop-up | FIND i | presses the learned button. One that sends, calls or deletes is never learned, the user is asked every time |
 | FIND i | button there and still | PRESS i | ring, then press |
-| FIND i | already done | FIND i+1 | remembers it for the end |
+| FIND i | already done | FIND i+1 | remembers it for the end. That the next page is open already only counts for a step that does nothing but open it |
+| FIND i | another tab is open than in the show | FIND i | presses the tab from the show, once. No step, not counted, not learned |
+| FIND i | about to send, and "Edit message" or the like with a cross stands right above the field, or about to send or save, and more fields are filled than in the show | YOUR_TURN i | ring |
 | FIND i | this person isn't in the list | FIND first step of the next person | remembers it for the end |
 | FIND i | the open chat belongs to somebody else | back to the row of this person, once. Then the next person, or FAILED | nothing is typed or sent, also not with a place that has no button |
 | FIND i | not sure, or not found at all | ASK i | numbers, or "press the right one yourself" |
@@ -44,7 +46,7 @@ The service only carries out what the machine says and tells it what it sees.
 | PRESS i | the user touched the screen | PAUSED | if the press was already out, it goes on with VERIFY i later |
 | VERIFY i | the expected thing happened | FIND i+1, or DONE | |
 | VERIFY i | only a little changed, but the button is gone or other words stand there | FIND i+1, or DONE | |
-| VERIFY i | nothing changed for 2.5 s, nothing is loading, and a second press can do no harm: a tab, a row, or a button that only names the page it opens | PRESS i the other way, once | the only case with a second press. Not while a text stands in a field: whatever the button is called, it could send it |
+| VERIFY i | nothing changed for 2.5 s, nothing is loading, and a second press can do no harm: a tab, a row or a button that is called like the page it opens, or a row with a chat behind it | PRESS i the other way, once | the only case with a second press. Not while a text stands in a field: whatever the button is called, it could send it |
 | VERIFY i | nothing changed yet, any other button | VERIFY i | waits 12 s, or 45 s while the page says that it is loading |
 | VERIFY i | nothing changed at all | ASK i | "Did it work?" Never a second press |
 | VERIFY i | the page says that it failed | ASK i | "Did it work?" |
@@ -54,6 +56,8 @@ The service only carries out what the machine says and tells it what it sees.
 | ASK i | a number was chosen | PRESS i, or YOUR_TURN i if the step belongs to the user | learns it |
 | ASK i | none of them | ASK i | "Then press the right one yourself" |
 | ASK i | the user pressed it | VERIFY i | learns it |
+| ASK i | he took the first one of a list that is called by days or numbers, on the second day and each time another one | as above | from now on the step means "the first one in the list". Any other answer clears it |
+| ASK i | the user pressed a tab, or something that only leads on, and the step is something else | FIND i | learns nothing and looks again. It doesn't go back while he is on his way. For "Did it work?" the question stays |
 | ASK i | a finger pressed something, but nobody can say what | ASK i | "I missed that one. Did it work?" For a pop-up or a text field: "Press it again" |
 | ASK i | "Yes, it worked", about the user's own press | FIND i+1, or DONE | counts as sent, costs nothing |
 | ASK i | "No", about the user's own press | YOUR_TURN i | he does it and says when he is ready |

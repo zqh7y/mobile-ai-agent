@@ -12,6 +12,8 @@ import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.FirstAnswer
+import com.zqh7y.showonce.model.FirstRow
 import com.zqh7y.showonce.model.LearnedMark
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Member
@@ -491,6 +493,13 @@ class DistrustTest {
         assertThat(kind(row("Anna"))).isEqualTo(StepKind.PICK_IN_LIST to false)
         assertThat(kind(row("Anna"), byPosition = true)).isEqualTo(StepKind.PICK_IN_LIST to true)
         assertThat(kind(row(null), byPosition = true)).isEqualTo(StepKind.PICK_IN_LIST to true)
+        // Learned from somebody's answers. Here nobody has answered yet.
+        val learned = FirstRow(listOf(FirstAnswer(20_448, "Dec 26"), FirstAnswer(20_449, "Dec 27")), falls = true, since = 5)
+        for (kind in listOf(StepKind.PICK_IN_LIST, StepKind.PRESS)) {
+            val own = check(step(kind, row("Dec 25")).copy(values = StepValues(byPosition = true), first = learned))
+            assertThat(own?.values?.byPosition).isFalse()
+            assertThat(own?.first).isNull()
+        }
         // The button next to her is told as a button.
         assertThat(kind(row("Anna", whole = false).copy(text = "Mute"))).isEqualTo(StepKind.PRESS to false)
         assertThat(kind(row("Anna", whole = false).copy(text = "Mute"), byPosition = true)).isEqualTo(StepKind.PRESS to false)

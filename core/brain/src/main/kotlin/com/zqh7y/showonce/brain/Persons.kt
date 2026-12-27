@@ -93,7 +93,17 @@ object Persons {
         nodes.indices.filter { i ->
             nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null
         }.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
+    } ?: writtenAs(look)
+
+    /** "From me@home.org" where something is written. Nothing else may stand in that line: above a mail to read it is somebody else. */
+    private fun writtenAs(look: Look): String? {
+        val nodes = look.screen.nodes
+        if (nodes.indices.none { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }) return null
+        return nodes.indices.filter { look.visible(it) && !nodes[it].editable && look.rowOf(it) == null }
+            .mapNotNull { from.matchEntire(Clean.text(nodes[it].text ?: nodes[it].description))?.groupValues?.get(1) }.distinct().singleOrNull()
     }
+
+    private val from = Regex("(?:from|as|sending as|signed in as|от|как|מאת|від|de|von|als|kimden|da|od):?\\s+([\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+)")
 
     private val mail = Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
 

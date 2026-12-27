@@ -84,7 +84,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
     /** Null for a pop-up that the app shouldn't press away without asking. */
     private fun step(s: Step, group: StepGroup?): Step? {
         // People are picked by their names, never by their place in the list.
-        val v = if (group == null) s.values else s.values.copy(byPosition = false)
+        // And what was learned from the answers of somebody else is asked for again.
+        val v = if (group == null && s.first == null) s.values else s.values.copy(byPosition = false)
         val mark = s.mark?.takeIf { s.kind in onButtons || s.kind == StepKind.YOUR_TURN }?.let(::mark)
         val people = if (s.kind == StepKind.PICK_IN_LIST) group?.members.orEmpty().mapNotNull { it.marks[s.id] } else emptyList()
         val rules = mark?.let { rules(it, s.kind) }.orEmpty() + listOfNotNull(v.appPackage?.let { rule(alone(app(it), null)) })
@@ -200,7 +201,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         print(m.screen)
         insist(listOf(m.scopes, m.labelWords, m.neighbours, m.path, m.question).all { it.size <= MOST_THINGS })
         insist(m.neighbours.all { it.words.size <= MOST_THINGS })
-        val sets = listOfNotNull(m.checks, m.chips, after?.came, after?.went) + m.chosen.orEmpty()
+        val sets = listOfNotNull(m.checks, m.chips, after?.came, after?.went, after?.cameElsewhere, after?.wentElsewhere) + m.chosen.orEmpty()
         insist(sets.all { it.size <= Screen.MAX_NODES } && m.chosen.orEmpty().size <= MOST_THINGS)
         insist(listOf(m.place.left, m.place.top, m.place.right, m.place.bottom).all(Float::isFinite))
         // How many things lie in between, and how many look the same. There can't be more of them than things on a screen.

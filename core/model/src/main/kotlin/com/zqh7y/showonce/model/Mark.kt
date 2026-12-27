@@ -53,6 +53,10 @@ data class AfterPress(
     val came: Set<Long> = emptySet(),
     /** Those that went away with it, like the "Off" from before. */
     val went: Set<Long> = emptySet(),
+    /** Lines on the rest of the page that came with the press, as hashes: "On air" at the bottom, when a station was chosen. */
+    val cameElsewhere: Set<Long> = emptySet(),
+    /** Those that went away with it, like "Paused". */
+    val wentElsewhere: Set<Long> = emptySet(),
 )
 
 /** The fixed texts and ids of a screen, as hashes. Enough to say "I know this screen", useless to read. */

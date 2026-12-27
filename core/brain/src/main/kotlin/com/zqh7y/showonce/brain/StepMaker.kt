@@ -729,7 +729,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
         lastStepAt = at
-        if (step.kind != StepKind.TYPE) lastChoiceAt = at
+        // Opening the app chooses nothing, and its first page may come so quickly that nobody sees the one before.
+        if (step.kind != StepKind.TYPE && step.kind != StepKind.OPEN_APP) lastChoiceAt = at
         // Whatever is typed from here on goes along with the next press.
         if (key != null) carried.clear()
         if (before != null && texts.isNotEmpty()) mayTake(step, at, before, node, texts)
@@ -740,7 +741,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** What has to be the same on the page before this is done again. */
     private fun noted(step: Step, before: Look, node: Int?): Step {
         val mark = step.mark ?: return step
-        val filled = if (!step.once) {
+        val filled = if (!step.once && !(node != null && Danger.ends(step, before, node))) {
             null
         } else if (!context.inMiddle) {
             SentText.strange(before, steps.mapNotNull { it.values.text })
@@ -759,7 +760,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             chosen = if (node != null && lookAt > lastChoiceAt && Danger.ends(step, before, node)) listOf(before.chosenAround(node, hash)) else null,
         )
         // Only "Send" was shown. What stood in the chat isn't known, and today it is something else.
-        val isUnknown = filled != null && filled > 0 && step.doer == Doer.APP && Persons.isChat(before) && !hasTypedHere()
+        val isUnknown = step.once && filled != null && filled > 0 && step.doer == Doer.APP && Persons.isChat(before) && !hasTypedHere()
         return step.copy(mark = new).let { if (isUnknown || isAnswer && step.once) his(it) else it }
     }
 
@@ -861,6 +862,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      */
     private fun isEmptyFrame(l: Look, node: Int): Boolean {
         val n = l.screen.nodes[node]
+        // A page to write on is big and empty, too.
+        if (n.editable) return false
         val face = l.face(node)
         val big = n.box.area * 3 > l.area.area
         val nameless = !face.hasName && n.viewId == null && face.label == null

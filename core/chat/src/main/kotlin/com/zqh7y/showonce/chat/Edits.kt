@@ -83,10 +83,11 @@ object Edits {
         val row = s.mark?.row
         // In a group every person has a row of his own.
         if (s.kind != StepKind.PICK_IN_LIST || row == null || s.group != null) return null
-        if (s.values.byPosition == byPosition) return t
+        if (s.values.byPosition == byPosition && s.first == null) return t
         val at = t.steps.indexOf(s)
         val pick = s.copy(
             values = s.values.copy(byPosition = byPosition),
+            first = null,
             mark = if (byPosition) s.mark?.copy(row = row.copy(position = 0)) else s.mark,
         )
         return t.having(t.steps.take(at) + pick + goingTo(if (byPosition) Step.THE_ROW else row.name, t.steps.drop(at + 1)), now = now)

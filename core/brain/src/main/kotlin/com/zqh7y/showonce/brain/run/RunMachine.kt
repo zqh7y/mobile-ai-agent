@@ -9,6 +9,7 @@ import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Danger
 import com.zqh7y.showonce.brain.Finder
+import com.zqh7y.showonce.brain.FirstRows
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Hit
 import com.zqh7y.showonce.brain.Learner
@@ -18,6 +19,7 @@ import com.zqh7y.showonce.brain.Move
 import com.zqh7y.showonce.brain.PageTurner
 import com.zqh7y.showonce.brain.Patience
 import com.zqh7y.showonce.brain.Persons
+import com.zqh7y.showonce.brain.Row
 import com.zqh7y.showonce.brain.Rule
 import com.zqh7y.showonce.brain.Seeker
 import com.zqh7y.showonce.brain.SentText
@@ -25,6 +27,7 @@ import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.brain.onlyLeaves
+import com.zqh7y.showonce.brain.onlyOpens
 import com.zqh7y.showonce.brain.saysNothing
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
@@ -145,6 +148,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     /** The last step that the user was asked about. If it is a day, he turns the pages of the calendar himself from then on. */
     private var askedAt = -1
+
+    /** The step he was asked to show, and first he went to another page. */
+    private var ledAt = -1
 
     /** Who is in the row that was pressed last. */
     private var row: String? = null
@@ -272,6 +278,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         closing = null
         hisPress = null
         askedAt = -1
+        ledAt = -1
         spread(e.task)
         // The app can write these again, so nobody loses them.
         ownTexts.clear()
@@ -493,6 +500,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
             mayReopen = losesNothing(i),
+            isLed = ledAt == i,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
             seen = seen,
         ).also { seeker = it }
@@ -670,7 +678,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun press(i: Int, step: Step, n: Int, look: Look, now: Long): List<RunEffect> {
         if (mayBeDone(step, look)) return askIfDone(i, step, now)
         if (step.doer == Doer.APP && isOtherAccount(look)) return ask(i, Question.Show(step), now)
-        if (step.doer == Doer.APP && hasMore(i, step, look)) return hisTurn(i, step, n, look, now)
+        if (step.doer == Doer.APP && hasMore(i, step, look, n)) return hisTurn(i, step, n, look, now)
         if (step.doer == Doer.APP && isChosenOtherwise(i, step, look, n)) {
             return hisTurn(i, step, n, look, now).also { otherChoice = look.chosenAround(n, hash) }
         }
@@ -695,11 +703,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         (fingers.mayHaveSent(isTextThere = SentText.typed(look).isNotEmpty()) || touchedOn?.let { aftermath.mayBeSent(it, look) } == true)
 
     /** Something would go out that wasn't there in the show: a text he had begun, or somebody who is still checked from the last time. */
-    private fun hasMore(i: Int, step: Step, look: Look): Boolean {
+    private fun hasMore(i: Int, step: Step, look: Look, n: Int): Boolean {
         val mark = step.mark ?: return false
+        // "Save" takes along what is left in the other fields, too.
+        if (mark.filled?.let { SentText.strange(look, ownTexts) > it } == true) return true
         return step.once &&
             (
-                mark.filled?.let { SentText.strange(look, ownTexts) > it } == true ||
+                SentText.isInOtherMode(look, n, mark.screen, hash) ||
                     mark.checks?.let { (look.checks(hash) - it).isNotEmpty() } == true ||
                     mark.chips?.let { known -> Persons.chips(look).any { hash.of(Clean.text(it)) !in known && !isChosen(i, it) } } == true
                 )
@@ -752,7 +762,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun askIfDone(i: Int, step: Step, now: Long): List<RunEffect> = ask(i, Question.DidItWork(step, byUser = true), now)
 
     /** The name of the row around this. */
-    private fun whoIsIn(look: Look, n: Int): String? = look.rowOf(n)?.let { (list, r) -> look.rows(list).firstOrNull { it.node == r }?.name }
+    private fun whoIsIn(look: Look, n: Int): String? = rowOf(look, n)?.name
+
+    private fun rowOf(look: Look, n: Int?): Row? =
+        n?.takeIf { it in look.screen.nodes.indices }?.let(look::rowOf)?.let { (list, r) -> look.rows(list).firstOrNull { it.node == r } }
 
     /** Things that never said they can be pressed only react to a finger. */
     private fun canPress(look: Look, n: Int, step: Step): Boolean =
@@ -913,11 +926,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun worked(i: Int, step: Step, since: Long, now: Long): List<RunEffect> {
         if (step.doer == Doer.APP) done++
         if (last?.let { l -> before?.let { aftermath.isNewPage(it, l) } } == true) fingers.newPage()
-        val t = task
+        val t = task?.let { FirstRows.worked(it, steps[i], before?.let { b -> rowOf(b, node)?.let { r -> FirstRows.nameOf(b, r) } }) }
         // Our press did nothing, and then the finger did it at once.
         val finger = byFinger && !step.byFinger && (refused || secondTry && since < AT_ONCE)
         val better = t?.let { Learner.worked(it, steps[i], usedMark, now) }?.let { if (finger) Learner.needsFinger(it, steps[i]) else it }
-        val save = if (better != null && better != t) save(better) else emptyList()
+        val save = if (better != null && better != task) save(better) else emptyList()
         return save + next(now)
     }
 
@@ -934,7 +947,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val typing = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER
         if (typing && !step.once) return yourTurn(i, YourTurnReason.KEYBOARD, node, look, now, blocks = false)
         val opens = leadsOn(step)
-        val harmless = opens && isHarmless(step)
+        val harmless = opens && isHarmless(i, step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
         val isLast = (i + 1 until steps.size).all(::isLeftOut)
         val isSlow = look.isLoading && before?.isLoading == false
@@ -970,15 +983,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      * Does it surely open a page and do nothing else? A tab, a row, "Settings", or "Help" above a page called "Help". "Add a cup" and
      * "Check in" lead to another page as well, but they count, and that page may only be slow.
      */
-    private fun isHarmless(step: Step): Boolean {
-        val m = step.mark ?: return false
-        if (m.role == Role.TAB) return true
-        if (step.kind == StepKind.PICK_IN_LIST && m.row?.whole == true) return !Compare.begins(Clean.text(m.row?.name ?: m.name))
-        if (step.kind != StepKind.PRESS) return false
-        val name = Clean.text(m.name)
-        val title = step.expected.title
-        return Compare.onlyLeads(name) || title != null && title != m.windowTitle && title == hash.line(name) && !Compare.begins(name)
-    }
+    private fun isHarmless(i: Int, step: Step): Boolean = step.onlyOpens(hash) || step.kind == StepKind.PICK_IN_LIST && opensHim(i)
+
+    /** The chat behind this row is the one of somebody, because the steps after it are done for him. */
+    private fun opensHim(i: Int): Boolean = (i + 1 until steps.size).takeWhile { steps[it].step.kind !in outOfRow }.any { steps[it].step.person != null }
 
     /**
      * May it be pressed once more when nothing is to be seen? The first press may only be late, because the app asks its
@@ -1204,14 +1212,20 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun learn(i: Int, look: Look, n: Int, now: Long): List<RunEffect> {
-        val t = task ?: return emptyList()
+        val old = task ?: return emptyList()
+        val t = FirstRows.noted(old, steps[i], look, n, hash, today, now)
+        if (t != old) {
+            save(t)
+            if (steps[i].step.values.byPosition) return listOf(RunEffect.Save(t))
+        }
         val f = steps[i]
         // "The first in the list" doesn't get better by knowing today's first.
-        if (f.step.values.byPosition || f.step.mark == null || Guard.press(look, n) != null) return emptyList()
+        val noted = if (t != old) listOf(RunEffect.Save(t)) else emptyList()
+        if (f.step.values.byPosition || f.step.mark == null || Guard.press(look, n) != null) return noted
         // He pressed on a page that is called something else. Then this name is right as well.
         val heading = f.step.mark?.heading?.let { hash.line(Persons.heading(look)) }
         val mark = MarkMaker.mark(look, n, hash, f.step.mark?.signer).copy(heading = heading, account = hash.line(Persons.account(look)))
-        if (mark.packageName != f.step.mark?.packageName) return emptyList()
+        if (mark.packageName != f.step.mark?.packageName) return noted
         return save(Learner.learn(t, f, mark, now))
     }
 
@@ -1263,6 +1277,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             is Question.FieldInUse -> return emptyList()
         }
+        // He only goes to the page with the button. That one is still to come.
+        if (isOnTheWay(step, e.look, e.node)) {
+            if (s.question is Question.DidItWork) return emptyList()
+            ledAt = i
+            return RunEffect.GoesOn + goTo(i, e.now)
+        }
         val field = e.look.screen.nodes[e.node].editable
         if (step.kind == StepKind.TYPE || step.kind == StepKind.ENTER) {
             // The right field was shown. The app still types itself.
@@ -1287,6 +1307,19 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         state = RunState.Verifying(i)
         stateSince = e.now
         return save + RunEffect.GoesOn + RunEffect.LookIn(patience.fast)
+    }
+
+    /**
+     * A tab, or "Menu", and the step is something else. What stood on the page of the show already isn't the button of this step under a
+     * new name either.
+     */
+    private fun isOnTheWay(step: Step, look: Look, n: Int): Boolean {
+        val mark = step.mark ?: return false
+        val face = look.face(n)
+        if (mark.role == Role.TAB || Compare.names(mark.name, face.name)) return false
+        if (look.screen.nodes[n].role == Role.TAB) return true
+        return mark.name != null && step.kind == StepKind.PRESS && Compare.onlyLeads(Clean.text(face.name)) && !Compare.onlyLeads(Clean.text(mark.name)) &&
+            hash.line(face.name).let { it != null && it in mark.screen.texts }
     }
 
     /** Nobody asked him to press anything. */
@@ -1603,6 +1636,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         const val HIS_PRESS_MILLIS = 2_000L
 
         val sureNo = setOf(StepKind.OPEN_APP, StepKind.ENTER, StepKind.PRESS_PLACE)
+
+        /** With these the page of a row is over. */
+        val outOfRow = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK, StepKind.PICK_IN_LIST)
 
         /** Steps that can lead to another page. */
         val opening = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST, StepKind.PICK_DATE)

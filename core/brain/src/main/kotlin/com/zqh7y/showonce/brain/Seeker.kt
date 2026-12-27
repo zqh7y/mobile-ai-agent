@@ -20,7 +20,7 @@ sealed interface Move {
 
     data class Scroll(val node: Int, val forward: Boolean) : Move
 
-    /** The arrow of a calendar. It is no step of the task, and nobody learns or counts it. */
+    /** The arrow of a calendar, or the tab of the step when another one was open last. It is no step of the task, and nobody learns or counts it. */
     data class Turn(val arrow: Int, val byFinger: Boolean) : Move
 
     data object HideKeyboard : Move
@@ -107,6 +107,8 @@ class Seeker(
     private val justOpened: Boolean = false,
     /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
     private val mayReopen: Boolean = true,
+    /** He is on his way to the button himself. Then nobody goes back or opens the app anew under his finger. */
+    private val isLed: Boolean = false,
     /** Only for the days of a calendar. */
     private val turner: PageTurner? = null,
     /** What an earlier try of the same step has seen. After a pause it goes on from there. */
@@ -147,6 +149,7 @@ class Seeker(
     private var nudged = 0
     private var backs = 0
     private var reopened = false
+    private var tabPressed = false
 
     private class Scrolling(var forward: Boolean, val rows: Boolean) {
         val pages = HashSet<Long>()
@@ -248,7 +251,9 @@ class Seeker(
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
-        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace && Persons.isChat(look)) && !n.password) {
+        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace && Persons.isChat(look)) && !n.password &&
+            !SentText.isSearch(look, a.node)
+        ) {
             val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
             if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
         }
@@ -410,6 +415,13 @@ class Seeker(
                 scrolling = null
             }
             if (!rows && passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && alreadyThere(look)) return Move.Skip
+            if (!rows && !tabPressed && passed >= patience.quietToGoBack && isCalm) {
+                ourTab(look)?.let {
+                    tabPressed = true
+                    again(now)
+                    return Move.Turn(it, byFinger = false)
+                }
+            }
             // More on top can push away most of what was there in the show. Looking further down costs less than going back.
             val isAlike = known >= ALIKE && (scrolling != null || passed >= patience.beforeGoingBack / 2)
             // The right page, but not in view: scroll through it once.
@@ -444,6 +456,7 @@ class Seeker(
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
         val wait = if (look.isLoading && !turnsForGood) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
+        if (isLed) return Move.AskShow
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
         if (app != null && !reopened && !look.writtenText(ownTexts)) {
             if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return if (mayReopen) reopen(app, now) else Move.AskShow
@@ -456,7 +469,9 @@ class Seeker(
 
     /** Many apps open where they were left, for example in the last chat. The list is one page back, and waiting here won't bring it. */
     private fun isBehindOurList(look: Look): Boolean =
-        step.kind == StepKind.PICK_IN_LIST && !look.isLoading && ourRows(look).isEmpty() && !isOpen(look) &&
+        step.kind == StepKind.PICK_IN_LIST && !look.isLoading && !isOpen(look) &&
+            // The page behind the row may be a list as well, built of the same rows: "Top stories" and the news in it.
+            (ourRows(look).isEmpty() || justOpened && !step.values.byPosition && ourRows(look).none { Compare.rows(it.name, step.mark?.row?.name) }) &&
             sameAs(step.expected.screen, look).let { it >= KNOWN_SCREEN && sameAs(step.mark?.screen, look) < it - 0.3 }
 
     /** The chat that is open belongs to the very person this step is about. */
@@ -518,12 +533,15 @@ class Seeker(
     /** This press only leads to another page, and that page is already open. */
     private fun alreadyThere(look: Look): Boolean {
         val e = step.expected
-        if (!e.newScreen || step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        if (step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        // The pages behind two tabs can look so alike that the show didn't count it as a new one.
+        if (!e.newScreen) return step.kind == StepKind.PRESS && isTabOpen(look)
         val there = sameAs(e.screen, look)
         return when (step.kind) {
             // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
-            StepKind.PRESS -> (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && saysWhereItLeads(e.screen, look) &&
-                sameAs(step.mark?.screen, look) < there - 0.3
+            // What does something is done anew: the page that says "You are checked in" may be the one of yesterday.
+            StepKind.PRESS -> (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && step.onlyOpens(hash) &&
+                saysWhereItLeads(e.screen, look) && (isTabOpen(look) || sameAs(step.mark?.screen, look) < there - 0.3)
 
             // Somebody's chat is open. Only the right one counts.
             StepKind.PICK_IN_LIST -> {
@@ -532,6 +550,22 @@ class Seeker(
             }
 
             else -> false
+        }
+    }
+
+    /** Pages behind tabs share their bar, so they look more alike than others. But the open tab says which one it is. */
+    private fun isTabOpen(look: Look): Boolean =
+        step.mark?.let { it.role == Role.TAB && hash.line(it.name) != null && hash.line(it.name) == look.openTab(hash) } == true
+
+    /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
+    private fun ourTab(look: Look): Int? {
+        val tab = step.mark?.tab ?: return null
+        if (look.openTab(hash).let { it == null || it == tab } || look.writtenText(ownTexts)) return null
+        val nodes = look.screen.nodes
+        val all = nodes.indices.filter { nodes[it].role == Role.TAB && look.visible(it) && hash.line(look.face(it).name) == tab }
+        return all.singleOrNull()?.takeIf { i ->
+            nodes[i].clickable && nodes[i].enabled && look.coveredBy(i) == null && look.windowsAbove(i).isEmpty() && Guard.press(look, i) == null &&
+                !Danger.isOnce(look, i)
         }
     }
 

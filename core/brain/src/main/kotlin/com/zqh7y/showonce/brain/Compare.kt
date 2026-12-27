@@ -42,8 +42,8 @@ class Label(raw: CharSequence?) {
     val bare: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.without(clean) }
     val words: List<String> by lazy(LazyThreadSafetyMode.NONE) { Clean.words(steady.ifEmpty { clean }) }
 
-    /** The amounts in "Add 250 ml" or "Set 7:00". They belong to the name. */
-    internal val doses: List<String> by lazy(LazyThreadSafetyMode.NONE) { if (Compare.doesSomething(clean)) Numbers.doses(clean) else emptyList() }
+    /** The amounts in "Add 250 ml", "Bottle 120 ml" or "Set 7:00". They belong to the name. */
+    internal val doses: List<String> by lazy(LazyThreadSafetyMode.NONE) { Compare.doses(clean) }
     internal val reading: Reading by lazy(LazyThreadSafetyMode.NONE) { Meaning.read(words) }
 
     override fun toString(): String = clean
@@ -111,8 +111,23 @@ object Compare {
         Meaning.ORDERS, Meaning.CART,
     )
 
-    internal fun doesSomething(clean: String): Boolean =
-        clean.any(Char::isDigit) && clean.first().isLetter() && doing.lengthAt(Clean.words(clean), 0) > 0
+    internal fun doses(clean: String): List<String> {
+        if (clean.none(Char::isDigit) || !clean.first().isLetter()) return emptyList()
+        val words = Clean.words(clean)
+        val acts = doing.lengthAt(words, 0) > 0
+        // "Play 12 min" and "Continue 5 km": what comes there today is as long as it is.
+        if (!acts && Meaning.read(words.take(1)).meanings.any { it in content }) return emptyList()
+        return Numbers.doses(clean, acts, sets = level.lengthAt(words, 0) > 0)
+    }
+
+    private val content = setOf(Meaning.PLAY, Meaning.NEXT, Meaning.RESUME, Meaning.OPEN, Meaning.SHOW, Meaning.DOWNLOAD)
+
+    /** Things that somebody sets to a part of all they can. */
+    private val level = WordList(
+        "volume", "brightness", "light", "lamp", "heating", "fan", "speed", "blinds", "tip", "громкость", "яркость", "свет", "лампа", "вентилятор", "скорость",
+        "жалюзи", "чаевые", "עוצמה", "בהירות", "אור", "מנורה", "טיפ", "гучність", "яскравість", "volumen", "brillo", "luminosité", "lautstärke", "helligkeit",
+        "licht", "ses", "parlaklık", "luminosità", "głośność", "jasność",
+    )
 
     fun texts(a: Label, b: Label): TextMatch {
         if (a.isEmpty || b.isEmpty) return TextMatch.UNKNOWN
