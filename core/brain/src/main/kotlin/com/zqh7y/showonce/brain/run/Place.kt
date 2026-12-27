@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain.run
 
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.WindowKind
 
 /** A place was learned where nothing had a name: in a game, on a map, on a drawing. */
@@ -9,6 +10,8 @@ internal object Place {
     fun isCovered(look: Look, x: Int, y: Int): Boolean {
         val s = look.screen
         val hit = look.at(x, y) ?: return false
+        // A web page has names. If it told none during the show, it was slow or failed to, and nobody knows what lay there.
+        if (s.nodes[hit].role == Role.WEB || s.upwards(hit).any { s.nodes[it].role == Role.WEB }) return true
         val n = look.pressable(hit) ?: hit
         val apps = s.windows.filter { it.kind == WindowKind.APP }
         val window = s.windows.getOrNull(s.nodes[n].window)
