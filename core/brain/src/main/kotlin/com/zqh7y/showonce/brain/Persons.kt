@@ -34,6 +34,12 @@ object Persons {
         return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } } ?: name
     }
 
+    /**
+     * Nobody was picked: the app was still in this chat, or a message at the top led to it. Another day another one can be open. So the
+     * title of this page has to be the same then, whatever it says.
+     */
+    fun leftOpen(look: Look): String? = names(look).firstOrNull()
+
     /** What was pressed last said nothing about who is behind it: a mere place, or a row whose name the app didn't tell. */
     fun isBehindBlind(look: Look, before: List<Step>): Boolean = before.indexOfLast(::isBlind).let { it >= 0 && it > before.indexOfLast { s -> ends(look, s) } }
 
@@ -63,10 +69,17 @@ object Persons {
         // "Back" and "Chats" stand above it or next to it.
         val title = lines.firstOrNull { i -> s.nodes[i].text.usable()?.let(::saysSomething) == true }?.let { s.nodes[it].box }
         return lines.any { i ->
-            if (isBelow(look, i, title)) return@any false
+            if (isBelow(look, i, title) || isOnItsOwn(look, i, title)) return@any false
             val isTitle = title != null && s.nodes[i].box.let { it.centerY in title.top..title.bottom || title.centerY in it.top..it.bottom }
             text(look, i)?.let { if (isTitle) holds(it, name) else isExactly(it, name) } == true
         }
+    }
+
+    /** A line below the title that can be pressed by itself is a pinned message. Whoever is in the chat decides what it says. */
+    private fun isOnItsOwn(look: Look, i: Int, title: Box?): Boolean {
+        if (title == null || look.screen.nodes[i].box.top < title.bottom) return false
+        val button = look.pressable(i) ?: return false
+        return look.screen.nodes[button].box.let { title.centerY !in it.top..it.bottom }
     }
 
     /** What is written on the page, and not above it: whoever wrote the first message of a group stands right below its title. */

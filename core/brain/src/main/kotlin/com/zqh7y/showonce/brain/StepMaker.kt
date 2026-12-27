@@ -546,17 +546,29 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         carried.filter { it.at < lookAt }.forEach { it.didNothing = true }
         // Whoever goes back is only quicker than the page.
         if (!leadsAway) carried.removeAll { it.didNothing }
-        carriers[step.id] = whose(before)
-        if (carriers[step.id] == null && Persons.isBehindBlind(before, done)) nobodyKnows += step.id
+        carriers[step.id] = whose(before) ?: Persons.leftOpen(before)
+        if (carriers[step.id] == null) nobodyKnows += step.id
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
     }
 
     private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
 
     /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
-    private fun forPerson(step: Step, person: String?, before: Look): Step {
-        val nobodyKnows = person == null && Persons.isBehindBlind(before, done)
+    private fun forPerson(step: Step, before: Look, hasText: Boolean): Step {
+        val picked = whose(before)
+        val isBlind = Persons.isBehindBlind(before, done)
+        val person = picked ?: if (step.once && !isBlind) Persons.leftOpen(before) else null
+        val nobodyKnows = person == null && (isBlind || step.once && hasText)
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
+    }
+
+    /** What was typed for it belongs to the same person. */
+    private fun typedFor(person: String?) {
+        if (person == null) return
+        for (i in done.indices.reversed()) {
+            if (done[i].kind != StepKind.TYPE || done[i].person != null) break
+            done[i] = done[i].copy(person = person)
+        }
     }
 
     private fun sends(id: String) {
@@ -567,6 +579,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
         open = open?.let { Open(sending(it.step), it.at, it.before, it.node, it.fieldKey) }
         done.replaceAll(::sending)
+        if (open?.step?.id == id) typedFor(carriers[id])
     }
 
     /** What stands in the text fields before a press. The last letters may be newer than our last look. */
@@ -630,7 +643,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         close()
         val careful = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER || step.once
         if (before != null && Persons.isBlind(step.copy(expected = Expected(newScreen = true)))) knownTitles = Persons.windowTitles(before)
-        val checked = if (careful && before != null) forPerson(step, whose(before), before) else step
+        val checked = if (careful && before != null) forPerson(step, before, texts.isNotEmpty()) else step
+        if (checked.once) typedFor(checked.person)
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
         lastStepAt = at
@@ -747,6 +761,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
 /** Presses that must never happen twice: they send, post, order, call or delete. */
 object Danger {
+    /** The Enter key sends whatever stands in this field, as a button would. Only in a search it doesn't. */
+    fun isSentWithEnter(field: Mark?): Boolean = field == null || !SentText.isSearch(field)
+
     private val meanings = setOf(
         Meaning.SEND, Meaning.DELETE, Meaning.REMOVE, Meaning.CALL, Meaning.VIDEO_CALL, Meaning.VOICE_CALL, Meaning.REPLY, Meaning.FORWARD, Meaning.SHARE,
         Meaning.JOIN, Meaning.LEAVE, Meaning.BLOCK, Meaning.UNINSTALL, Meaning.APPROVE, Meaning.BUY, Meaning.SELL,

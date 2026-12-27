@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Node
 
 /**
@@ -112,9 +113,14 @@ internal object SentText {
         if (names.any { Meaning.SEARCH in Label(it).reading.meanings }) return true
         // Without a name of its own only a label counts. What somebody wrote above it doesn't.
         if (names.isEmpty() && face.labelLabel.reading.let { Meaning.SEARCH in it.meanings && it.rest.isEmpty() }) return true
-        val id = l.screen.nodes[field].viewId?.substringAfterLast('/') ?: return false
-        return searchId.containsMatchIn(id.replace(capital, "_").lowercase())
+        return isSearch(l.screen.nodes[field].viewId)
     }
+
+    /** The same for a field that is only known from a task. */
+    fun isSearch(m: Mark): Boolean = listOfNotNull(m.hint, m.description).any { Meaning.SEARCH in Label(it).reading.meanings } || isSearch(m.viewId)
+
+    private fun isSearch(viewId: String?): Boolean =
+        viewId != null && searchId.containsMatchIn(viewId.substringAfterLast('/').replace(capital, "_").lowercase())
 
     /** "anna@example.com" in the line of "To" waits there for the rest of the form. */
     fun staysInLine(now: Look, field: Node, text: String): Boolean = Message(text).placesOn(now).all { isInLine(now.screen.nodes[it], field) }

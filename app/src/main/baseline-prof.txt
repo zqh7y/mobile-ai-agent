@@ -1,0 +1,3 @@
+# What Android should prepare when it installs the app. The libraries bring their own list, this one is for our code.
+HSPLcom/zqh7y/showonce/**->**(**)**
+Lcom/zqh7y/showonce/**;

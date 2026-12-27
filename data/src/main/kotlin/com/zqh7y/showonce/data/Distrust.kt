@@ -105,7 +105,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             else -> s.kind
         }
         insist(mark != null || turn != null || kind !in onButtons)
-        val once = s.once || turn == null && kind in pressing && (listOfNotNull(mark) + people).any(::isOnce)
+        val sends = kind == StepKind.ENTER && Danger.isSentWithEnter(mark)
+        val once = s.once || turn == null && (sends || kind in pressing && (listOfNotNull(mark) + people).any(::isOnce))
         if (s.sometimes && (kind != StepKind.PRESS || turn != null || once)) return null
         print(s.expected.screen)
         return Step(
