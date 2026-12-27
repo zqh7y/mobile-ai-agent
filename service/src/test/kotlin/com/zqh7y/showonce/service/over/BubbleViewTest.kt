@@ -85,6 +85,30 @@ class BubbleViewTest {
         assertThat(done.filter { it.startsWith("up") }.toSet()).containsExactly("up true")
     }
 
+    /** "This page is slow" makes the bubble wider. The finger landed next to "Stop", and the run only paused. */
+    @Test
+    fun `a finger on its way to stop still stops when the bubble grows`() {
+        fun pressAt(x: Float, y: Float) = listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach {
+            val at = SystemClock.uptimeMillis()
+            // Counted from the corner of the screen, like on a phone.
+            val corner = IntArray(2).also(bubble::getLocationOnScreen)
+            val e = MotionEvent.obtain(at, at, it, x + corner[0], y + corner[1], 0)
+            e.offsetLocation(-corner[0].toFloat(), -corner[1].toFloat())
+            bubble.dispatchTouchEvent(e)
+        }
+        for (wait in listOf(300L, 3_000L)) {
+            shows(working("4 of 6"))
+            later(2_000)
+            val old = button("Stop").let { it.left + it.width / 2f to it.height / 2f }
+            shows(asking("The page is slow today.", stop = { done += "stop" }))
+            assertThat(button("Stop").left.toFloat()).isGreaterThan(old.first)
+            later(wait)
+            done.clear()
+            pressAt(old.first, old.second)
+            assertThat(done).isEqualTo(if (wait < 1_000) listOf("down", "stop", "up true") else listOf("down", "up false"))
+        }
+    }
+
     @Test
     fun `stop works while the number changes, and when a question comes up under the finger`() {
         shows(working("1 of 6"))

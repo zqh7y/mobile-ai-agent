@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
 import android.view.Gravity
@@ -76,6 +77,11 @@ class BubbleView(
         private set
     private var chose = false
     private var moving = false
+
+    /** Where "Stop" was a moment ago, before the bubble got another size. */
+    private var stopWas: Rect? = null
+    private val left = Runnable { stopWas = null }
+    private var isAimed = false
     private var fromX = 0f
     private var fromY = 0f
     private var lastX = 0f
@@ -110,6 +116,10 @@ class BubbleView(
 
     fun show(new: Bubble) {
         val before = now
+        if (before?.canStop == true && stopWas == null) {
+            stopWas = place(last)
+            postDelayed(left, AIMED_MILLIS)
+        }
         now = new
         val isOther = before == null || before::class != new::class
         if (isOther) old.set(0f, 0f, width.toFloat(), height.toFloat())
@@ -160,13 +170,27 @@ class BubbleView(
         stop()
     }
 
-    private fun stop() = last.become(SignView.Sign.STOP, Ink.LIGHT.works, context.getString(R.string.choice_stop)) {
+    private fun stop() = last.become(SignView.Sign.STOP, Ink.LIGHT.works, context.getString(R.string.choice_stop), ::stopNow)
+
+    private fun stopNow() {
         when (val b = now) {
             is Bubble.Working -> b.stop()
             is Bubble.Asking -> b.stop?.invoke()
             else -> Unit
         }
     }
+
+    private val Bubble.canStop: Boolean get() = this is Bubble.Working || this is Bubble.Asking && stop != null
+
+    private fun place(v: View): Rect? {
+        if (!v.isShown || !v.isLaidOut) return null
+        val at = IntArray(2).also(v::getLocationOnScreen)
+        return Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
+    }
+
+    /** His finger was on its way to "Stop" when "Stop" went somewhere else. */
+    private fun aimedAtStop(e: MotionEvent): Boolean =
+        now?.canStop == true && stopWas?.contains(e.rawX.toInt(), e.rawY.toInt()) == true
 
     private fun asking(b: Bubble.Asking, before: Bubble.Asking?) {
         face.wear(if (b.works) Ink.WORKS_NIGHT else Ink.SOFT_NIGHT, awake = true, name = null, press = null)
@@ -257,9 +281,15 @@ class BubbleView(
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             isHeld = true
             chose = false
+            moving = false
+            isAimed = aimedAtStop(e)
             hand?.down()
         }
         super.dispatchTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_UP && isAimed && !chose && !moving) {
+            chosen()
+            stopNow()
+        }
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) letGo()
         return true
     }
@@ -337,5 +367,8 @@ class BubbleView(
         private const val ROUND = 24f
         private const val GROWS = 320L
         private const val UNREAD_MILLIS = 500L
+
+        /** So long a finger is on its way to a place it has seen. */
+        private const val AIMED_MILLIS = 1_000L
     }
 }

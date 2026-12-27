@@ -626,6 +626,25 @@ class WatchMindTest {
         assertThat(orders.filterIsInstance<Order.Pressed>().single().node).isEqualTo(newNote)
     }
 
+    /** "You are offline" lay on "Maybe later". The finger went through, and the message was learned as the button. */
+    @Test
+    fun `a message lets the finger through to the button below it`() {
+        var later = -1
+        val page = screen(APP, title = "Note") {
+            text("Shopping")
+            later = button("Maybe later", id = "no", box = Box(42, 2095, 529, 2221))
+            group(id = "bar", box = Box(42, 2000, 1038, 2232)) { text("You are offline", id = "message", box = Box(84, 2063, 836, 2169)) }
+        }
+        val m = mind(onlyOne = true, hiding = setOf(APP))
+        m.see(page)
+        now += 700
+        m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.TAP, 285, 2158, 285, 2158, 70)))
+        assertThat(orders.filterIsInstance<Order.Pressed>()).isEmpty()
+        m.tell(Sign.Covered(now + 20, on = false))
+        m.tell(Sign.Clicked(now + 90, APP, later))
+        assertThat(orders.filterIsInstance<Order.Pressed>().single().node).isEqualTo(later)
+    }
+
     @Test
     fun `the bank ends the show`() {
         val m = mind()

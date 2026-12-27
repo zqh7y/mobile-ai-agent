@@ -129,6 +129,9 @@ class Look(private val raw: Screen) {
         return direct.minByOrNull { nodes[it].box.area } ?: leaf
     }
 
+    /** Words lie over a button here. Many messages let the finger through, and only the app knows which of the two was pressed. */
+    fun isUnsureAt(x: Int, y: Int): Boolean = pressedAt(x, y)?.let { pressable(it) == null } == true && under(x, y).any { nodes[it].clickable && visible(it) }
+
     /** What moves along with a finger that starts here: a list, or pages that are turned. */
     fun moverAt(x: Int, y: Int): Int? = at(x, y)?.let { screen.upwards(it).firstOrNull { i -> nodes[i].scrollable || nodes[i].role == Role.PAGER } }
 
