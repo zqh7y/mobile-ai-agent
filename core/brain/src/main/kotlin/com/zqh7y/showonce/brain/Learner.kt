@@ -15,6 +15,7 @@ object Learner {
         val same = shown.copy(filled = old?.filled, checks = old?.checks, chips = old?.chips, chosen = old?.chosen)
         val isAnywhere = isUnderAnyName(at.step, shown)
         val mark = (if (saysNothing(old, shown)) same.copy(textVaries = true) else same).let { if (isAnywhere) it.copy(heading = null) else it }
+            .let { if (isUnderAnyLines(at.step, shown)) it.copy(screen = it.screen.copy(texts = emptySet())) else it }
         val free = if (isAnywhere && at.step.person != null) step(task, at) { it.copy(person = null) } else task
         return change(free, at) { list ->
             val known = list.filterNot { it.mark == mark }
@@ -34,6 +35,22 @@ object Learner {
         if (main.viewId != shown.viewId || main.role != shown.role || Compare.texts(main.name, shown.name) != TextMatch.SAME) return false
         val others = (s.learned.mapNotNull { it.mark.heading } + shown.heading).filter { it != main.heading }.distinct().size
         return others >= if (s.person == null) 1 else 2
+    }
+
+    /**
+     * "Done" under other lines once more: a workout, a word of the day. After he has shown it under two others, the lines say nothing.
+     * "OK" and "Yes" stay a question, because what they say yes to is another thing each time. And never for what sends.
+     */
+    private fun isUnderAnyLines(s: Step, shown: Mark): Boolean {
+        if (s.once ||
+            Label(shown.name).reading.let {
+                it.rest.isNotEmpty() || it.meanings.isEmpty() || it.meanings.any { m -> m != Meaning.DONE && m != Meaning.NEXT }
+            }
+        ) {
+            return false
+        }
+        fun isSame(m: Mark) = m.viewId == shown.viewId && m.role == shown.role && Compare.texts(m.name, shown.name) == TextMatch.SAME
+        return s.mark?.let(::isSame) == true && s.learned.any { isSame(it.mark) && it.mark.screen.texts != shown.screen.texts }
     }
 
     /**

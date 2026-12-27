@@ -1234,9 +1234,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (steps[s.i].step.opensSomebody) whoIsIn(e.look, e.node)?.let { row = it }
             // Without a ring it is the one that was half right.
             val his = s.node ?: halfRight
-            val mine = his != null && before?.let { same(it, his, e.look, e.node) } == true
+            // The same button in another chat is his own business.
+            val isElsewhere = isOtherChat(step(s.i), e.look)
+            val mine = !isElsewhere && his != null && before?.let { same(it, his, e.look, e.node) } == true
             if (mine && !s.reason.isTyping) return agreed(s, e) + turnOver(s, e.now)
-            if (isPerhapsHis(s, e)) return ask(s.i, Question.DidItWork(step(s.i), byUser = true), e.now)
+            if (!isElsewhere && isPerhapsHis(s, e)) return ask(s.i, Question.DidItWork(step(s.i), byUser = true), e.now)
             hisPressAt = e.now
             elsewhere = elsewhere || steps[s.i].step.kind != StepKind.PICK_IN_LIST
             return emptyList()
@@ -1410,6 +1412,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     /** [blocks]: a system question lies on top of the step. When it is gone, the step itself is still to do. */
     private fun yourTurn(i: Int, reason: YourTurnReason, n: Int?, look: Look?, now: Long, blocks: Boolean): List<RunEffect> {
+        // Only the ring came. What he wrote until then belongs to this turn.
+        val isSameTurn = (state as? RunState.YourTurn)?.i == i
         state = RunState.YourTurn(i, reason, n)
         stateSince = now
         before = look
@@ -1422,8 +1426,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         hisPressAt = now
         goneSince = -1
         mustPause = false
-        stoodThere.clear()
-        look?.let { stoodThere += fields(it) }
+        if (!isSameTurn) stoodThere.clear()
+        look?.let { l -> fields(l).forEach { (k, text) -> stoodThere.putIfAbsent(k, text) } }
         return listOf(RunEffect.YourTurn(step(i), reason, n, look), RunEffect.LookIn(IDLE_LOOK))
     }
 
@@ -1487,7 +1491,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun withoutRing(s: RunState.YourTurn, old: Look, look: Look, now: Long): List<RunEffect>? {
         val step = step(s.i)
         if (!hasButton(step) || s.reason.isTyping) return null
-        val there = when (val a = finder.find(look, step, hash)) {
+        val there = when (val a = finder.find(look, step, hash).takeUnless { isOtherChat(step, look) }) {
             is Answer.Found -> a.node
             is Answer.Forbidden -> a.node?.takeIf { a.rule.yourTurn == s.reason }
             else -> null
@@ -1507,6 +1511,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val known = steps[s.i].step.mark?.chosen
         return if (known == null || now in known) emptyList() else save(Learner.agreed(t, steps[s.i], now))
     }
+
+    /** The step belongs to somebody, and this page to somebody else. */
+    private fun isOtherChat(step: Step, look: Look): Boolean = step.person?.let { !Persons.isOpen(look, it) } == true
 
     private fun turnOver(s: RunState.YourTurn, now: Long): List<RunEffect> {
         wasHis = true

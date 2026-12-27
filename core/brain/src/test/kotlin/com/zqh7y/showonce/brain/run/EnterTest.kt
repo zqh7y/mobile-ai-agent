@@ -318,6 +318,18 @@ class EnterTest {
         assertThat(line(steps)).isEqualTo("open type(Dana) enter(What is your name?)")
     }
 
+    @Test
+    fun `taking the keyboard away is no key, although the page has grown since the first letter`() {
+        fun note(typed: String?, isReady: Boolean, keyboard: Boolean = true) = screen(PKG, title = "Note") {
+            icon("Back")
+            field(hint = "Title", text = typed, box = Box(40, 200, 1_040, 320))
+            if (isReady) for (n in listOf("Bold", "Italic", "Code", "Math", "Ordered list", "Attach a file")) icon(n)
+            if (keyboard) keyboard(top = 1_440)
+        }
+        val steps = shown(note(null, isReady = false), note("Garden", isReady = true), listOf(480L to note("Garden", isReady = true, keyboard = false)), "Garden", tells = false)
+        assertThat(line(steps)).isEqualTo("open type(Garden)")
+    }
+
     private fun task(steps: List<Step>) = Task("t", "Greet", steps, salt = "t", hasRun = true)
 
     /** A chat that sends with Enter. */

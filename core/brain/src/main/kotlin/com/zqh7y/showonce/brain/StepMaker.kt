@@ -12,6 +12,7 @@ import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
@@ -67,6 +68,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private var look: Look? = null
     private var lookAt = 0L
     private var lastTouch: RawTouch? = null
+
+    /** What the page looked like right before it. */
+    private var touchedOn: ScreenPrint? = null
     private var lastPressAt = Long.MIN_VALUE / 2
     private var lastPressNode: Int? = null
     private var usedTouchAt = Long.MIN_VALUE
@@ -252,6 +256,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     private fun touched(e: RawTouch) {
         lastTouch = e
+        touchedOn = look?.print(hash)
         val l = look ?: return
         when (e.kind) {
             TouchKind.TAP -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false)
@@ -684,14 +689,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // The results may come some looks after the keyboard has gone. Whoever types into a search field waits for nothing else.
         val hadKeys = last.screen.keyboard != null || keysSeen == o.step.id && SentText.isSearch(before, typedIn)
         val keyboardGone = hadKeys && now.screen.keyboard == null
-        val was = before.print(hash)
         val isNow = now.print(hash)
-        val newTexts = isNow.texts.count { it !in was.texts }
-        val otherPage = newTexts >= 3 && newTexts * 2 > isNow.texts.size
+        fun isOther(than: ScreenPrint) = isNow.texts.count { it !in than.texts }.let { it >= 3 && it * 2 > isNow.texts.size }
+        val otherPage = isOther(before.print(hash))
+        // If the page came while he was still typing, the last key only took the keyboard away.
+        val byKey = otherPage && touchedOn?.let(::isOther) != false
         val text = o.step.values.text.orEmpty()
         // Not every app tells that it emptied the field.
         val sent = still != null && gone && SentText.wentOut(last, now, text)
-        if (!sent && !(keyboardGone && (gone || otherPage)) && !(gone && otherPage)) return
+        if (!sent && !(keyboardGone && (gone || byKey)) && !(gone && otherPage)) return
         val node = SentText.field(last, field)
         enter(o.step.mark, touch.at, last, node, once = sent && node != null && sends(text, last, node, now))
     }

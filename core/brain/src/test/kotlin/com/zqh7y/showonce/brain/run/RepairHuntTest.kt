@@ -258,6 +258,17 @@ class RepairHuntTest {
     }
 
     @Test
+    fun `what stands above the first field of a form is nobody`() {
+        fun form(label: String) = screen("com.files", title = null) {
+            text(label, box = Box(68, 300, 1_012, 343))
+            field(hint = "Title", id = "name", box = Box(68, 330, 744, 438))
+            button("OK")
+        }
+        for (label in listOf("Name", "Name:", "Название", "שם")) assertThat(Persons.leftOpen(Look(form(label)))).isNull()
+        assertThat(Persons.leftOpen(Look(form("Anna")))).isEqualTo("Anna")
+    }
+
+    @Test
     fun `a name that is gone from a page is asked about, and somebody else's chat still ends the run`() {
         val shown = show(Photo(isFirst = true, note = false)) { tap("Like") }
         val task = shown.copy(steps = shown.steps.map { if (it.kind == StepKind.PRESS) it.copy(person = "A lake in the evening", mark = it.mark?.copy(heading = null)) else it })

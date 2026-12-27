@@ -41,7 +41,7 @@ object Persons {
     fun leftOpen(look: Look, appName: String? = null): String? =
         names(look).firstOrNull {
             appName == null || !Compare.names(it, appName)
-        }?.takeUnless { Numbers.without(Clean.text(it)).trim() in everywhere || isOnlyChanging(it) }?.let(::withoutStatus)
+        }?.takeUnless { Numbers.without(Clean.text(it)).trim(' ', ':').let { t -> t in everywhere || t in fields } || isOnlyChanging(it) }?.let(::withoutStatus)
 
     /** What is written at the top of the page. A day, a number or a greeting is another one tomorrow, on the same page. */
     fun heading(look: Look): String? = names(look, windows = false).firstOrNull()?.takeUnless { t ->
@@ -282,6 +282,13 @@ object Persons {
         "comments", "replies", "reply", "thread", "conversation", "discussion", "answers",
         "комментарии", "ответы", "ответ", "обсуждение", "ветка", "тред", "беседа",
         "תגובות", "תשובות", "שרשור", "דיון",
+    )
+
+    /** What stands above the first field of a form. Nobody is called so. */
+    private val fields = setOf(
+        "name", "title", "file name", "filename", "full name", "first name", "description",
+        "имя", "название", "заголовок", "имя файла", "описание", "назва", "опис",
+        "שם", "כותרת", "שם הקובץ", "שם קובץ", "תיאור",
     )
 
     private const val LINE = 0.12f
