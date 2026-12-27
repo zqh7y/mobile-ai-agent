@@ -62,58 +62,48 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  emulator:
+  boot:
     runs-on: ubuntu-24.04
-    # The full set lives through more than 300 days.
-    timeout-minutes: 240
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "android-37.0;google_atd", gpu: swiftshader_indirect }
+          - { image: "android-37.0;aosp_atd", gpu: swiftshader_indirect }
+          - { image: "android-37.0;google_apis", gpu: swiftshader_indirect }
+          - { image: "android-37.2;google_apis", gpu: swiftshader_indirect }
+          - { image: "android-37.1;google_apis_ps16k", gpu: swiftshader_indirect }
     env:
-      WHAT: ${{ inputs.what }}
-      TESTS: ${{ inputs.tests }}
-      # Empty is "as the phone is".
-      DRESS_SIZE: ${{ inputs.size != 'usual' && inputs.size || '' }}
-      DRESS_NAVIGATION: ${{ inputs.navigation != 'usual' && inputs.navigation || '' }}
-      DRESS_LANGUAGE: ${{ inputs.language != 'usual' && inputs.language || '' }}
-      DRESS_LETTERS: ${{ inputs.letters != 'usual' && inputs.letters || '' }}
-      DRESS_ANIMATIONS: ${{ inputs.animations != 'usual' && inputs.animations || '' }}
+      IMAGE: "system-images;${{ matrix.image }};x86_64"
+      GPU: ${{ matrix.gpu }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Let the emulator use the hardware help of this machine
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: ./gradlew :app:assembleDebug :gym:assembleDebug :e2e:assembleDebug ${{ inputs.what == 'finished' && ':app:assembleRelease' || '' }} --console=plain
-      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        with:
-          api-level: ${{ inputs.api }}
-          arch: x86_64
-          # Not the one with Google Play: there the tests may not read what they wrote down.
-          target: google_apis
-          profile: ${{ inputs.profile }}
-          ram-size: ${{ inputs.memory != 'usual' && format('{0}M', inputs.memory) || '' }}
-          # The newest systems leave too little room for the apps otherwise.
-          disk-size: 8000M
-          disable-animations: false
-          emulator-options: -no-window -gpu ${{ startsWith(inputs.api, '37') && 'swangle' || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -no-metrics
-          # Every line is a program of its own. When one fails, the ones after it aren't started.
-          script: |
-            python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS"
-            case "$WHAT" in killed|away) python3 "tools/$WHAT-test.py" --install --patience 1 $TESTS;; finished) python3 tools/finished-test.py;; *) ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain;; esac
+      - name: Boot
+        run: |
+          cd "$ANDROID_HOME"; ls cmdline-tools; cat cmdline-tools/latest/source.properties | grep Revision
+          (yes || true) | cmdline-tools/latest/bin/sdkmanager --install "cmdline-tools;latest" emulator platform-tools "$IMAGE" > /dev/null 2>&1 || true
+          ls cmdline-tools; T=$(ls -d cmdline-tools/latest-2 2>/dev/null || echo cmdline-tools/latest); grep Revision $T/source.properties
+          ls -d system-images/*/*/*
+          echo no | $T/bin/avdmanager create avd --force -n t --package "$IMAGE" --device pixel_6
+          cat ~/.android/avd/t.ini ~/.config/.android/avd/t.ini 2>/dev/null; C=$(find ~ -path "*t.avd/config.ini" 2>/dev/null | head -1); echo "$C"
+          sed -i '/^hw.ramSize/d;/^disk.dataPartition.size/d' "$C"; printf 'hw.ramSize=6144\ndisk.dataPartition.size=8000M\nhw.cpu.ncore=4\n' >> "$C"; grep -E "target|abi|image|ram|heap" "$C"
+          nohup emulator/emulator -avd t -memory 6144 -cores 4 -no-window -gpu "$GPU" -no-snapshot -noaudio -no-boot-anim -no-metrics > $HOME/emu.log 2>&1 &
+          b=$(date +%s); A=$ANDROID_HOME/platform-tools/adb
+          for k in $(seq 1 90); do sleep 10; r=$(timeout 8 $A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'); [ "$r" = 1 ] && break; done
+          echo "BOOTED=$r after $(( $(date +%s) - b )) s"
+          for k in 1 2 3 4 5 6; do sleep 15; echo "sf=$(timeout 8 $A shell pidof surfaceflinger) ss=$(timeout 8 $A shell pidof system_server) up=$(timeout 8 $A shell uptime | cut -c1-60)"; done
+          timeout 20 $A shell getprop ro.build.version.release_or_codename; timeout 20 $A shell getprop ro.build.version.sdk_full
+          timeout 60 $A logcat -d -b crash 2>/dev/null | grep -E "Cmdline|Abort|signal|FATAL|#0[0-4]" | sort | uniq -c | sort -rn | head -25
+          timeout 60 $A logcat -d 2>/dev/null | grep -E " E | F " | cut -c32-190 | sort | uniq -c | sort -rn | head -25
+          timeout 30 $A exec-out screencap -p > $HOME/shot.png || true
+          tail -30 $HOME/emu.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator-${{ inputs.what }}-${{ inputs.api }}-${{ github.run_number }}
-          path: |
-            docs/bench/
-            build/phone/
-            build/killed/
-            build/away/
-            build/finished/
-          retention-days: 14
+          name: boot-${{ strategy.job-index }}
+          path: ~/shot.png
