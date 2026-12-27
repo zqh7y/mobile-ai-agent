@@ -85,6 +85,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     // The step that is being done.
     private var seeker: Seeker? = null
+    private var seen = Seeker.SeenNames()
     private var before: Look? = null
 
     /** The page before the last press of the step before this one. */
@@ -305,6 +306,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         while (k < steps.size && isLeftOut(k)) k++
         if (k >= steps.size || k >= until) return finish(RunResult.Done(done, notes.toList(), now - startedAt, sent.toSet()))
         if (k != old) {
+            seen = Seeker.SeenNames()
             touchedOn = null
             unasked = 0
         }
@@ -453,6 +455,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
+            seen = seen,
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
     }

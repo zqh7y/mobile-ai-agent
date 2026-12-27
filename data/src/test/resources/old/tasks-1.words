@@ -79,6 +79,7 @@ RowMark.whole: Boolean
 RowMark.lead: Long?
 RowMark.exact: Boolean
 RowMark.isTwin: Boolean
+RowMark.headline: Long?
 Mark.place: Place
 Place.left: Float
 Place.top: Float

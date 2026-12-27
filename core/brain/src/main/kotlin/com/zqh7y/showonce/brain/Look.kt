@@ -579,6 +579,9 @@ class Look(private val raw: Screen) {
         }
     }
 
+    /** The line above a row that belongs to all rows below it. Null when there is none, or when it is out of view. */
+    fun headline(list: Int, row: Int): String? = rows(list).takeWhile { it.node != row }.lastOrNull { !it.ad && looksLikeHeader(it.node) }?.name
+
     /** Rows count from the start of the list. When the app doesn't tell the number, count what can be seen. */
     private fun absoluteOr(absolute: Int?, seen: Int, list: Int): Int {
         if (absolute == null) return seen

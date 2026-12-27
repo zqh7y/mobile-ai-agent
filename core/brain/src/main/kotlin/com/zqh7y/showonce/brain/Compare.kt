@@ -115,6 +115,12 @@ object Compare {
         return x.name == y.name || Numbers.withoutCounter(x.name).let { it.isNotEmpty() && it == Numbers.withoutCounter(y.name) }
     }
 
+    /**
+     * The same name, but only without its counter. "Family (3)" may be "Family" with three new messages, and "Anna (2)" is the second
+     * Anna. Nobody can tell from the name alone.
+     */
+    fun onlyByCounter(a: String?, b: String?): Boolean = names(a, b) && Label(a).name != Label(b).name
+
     /** The same row of a menu in other words or another language. Never enough for a person, see [names]. */
     fun rows(a: String?, b: String?): Boolean = names(a, b) || texts(a, b) == TextMatch.MEANING
 

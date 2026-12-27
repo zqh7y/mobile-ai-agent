@@ -78,6 +78,7 @@ object MarkMaker {
             lead = me.lead?.let { nameHash(it, hash) },
             exact = rows.any { it !== me && Compare.names(it.name, me.name) },
             isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) },
+            headline = hash.line(look.headline(list, row)),
         )
     }
 

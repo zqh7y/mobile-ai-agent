@@ -379,6 +379,33 @@ class SeekerTest {
         assertThat(Play(Seeker(step, hash)) { note(isTold = true) }.play()).isInstanceOf(Move.AskPopup::class.java)
     }
 
+    private fun rating(isTold: Boolean, isAsked: Boolean = true) = screen("com.note", title = "Note", width = 1080, height = 2400) {
+        text("Shopping", id = "name")
+        button("Save", id = "save", box = Box(42, 2190, 1038, 2316))
+        if (isAsked) {
+            group(id = "sheet", clickable = true, box = Box(0, 1800, 1080, 2400)) {
+                text("Do you like this app?", id = "ask", box = Box(42, 1850, 1038, 1920))
+                button("Maybe later", id = "no", box = Box(42, 2090, 529, 2220))
+                button("Rate it", id = "yes", box = Box(550, 2090, 1038, 2220))
+            }
+        }
+        if (isTold) {
+            group(id = "bar", clickable = true, box = Box(42, 2050, 1038, 2230)) { text("You are offline", id = "message", box = Box(80, 2060, 900, 2200)) }
+        }
+    }
+
+    /** The app knew "Maybe later" and asked all the same, because a message lay on it for a few seconds. */
+    @Test
+    fun `a message on the learned button gets its time to go away, too`() {
+        val s = rating(isTold = false, isAsked = false)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Save" }, hash))
+        val asked = rating(isTold = false)
+        val no = Step("p1", StepKind.PRESS, MarkMaker.mark(asked, asked.nodes.indices.first { asked.nodes[it].text == "Maybe later" }, hash), sometimes = true)
+        val p = Play(Seeker(step, hash, sometimes = listOf(no))) { rating(isTold = it.now < 5_000) }
+        assertThat(p.play()).isInstanceOf(Move.ClosePopup::class.java)
+        assertThat(p.now).isAtLeast(5_000)
+    }
+
     /** The button lies half below the edge of its list, and Android doesn't tell the words on it. */
     private fun login(isCut: Boolean) = screen("com.mail", title = "Log in", width = 2400, height = 1080) {
         text("Welcome back", id = "hello", box = Box(100, 40, 900, 120))

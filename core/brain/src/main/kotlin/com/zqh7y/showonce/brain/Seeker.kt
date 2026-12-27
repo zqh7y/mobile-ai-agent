@@ -102,6 +102,8 @@ class Seeker(
     private val justOpened: Boolean = false,
     /** Only for the days of a calendar. */
     private val turner: PageTurner? = null,
+    /** What an earlier try of the same step has seen. After a pause it goes on from there. */
+    val seen: SeenNames = SeenNames(),
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -146,10 +148,20 @@ class Seeker(
         var at = 0L
         var turned = false
 
-        /** So many rows with the right name came into view on the way down. Only the last one can still be the one in view. */
+        /** On the way back up this part of the list was seen before. */
+        val isKnown: Boolean get() = turned && below >= 0
+
+        /** So many pages below the place where it started. */
+        var below = 0
+    }
+
+    /** So many rows or cards with the right name came into view. Only the last one can still be the one in view. */
+    class SeenNames {
         var met = 0
         var inView = false
     }
+
+    private var toppedUp = false
 
     fun next(look: Look, now: Long): Move {
         if (started < 0) {
@@ -219,6 +231,7 @@ class Seeker(
             return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
         }
         wrongSince = -1
+        toTop(look, a.node, now)?.let { return it }
         val n = look.screen.nodes[a.node]
         if (n.box != foundBox) {
             foundBox = n.box
@@ -233,6 +246,33 @@ class Seeker(
             if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
         }
         return Move.Press(a.node, a.learned)
+    }
+
+    private var topped: Scrolling? = null
+
+    /**
+     * "The first one in the list" is only the first one in view when the list stands at its start. Many apps come back where they were
+     * left, and most don't say which row this is.
+     */
+    private fun toTop(look: Look, node: Int, now: Long): Move? {
+        if (toppedUp || !step.values.byPosition) return null
+        val (list, row) = look.rowOf(node) ?: return null
+        val s = look.screen
+        if (s.nodes[row].row != null || !s.nodes[list].scrollable) return null
+        val t = topped ?: Scrolling(forward = false, rows = true).also { topped = it }
+        val page = look.signatureOf(list)
+        if (t.count > 0) {
+            if (now - t.at < patience.afterScroll && page == t.before || page != t.before && now - quietSince < patience.quietToScroll) return wait(now)
+            if (page == t.before || t.count >= patience.maxPages) {
+                toppedUp = true
+                topped = null
+                return null
+            }
+        }
+        t.count++
+        t.at = now
+        t.before = page
+        return Move.Scroll(list, forward = false)
     }
 
     private fun unsure(look: Look, a: Answer.Unsure, now: Long): Move {
@@ -284,10 +324,14 @@ class Seeker(
         if (popupSince < 0) popupSince = now
         // "Loading…" windows go away by themselves.
         val loading = p.window != null && look.screen.nodes.any { it.window == p.window && it.role == Role.PROGRESS && it.visible }
-        val patient = if (isMessage(look, p)) patience.messageFor else patience.popupFor
+        val patient = if (isMessage(look, p) || isKnownBelowMessage(look)) patience.messageFor else patience.popupFor
         if (now - popupSince < patient || loading && now - started < patience.longest) return wait(now)
         return Move.AskPopup(p)
     }
+
+    /** The learned button is there, and a message lies on it. */
+    private fun isKnownBelowMessage(look: Look): Boolean =
+        sometimes.any { s -> (finder.find(look, s, hash) as? Answer.InTheWay)?.let { isMessage(look, it.popup) } == true }
 
     /** Only a low bar inside the page itself. */
     private fun isMessage(look: Look, p: PopupInfo): Boolean {
@@ -400,7 +444,7 @@ class Seeker(
             sameAs(step.expected.screen, look).let { it >= KNOWN_SCREEN && sameAs(step.mark?.screen, look) < it - 0.3 }
 
     /** The chat that is open belongs to the very person this step is about. */
-    private fun isOpen(look: Look): Boolean = step.mark?.row?.name?.let { Persons.isOpen(look, it) } == true
+    private fun isOpen(look: Look): Boolean = step.mark?.row?.name?.let { Persons.isOpen(look, it, surely = true) } == true
 
     /** Nobody is in the list so far. It is still coming, so every change gives it new time. Nobody is left out because of it. */
     private fun askWhenEmpty(look: Look, now: Long): Move =
@@ -446,6 +490,9 @@ class Seeker(
         quietSince = now
         scrolledThrough = false
         scrolling = null
+        toppedUp = false
+        seen.met = 0
+        seen.inView = false
     }
 
     /** This press only leads to another page, and that page is already open. */
@@ -454,16 +501,23 @@ class Seeker(
         if (!e.newScreen || step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
         val there = sameAs(e.screen, look)
         return when (step.kind) {
-            StepKind.PRESS -> there >= SURELY_THERE && sameAs(step.mark?.screen, look) < there - 0.3
+            StepKind.PRESS -> there >= SURELY_THERE && saysWhereItLeads(e.screen, look) && sameAs(step.mark?.screen, look) < there - 0.3
 
             // Somebody's chat is open. Only the right one counts.
             StepKind.PICK_IN_LIST -> {
                 val name = step.mark?.row?.name
-                !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name)
+                !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name, surely = true)
             }
 
             else -> false
         }
+    }
+
+    /** "Living room" led to a page that says "Living room". The page of the bedroom has the same buttons. */
+    private fun saysWhereItLeads(page: ScreenPrint?, look: Look): Boolean {
+        val m = step.mark ?: return false
+        val name = hash.line(m.title ?: m.text ?: m.description ?: m.label) ?: return true
+        return page == null || name !in page.texts || name in look.print(hash).texts
     }
 
     /** How much of a page is still there, 0 to 1. */
@@ -502,34 +556,38 @@ class Seeker(
     }
 
     private fun turnPage(s: Scrolling, list: Int, look: Look, now: Long): Move {
+        meet(s, look)
+        s.below += if (s.forward) 1 else -1
         s.count++
         s.at = now
         s.before = look.signatureOf(list)
-        meet(s, look)
         return Move.Scroll(list, s.forward)
     }
 
     /** The same name on two shelves: the first one went by without its button in view, so the button of the second one may be the wrong one. */
-    private fun isSecond(look: Look): Boolean {
-        val s = scrolling ?: return false
-        return s.met + (if (!s.turned && !s.inView && isNamed(look)) 1 else 0) > 1
-    }
+    private fun isSecond(look: Look): Boolean =
+        seen.met + (if (scrolling?.isKnown != true && !seen.inView && seen.met > 0 && isNamed(look)) 1 else 0) > 1
 
     private fun meet(s: Scrolling, look: Look) {
         val named = isNamed(look)
-        if (named && !s.inView && !s.turned) s.met++
-        s.inView = named
+        if (named && !seen.inView && !s.isKnown) seen.met++
+        seen.inView = named
     }
 
     private fun isNamed(look: Look): Boolean {
-        val row = step.mark?.row?.takeIf { !it.whole } ?: return false
-        return row.name != null && ourRows(look).any { Compare.rows(it.name, row.name) }
+        val mark = step.mark ?: return false
+        val row = mark.row
+        if (row?.name != null) return !row.whole && ourRows(look).any { Compare.rows(it.name, row.name) }
+        val line = mark.line ?: return false
+        return look.screen.nodes.indices.any { i -> look.visible(i) && look.screen.nodes[i].text?.let { MarkMaker.nameHash(it, hash) } == line }
     }
 
     /** The bottom is reached. What we look for may also be above the place where we started. */
     private fun turnAround(s: Scrolling, list: Int, look: Look, now: Long): Move? {
         if (s.turned) return end()
         meet(s, look)
+        // The last try didn't move anything.
+        if (look.signatureOf(list) == s.before) s.below--
         s.turned = true
         s.forward = false
         s.pages.clear()

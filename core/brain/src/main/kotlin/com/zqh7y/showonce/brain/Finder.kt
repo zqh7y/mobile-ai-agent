@@ -93,7 +93,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (step.kind == StepKind.PICK_DATE && (step.values.date ?: step.values.dateLabel) != null) return pickDay(scene, step, today)
 
         val fits = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }
-        return decide(scene, step, fits.map { score(scene, it) }.sortedByDescending { it.score })
+        val answer = decide(scene, step, fits.map { score(scene, it) }.sortedByDescending { it.score })
+        // A press on a switch that is right already would make it wrong.
+        val holder = (answer as? Answer.Found)?.takeIf { step.kind == StepKind.SET_SWITCH }?.let { look.stateHolder(it.node) }
+        return if (holder != null && s.nodes[holder].checked == step.values.switchOn) Answer.AlreadyDone else answer
     }
 
     /**
@@ -324,7 +327,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val row = mark.row
         if (row?.name != null && !inRowNamed(scene, i, row.name.orEmpty())) return Kill.OTHER_ROW
         if (!inCard(scene, i)) return Kill.OTHER_ROW
+        if (isBelowOtherHeadline(scene, i)) return Kill.OTHER_ROW
         return null
+    }
+
+    /** Pages of settings say "Vibrate" once more below every headline. Elsewhere, like "Today" above a chat, headlines change every day. */
+    private fun isBelowOtherHeadline(scene: Scene, i: Int): Boolean {
+        val was = scene.mark.row?.headline ?: return false
+        if (scene.look.stateHolder(i) == null) return false
+        val now = scene.look.rowOf(i)?.let { (list, row) -> scene.look.headline(list, row) } ?: return false
+        return scene.hash.line(now) != was
     }
 
     private fun isExactly(mark: Mark, face: Face): Boolean {
@@ -564,9 +576,28 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) || isOnlyTheWord(scene, best)) return Answer.Unsure(scored.take(3))
         // The right place and the right id, but words we can't read. It could say the opposite by now.
         if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
+        if (isAlmostAnotherName(scene, step, best.node) || isMaybeOtherRow(scene, best.node)) return Answer.Unsure(listOf(best))
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         return press(scene, step, best)
+    }
+
+    /** "Daniela" stands where "Daniel" stood. One letter more is the same word only when it is a word that buttons use. */
+    private fun isAlmostAnotherName(scene: Scene, step: Step, i: Int): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || mark.role == Role.FIELD || step.values.dateLabel != null) return false
+        if (mark.viewId != null && mark.idIsUnique && scene.s.nodes[i].viewId == mark.viewId) return false
+        val face = scene.look.face(i)
+        val theirs = listOf(face.textLabel, face.descriptionLabel).filterNot { it.isEmpty }
+        val all = listOf(scene.text, scene.description).filterNot { it.isEmpty }.flatMap { a -> theirs.map { b -> Triple(a, b, relation(scene, a, b)) } }
+        val (a, b, how) = all.minByOrNull { it.third.ordinal } ?: return false
+        return how == TextMatch.ALMOST && a.reading.meanings.isEmpty() && b.reading.meanings.isEmpty()
+    }
+
+    private fun isMaybeOtherRow(scene: Scene, i: Int): Boolean {
+        val name = scene.mark.row?.name ?: return false
+        val (list, row) = scene.look.rowOf(i) ?: return false
+        return Compare.onlyByCounter(scene.look.rows(list).firstOrNull { it.node == row }?.name, name)
     }
 
     // ---- Pages that were only read in part ------------------------------------------------------------------------
@@ -936,6 +967,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                         killedBy(scene, it, null) == null
                     }.map { score(scene, it) }.sortedByDescending { it.score },
                 )
+        // Anna in the list of calls is no chat with Anna. A press there may call her.
+        if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
         val lists = s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) && samePackage(scene, it) }
         // Some other list on some other page, like the messages inside a chat, says nothing about our list.
         val ours = row.listId == null || lists.any { s.nodes[it].viewId == row.listId }
@@ -960,7 +993,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         if (row.name == null) return Answer.Unsure(emptyList())
         val searched = if (list != null) listOf(list) else lists
-        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad } }
+        // Without ids nobody says which list it is. The little pictures of the stories at the top are no chats.
+        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (searched.size == 1 || isAsWide(scene, it.node)) } }
         val hits = all.filter { Compare.names(it.name, row.name) }.ifEmpty { all.filter { Compare.rows(it.name, row.name) } }
         // The exact name wins over the name with a changed counter.
         val named = hits.filter { Clean.text(it.name) == Clean.text(row.name) }.ifEmpty { if (row.exact) emptyList() else hits }
@@ -973,6 +1007,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // The right name with another number in front: bus 18 instead of bus 5 to the same place.
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        if (exact.size == 1 && Compare.onlyByCounter(exact[0].name, row.name)) {
+            return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        }
         val isWhole = searched.all { isWhole(scene, it) }
         return when {
             exact.size == 1 && isWhole -> press(scene, step, Candidate(pressableIn(look, exact[0].node), 1.0, listOf(Reason("name", 1.0, 1.0))))
@@ -980,6 +1017,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             lists.isEmpty() -> looseRow(scene, step, row.name.orEmpty())
             else -> popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
         }
+    }
+
+    /** About as wide as the one from the show, measured by the screen. */
+    private fun isAsWide(scene: Scene, i: Int): Boolean {
+        val was = scene.place.right - scene.place.left
+        val now = scene.look.place(i).let { it.right - it.left }
+        return was < now * 2 && now < was * 2
     }
 
     /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */

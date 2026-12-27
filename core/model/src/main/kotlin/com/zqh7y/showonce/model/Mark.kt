@@ -30,6 +30,8 @@ data class RowMark(
     val exact: Boolean = false,
     /** Another row had exactly the same name. Then the name alone never says which one it is. */
     val isTwin: Boolean = false,
+    /** The headline above the row, as a hash. "Vibrate" below "Calls" isn't "Vibrate" below "Messages". */
+    val headline: Long? = null,
 )
 
 /** A place relative to the window, 0 to 1, plus the edges it sticks to. */

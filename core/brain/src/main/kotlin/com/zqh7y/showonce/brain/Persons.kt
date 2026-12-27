@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.brain.Look.Companion.usable
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 
@@ -49,16 +51,34 @@ object Persons {
 
     private val ending = setOf(StepKind.OPEN_APP, StepKind.HOME)
 
-    /** Is [name] written in the title of what is open right now? */
-    fun isOpen(look: Look, name: String): Boolean {
+    /**
+     * Is [name] written in the title of what is open right now?
+     * @param surely nobody just went there. Then "Anna (2)" may be the second Anna, and not Anna with two new messages
+     */
+    fun isOpen(look: Look, name: String, surely: Boolean = false): Boolean {
+        if (surely && titles(look).any { Compare.onlyByCounter(it, name) }) return false
         val s = look.screen
         if ((listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).any { holds(it, name) }) return true
         val lines = written(look).let { all -> all.filterNot { slidIn(look, it, all) } }
         // "Back" and "Chats" stand above it or next to it.
         val title = lines.firstOrNull { i -> s.nodes[i].text.usable()?.let(::saysSomething) == true }?.let { s.nodes[it].box }
         return lines.any { i ->
+            if (isBelow(look, i, title)) return@any false
             val isTitle = title != null && s.nodes[i].box.let { it.centerY in title.top..title.bottom || title.centerY in it.top..it.bottom }
             text(look, i)?.let { if (isTitle) holds(it, name) else isExactly(it, name) } == true
+        }
+    }
+
+    /** What is written on the page, and not above it: whoever wrote the first message of a group stands right below its title. */
+    private fun isBelow(look: Look, i: Int, title: Box?): Boolean {
+        val s = look.screen
+        val box = s.nodes[i].box
+        if (title == null || box.top < title.bottom) return false
+        // Web pages often don't say where the messages begin. Then only the line right below the title counts.
+        if (s.isInWeb(i) && box.top > title.bottom + title.height) return true
+        return s.upwards(i).drop(1).any { up ->
+            val n = s.nodes[up]
+            (n.scrollable || n.role.holdsRows || n.role == Role.WEB) && n.box.top >= title.bottom - n.box.height / FEW
         }
     }
 
@@ -129,7 +149,13 @@ object Persons {
         // The name has to end where a word ends: "Dan" is not "Dana".
         if (before.lastOrNull()?.isLetterOrDigit() == true || after.firstOrNull()?.isLetterOrDigit() == true) return false
         // "Anna, online" is Anna. "Anna, Ben" is a group and "Anna (work)" is somebody else.
-        return isApart(before.reversed()) && isApart(after) && onlyStatus(before) && onlyStatus(after)
+        return isApart(before.reversed()) && isApart(after) && onlyStatus(before) && onlyStatus(after) && !isPartOfName(after)
+    }
+
+    /** "Anna Photo" is somebody who is called Photo. Apps set such words apart: "Anna, profile photo". */
+    private fun isPartOfName(after: String): Boolean {
+        if (after.takeWhile { !it.isLetterOrDigit() }.any { it != ' ' }) return false
+        return Clean.words(after).firstOrNull() in things
     }
 
     /** Apps put a comma, a dash or brackets between a name and what they add. "Anna." and "Anna!" are other people. */
@@ -146,7 +172,14 @@ object Persons {
     private const val SIGNS = " ,:-|/()[]·•\"'«»@#<>~"
     private val toWhom = setOf("chat", "with", "to", "conversation", "message", "чат", "с", "кому", "для", "צאט", "עם", "אל", "שיחה")
 
+    /** Words that are also names of people. */
+    private val things = setOf(
+        "chat", "conversation", "message", "profile", "photo", "picture", "open", "contact", "info", "min",
+        "чат", "сообщение", "профиль", "фото", "мин", "צאט", "צ'אט", "שיחה", "פרופיל", "תמונת",
+    )
+
     private const val TITLE_PART = 0.2f
+    private const val FEW = 50
 
     /** Words apps write around a name. */
     private val around = setOf(
