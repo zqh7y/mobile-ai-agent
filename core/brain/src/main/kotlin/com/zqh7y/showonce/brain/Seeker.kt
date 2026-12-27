@@ -79,6 +79,9 @@ data class Patience(
     val quietToScroll: Long = 350,
     val quietToGoBack: Long = 1_500,
     val beforeGoingBack: Long = 4_000,
+
+    /** A page of the app without one word on it. Slow phones show an app like that while it starts. */
+    val silentFor: Long = 12_000,
     val afterScroll: Long = 900,
     val maxPages: Int = 15,
     val maxBacks: Int = 3,
@@ -243,7 +246,7 @@ class Seeker(
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
-        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace) && !n.password) {
+        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace && Persons.isChat(look)) && !n.password) {
             val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
             if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
         }
@@ -289,11 +292,13 @@ class Seeker(
     /** The edge of its list cuts it off, so its words can't be read. Before anybody is asked, it is brought into view. */
     private fun intoView(look: Look, n: Int): Move? {
         val s = look.screen
-        val list = s.upwards(n).firstOrNull { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER } ?: return null
-        val all = s.nodes[list].box
         val box = s.nodes[n].box
-        val below = box.bottom >= all.bottom - EDGE
-        if (below == (box.top <= all.top + EDGE) || nudged >= MOST_NUDGES) return null
+        fun isBelow(list: Int): Boolean = box.bottom >= s.nodes[list].box.bottom - EDGE
+        fun isAbove(list: Int): Boolean = box.top <= s.nodes[list].box.top + EDGE
+        // A shelf of books in a list of shelves is cut off as well, and it only goes sideways. So the outer one of those comes first.
+        val list = s.upwards(n).filter { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER }.lastOrNull { isBelow(it) != isAbove(it) }
+        if (list == null || nudged >= MOST_NUDGES) return null
+        val below = isBelow(list)
         nudged++
         unsureSince = -1
         return Move.Scroll(list, forward = below)
@@ -427,6 +432,9 @@ class Seeker(
         if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll && !look.writtenText(ownTexts)) {
             return reopen(app, now)
         }
+        // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
+        // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
+        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
         val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
@@ -469,9 +477,11 @@ class Seeker(
 
     /** The rows of the list from the show. Stories and filters are lists as well, and say nothing about it. */
     private fun ourRows(look: Look): List<Row> {
-        val id = step.mark?.row?.listId
+        val id = listId(look)
         return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { rowsOf(look, it) }
     }
+
+    private fun listId(look: Look): String? = step.mark?.takeIf { it.row?.listId != null }?.let { Ids.asOn(it, look, hash) }?.row?.listId
 
     private fun hasAnybody(look: Look): Boolean = lists(look).any { rowsOf(look, it).isNotEmpty() }
 
@@ -507,7 +517,9 @@ class Seeker(
         if (!e.newScreen || step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
         val there = sameAs(e.screen, look)
         return when (step.kind) {
-            StepKind.PRESS -> there >= SURELY_THERE && saysWhereItLeads(e.screen, look) && sameAs(step.mark?.screen, look) < there - 0.3
+            // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
+            StepKind.PRESS -> (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && saysWhereItLeads(e.screen, look) &&
+                sameAs(step.mark?.screen, look) < there - 0.3
 
             // Somebody's chat is open. Only the right one counts.
             StepKind.PICK_IN_LIST -> {
@@ -615,7 +627,7 @@ class Seeker(
             val n = s.nodes[i]
             n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6
         }
-        val id = step.mark?.row?.listId
+        val id = listId(look)
         return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: all.maxByOrNull { s.nodes[it].box.area }
     }
 

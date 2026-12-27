@@ -86,7 +86,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
 
-        val scene = Scene(look, mark, hash)
+        val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
         if (alreadyDone(scene, step)) return Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
@@ -153,7 +153,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** What it thinks about every candidate, one line each. Only the benchmark asks for this. */
     fun explain(look: Look, step: Step, mark: Mark, hash: WordHash): List<String> {
-        val scene = Scene(look, mark, hash)
+        val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
         val head = "same screen %.2f, ids %.2f, other page %s, known page %s".format(scene.sameScreen, scene.idTrust, scene.isOtherPage, scene.isKnownPage)
         return listOf(head) + candidates(scene, step.kind).map { i ->
             val name = look.face(i).name
@@ -198,23 +198,39 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (ids + texts == 0) 1.0 else (idTrust * ids + sameTexts * texts) / (ids + texts)
         }
 
+        /** The id and the words of the button itself. */
+        private val own: Set<Long> by lazy(LazyThreadSafetyMode.NONE) {
+            setOfNotNull(
+                mark.viewId?.let(hash::of),
+                hash.line(mark.text),
+                hash.line(mark.description),
+                hash.line(mark.title),
+                hash.line(mark.after?.text),
+                hash.line(mark.after?.description),
+            )
+        }
+
+        val isTranslated: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+            val around = mark.screen.texts - own - setOfNotNull(mark.heading)
+            around.size >= WORDS && around.count { it in print.texts } * FEW < around.size && !saysTheSame
+        }
+
+        /** The button still has its words in the same letters. Then nobody changed the language, and it is another page in the same frame. */
+        private val saysTheSame: Boolean get() = s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            look.visible(i) && n.role == mark.role && n.viewId == mark.viewId &&
+                (
+                    text.clean.any(Char::isLetter) && Label(n.text).clean == text.clean ||
+                        description.clean.any(Char::isLetter) && Label(n.description).clean == description.clean
+                    )
+        }
+
         /**
          * Clearly another page: nothing on it was there during the show, apart from the button itself. "Continue" on the page for
          * signing in isn't the "Continue" of the lesson, even with the same id.
          */
         val isOtherPage: Boolean by lazy(LazyThreadSafetyMode.NONE) {
-            val own =
-                setOfNotNull(
-                    mark.viewId?.let(hash::of),
-                    hash.line(mark.text),
-                    hash.line(mark.description),
-                    hash.line(mark.title),
-                    hash.line(mark.after?.text),
-                    hash.line(mark.after?.description),
-                )
             // Left in the kitchen, and not in the bedroom.
-            val around = mark.screen.texts - own - setOfNotNull(mark.heading)
-            val isTranslated = around.size >= WORDS && around.count { it in print.texts } * FEW < around.size
             if (!isTranslated && mark.heading?.let { Persons.isCalledElse(look, it, hash) } == true) return@lazy true
             val was = (mark.screen.ids + mark.screen.texts) - own
             // The same bar of tabs at the bottom, but another tab is open.
@@ -336,11 +352,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return null
     }
 
-    /** Pages of settings say "Vibrate" once more below every headline. Elsewhere, like "Today" above a chat, headlines change every day. */
+    /**
+     * Pages of settings say "Vibrate" once more below every headline, and "Garden" on another shelf is another "Garden": a used one, or
+     * one that costs more. Elsewhere, like "Today" above a chat, headlines change every day.
+     */
     private fun isBelowOtherHeadline(scene: Scene, i: Int): Boolean {
         val was = scene.mark.row?.headline ?: return false
-        if (scene.look.stateHolder(i) == null) return false
-        val now = scene.look.rowOf(i)?.let { (list, row) -> scene.look.headline(list, row) } ?: return false
+        val (list, row) = scene.look.rowOf(i) ?: return false
+        val own = scene.look.headline(list, row)
+        if (own != null && scene.look.stateHolder(i) == null) return false
+        val now = own ?: scene.look.shelf(list) ?: return false
         return scene.hash.line(now) != was
     }
 
@@ -560,6 +581,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
         val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) }
+        if (isUnderKeyboard(scene, best.node)) return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
+        hidden(scene, best.node)?.let { return if (saysTheSame(scene, it)) nothing(scene) else Answer.Unsure(listOf(best)) }
         val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
         if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
         val enough = when {
@@ -584,7 +607,48 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (isAlmostAnotherName(scene, step, best.node) || isMaybeOtherRow(scene, best.node)) return Answer.Unsure(listOf(best))
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
+        if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
         return press(scene, step, best)
+    }
+
+    /** "OK" says nothing by itself. What it says yes to stands around it, and today something else stands there. */
+    private fun isOnlyYes(scene: Scene): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || isInOne(mark) || mark.role.hasState) return false
+        val said = (if (scene.text.isEmpty) scene.description else scene.text).reading
+        if (said.meanings.isEmpty() || said.rest.isNotEmpty() || said.meanings.any { it !in yes }) return false
+        // Every lesson has other lines, and its page is still called "Lesson". Whoever goes on there loses nothing.
+        val title = scene.s.windows.firstOrNull { it.active }?.title ?: scene.s.title
+        if (said.meanings == setOf(Meaning.NEXT) && mark.windowTitle != null && scene.hash.line(title) == mark.windowTitle) return false
+        val (buttons, lines) = scene.look.fixedTexts().partition { (i, _) -> scene.look.pressable(i) != null }
+        val was =
+            mark.screen.texts - setOfNotNull(scene.hash.line(mark.text), scene.hash.line(mark.description)) -
+                buttons.mapNotNull { scene.hash.line(it.second) }.toSet()
+        val now = lines.mapNotNullTo(HashSet()) { scene.hash.line(it.second) }
+        return was.isNotEmpty() && was.count { it in now } * FEW < was.size
+    }
+
+    private val yes = setOf(Meaning.OK, Meaning.YES, Meaning.ACCEPT, Meaning.ALLOW, Meaning.APPROVE, Meaning.DONE, Meaning.NEXT, Meaning.DELETE, Meaning.REMOVE)
+
+    /** The app still uses the ids from the show, but ours is nowhere to be seen, and the keyboard lies on a part of the page. */
+    private fun isUnderKeyboard(scene: Scene, best: Int): Boolean {
+        val id = scene.mark.viewId ?: return false
+        return scene.s.keyboard != null && scene.mark.idIsUnique && !isInOne(scene.mark) && scene.s.nodes[best].viewId != id && id !in scene.look.idCount &&
+            scene.idTrust >= SAME_IDS
+    }
+
+    /** The button from the show is on the page with its own id, but can't be seen. Then what looks like it is something else. */
+    private fun hidden(scene: Scene, best: Int): Int? {
+        val mark = scene.mark
+        val id = mark.viewId ?: return null
+        if (!mark.idIsUnique || isInOne(mark) || mark.textVaries || scene.s.nodes[best].viewId == id || id in scene.look.idCount) return null
+        return scene.s.nodes.indices.singleOrNull { scene.s.nodes[it].viewId == id }?.takeIf { scene.s.nodes[it].role == mark.role }
+    }
+
+    private fun saysTheSame(scene: Scene, i: Int): Boolean {
+        val n = scene.s.nodes[i]
+        return !(scene.text.isEmpty && scene.description.isEmpty) && scene.text.clean == Label(n.text).clean &&
+            scene.description.clean == Label(n.description).clean
     }
 
     /** "Daniela" stands where "Daniel" stood. One letter more is the same word only when it is a word that buttons use. */
@@ -788,7 +852,26 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     private fun weakButSure(scene: Scene, best: Candidate): Boolean =
-        scene.sameScreen >= config.weakScreen && farFrom(scene, best.node) <= config.weakPlace && !isUntold(scene, best.node)
+        (scene.sameScreen >= config.weakScreen || isOnlyField(scene, best.node)) && farFrom(scene, best.node) <= config.weakPlace &&
+            !isUntold(scene, best.node)
+
+    /**
+     * An update gave everything new ids, but the page says the same as before, and there is one single text field on it, now and then.
+     * What is written in or next to it has to be the same as well, also when that was nothing: a field that asks for something today is another one.
+     */
+    private fun isOnlyField(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        if (mark.role != Role.FIELD || mark.doubles != 0 || scene.idTrust >= 0.3 || scene.s.cut) return false
+        val said = mark.screen.texts
+        val face = scene.look.face(i)
+        if (scene.hint.clean != face.hintLabel.clean || scene.label.clean != face.labelLabel.clean ||
+            scene.description.clean != face.descriptionLabel.clean
+        ) {
+            return false
+        }
+        return said.size >= TEXTS && scene.sameTexts >= config.weakScreen && scene.look.path(i) == mark.path &&
+            scene.s.nodes.indices.all { it == i || !scene.s.nodes[it].editable }
+    }
 
     /**
      * A button without any name can only be known by its page. When the page of the show told nothing, every page is like it.
@@ -809,7 +892,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             Look.Cover.Keyboard -> return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
             is Look.Cover.Window -> return Answer.InTheWay(popup(look, cover.index, null, scene.hash))
             is Look.Cover.Thing -> return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
-            null -> Unit
+            is Look.Cover.Notice, null -> Unit
         }
         // A dialog that wasn't there during the show blocks the page, also where it doesn't cover the button.
         val above = look.windowsAbove(best.node)
@@ -990,10 +1073,11 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val list = theList(lists.filter { l -> look.rows(l).isNotEmpty() }, scene, row.listId)
         if (step.values.byPosition) {
             if (list == null) return if (lists.isEmpty()) nothing(scene) else Answer.Unsure(emptyList())
-            if (look.firstRowIsStrange(list) && row.position == 0) {
+            val oneOfUs = if (look.firstRowIsStrange(list) && row.position == 0) firstLikeShown(scene, list) else null
+            if (look.firstRowIsStrange(list) && row.position == 0 && oneOfUs == null) {
                 return Answer.Unsure(look.rows(list).filter { it.real }.take(3).map { Candidate(pressableIn(look, it.node), 0.5, emptyList()) })
             }
-            val wanted = look.rows(list).firstOrNull { it.real && it.position == row.position } ?: return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            val wanted = oneOfUs ?: look.rows(list).firstOrNull { it.real && it.position == row.position } ?: return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
             // A grey box where the row will be in a moment, or "No episodes yet".
             if (scene.mark.pressable && look.isEmptyRow(wanted.node) || row.name != null && wanted.name == null) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
             if (!row.whole) return buttonInRow(scene, step, wanted.node)
@@ -1017,7 +1101,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // The right name with another number in front: bus 18 instead of bus 5 to the same place.
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
-        if (exact.size == 1 && Compare.onlyByCounter(exact[0].name, row.name)) {
+        if (exact.size == 1 && (Compare.onlyByCounter(exact[0].name, row.name) || isBelowOtherHeadline(scene, exact[0].node))) {
             return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
         }
         val isWhole = searched.all { isWhole(scene, it) }
@@ -1027,6 +1111,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             lists.isEmpty() -> looseRow(scene, step, row.name.orEmpty())
             else -> popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
         }
+    }
+
+    /** "Archived" stood above the first chat in the show as well, with an id of its own. Then the first row like the one from the show is meant. */
+    private fun firstLikeShown(scene: Scene, list: Int): Row? {
+        val id = scene.mark.viewId?.takeIf { scene.mark.row?.whole == true } ?: return null
+        val rows = scene.look.rows(list).filter { it.real }
+        fun idOf(r: Row) = scene.s.nodes[r.node].viewId
+        val first = rows.firstOrNull { idOf(it) == id } ?: return null
+        val wasThere = idOf(rows[0])?.let { scene.hash.of(it) in scene.mark.screen.ids } == true
+        return first.takeIf { wasThere && it !== rows[0] && rows.drop(1).all { r -> idOf(r) == id } }
     }
 
     /** About as wide as the one from the show, measured by the screen. */
@@ -1073,6 +1167,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** If so many lines were around a button and hardly any of them is left, the phone speaks another language now. */
         const val WORDS = 2
+
+        /** A page with fewer lines than this says little about itself. */
+        const val TEXTS = 3
         const val FEW = 4
 
         /** A quarter of the screen: further than a banner or a new line pushes a button. */
@@ -1083,6 +1180,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** So much better than any look-alike has to be what the app presses without a second proof. */
         const val CLEARLY_BETTER = 0.05
+
+        /** So many ids from the show are still here: the app didn't rename them. */
+        const val SAME_IDS = 0.6
 
         /** The signs that say where something stands. All others say who it is. */
         val WHERE = setOf("neighbours", "path", "place")

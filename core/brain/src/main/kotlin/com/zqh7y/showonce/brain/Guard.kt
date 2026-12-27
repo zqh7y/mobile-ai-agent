@@ -85,7 +85,7 @@ object Guard {
         val slides = if (look.rowOf(node)?.let { look.isWholeRow(node, it.second) } == true) names.filter(Slides::begins) else names
         if (Emergency.isCall(look, node, names, titles) || slides.any(Slides::callsForHelp) || titles.any(Emergency::isTitle) && isAbout) return Rule.EMERGENCY
         if (names.any { Health.words.matches(it) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
-        if (names.any { DeleteAccount.words.matches(it) } || titles.any { DeleteAccount.titles.matches(it) } && isAbout) return Rule.DELETE_ACCOUNT
+        if (names.any(DeleteAccount::isMeant) || titles.any(DeleteAccount::isTitle) && isAbout) return Rule.DELETE_ACCOUNT
         if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
         // "Slide to confirm": nobody can tell what, and when in doubt it is money.
         if (slides.any(Slides::isFinal) || Money.isMoney(look, node, names, titles, pkg)) return Rule.MONEY
@@ -147,14 +147,19 @@ object Guard {
 /**
  * Words and phrases in any language, found as whole words. An entry that ends with "*" matches every word that starts
  * with it. "pay" finds "Pay now" but not "Payload" or "Display".
+ * @param loose "the" and "your" may stand between the words of an entry, and a Hebrew word may have "the", "to", "in" or "and"
+ *   in front of it: «מחק חשבון» finds «מחק את החשבון», too
  */
-class WordList(vararg entries: String) {
+class WordList(vararg entries: String, private val loose: Boolean = false) {
     /** One word of an entry. [open] means that more letters may follow. */
     private class Part(val word: String, val open: Boolean) {
         fun fits(w: String): Boolean = if (open) w.startsWith(word) else w == word
     }
 
     private class Entry(val parts: List<Part>)
+
+    /** [size] words of the text are this entry. */
+    private class Hit(val entry: Entry, val size: Int)
 
     private val entries = entries.map { e -> Entry(e.split(' ').filter { it.isNotBlank() }.flatMap(::parts)) }.filter { it.parts.isNotEmpty() }
     private val byFirst = this.entries.filter { !it.parts[0].open }.groupBy { it.parts[0].word }
@@ -170,12 +175,12 @@ class WordList(vararg entries: String) {
     fun find(clean: String): String? {
         if (clean.isEmpty()) return null
         val words = Clean.words(clean)
-        for (i in words.indices) hits(words, i).firstOrNull()?.let { hit -> return hit.parts.joinToString(" ") { it.word } }
+        for (i in words.indices) hits(words, i).firstOrNull()?.let { hit -> return hit.entry.parts.joinToString(" ") { it.word } }
         return null
     }
 
     /** So many words from the [i]th on are an entry of this list. The longest one counts, 0 means none. */
-    fun lengthAt(words: List<String>, i: Int): Int = hits(words, i).maxOfOrNull { it.parts.size } ?: 0
+    fun lengthAt(words: List<String>, i: Int): Int = hits(words, i).maxOfOrNull { it.size } ?: 0
 
     /** The text without the entries of this list. All signs in between stay, because a price needs them. */
     fun cut(clean: String): String {
@@ -192,14 +197,46 @@ class WordList(vararg entries: String) {
         return rest.trim().toString()
     }
 
-    private fun hits(words: List<String>, i: Int): Sequence<Entry> = (byFirst[words[i]].orEmpty().asSequence() + openFirst[words[i][0]].orEmpty().asSequence()).filter { e ->
-        e.parts.size <= words.size - i && e.parts.indices.all { k -> e.parts[k].fits(words[i + k]) }
+    private fun hits(words: List<String>, i: Int): Sequence<Hit> = forms(words[i]).asSequence()
+        .flatMap { w -> byFirst[w].orEmpty().asSequence() + openFirst[w[0]].orEmpty().asSequence() }
+        .mapNotNull { e -> size(e, words, i)?.let { Hit(e, it) } }
+
+    private fun size(e: Entry, words: List<String>, from: Int): Int? {
+        var i = from
+        for ((k, part) in e.parts.withIndex()) {
+            while (loose && k > 0 && i < words.size && words[i] in Small.words && forms(words[i]).none(part::fits)) i++
+            if (i >= words.size || forms(words[i]).none(part::fits)) return null
+            i++
+        }
+        return i - from
+    }
+
+    /** The word itself, and in Hebrew also without the small words that are written as its first letters. */
+    private fun forms(word: String): List<String> {
+        if (!loose || word[0] !in inFront) return listOf(word)
+        val behindAnd = word.removePrefix("ו")
+        return listOf(word, behindAnd, if (behindAnd.firstOrNull() in inFront) behindAnd.drop(1) else behindAnd).filter { it == word || it.length >= SHORTEST }.distinct()
     }
 
     private companion object {
+        val inFront = setOf('ו', 'ה', 'ל', 'ב')
+        const val SHORTEST = 3
+
         /** The same words that [Clean.words] finds, with their places. */
         val tokens = Regex("[\\p{L}\\p{Nd}](?:['\"״׳]*[\\p{L}\\p{Nd}])*")
     }
+}
+
+/** They say whose or which one, and never what. */
+private object Small {
+    val words = setOf(
+        "a", "an", "the", "my", "your", "our", "this", "these", "all", "whole", "entire", "permanently",
+        "мой", "мою", "мои", "моего", "свой", "свою", "свои", "своего", "ваш", "вашу", "ваши", "вашего", "твой", "твою", "наш", "этот", "эту", "эти", "этого", "весь", "всю", "все", "навсегда",
+        "את", "של", "שלי", "שלך", "שלכם", "שלנו", "הזה", "הזאת", "הזו", "כל", "мій", "мого", "свій", "вашого", "цей", "цю", "увесь",
+    )
+
+    /** So many other words stand between these two places. */
+    fun others(all: List<String>, from: Int, to: Int): Int = (from until to).count { all[it] !in words }
 }
 
 private object SystemPlaces {
@@ -254,12 +291,15 @@ private object SystemPlaces {
         "full control of", "control your device", "view and control", "observe your actions", "retrieve window content", "notification access", "notification listener", "device & app notifications",
         "display over other apps", "draw over other apps", "appear on top", "over other apps", "usage access", "usage data access", "special app access", "special access", "all files access",
         "modify system settings", "wireless debugging", "do not disturb access",
-        "полный контроль", "полного контроля", "наблюдать за вашими действиями", "отслеживать ваши действия", "доступ к уведомлениям", "поверх других приложений", "поверх других окон", "поверх других",
+        "полный контроль", "полного контроля", "наблюдать за вашими действиями", "отслеживать ваши действия", "доступ к уведомлениям", "поверх других приложений", "поверх других окон",
+        "поверх других",
         "доступ к истории использования", "доступ к данным об использовании", "доступ к статистике*", "специальный доступ", "доступ ко всем файлам", "изменение системных настроек",
         "שליטה מלאה", "גישה להתראות", "גישה אל התראות", "מעל אפליקציות אחרות", "גישה לנתוני שימוש", "גישה לנתוני השימוש", "גישה מיוחדת*", "גישה לכל הקבצים", "ניפוי באגים*",
         "повний контроль", "доступ до сповіщень", "поверх інших додатків", "поверх інших програм", "доступ до даних про використання", "спеціальний доступ",
-        "vollständige kontrolle", "benachrichtigungszugriff", "über anderen apps", "nutzungsdatenzugriff", "spezieller app-zugriff", "control total", "acceso a notificaciones", "acceso a las notificaciones",
-        "sobre otras aplicaciones", "acceso a datos de uso", "acceso especial*", "contrôle total", "accès aux notifications", "superposition aux autres applications", "accès aux données d'utilisation", "accès spécial*",
+        "vollständige kontrolle", "benachrichtigungszugriff", "über anderen apps", "nutzungsdatenzugriff", "spezieller app-zugriff", "control total", "acceso a notificaciones",
+        "acceso a las notificaciones",
+        "sobre otras aplicaciones", "acceso a datos de uso", "acceso especial*", "contrôle total", "accès aux notifications", "superposition aux autres applications",
+        "accès aux données d'utilisation", "accès spécial*",
         "tam kontrol", "bildirim erişimi", "diğer uygulamaların üzerinde*", "kullanım erişimi", "özel uygulama erişimi",
         "accessibility", "device admin*", "unknown sources", "unknown apps", "developer options", "factory reset",
         "reset options", "erase all*", "usb debugging", "oem unlock*", "специальные возможности", "администратор* устройства",
@@ -274,16 +314,48 @@ private object SystemPlaces {
 private object DeleteAccount {
     /** What a page may be called where the last button only says "Continue". "Reset password" is another page. */
     private val whole = arrayOf(
-        "delete account", "delete my account", "close account", "deactivate account", "delete profile", "erase all",
-        "erase all data", "erase everything", "delete everything", "delete all data", "factory reset",
-        "reset phone", "wipe data", "uninstall", "удалить аккаунт", "удалить учетную запись", "удалить профиль", "стереть все",
-        "удалить все данные", "удалить всё", "сбросить все", "удалить приложение", "деактивировать аккаунт",
-        "מחק חשבון", "מחיקת חשבון", "סגור חשבון", "מחק הכל", "הסר התקנה", "видалити обліковий запис",
-        "видалити акаунт", "eliminar cuenta", "supprimer le compte", "konto löschen", "hesabı sil",
+        "delete account", "delete accounts", "close account", "deactivate account", "delete profile", "erase all",
+        "erase data", "erase everything", "delete everything", "delete all data", "factory reset",
+        "reset phone", "wipe data", "uninstall", "удалить профиль", "стереть все",
+        "удалить все данные", "сбросить все", "удалить приложение",
+        "מחק פרופיל", "מחיקת פרופיל", "מחק הכל", "מחיקת הכל", "הסר התקנה",
+        "eliminar cuenta", "supprimer le compte", "konto löschen", "hesabı sil",
         "elimina account", "usuń konto", "desinstalar", "désinstaller", "deinstallieren", "إزالة الحساب", "حذف الحساب",
+        "account deletion", "account closure", "profile deletion", "удаление профиля", "аккаунт удалить", "account löschen",
     )
-    val titles = WordList(*whole)
-    val words = WordList(*whole, "reset", "reset all", "сбросить", "сброс", "איפוס", "скинути")
+    private val titles = WordList(*whole, loose = true)
+    private val words = WordList(*whole, "reset", "reset all", "сбросить", "сброс", "איפוס", "скинути", loose = true)
+
+    private val ending = WordList(
+        "delete", "deleting", "deletion of", "close", "closing", "deactivate", "deactivating", "disable", "remove", "removing", "erase", "terminate", "destroy", "удал*", "закрыть",
+        "закрытие", "деактив*", "стереть", "ликвидировать",
+        "уничтожить", "מחק", "מחקו", "מחקי", "מחיקת", "מחיקה", "למחוק", "סגור", "סגרו", "סגירת", "סגירה", "לסגור", "השבת", "השבתת", "השבתה", "הסר", "הסרת", "הסרה", "להסיר", "ביטול", "בטל",
+        "видал*", "закрити", "закриття", "деактив*",
+        loose = true,
+    )
+    private val account = WordList("account", "accounts", "аккаунт*", "учетн* запис*", "учетк*", "חשבון", "חשבונות", "акаунт*", "обліков* запис*", loose = true)
+
+    fun isMeant(name: String): Boolean = words.matches(name) || ends(name)
+
+    fun isTitle(title: String): Boolean = titles.matches(title) || ends(title)
+
+    /** "Delete your Example account": the name of the app may stand between the two, but nothing more. */
+    private fun ends(text: String): Boolean {
+        val w = Clean.words(text)
+        return w.indices.any { i ->
+            val end = ending.lengthAt(w, i)
+            end > 0 && (i + end..minOf(i + end + BETWEEN, w.lastIndex)).any { isAccount(w, it) && Small.others(w, i + end, it) <= 1 && w.subList(i + end, it).none(apart::contains) }
+        }
+    }
+
+    /** "Remove account picture" leaves the account as it is. */
+    private fun isAccount(w: List<String>, i: Int): Boolean = account.lengthAt(w, i).let { it > 0 && w.getOrNull(i + it) !in partOfIt }
+
+    /** "Remove from account" takes something else away. */
+    private val apart = setOf("from", "in", "on", "with", "to", "из", "с", "со", "в", "на", "от", "з", "із")
+
+    private val partOfIt = setOf("picture", "photo", "image", "sync", "notifications", "menu", "panel", "switcher", "details", "info", "filter", "list", "tab")
+    private const val BETWEEN = 4
 }
 
 private object Health {
@@ -296,7 +368,8 @@ private object Health {
 
     /** "Pump class" and "Dose of laughter" are other pages. */
     private val titles = WordList(
-        "insulin*", "bolus*", "basal rate*", "infusion pump", "infusion set", "infusion rate", "pacemaker", "defibrillat*", "инсулин*", "болюс*", "базальн* доз*", "базальн* скорост*", "кардиостимулятор*",
+        "insulin*", "bolus*", "basal rate*", "infusion pump", "infusion set", "infusion rate", "pacemaker", "defibrillat*", "инсулин*", "болюс*", "базальн* доз*", "базальн* скорост*",
+        "кардиостимулятор*",
         "אינסולין", "בולוס", "קוצב לב", "інсулін*", "إنسولين",
     )
     private val past = WordList("history", "log", "logbook", "diary", "journal", "истори*", "журнал", "дневник", "היסטוריה", "יומן", "історія", "щоденник", "historial", "historique", "verlauf", "geçmiş")
@@ -310,7 +383,8 @@ private object Locks {
     private val things = WordList(
         "door*", "car", "gate*", "garage*", "vehicle", "trunk", "entrance*", "barrier", "дверь", "двери", "дверью", "дверц*", "машин*",
         "автомобил*", "ворот*", "гараж*", "сигнализаци*", "охран*", "багажник*", "подъезд*", "калитк*", "шлагбаум*", "парадн*", "домофон*", "דלת*", "רכב", "מכונית",
-        "שער", "חניה", "מנעול", "אזעקה", "מחסום", "двер*", "під'їзд*", "хвіртк*", "puerta*", "portón", "coche", "porte", "portail", "voiture", "tür", "türe", "haustür", "schranke", "kapı", "bariyer", "araba",
+        "שער", "חניה", "מנעול", "אזעקה", "מחסום", "двер*", "під'їзд*", "хвіртк*", "puerta*", "portón", "coche", "porte", "portail", "voiture", "tür", "türe", "haustür", "schranke", "kapı",
+        "bariyer", "araba",
         "porta", "portone", "cancello", "drzwi", "brama", "bramę", "furtka", "furtkę", "szlaban", "samochód",
     )
 
@@ -321,7 +395,7 @@ private object Locks {
         "בטל", "відкрити", "відчинити", "зняти", "abrir", "ouvrir", "öffnen", "entriegeln", "aç", "apri", "otwórz", "turn off", "disable",
     )
     private val always = WordList("unlock", "disarm", "снять с охраны", "отпереть", "נטרל אזעקה", "ביטול נעילה", "בטל נעילה", "зняти з охорони")
-    private val harmless = WordList("alarm clock", "clock", "будильник*", "שעון מעורר", "screen", "pattern", "bootloader")
+    private val harmless = WordList("auto renew", "auto renewal", "alarm clock", "clock", "будильник*", "שעון מעורר", "screen", "pattern", "bootloader")
 
     /**
      * Opening a door, a car or an alarm. Closing them is fine. Every text is judged alone: "Unlock front door" stays what it is on a
@@ -360,9 +434,11 @@ private object Installing {
  */
 internal object Slides {
     private val sliding = WordList(
-        "slide", "swipe", "drag", "проведите", "проведи", "провести", "сдвиньте", "сдвинь", "сдвинуть", "смахните", "смахни", "потяните", "потяни", "передвиньте", "передвинь", "перетащите", "перетащи", "свайп*",
+        "slide", "swipe", "drag", "проведите", "проведи", "провести", "сдвиньте", "сдвинь", "сдвинуть", "смахните", "смахни", "потяните", "потяни", "передвиньте", "передвинь", "перетащите",
+        "перетащи", "свайп*",
         "החלק", "החליקי", "החליקו", "להחליק", "הזז", "הזיזי", "הזיזו", "גרור", "גררי", "גררו", "проведіть", "зсуньте", "посуньте", "змахніть", "перетягніть", "пересуньте", "потягніть",
-        "wischen", "wische", "schieben", "schiebe", "ziehen", "ziehe", "streichen", "streiche", "desliza*", "deslice", "deslize", "arrastr*", "arrast*", "gliss*", "balay*", "scorri", "scorrere", "trascina*",
+        "wischen", "wische", "schieben", "schiebe", "ziehen", "ziehe", "streichen", "streiche", "desliza*", "deslice", "deslize", "arrastr*", "arrast*", "gliss*", "balay*", "scorri",
+        "scorrere", "trascina*",
         "kaydır*", "sürükle*", "przesuń", "przeciągnij", "veeg", "vegen", "schuif", "اسحب", "مرر",
     )
 
@@ -370,11 +446,13 @@ internal object Slides {
     private val alsoThings = WordList("slide", "swipe", "drag", "החלק", "schieben", "ziehen", "streichen")
 
     private val upright = WordList(
-        "up", "down", "upwards", "downwards", "вверх", "вниз", "למעלה", "למטה", "вгору", "догори", "oben", "unten", "nach oben", "nach unten", "arriba", "abajo", "haut", "bas", "lalto", "alto", "basso", "cima",
+        "up", "down", "upwards", "downwards", "вверх", "вниз", "למעלה", "למטה", "вгору", "догори", "oben", "unten", "nach oben", "nach unten", "arriba", "abajo", "haut", "bas", "lalto",
+        "alto", "basso", "cima",
         "baixo", "yukarı*", "aşağı*", "górę", "dół", "للأعلى", "لأعلى",
     )
     private val sideways = WordList(
-        "right", "left", "across", "over", "all the way", "to the end", "вправо", "влево", "направо", "налево", "до конца", "ימינה", "שמאלה", "עד הסוף", "праворуч", "ліворуч", "nach rechts", "nach links",
+        "right", "left", "across", "over", "all the way", "to the end", "вправо", "влево", "направо", "налево", "до конца", "ימינה", "שמאלה", "עד הסוף", "праворуч", "ліворуч",
+        "nach rechts", "nach links",
         "derecha", "izquierda", "droite", "gauche", "destra", "sinistra", "direita", "esquerda", "sağa", "sola", "prawo", "lewo", "اليمين", "اليسار", "لليمين", "لليسار",
     )
 
@@ -383,27 +461,38 @@ internal object Slides {
 
     /** Words between the sliding and what it is for. */
     private val between = WordList(
-        "the", "a", "an", "and", "or", "then", "from", "here", "this", "it", "your", "with", "finger", "button", "arrow", "slider", "icon", "handle", "knob", "circle", "bar", "screen", "side", "the end", "edge",
-        "hold", "release", "now", "please", "в", "на", "по", "до", "и", "а", "затем", "сторону", "сюда", "здесь", "пальцем", "палец", "кнопку", "ползунок", "бегунок", "стрелку", "слайдер", "экран*", "слева",
-        "справа", "снизу", "сверху", "את", "על", "הכפתור", "האצבע", "החץ", "הסמן", "כאן", "מימין", "משמאל", "לצד", "і", "та", "повзунок", "nach", "zu", "den", "die", "das", "der", "regler", "knopf", "pfeil", "sie",
-        "hier", "bitte", "hacia", "la", "el", "botón", "dedo", "aquí", "y", "vers", "le", "à", "bouton", "doigt", "ici", "curseur", "verso", "il", "pulsante", "dito", "qui", "o", "botão", "aqui", "doğru", "düğme*",
+        "the", "a", "an", "and", "or", "then", "from", "here", "this", "it", "your", "with", "finger", "button", "arrow", "slider", "icon", "handle", "knob", "circle", "bar", "screen",
+        "side", "the end", "edge",
+        "hold", "release", "now", "please", "в", "на", "по", "до", "и", "а", "затем", "сторону", "сюда", "здесь", "пальцем", "палец", "кнопку", "ползунок", "бегунок", "стрелку", "слайдер",
+        "экран*", "слева",
+        "справа", "снизу", "сверху", "את", "על", "הכפתור", "האצבע", "החץ", "הסמן", "כאן", "מימין", "משמאל", "לצד", "і", "та", "повзунок", "nach", "zu", "den", "die", "das", "der", "regler",
+        "knopf", "pfeil", "sie",
+        "hier", "bitte", "hacia", "la", "el", "botón", "dedo", "aquí", "y", "vers", "le", "à", "bouton", "doigt", "ici", "curseur", "verso", "il", "pulsante", "dito", "qui", "o", "botão",
+        "aqui", "doğru", "düğme*",
         "butonu", "w", "do", "palcem", "przycisk", "suwak", "الزر", "من", "إلى", "نحو",
     )
 
     /** Done for good, or on the way to somebody else. */
     private val final = WordList(
-        "confirm*", "order", "call", "dial", "answer", "accept*", "agree*", "send*", "submit*", "start", "begin", "finish*", "end", "complete*", "stop", "delete*", "erase*", "reset*", "wipe", "online", "offline",
-        "go live", "arrive*", "arrival", "pick up", "pickup", "drop off", "dropoff", "deliver*", "power off", "turn off", "switch off", "shut down", "restart", "reboot", "book", "reserve*", "request*", "sign",
+        "confirm*", "order", "call", "dial", "answer", "accept*", "agree*", "send*", "submit*", "start", "begin", "finish*", "end", "complete*", "stop", "delete*", "erase*", "reset*",
+        "wipe", "online", "offline",
+        "go live", "arrive*", "arrival", "pick up", "pickup", "drop off", "dropoff", "deliver*", "power off", "turn off", "switch off", "shut down", "restart", "reboot", "book", "reserve*",
+        "request*", "sign",
         "approve*", "authori*", "activate*", "verify*", "bid", "register", "join", "sell", "trade", "check in", "check out", "clock in", "clock out", "publish", "post", "execute", "pay*",
-        "подтверд*", "подтвержд*", "заказ*", "оформ*", "вызов*", "вызва*", "звон*", "позвон*", "набрать", "ответ*", "приня*", "прием*", "отправ*", "послать", "нача*", "начин*", "старт*", "заверш*", "законч*",
-        "оконч*", "останов*", "стоп", "прекрат*", "удал*", "стереть", "сброс*", "линию", "онлайн", "офлайн", "оффлайн", "прибы*", "приеха*", "на месте", "забрал*", "выключ*", "отключ*", "активир*", "активац*",
+        "подтверд*", "подтвержд*", "заказ*", "оформ*", "вызов*", "вызва*", "звон*", "позвон*", "набрать", "ответ*", "приня*", "прием*", "отправ*", "послать", "нача*", "начин*", "старт*",
+        "заверш*", "законч*",
+        "оконч*", "останов*", "стоп", "прекрат*", "удал*", "стереть", "сброс*", "линию", "онлайн", "офлайн", "оффлайн", "прибы*", "приеха*", "на месте", "забрал*", "выключ*", "отключ*",
+        "активир*", "активац*",
         "соглас*", "подпис*", "заброниров*", "брониров*", "проверк*",
-        "לאישור", "לאשר", "אישור", "להזמנ*", "להזמין", "הזמנה", "לחיוג", "לחייג", "להתקשר", "לשיחה", "לענות", "למענה", "לקבל*", "לשלוח", "לשליח*", "להתחיל", "להתחל*", "לתחילת", "לסיים", "לסיום", "לעצור", "לעציר*",
+        "לאישור", "לאשר", "אישור", "להזמנ*", "להזמין", "הזמנה", "לחיוג", "לחייג", "להתקשר", "לשיחה", "לענות", "למענה", "לקבל*", "לשלוח", "לשליח*", "להתחיל", "להתחל*", "לתחילת", "לסיים",
+        "לסיום", "לעצור", "לעציר*",
         "למחוק", "למחיק*", "לכיבוי", "לכבות", "לאיסוף", "להגעה", "הגעתי", "לביצוע", "לרכיש*",
         "підтверд*", "підтвердж*", "замов*", "виклик*", "дзвін*", "дзвон*", "подзвон*", "зателефон*", "відпов*", "прийн*", "надісл*", "відправ*", "поча*", "розпоч*", "закінч*", "зупин*", "видал*",
-        "bestätig*", "bestell*", "anruf*", "anzurufen", "anzunehmen", "annehm*", "annahme", "beantwort*", "senden", "starten", "beginnen", "beend*", "abschließ*", "stoppen", "lösch*", "ausschalt*", "buchen", "buchung",
+        "bestätig*", "bestell*", "anruf*", "anzurufen", "anzunehmen", "annehm*", "annahme", "beantwort*", "senden", "starten", "beginnen", "beend*", "abschließ*", "stoppen", "lösch*",
+        "ausschalt*", "buchen", "buchung",
         "akzeptier*", "bezahl*", "zahlung", "kauf*",
-        "pedir", "pedido", "ordenar", "llamar", "llamada", "contestar", "responder", "acept*", "enviar", "iniciar", "comenzar", "empezar", "finaliz*", "terminar", "complet*", "detener", "elimin*", "borrar", "apagar",
+        "pedir", "pedido", "ordenar", "llamar", "llamada", "contestar", "responder", "acept*", "enviar", "iniciar", "comenzar", "empezar", "finaliz*", "terminar", "complet*", "detener",
+        "elimin*", "borrar", "apagar",
         "reserv*", "solicit*", "pagar*",
         "command*", "appel*", "répond*", "envoy*", "démarr*", "commenc*", "terminer", "arrêt*", "supprim*", "éteindre", "réserv*", "valid*",
         "conferm*", "ordin*", "chiam*", "rispond*", "accett*", "inviare", "inizi*", "avviare", "terminare", "prenot*", "spegn*", "acquist*",
@@ -413,21 +502,28 @@ internal object Slides {
         "للتأكيد", "لتأكيد", "للطلب", "لطلب", "للاتصال", "للرد", "للقبول", "لقبول", "للإرسال", "للبدء", "لبدء", "للإنهاء", "لإنهاء", "للدفع", "لدفع", "للشراء",
     )
     private val unlocking = WordList(
-        "unlock*", "разблок*", "отпер*", "отпир*", "розблок*", "לביטול נעילה", "לביטול הנעילה", "לשחרור", "לפתיחת הנעילה", "entsperr*", "entriegel*", "desbloque*", "déverrouill*", "débloqu*", "sblocc*", "odblok*",
+        "unlock*", "разблок*", "отпер*", "отпир*", "розблок*", "לביטול נעילה", "לביטול הנעילה", "לשחרור", "לפתיחת הנעילה", "entsperr*", "entriegel*", "desbloque*", "déverrouill*",
+        "débloqu*", "sblocc*", "odblok*",
         "kilidi aç*", "kilit aç*", "لفتح القفل", "لإلغاء القفل",
     )
 
     /** Only looking around: "Swipe left to see the order of the songs". */
     private val looking = WordList(
-        "see*", "view*", "show*", "more", "next", "previous", "continue", "back", "go back", "close", "hide", "skip", "dismiss", "search*", "find", "refresh*", "browse*", "explore*", "discover*", "learn", "read*",
-        "open*", "reveal*", "change", "switch", "navigate*", "zoom*", "scroll*", "move", "compare", "look", "watch*", "photo*", "pictures", "images", "video*", "details", "info", "menu", "options", "cancel*", "undo",
-        "reply", "archive*", "snooze*", "sign in", "sign up", "adjust", "set", "select", "choose", "filter", "sort", "reorder", "like", "play", "pause", "order details", "order history", "order status", "order list",
+        "see*", "view*", "show*", "more", "next", "previous", "continue", "back", "go back", "close", "hide", "skip", "dismiss", "search*", "find", "refresh*", "browse*", "explore*",
+        "discover*", "learn", "read*",
+        "open*", "reveal*", "change", "switch", "navigate*", "zoom*", "scroll*", "move", "compare", "look", "watch*", "photo*", "pictures", "images", "video*", "details", "info", "menu",
+        "options", "cancel*", "undo",
+        "reply", "archive*", "snooze*", "sign in", "sign up", "adjust", "set", "select", "choose", "filter", "sort", "reorder", "like", "play", "pause", "order details", "order history",
+        "order status", "order list",
         "call history", "call log", "call details", "booking details", "start page", "start screen",
-        "увид*", "посмотр*", "смотр*", "просм*", "показ*", "откр*", "больше", "еще", "далее", "дальше", "следующ*", "предыдущ*", "продолж*", "назад", "вернуться", "закрыть", "скрыть", "пропустить", "поиск*", "найти",
-        "обнов*", "узна*", "подробн*", "детал*", "истори*", "список", "фото*", "видео", "меню", "перейти", "переключ*", "листа*", "измен*", "отмен*", "время", "отпуск", "вечер", "день", "выходные", "лето",
+        "увид*", "посмотр*", "смотр*", "просм*", "показ*", "откр*", "больше", "еще", "далее", "дальше", "следующ*", "предыдущ*", "продолж*", "назад", "вернуться", "закрыть", "скрыть",
+        "пропустить", "поиск*", "найти",
+        "обнов*", "узна*", "подробн*", "детал*", "истори*", "список", "фото*", "видео", "меню", "перейти", "переключ*", "листа*", "измен*", "отмен*", "время", "отпуск", "вечер", "день",
+        "выходные", "лето",
         "לראות", "לצפייה", "לצפות", "עוד", "הבא", "הקודם", "להמשך", "המשך", "להמשיך", "לחזור", "חזרה", "לסגור", "לדלג", "לחיפוש", "לרענון", "תמונות", "פרטים", "ביטול", "לביטול",
         "побачити", "переглян*", "більше", "далі", "наступн*", "закрити", "відкрити", "mehr", "sehen", "anzeigen", "anzuzeigen", "weiter*", "nächste*", "zurück", "suchen", "öffnen",
-        "ver", "más", "siguiente", "continuar", "anterior", "volver", "cerrar", "buscar", "mostrar", "abrir", "voir", "plus", "suivant*", "continuer", "précédent*", "fermer", "chercher", "afficher", "ouvrir",
+        "ver", "más", "siguiente", "continuar", "anterior", "volver", "cerrar", "buscar", "mostrar", "abrir", "voir", "plus", "suivant*", "continuer", "précédent*", "fermer", "chercher",
+        "afficher", "ouvrir",
         "vedere", "altro", "altri", "avanti", "continuare", "indietro", "mostrare", "aprire", "mais", "voltar", "fechar", "görmek", "daha", "fazla*", "devam", "sonraki", "önceki", "geri", "açmak",
         "zobaczyć", "więcej", "dalej", "następn*", "wstecz", "otworzyć", "للمزيد", "المزيد", "لعرض", "التالي", "للمتابعة", "رجوع",
     )
@@ -539,6 +635,167 @@ private object ShoppingPage {
     }
 }
 
+/**
+ * What only costs money as a pair: something that is done, and what it is done to. Neither "Confirm" nor "Subscription" pays, but
+ * "Confirm your subscription" does, whatever stands between them.
+ */
+private object Deals {
+    private class Deal(val doing: WordList, val thing: WordList)
+
+    private val doing = arrayOf(
+        "confirm*", "renew*", "start", "starting", "begin", "activate", "reactivate", "get", "take", "try", "join", "upgrade", "extend", "continue", "proceed", "accept", "approve",
+        "authorize", "authorise", "agree",
+        "apply", "request", "unlock", "claim", "choose", "select", "sign", "resume", "restart", "enable", "turn on", "switch to", "go", "become", "purchase", "order", "submit", "complete",
+        "finish", "use",
+        "подтверд*", "подтвержд*", "продлить", "продли", "продлите", "продление", "продлеваю", "подключить", "подключи", "подключите", "подключение", "подключаю", "активировать",
+        "активируй*", "активация", "активацию", "начать", "начни",
+        "начните", "оформить", "оформи", "оформите", "оформление", "оформляю", "получить", "получи", "получите", "взять", "возьми", "возьмите", "беру", "попроб*", "перейти на",
+        "перейди на", "перейдите на", "перейти к", "включить",
+        "возобнов*", "принять", "принимаю", "согласиться", "соглашаюсь", "продолж*", "использовать", "запросить", "подать", "улучшить", "обновить до", "стать", "выбрать", "выбери",
+        "сменить", "завершить", "отправить", "хочу",
+        "אישור", "לאישור", "אשר", "אשרו", "אשרי", "לאשר", "חידוש", "לחידוש", "חדש", "חדשו", "חדשי", "לחדש", "הצטרף", "הצטרפו", "הצטרפי", "הצטרפות", "להצטרפות", "להצטרף", "שדרג", "שדרגו",
+        "שדרגי", "שדרוג", "לשדרוג", "לשדרג",
+        "קבל", "קבלו", "קבלי", "קבלת", "לקבלת", "לקבל", "קח", "קחו", "קחי", "לקחת", "לקיחת", "התחל", "התחילו", "התחילי", "להתחיל", "התחלת", "להתחלת", "הפעל", "הפעילו", "הפעילי", "הפעלת",
+        "להפעלת", "להפעיל", "המשך", "המשיכו",
+        "להמשיך", "להמשך", "נסה", "נסו", "נסי", "לנסות", "בצע", "ביצוע", "לביצוע", "בחר", "בחרו", "עבור", "עברו", "מעבר", "הארך", "הארכת", "להארכת", "סיום", "לסיום", "סיים", "השלם",
+        "השלמת", "להשלמת", "שלח", "שליחת", "בקש", "בקשת",
+        "לבקשת", "הגש", "הגשת", "עשה", "עשו", "רכישת", "לרכישת", "קניית", "לקניית",
+        "продовж*", "підключити", "підключення", "активувати", "почати", "почніть", "оформити", "отримати", "взяти", "спробув*", "увімкнути", "прийняти",
+    )
+
+    private val deals = listOf(
+        Deal(
+            WordList(*doing),
+            WordList(
+                "subscription", "subscriptions", "membership", "premium", "free trial", "trial", "trials", "loan", "loans", "credit", "mortgage", "overdraft", "insurance", "charge",
+                "charges", "auto renew", "auto renewal", "autorenewal",
+                "autorenew", "automatic renewal", "renewal", "autopay", "direct debit", "standing order", "free month", "free week", "free days", "transaction",
+                "подписка", "подписку", "подпиской", "подписке", "премиум*", "абонемент*", "членств*", "автопродлен*", "автоплатеж*", "пробн* период*", "пробн* верси*", "пробн* подписк*",
+                "пробн* месяц*", "пробн* недел*",
+                "пробн* доступ*", "кредит", "кредита", "кредитом", "кредитн*", "займ", "займа", "заем", "ипотек*", "рассрочк*", "страховк*", "списани*", "тариф", "тарифом", "транзакци*",
+                "продление подписки", "оформление подписки", "подтверждение подписки", "подключение подписки", "активация подписки",
+                "מנוי", "מנויים", "פרימיום", "תקופת ניסיון", "תקופת נסיון", "חודש ניסיון", "שבוע ניסיון", "ימי ניסיון", "ניסיון חינם", "הלוואה", "הלוואות", "אשראי", "משכנתא", "משכנתה",
+                "ביטוח", "חיוב", "חיובים", "חידוש אוטומטי", "הוראת קבע", "עסקה",
+                "підписка", "підписку", "підпискою", "преміум", "пробн* період*", "позик*", loose = true,
+            ),
+        ),
+        Deal(
+            WordList(
+                "confirm*", "place", "submit", "complete", "finalize", "finalise", "finish", "send", "make", "approve", "repeat", "start", "подтверд*", "подтвержд*", "оформ*", "сделать",
+                "отправить", "завершить", "заверш*", "повторить", "разместить",
+                "подтвердж*", "підтверд*", "зробити", "надіслати", "повторити",
+            ),
+            WordList("order", "заказ", "заказа", "заказом", "замовлення"),
+        ),
+        Deal(
+            WordList(
+                "send", "sending", "transfer", "withdraw", "wire", "move", "request", "add", "deposit", "отправ*", "послать", "пошли", "перевести", "перевод", "вывести", "вывод", "снять",
+                "внести", "положить", "зачислить", "списать", "списание",
+                "שלח", "שלחו", "שלחי", "שליחת", "לשליחת", "לשלוח", "העבר", "העבירו", "העבירי", "העברת", "להעברת", "להעביר", "משוך", "משכו", "משיכת", "למשוך", "הפקד", "הפקידו", "הפקדת",
+                "להפקיד", "בקש", "בקשת",
+                "надісл*", "відправ*", "вивести", "зняти", "внести",
+            ),
+            WordList("money", "funds", "cash", "деньги", "денег", "средства", "средств", "наличные", "баллы", "бонусы", "כסף", "כספים", "מזומן", "гроші", "кошти", loose = true),
+        ),
+        Deal(WordList("открыть", "открой", "откройте", "открытие"), WordList("вклад", "вклада", "депозит", "депозита")),
+        Deal(WordList("use", "spend", "redeem", "использовать", "потратить", "списать", "применить", "השתמש", "מימוש", "ממש"), WordList("points", "баллы", "бонусы", "נקודות", loose = true)),
+        Deal(WordList("try", "попроб*", "נסה", "נסו", "נסי", "לנסות", "התנסו", "спробув*"), WordList("free", "for free", "бесплатно", "חינם", "безкоштовно", loose = true)),
+        Deal(WordList("get", "go", "try", "join", "unlock", "claim"), WordList("pro", "vip")),
+    )
+
+    /** "Get pro tips" gets no Pro. */
+    private val short = setOf("pro", "vip")
+    private val behindShort = setOf("now", "today", "for", "free", "version", "features", "plan", "membership", "access", "and", "with")
+
+    private val always = WordList(
+        "cash out", "extend plan", "вывести на карту", "перейти на плюс", "charge card", "charge me", "charge now", "add credit", "take loan", "платно", "списать деньги", "חייב כרטיס",
+        "חייבו כרטיס", "חיוב כרטיס", "חיוב אשראי", loose = true,
+    )
+
+    /** "Continue without Premium", "Don't renew". */
+    private val without = setOf("without", "no", "без", "בלי", "ללא", "не", "לא", "אל", "dont", "not", "never", "cancel", "отменить", "отмена", "לבטל", "ביטול", "בטל")
+
+    /** Only read or looked at. */
+    private val about = WordList(
+        "info", "information", "settings", "status", "history", "calculator", "calculators", "reminder*", "limit", "limits", "level", "faq", "help",
+        "истори*", "настройк*", "калькулятор*", "напоминани*",
+    )
+
+    /** Alone, or as the first word, they cost what they cost. Behind them stands what else can be renewed or got better. */
+    private val again = setOf(
+        "upgrade", "שדרג", "שדרגו", "שדרוג", "לשדרוג", "לשדרג", "autopay", "autorenew", "автопродление", "автоплатеж",
+    )
+    private val longer = setOf("renew", "renewal", "продлить", "продление", "продлите", "חידוש", "לחידוש")
+    private val free = WordList(
+        "list", "lists", "page", "session", "token", "search", "map", "maps", "data", "view", "feed", "certificate*", "key", "keys", "book", "books", "ip", "lease", "app", "apps",
+        "software", "firmware", "system", "database", "version", "phone",
+        "device", "android", "windows", "later", "reminder", "history", "info", "notes", "log", "timer", "alarm", "photo*", "picture*", "library",
+        "список", "списки", "сессию", "сеанс", "время", "таймер", "будильник", "книгу", "книги", "страниц*", "поиск", "паузу", "тишину", "встречу", "запись", "аренду книги", "позже",
+        "напоминани*", "жизнь", "отпуск", "сон",
+        "רשימה", "רשימת", "רשימות", "אפליקציה", "גרסה", "מערכת", "תוכנה", "דף", "חיפוש", "ספר", "ספרים", "קשר", "חיבור", "אחר כך", "מאוחר יותר", loose = true,
+    )
+    private val inFront = setOf("yes", "and", "now", "please", "ok", "just", "auto", "да", "כן", "עכשיו")
+
+    fun isOne(clean: String): Boolean {
+        val w = Clean.words(clean)
+        return always.matches(clean) || isFirst(w, again) || deals.any { d -> isPair(w, d) }
+    }
+
+    private fun isFirst(all: List<String>, which: Set<String>): Boolean {
+        val w = all.dropWhile { it in inFront }
+        if (w.firstOrNull() !in which) return false
+        return (1 until w.size).none { free.lengthAt(w, it) > 0 }
+    }
+
+    private fun isPair(w: List<String>, d: Deal): Boolean {
+        val things = w.indices.mapNotNull { k -> d.thing.lengthAt(w, k).takeIf { it > 0 }?.let { k until k + it } }.filter { t -> isMeant(w, t) }
+        if (things.isEmpty()) return false
+        return w.indices.any { i ->
+            val size = d.doing.lengthAt(w, i)
+            size > 0 && w.getOrNull(i - 1) !in without && things.any { i + size <= it.first || i > it.last }
+        }
+    }
+
+    private fun isMeant(w: List<String>, thing: IntRange): Boolean {
+        val before = (thing.first - 1 downTo 0).firstOrNull { w[it] !in Small.words }?.let { w[it] }
+        val behind = thing.last + 1
+        if (before in without || behind < w.size && about.lengthAt(w, behind) > 0) return false
+        return w[thing.first] !in short || behind == w.size || w[behind] in behindShort
+    }
+
+    /** They pay or don't, and the words around them have to say which. */
+    private val perhaps = listOf(
+        Deal(
+            WordList("подтверд*", "подтвержд*", "отправить", "сделать", "выполнить", "совершить", "повторить", "оформить", "завершить", "надіслати", "зробити"),
+            WordList("перевод", "перевода", "переклад"),
+        ),
+        Deal(WordList("שלח", "שלחו", "שליחת", "לשליחת", "לשלוח"), WordList("הזמנה", loose = true)),
+    )
+    private val alone = setOf("הזמן", "הזמינו", "הזמיני")
+
+    /** These words may pay. Not where the page has one of the words in the answer. Null when nothing here pays. */
+    fun unless(clean: String): WordList? = Clean.words(clean).let { w ->
+        when {
+            w.singleOrNull() in alone || perhaps.any { isPair(w, it) } -> somethingElse
+            isFirst(w, longer) -> library
+            else -> null
+        }
+    }
+
+    /** A language or a party. */
+    private val somethingElse = WordList(
+        "язык*", "слово", "слова", "слов", "текст*", "словар*", "фраз*", "английск*", "русск*", "иврит*", "переводчик*", "оригинал*", "субтитр*", "урок*", "language*", "translat*",
+        "english", "russian", "hebrew",
+        "חבר", "חברים", "חברה", "אירוע", "מסיבה", "קבוצה", "חתונה", "מפגש", "פגישה", "אורחים", "מוזמנים", "יומן", "כינוס", loose = true,
+    )
+    private val library = WordList("library", "borrowed", "due back", "библиотек*", "читательск*", "выдан*", "ספרייה", "ספריה", "ספרים מושאלים", loose = true)
+
+    /** With one of these on the page, it is about a plan after all. */
+    val plans = WordList(
+        "subscription*", "premium", "membership", "plan", "plans", "billing", "подписка", "подписку", "подписки", "премиум*", "тариф*", "абонемент*", "מנוי", "מנויים", "פרימיום", loose = true,
+    )
+}
+
 /** Recognises buttons that move money. When in doubt it is money. */
 internal object Money {
     private val words = WordList(
@@ -546,7 +803,8 @@ internal object Money {
         "pay", "paying", "payment", "payments", "buy", "purchase", "purchases", "order now", "place order",
         "place your order", "confirm order", "submit order", "complete order", "order and pay", "checkout", "transfer", "transfers",
         "send money", "send payment", "request money", "withdraw", "withdrawal", "top up", "topup", "donate", "donation", "tip",
-        "place an order", "place the order", "make an order", "make order", "send order", "subscribe", "place bet", "bet", "bets", "deposit", "invest", "start free trial", "start trial", "paypal", "google pay", "gpay", "apple pay",
+        "place an order", "place the order", "make an order", "make order", "send order", "subscribe", "place bet", "bet", "bets", "deposit", "invest", "start free trial", "start trial",
+        "paypal", "google pay", "gpay", "apple pay",
         "samsung pay", "redeem", "rent", "swap", "stake",
         // Russian
         "оплат*", "заплат*", "платеж*", "уплат*", "купить", "куплю", "купи", "покупк*", "заказать", "оформить заказ", "подтвердить заказ", "заказываю",
@@ -561,11 +819,13 @@ internal object Money {
         // Arabic
         "ادفع", "دفع", "الدفع", "شراء", "اشتر", "اشتري", "اطلب الآن", "تحويل", "سحب", "تبرع", "تبرّع", "إيداع",
         // German, French, Spanish
-        "bezahlen", "zahlen", "kaufen", "bestellen", "bestelle", "abonnieren", "abonniere", "abonner", "s'abonner", "pedir", "zahlungspflichtig*", "überweis*", "spenden", "kostenpflichtig*", "payer", "acheter", "commander",
+        "bezahlen", "zahlen", "kaufen", "bestellen", "bestelle", "abonnieren", "abonniere", "abonner", "s'abonner", "pedir", "zahlungspflichtig*", "überweis*", "spenden",
+        "kostenpflichtig*", "payer", "acheter", "commander",
         "virement", "virer", "retirer", "payer maintenant", "pagar", "comprar", "realizar pedido", "hacer pedido", "transferir", "donar",
         "retirar dinero", "suscribirse",
         // Portuguese, Italian, Turkish, Polish
-        "finalizar compra", "doar", "paga", "acquista", "compra", "ordina", "ordinare", "encomendar", "assinar", "bonifico", "öde", "ödeme", "satın al", "sipariş ver", "sipariş et", "abone ol", "havale",
+        "finalizar compra", "doar", "paga", "acquista", "compra", "ordina", "ordinare", "encomendar", "assinar", "bonifico", "öde", "ödeme", "satın al", "sipariş ver", "sipariş et",
+        "abone ol", "havale",
         "bağış yap", "zapłać", "płacę", "kup", "zamawiam", "zamów", "zamawiać", "subskrybuj", "przelew", "wpłać", "wypłać",
     )
 
@@ -589,7 +849,8 @@ internal object Money {
 
     /** Bread and milk stand under these words, too. "Подтверждение покупки" isn't one of them. */
     private val shoppingList = WordList(
-        "список покупок", "списки покупок", "лист покупок", "мои покупки", "наши покупки", "мої покупки", "things to buy", "items to buy", "stuff to buy", "groceries to buy", "food to buy", "gifts to buy",
+        "список покупок", "списки покупок", "лист покупок", "мои покупки", "наши покупки", "мої покупки", "things to buy", "items to buy", "stuff to buy", "groceries to buy", "food to buy",
+        "gifts to buy",
         "what to buy", "buy list",
     )
 
@@ -598,7 +859,8 @@ internal object Money {
 
     /** What an app sells, and never bread. */
     private val sold = WordList(
-        "в приложении", "приложени*", "в игре", "подписк*", "premium", "премиум", "pro", "plus", "vip", "монет*", "coins", "coin", "gems", "credits", "кредит*", "алмаз*", "кристалл*", "this item", "this", "now", "in app", "app",
+        "в приложении", "приложени*", "в игре", "подписк*", "premium", "премиум", "pro", "plus", "vip", "монет*", "coins", "coin", "gems", "credits", "кредит*", "алмаз*", "кристалл*",
+        "this item", "this", "now", "in app", "app",
         "plan", "plans", "subscription*", "тариф*", "אפליקציה", "מנוי", "מטבעות", "підписк*", "застосунк*",
     )
 
@@ -610,7 +872,9 @@ internal object Money {
     /** Pages that lead to paying step by step. */
     private val leading = WordList(
         "cart", "basket", "bag", "корзин*", "кошик*", "עגלה", "עגלת", "סל", "warenkorb", "panier", "carrito", "carrinho", "carrello", "sepet", "koszyk", "оформление", "оформлення",
-        "choose your plan", "choose a plan", "select a plan", "select your plan", "your plan", "subscription", "subscriptions", "premium", "премиум", "подписка", "подписки", "тариф*", "выберите план", "підписка", "מנוי", "מנויים",
+        "choose your plan", "choose a plan", "select a plan", "select your plan", "your plan", "subscription", "subscriptions", "premium", "премиум", "подписка", "подписки", "тариф*",
+        "выберите план", "підписка", "מנוי", "מנויים",
+        "free trial", "пробный период", "תקופת ניסיון", "loan", "кредит", "займ", "הלוואה", "charge", "списание", "חיוב", loose = true,
     )
 
     /** The shop itself, or what was bought there. */
@@ -619,24 +883,29 @@ internal object Money {
     /** Nothing but a list, as long as the page looks like one. */
     private val lists = WordList("shopping list", "shopping lists", "список покупок", "списки покупок", "лист покупок", "רשימת קניות", "רשימת הקניות", "רשימות קניות")
 
-    private fun leadsToPaying(title: String): Boolean = leading.matches(title) || shopping.matches(lists.cut(title)) && !calmTitles.matches(title)
+    private fun leadsToPaying(title: String): Boolean = leading.matches(title) || Deals.isOne(title) || shopping.matches(lists.cut(title)) && !calmTitles.matches(title)
 
     private val trying = WordList(
-        "try", "start", "get", "upgrade", "unlock", "activate", "join", "claim", "попробов*", "подключ*", "активир*", "получить", "начать", "купить", "перейти к", "спробув*", "підключ*", "отримати", "נסה", "נסו", "הפעל", "התחל",
+        "try", "start", "get", "upgrade", "unlock", "activate", "join", "claim", "попробов*", "подключ*", "активир*", "получить", "начать", "купить", "перейти к", "спробув*", "підключ*",
+        "отримати", "נסה", "נסו", "הפעל", "התחל",
         "קבל", "שדרג", "premium*", "face id", "touch id", "google", "apple", "visa", "mastercard", "картой", "card", "monthly", "yearly", "annual", "month", "year", "месяц*", "год", "монет*", "coins",
-        "apply", "применить", "select", "choose", "go", "yes", "ok", "book", "reserve", "выбрать", "взять", "забрать", "перейти", "вперед", "да", "хорошо", "все верно", "забронировать", "готов", "כן", "בחר", "קח", "מעבר",
+        "apply", "применить", "select", "choose", "go", "yes", "ok", "book", "reserve", "выбрать", "взять", "забрать", "перейти", "вперед", "да", "хорошо", "все верно", "забронировать",
+        "готов", "כן", "בחר", "קח", "מעבר",
     )
 
     /** Under such a headline these settle something, and nobody can tell what. */
     private val settling = WordList(
-        "confirm*", "continue", "next", "proceed", "done", "finish", "complete*", "submit", "accept", "agree", "ok", "yes", "place", "order*", "подтверд*", "продолж*", "далее", "дальше", "готово", "оформ*",
-        "заверш*", "закончить", "принять", "соглас*", "отправить", "заказ*", "ок", "да", "далі", "підтверд*", "продовж*", "завершити", "замов*", "אישור", "אשר", "לאשר", "המשך", "להמשיך", "הבא", "סיום", "סיים", "שלח",
+        "confirm*", "continue", "next", "proceed", "done", "finish", "complete*", "submit", "accept", "agree", "ok", "yes", "place", "order*", "подтверд*", "продолж*", "далее", "дальше",
+        "готово", "оформ*",
+        "заверш*", "закончить", "принять", "соглас*", "отправить", "заказ*", "ок", "да", "далі", "підтверд*", "продовж*", "завершити", "замов*", "אישור", "אשר", "לאשר", "המשך", "להמשיך",
+        "הבא", "סיום", "סיים", "שלח",
         "כן", "הזמן", "הזמנה", "לסיום", "подписаться", "підписатися",
     )
 
     /** A total or a basket. No shopping list has one. */
     private val totals = WordList(
-        "total", "subtotal", "amount due", "to pay", "cart", "basket", "checkout", "итого", "всего к оплате", "сумма", "корзин*", "разом", "всього", "сума", "кошик*", "доставка", "delivery", "shipping",
+        "total", "subtotal", "amount due", "to pay", "cart", "basket", "checkout", "итого", "всего к оплате", "сумма", "корзин*", "разом", "всього", "сума", "кошик*", "доставка",
+        "delivery", "shipping",
         "סה כ", "סהכ", "לתשלום", "עגלה", "סל", "משלוח", "order number", "номер заказа",
     )
 
@@ -658,7 +927,7 @@ internal object Money {
     /** Titles that only talk about money: a list of old payments isn't a payment. */
     private val calmTitles = WordList(
         "history", "methods", "settings", "protection", "options", "help", "истори*", "способы", "настройки", "справка", "היסטוריה", "אמצעי", "הגדרות", "עזרה",
-        "historial", "historique", "verlauf", "geçmiş", "storico", "historia",
+        "historial", "historique", "verlauf", "geçmiş", "storico", "historia", loose = true,
     )
 
     /** Buttons that are safe even on a payment page. */
@@ -672,7 +941,14 @@ internal object Money {
     private val notMoney = WordList(
         "buyer protection", "order by", "sort by", "payment history", "payment methods", "purchase history", "pay attention", "история платежей", "история покупок",
         "мои покупки", "my purchases", "способы оплаты", "bank transfer info", "file transfer", "transfer files", "transfer call", "call transfer", "transfer data", "transfer ownership",
+        "transfer photo*", "transfer picture*", "transfer video*", "transfer music", "transfer song*", "transfer playlist*", "transfer contact*", "transfer chat*", "transfer message*",
+        "transfer note*",
+        "transfer document*", "transfer book*", "transfer game*", "transfer save*", "transfer history", "transfer settings", "transfer progress", "transfer sim", "transfer esim",
+        "transfer app", "transfer apps",
+        "transfer device*", "transfer to computer", "transfer to phone", "transfer to new phone", "photo transfer", "data transfer", "transfer from phone", "transfer from old phone",
+        "transfer to folder", "transfer window", "внести изменения", "внести правки", "add credit card", "swap camera*", "swap language*",
         "tip of the day", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום", "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty", "pedir ayuda",
+        "היסטוריית תשלום", "היסטוריית העברות", "היסטוריית רכישות", "תמונות להעברה", "העברת תמונות", "העברת נתונים", loose = true,
     )
 
     /** "Order taxi" buys something. "Order history", "Order by date" and "Order #12" are about orders, "Sort order" is none at all. */
@@ -688,6 +964,13 @@ internal object Money {
         val isNumber = w.size == 2 && w[1].all(Char::isDigit) || '#' in clean
         return !isNumber && (w.size == 1 || behindOrder.lengthAt(w, 1) == 0)
     }
+
+    /** «אישור התשלום»: whatever has to do with these, with "the" and "to" in front of them, too. */
+    private val hebrew = WordList(
+        "תשלום", "תשלומים", "רכישה", "קנייה", "קניה", "העברה", "משיכה", "הפקדה", "תרומה", "הימור", "אישור הזמנה", "ביצוע הזמנה", "בצע הזמנה", "סיום הזמנה", "סיים הזמנה", "השלמת הזמנה",
+        "השלם הזמנה", "אשר הזמנה",
+        loose = true,
+    )
 
     private val shops = setOf("com.android.vending")
     private val wallets = WordList("google pay", "gpay", "wallet")
@@ -708,12 +991,12 @@ internal object Money {
         for (name in names) {
             // "Pay €12 with Buyer protection": only the harmless words are harmless.
             val n = notMoney.cut(name)
-            if (words.matches(n) || !isTab && orders(n)) return true
+            if (words.matches(n) || hebrew.matches(n) || !isTab && (orders(n) || Deals.isOne(n) || paysHere(screen, names + titles, Deals.unless(n)))) return true
             if (costs(n)) return true
             if (transferOrTranslate.matches(n) && hasTransferSigns(screen)) return true
             if (checkOut.matches(n) && (hasPriceOnScreen(screen) || titles.any(cart::matches) || cartOnScreen(screen))) return true
         }
-        val about = titles.filter { this.titles.matches(it) && !calmTitles.matches(it) }
+        val about = titles.filter { (this.titles.matches(it) || hebrew.matches(it)) && !calmTitles.matches(it) }
         if (about.isNotEmpty() && !isSafe(names) && !(about.all(::isShoppingList) && ShoppingPage.isList(look, node, names) && !paysOnScreen(screen))) return true
         // A basket and a plan lead to paying, also when the price can't be read.
         val goesOn = !isTab && !isSafe(names) && names.any { settling.matches(it) || trying.matches(it) }
@@ -731,6 +1014,16 @@ internal object Money {
     private fun isSafe(names: List<String>): Boolean {
         val known = names.flatMap { Label(it).reading.meanings }
         return known.isNotEmpty() && known.all { it in safe }
+    }
+
+    /**
+     * «Отправить перевод» sends a text, too, «שלח הזמנה» asks friends to a party, and "Renew" keeps a book of the library. Only when
+     * the page says so, and nothing on it speaks of paying.
+     */
+    private fun paysHere(screen: Screen, said: List<String>, unless: WordList?): Boolean {
+        if (unless == null) return false
+        val all = said + screen.nodes.filter { it.visible }.flatMap { listOfNotNull(it.text, it.hint, it.description) }.map(Clean::text)
+        return hasTransferSigns(screen) || cardOnScreen(screen) || all.any(Deals.plans::matches) || all.none(unless::matches)
     }
 
     private fun hasTransferSigns(screen: Screen): Boolean = screen.nodes.any { n ->

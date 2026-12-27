@@ -126,6 +126,10 @@ data class Mark(
     val filled: Int? = null,
     /** For what sends, after something was checked: everything with a check mark, as hashes. */
     val checks: Set<Long>? = null,
+    /** For what sends: the names around the fields at the top, as hashes. One more is somebody who is still in "To" from the last time. */
+    val chips: Set<Long>? = null,
+    /** The account that was signed in, when the page said so, as a hash. */
+    val account: Long? = null,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

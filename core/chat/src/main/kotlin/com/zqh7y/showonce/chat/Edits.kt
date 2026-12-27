@@ -209,9 +209,14 @@ object Edits {
 
     /** The same new button for everybody. Another row for one person can't be shown for all of them. */
     private fun replaceInGroup(t: Task, old: Step, new: List<Step>, now: Long): Task? {
-        if (old.kind == StepKind.PICK_IN_LIST || new.any { it.kind == StepKind.PICK_IN_LIST || it.isMoving }) return null
-        val shared = fresh(t, keep(old, new)).map { it.copy(group = old.group, between = old.between, person = null) }
-        val ids = shared.filter(::isFor).map { it.id }
+        val who = t.groups.firstOrNull { it.id == old.group }?.let { g -> Groups.whoIn(g, t.steps.filter { it.group == g.id }) }
+        // A sticker out of a grid is a row as well, but it is pressed in the chat.
+        if (old.id == who?.id || new.any { it.kind == StepKind.PICK_IN_LIST && it.person == null || it.isMoving }) return null
+        val told = keep(old, new)
+        // His show has the name of whoever was open. Everybody has his own.
+        val own = fresh(t, told)
+        val shared = own.map { it.copy(group = old.group, between = old.between, person = null, mark = it.mark?.copy(heading = null)) }
+        val ids = own.filterIndexed { i, s -> s.person != null || needsName(told, i) }.map { it.id }
         val at = t.steps.indexOf(old)
         val groups = t.groups.map { g ->
             if (g.id != old.group) return@map g
@@ -277,7 +282,7 @@ object Edits {
 
     /** The same person, and nothing else is written to him. */
     private fun isIn(g: StepGroup, core: List<Step>, own: List<Step>): Boolean {
-        val name = own.lastOrNull { it.kind == StepKind.PICK_IN_LIST }?.mark?.row?.name
+        val name = own.getOrNull(core.indexOf(Groups.whoIn(g, core)))?.mark?.row?.name
         return core.zip(own).all { (s, o) -> Groups.alike(s, o) } && g.members.any { m ->
             Compare.names(m.name, name) && core.zip(own).all { (s, o) -> (m.texts[s.id] ?: s.values.text) == o.values.text }
         }
@@ -286,7 +291,7 @@ object Edits {
     /** Until now it was one person, now there are more: "For Anna and Ben". */
     private fun makeGroup(t: Task, place: Int, new: List<Step>, now: Long): Task? {
         if (t.groups.isNotEmpty() || place != t.steps.size) return null
-        val at = t.steps.indexOfLast { it.kind == StepKind.PICK_IN_LIST && !it.values.byPosition }
+        val at = t.steps.indexOfLast { it.opensRow && !it.values.byPosition }
         if (at < 0) return null
         val part = t.steps.drop(at).filterNot { it.sometimes }
         val core = core(part)
@@ -471,11 +476,17 @@ object Edits {
         if (person == null) return new
         val until = new.indexOfFirst { it.leadsAway }.let { if (it < 0) new.size else it }
         // The show only knows whose row was pressed, not that it is always the first one.
-        return new.mapIndexed { i, s -> if (i < until && isFor(s) && (s.person == null || person == Step.THE_ROW)) s.copy(person = person) else s }
+        return new.mapIndexed { i, s ->
+            if (i < until && (if (s.person == null) needsName(new, i) else person == Step.THE_ROW)) s.copy(person = person) else s
+        }
     }
 
-    /** A step that is only right in the chat with one person. */
-    private fun isFor(s: Step): Boolean = s.kind == StepKind.TYPE || s.kind == StepKind.ENTER || s.once
+    /**
+     * Typed or sent, and the show didn't say to whom. But where it knew the name a moment before, this page has none on it: the bar for a
+     * message that was held, for example.
+     */
+    private fun needsName(new: List<Step>, i: Int): Boolean =
+        new[i].let { it.kind == StepKind.TYPE || it.kind == StepKind.ENTER || it.once && new.take(i).none { s -> s.person != null } }
 
     // ---- Places and numbers -----------------------------------------------------------------------------------------
 

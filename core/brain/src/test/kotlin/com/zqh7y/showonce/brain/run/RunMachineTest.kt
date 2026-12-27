@@ -81,6 +81,10 @@ class RunMachineTest {
         /** A circle on the page that never stops, like at a message that can't go out. */
         var turns = false
 
+        /** The web view of the page lost all its words. They come back when the app starts anew, unless it is [mute] for good. */
+        var wordless = false
+        var mute = false
+
         /** After a big update no word and no id is what it was. */
         var renewed = false
 
@@ -103,6 +107,10 @@ class RunMachineTest {
             app == "com.home" -> screen("com.home") { icon("Taxi") }
 
             onlyBars > 0 -> screen("com.android.systemui") {}.also { onlyBars-- }
+
+            wordless || mute -> screen("com.taxi", title = "Taxi") {
+                node(com.zqh7y.showonce.model.Node(role = com.zqh7y.showonce.model.Role.WEB, clickable = true, box = Box(0, 121, 1080, 2337)))
+            }
 
             news > 0 -> screen("com.taxi", title = "News") {
                 text("Autumn prices, part $news")
@@ -164,7 +172,10 @@ class RunMachineTest {
                 is Action.Open -> {
                     note(if (a.atStart) "open at its start" else "open")
                     app = a.packageName
-                    if (a.atStart) news = 0
+                    if (a.atStart) {
+                        news = 0
+                        wordless = false
+                    }
                 }
 
                 Action.Back -> {
@@ -325,6 +336,27 @@ class RunMachineTest {
         assertThat(r).isInstanceOf(RunResult.Done::class.java)
         assertThat(w.log).containsExactly("open", "Back", "press Go online").inOrder()
         assertThat(phone.now).isLessThan(20_000)
+    }
+
+    @Test
+    fun `a page that lost its words is opened anew, without going back`() {
+        val w = Taxi().apply {
+            wordless = true
+            backLeaves = true
+        }
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.log).containsExactly("open", "open at its start", "press Go online").inOrder()
+        assertThat(phone.now).isLessThan(20_000)
+    }
+
+    @Test
+    fun `a page that never says a word is opened anew only once, and then the user is asked`() {
+        val w = Taxi().apply { mute = true }
+        val phone = FakePhone(w)
+        phone.onAsk = { _, _ -> listOf(RunEvent.Stop(phone.now, StopReason.USER)) }
+        assertThat(phone.run(task(open, go))).isInstanceOf(RunResult.Stopped::class.java)
+        assertThat(w.log).containsExactly("open", "open at its start").inOrder()
     }
 
     @Test

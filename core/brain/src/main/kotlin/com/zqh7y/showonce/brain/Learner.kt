@@ -12,14 +12,28 @@ object Learner {
     fun learn(task: Task, at: FlatStep, shown: Mark, now: Long): Task {
         val old = at.step.mark
         // What was noticed about the page belongs to the step, whichever button does it.
-        val same = shown.copy(filled = old?.filled, checks = old?.checks)
-        val mark = if (saysNothing(old, shown)) same.copy(textVaries = true) else same
-        return change(task, at) { list ->
+        val same = shown.copy(filled = old?.filled, checks = old?.checks, chips = old?.chips)
+        val isAnywhere = isUnderAnyName(at.step, shown)
+        val mark = (if (saysNothing(old, shown)) same.copy(textVaries = true) else same).let { if (isAnywhere) it.copy(heading = null) else it }
+        val free = if (isAnywhere && at.step.person != null) step(task, at) { it.copy(person = null) } else task
+        return change(free, at) { list ->
             val known = list.filterNot { it.mark == mark }
             // At most three. The one that was useful the longest time ago goes first.
             val kept = known.sortedByDescending { maxOf(it.lastUsed, it.learnedAt) }.take(Step.MAX_LEARNED - 1)
             known.filter { it in kept } + LearnedMark(mark, learnedAt = now)
         }
+    }
+
+    /**
+     * The very same button on a page that is called something else again: the page of an episode, or of the day. Then the name of the page
+     * says nothing. Where it counted as a person, he has to show it under two other names. What sends always wants the right one.
+     */
+    private fun isUnderAnyName(s: Step, shown: Mark): Boolean {
+        val main = s.mark ?: return false
+        if (s.once || main.heading == null || shown.heading == null || s.person != null && s.group != null) return false
+        if (main.viewId != shown.viewId || main.role != shown.role || Compare.texts(main.name, shown.name) != TextMatch.SAME) return false
+        val others = (s.learned.mapNotNull { it.mark.heading } + shown.heading).filter { it != main.heading }.distinct().size
+        return others >= if (s.person == null) 1 else 2
     }
 
     /**

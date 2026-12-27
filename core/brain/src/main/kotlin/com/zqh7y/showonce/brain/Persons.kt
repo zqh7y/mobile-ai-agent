@@ -41,12 +41,61 @@ object Persons {
     fun leftOpen(look: Look, appName: String? = null): String? =
         names(look).firstOrNull {
             appName == null || !Compare.names(it, appName)
-        }?.takeUnless { Numbers.without(Clean.text(it)).trim() in everywhere }?.let(::withoutStatus)
+        }?.takeUnless { Numbers.without(Clean.text(it)).trim() in everywhere || isOnlyChanging(it) }?.let(::withoutStatus)
 
     /** What is written at the top of the page. A day, a number or a greeting is another one tomorrow, on the same page. */
     fun heading(look: Look): String? = names(look, windows = false).firstOrNull()?.takeUnless { t ->
-        t.any(Char::isDigit) || Months.heading(t) != null || Clean.words(t).any { it in changing }
+        t.any(Char::isDigit) || Months.heading(t) != null || Clean.words(Clean.text(t)).any { it in changing }
     }
+
+    /** Nothing but a day or a greeting. "Good Vibes" is a chat, and Shani is called like a day in Hebrew. */
+    private fun isOnlyChanging(t: String): Boolean {
+        val words = Clean.words(Clean.text(t))
+        if (words.isEmpty() || t.count(Char::isDigit) >= PHONE_DIGITS || words.singleOrNull()?.let { it in ordinals } == true) return false
+        if (words[0] in goodDay && words.getOrNull(1) in partsOfDay) return true
+        val hasNumber = t.any(Char::isDigit)
+        return words.all { w -> w.any(Char::isDigit) || w in changing || w in partsOfDay || hasNumber && Months.ofWord(w) != null }
+    }
+
+    /**
+     * Whoever was chosen in a form is a little button beside the field, or in the lines above it when there are more. The field itself is
+     * empty then. Around the field of a chat stand suggestions that are others every day, so only fields at the top count.
+     */
+    fun chips(look: Look): Set<String> {
+        val s = look.screen
+        val out = LinkedHashSet<String>()
+        for (f in s.nodes.indices) {
+            val field = s.nodes[f].box
+            if (!s.nodes[f].editable || !look.visible(f) || field.centerY * 2 > s.height || field.height > s.height * LINE) continue
+            var top = field.top
+            for (i in s.nodes.indices) {
+                val n = s.nodes[i]
+                if (n.editable || !look.visible(i) || n.box.centerY !in field.top..field.bottom || n.box.height > field.height * 2) continue
+                val name = if (n.clickable) look.face(i).name else n.text.usable()?.takeIf { look.pressable(i) == null }
+                if (name != null) out += name
+                top = minOf(top, n.box.top)
+            }
+            repeat(MOST_LINES) {
+                val line = s.nodes.indices.filter { i ->
+                    val n = s.nodes[i]
+                    n.clickable && !n.editable && look.visible(i) && look.face(i).text != null && n.box.height <= field.height * 3 / 2 &&
+                        n.box.bottom <= top + field.height / 4 && n.box.bottom >= top - field.height / 2
+                }
+                line.mapNotNullTo(out) { look.face(it).name }
+                top = line.minOfOrNull { s.nodes[it].box.top } ?: return@repeat
+            }
+        }
+        return out.filterNotTo(LinkedHashSet()) { isVerb(it) || isOnlyChanging(it) }
+    }
+
+    /** Apps with several accounts write the one that is signed in on the picture at the top: "Signed in as anna@example.com". */
+    fun account(look: Look): String? = look.screen.nodes.let { nodes ->
+        nodes.indices.filter { i ->
+            nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null
+        }.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
+    }
+
+    private val mail = Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
 
     /** Is the page called something else than [heading]? Without any name at the top nobody can tell. */
     fun isCalledElse(look: Look, heading: Long, hash: WordHash): Boolean {
@@ -141,8 +190,14 @@ object Persons {
 
     private fun written(look: Look): List<Int> = look.screen.nodes.let { nodes ->
         nodes.indices.filter { i ->
-            look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null
+            look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null &&
+                !isBigPicture(look, i)
         }.sortedBy { nodes[it].box.top / 40 }
+    }
+
+    /** "A lake in the evening" is what is on the photo, and nobody's name. A little picture beside the name may say whose chat it is. */
+    private fun isBigPicture(look: Look, i: Int): Boolean = look.screen.nodes[i].let { n ->
+        n.role == Role.IMAGE && n.text.usable() == null && n.box.width > look.screen.width * WIDE && n.box.height > look.screen.height * TALL
     }
 
     private fun text(look: Look, i: Int): String? = look.screen.nodes[i].let { it.text.usable() ?: it.description.usable() }
@@ -229,6 +284,16 @@ object Persons {
         "תגובות", "תשובות", "שרשור", "דיון",
     )
 
+    private const val LINE = 0.12f
+    private const val MOST_LINES = 3
+    private const val PHONE_DIGITS = 7
+
+    /** In Hebrew the days are only numbered, and these are names of people as well. */
+    private val ordinals = setOf("ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת")
+    private val goodDay = setOf("good", "добрый", "доброе", "доброй")
+    private val partsOfDay =
+        setOf("morning", "afternoon", "evening", "night", "day", "утро", "день", "вечер", "ночи", "בוקר", "ערב", "צהריים", "לילה", "טוב", "יום")
+
     /** Days and greetings. */
     private val changing = setOf(
         "today", "yesterday", "tomorrow", "good", "hello", "hi", "hey", "welcome",
@@ -240,6 +305,7 @@ object Persons {
     )
 
     private const val WIDE = 0.3f
+    private const val TALL = 0.12f
     private const val TITLE_PART = 0.2f
     private const val FEW = 50
 

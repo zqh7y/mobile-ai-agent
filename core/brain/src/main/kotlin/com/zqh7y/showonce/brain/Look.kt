@@ -585,6 +585,20 @@ class Look(private val raw: Screen) {
     /** The line above a row that belongs to all rows below it. Null when there is none, or when it is out of view. */
     fun headline(list: Int, row: Int): String? = rows(list).takeWhile { it.node != row }.lastOrNull { !it.ad && looksLikeHeader(it.node) }?.name
 
+    /** The headline of a list that lies in another one: "New books" above a shelf that goes sideways. */
+    fun shelf(list: Int): String? {
+        val (outer, part) = rowOf(list) ?: return null
+        val above = if (part ==
+            list
+        ) {
+            emptyList()
+        } else {
+            screen.below(part).filter { visible(it) && nodes[it].text.usable() != null && pressable(it) == null }.toList()
+        }
+        return above.filter { it != list && !screen.isAbove(list, it) && nodes[it].box.bottom <= nodes[list].box.top + nodes[it].box.height / 2 }
+            .minByOrNull { nodes[it].box.top }?.let { nodes[it].text } ?: headline(outer, part)
+    }
+
     /** Rows count from the start of the list. When the app doesn't tell the number, count what can be seen. */
     private fun absoluteOr(absolute: Int?, seen: Int, list: Int): Int {
         if (absolute == null) return seen
@@ -761,6 +775,12 @@ class Look(private val raw: Screen) {
         )
     }
 
+    /** The same texts as in [print], as they are, with their nodes. */
+    internal fun fixedTexts(): List<Pair<Int, String>> = nodes.indices.mapNotNull { i ->
+        val n = nodes[i]
+        (n.text ?: n.description)?.takeIf { visible(i) && !n.editable && !n.password && rowOf(i) == null }?.let { i to it }
+    }
+
     /** The fixed parts of this screen as hashes. Rows of lists and typed texts are not fixed. */
     fun print(hash: WordHash, window: Int? = null): ScreenPrint {
         val ids = HashSet<Long>()
@@ -817,6 +837,10 @@ class Look(private val raw: Screen) {
     /** So many texts are only on a page that is there already, whatever still turns on it. */
     val saysMuch: Boolean
         get() = nodes.indices.count { visible(it) && nodes[it].text.usable() != null } >= MUCH
+
+    /** Nothing on the page has a word or can be pressed, not even far below. Whoever starts may look like that, and a web page that lost its words. */
+    val isSilent: Boolean
+        get() = nodes.none { it.text.usable() != null || it.description.usable() != null || it.editable || it.role == Role.PROGRESS || it.role == Role.METER }
 
     /** A field with something in it that a person may have written. */
     fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
@@ -926,7 +950,19 @@ class Look(private val raw: Screen) {
             if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
             if (solid(o)) return Cover.Thing(o)
         }
-        return null
+        return noticeAt(x, y)?.let(Cover::Notice)
+    }
+
+    /** A small window of the system at this point, like a notification that slid in. A finger would hit it and not the page. */
+    fun noticeAt(x: Int, y: Int): Int? = screen.windows.indices.firstOrNull { i ->
+        screen.windows[i].let { it.kind == WindowKind.SYSTEM && !isBar(it) && it.box.contains(x, y) }
+    }
+
+    /** The bars with the clock and with "back" are always there. */
+    private fun isBar(w: WindowInfo): Boolean {
+        val isFlat = w.box.height * 100 <= screen.height * BAR && (w.box.top <= 0 || w.box.bottom >= screen.height)
+        val isUpright = w.box.width * 100 <= screen.width * BAR * 2 && (w.box.left <= 0 || w.box.right >= screen.width)
+        return isFlat || isUpright
     }
 
     /** Things that hide what is behind them: buttons, texts and what holds them, not empty frames. */
@@ -940,6 +976,9 @@ class Look(private val raw: Screen) {
         data object Keyboard : Cover
         data class Window(val index: Int) : Cover
         data class Thing(val node: Int) : Cover
+
+        /** Only a finger can't reach it. A press by name still does. */
+        data class Notice(val index: Int) : Cover
     }
 
     companion object {
@@ -948,6 +987,9 @@ class Look(private val raw: Screen) {
         const val MAX_PATH = 6
         private const val EDGE = 0.04f
         private const val MUCH = 6
+
+        /** So much of the screen the bars at its edges take at most, in percent. */
+        private const val BAR = 7
         private val nameIds = listOf("name", "title", "contact", "from", "sender")
 
         /** Where one thing ends and the next one begins when a whole entry is read aloud. */

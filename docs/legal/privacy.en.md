@@ -15,7 +15,7 @@ Version 1.0, {date}
 
 **2. What {app} uses on your phone**
 
-*While you show a task,* {app} sees which app is open, reads the text on the screen, and sees which buttons you press and what you type. It saves the names of the apps, the names of the buttons, rows and chats you pressed, the text you typed and the order of the steps. To find a button again, it also keeps the words around it, but only as numbers, encrypted together with the task. Nobody can simply read these numbers. But somebody who can open the task, for example with your file and its password, could try out many words and find some of them.
+*While you show a task,* {app} sees which app is open, reads the text on the screen, and sees which buttons you press and what you type. It saves the names of the apps, the names of the buttons, rows and chats you pressed, the text you typed and the order of the steps. To find a button again, it also keeps the words around it, but only as numbers, encrypted together with the task. For a button that sends something, it keeps in the same way which names stood in the line for the recipients and which account was signed in. Nobody can simply read these numbers. But somebody who can open the task, for example with your file and its password, could try out many words and find some of them.
 
 Some apps hide presses from {app}. There a clear layer lies over the page while you show a task. It notices your finger and passes the press on to the app.
 

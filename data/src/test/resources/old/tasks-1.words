@@ -100,6 +100,8 @@ Mark.textVaries: Boolean
 Mark.heading: Long?
 Mark.filled: Int?
 Mark.checks: [Long]?
+Mark.chips: [Long]?
+Mark.account: Long?
 Step.learned: [LearnedMark]
 LearnedMark.mark: Mark
 LearnedMark.learnedAt: Long

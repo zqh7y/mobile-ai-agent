@@ -5,7 +5,7 @@ If a feature needs new data: first change this table and the texts in `privacy.*
 | Data | Where | Why | How long | Who can see it |
 |---|---|---|---|---|
 | Tasks: app, names of pressed buttons, typed texts, times | on the phone, encrypted | to repeat the task | until the user deletes it | the user |
-| Words around a button, print of the screen | on the phone, only as salted hashes, and encrypted with the task | to find the button again | with the task | nobody can simply read them. Whoever can open the task (or has the saved file and its password) also has the salt, can try out words and find some |
+| Words around a button, print of the screen, for a message also the names beside "To" and the account that is signed in | on the phone, only as salted hashes, and encrypted with the task | to find the button again | with the task | nobody can simply read them. Whoever can open the task (or has the saved file and its password) also has the salt, can try out words and find some |
 | Whether an app hides its presses | on the phone, encrypted | to lay the clear layer over it while watching | until everything is deleted | nobody |
 | Names of all apps that can be opened | in memory only, while the page "Apps I never touch" is open | so that the user can choose | until the page is closed. Only the chosen apps are saved, with the settings | the user |
 | Which app is open and whether somebody types, when a planned task is due | in memory only | so that nobody is interrupted | a moment | nobody |
