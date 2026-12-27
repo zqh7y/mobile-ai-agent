@@ -119,7 +119,9 @@ object LabTasks {
     }
 
     /** Every file of the editor: its name and what is in it. */
-    private fun notebook(): List<String> = Sms.script("cd $NOTEBOOK && for f in *; do echo \"${'$'}f $(cat \"${'$'}f\" | tr '\\n' ' ')\"; done").lines()
+    private fun notebook(): List<String> = Sms.script(
+        "cd $NOTEBOOK && for f in *; do [ -e \"${'$'}f\" ] && echo \"${'$'}f $(cat \"${'$'}f\" | tr '\\n' ' ')\"; done",
+    ).lines()
         .map(String::trim).filter { it.isNotEmpty() && "No such file" !in it }
 
     private fun Finger.event(title: String) {

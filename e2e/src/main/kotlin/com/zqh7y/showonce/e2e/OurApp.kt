@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.Sentences
+import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunEvent
 import com.zqh7y.showonce.brain.run.RunRequest
@@ -73,6 +74,9 @@ object OurApp : Host {
     /** Hears everything the last run decided to do. */
     @Volatile
     var hears: (RunEffect) -> Unit = {}
+
+    /** Nothing was pressed after all, because the page had changed in the last moment. */
+    var letGo: () -> Unit = {}
     override fun shown(r: Shown) {
         shown += r
     }
@@ -328,6 +332,7 @@ object OurApp : Host {
             if (x is RunEvent.Looked) see(x.look.screen)
             if (x is RunEvent.Touched) touchedAt = SystemClock.uptimeMillis()
             if (x is RunEffect) hears(x)
+            if (x is RunEvent.Acted && x.how == Outcome.CHANGED) letGo()
             val q = (x as? RunEffect.Ask)?.question?.let { it::class.simpleName } ?: "YourTurn".takeIf { x is RunEffect.YourTurn }
             if (q != null) asked = q
             if (q != null && !asks) Handler(Looper.getMainLooper()).postDelayed({ if (isBusy) s.stop() }, 500)

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.e2e
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import android.os.SystemClock
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.Sign
@@ -42,6 +43,8 @@ class Finger(private val app: String) {
     /** As new, with everything allowed that it needs. */
     fun empties(allowed: List<String>) {
         Phone.shell("pm clear $app")
+        // From Android 13 on every app asks for this at its first start.
+        if (Build.VERSION.SDK_INT >= 33) Phone.shell("pm grant $app android.permission.POST_NOTIFICATIONS")
         for (a in allowed) {
             if (a == ALL_FILES) Phone.shell("appops set --uid $app $a allow") else Phone.shell("pm grant $app android.permission.$a")
         }

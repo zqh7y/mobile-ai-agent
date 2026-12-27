@@ -152,9 +152,14 @@ class LabTest {
             }
             Phone.home()
             val pressed = ArrayList<String>()
-            OurApp.hears = { e -> if (e is RunEffect.Act) name(e)?.let { pressed += it } }
+            var isLast = false
+            OurApp.hears = { e ->
+                if (e is RunEffect.Act) isLast = name(e)?.let { pressed += it } != null
+            }
+            OurApp.letGo = { if (isLast) pressed.removeAt(pressed.lastIndex) }
             val r = OurApp.run(known.task, seconds = 240, asks = false)
             OurApp.hears = {}
+            OurApp.letGo = {}
             SystemClock.sleep(1_000)
             val truth = t.truth(finger)
             val strange = pressed.filter { p -> known.did.none { alike(it, p) } }
