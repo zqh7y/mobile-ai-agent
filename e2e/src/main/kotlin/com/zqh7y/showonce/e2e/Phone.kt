@@ -85,8 +85,15 @@ object Phone {
 
     private fun move(points: List<Pair<Float, Float>>, millis: Long): Long {
         settled()
-        val down = SystemClock.uptimeMillis()
-        send(down, down, MotionEvent.ACTION_DOWN, points.first())
+        var down = SystemClock.uptimeMillis()
+        // Our app pressed something in the same moment. Android then throws the finger away before anybody gets it, which can't happen
+        // to a real one: "Down time went backwards".
+        var refused = 0
+        while (!send(down, down, MotionEvent.ACTION_DOWN, points.first()) && ++refused < REFUSED) {
+            println("Android didn't take the finger at ${points.first()}, once more")
+            SystemClock.sleep(FRAME * 2)
+            down = SystemClock.uptimeMillis()
+        }
         // Every event says when it should have happened. Otherwise a short press gets long on a slow virtual phone.
         points.drop(1).forEachIndexed { i, p ->
             until(down + (i + 1) * FRAME)
@@ -113,11 +120,11 @@ object Phone {
         if (rest > 0) SystemClock.sleep(rest)
     }
 
-    private fun send(down: Long, at: Long, action: Int, p: Pair<Float, Float>) {
+    /** @return false when Android didn't take it at all. */
+    private fun send(down: Long, at: Long, action: Int, p: Pair<Float, Float>): Boolean {
         val e = MotionEvent.obtain(down, at, action, p.first, p.second, 1f, 1f, 0, 1f, 1f, touchScreen, 0)
         e.source = InputDevice.SOURCE_TOUCHSCREEN
-        ui.injectInputEvent(e, false)
-        e.recycle()
+        return ui.injectInputEvent(e, false).also { e.recycle() }
     }
 
     /** Touches of a real finger carry its number. The virtual Android 8 doesn't say which of its devices the touchscreen is. */
@@ -361,6 +368,7 @@ object Phone {
     }
 
     private const val FRAME = 16L
+    private const val REFUSED = 5
 
     /** `WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE` */
     private const val NOT_TOUCHABLE = 0x10L

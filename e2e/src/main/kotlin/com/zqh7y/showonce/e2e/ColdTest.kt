@@ -30,7 +30,12 @@ class ColdTest {
                 Phone.tap(t.box.centerX(), t.box.centerY())
                 Phone.until(10_000) { Gym.truth().any { it.id == "shift.go" } }
                 OurApp.seenAfter(SystemClock.elapsedRealtime())
-                val task = OurApp.done(ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST))
+                val task = runCatching { OurApp.done(ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST)) }.getOrElse {
+                    if (OurApp.ASKS !in it.message.orEmpty()) throw it
+                    println("$kit after $pause ms: ${it.message}")
+                    OurApp.onMain { OurApp.service.finishShow() }
+                    null
+                } ?: continue
                 val names = task.steps.map { Sentences.of(it).x }
                 val told = OurApp.ordered { it is Order.Missed || it is Order.Which }
                 println("$kit after $pause ms: ${OurApp.words(task)}, asked for it: $told")

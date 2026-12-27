@@ -205,6 +205,7 @@ class OnTopTest {
             faults.isEmpty()
         }
         val took = SystemClock.uptimeMillis() - began
+        if (faults.isNotEmpty() && OurApp.isShown) println("TOP $state was wrong. Seen last:\n${OurApp.signsInWords().lines().takeLast(12).joinToString("\n")}")
         if (OurApp.isShown) passesOn(faults)
         Phone.picture("top-%02d-%s".format(++number, state.replace(Regex("\\W+"), "-")))
         val line = JSONObject().put("state", state).put("screen", screen().toShortString()).put("inside", inside().toShortString())
