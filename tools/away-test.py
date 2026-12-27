@@ -175,10 +175,22 @@ class Phone(killed.Phone):
         if not self.until(300, is_ready, pause=1):
             raise Trouble("the phone doesn't finish its start")
         self.sh("logcat -G 8M")
+        self.listen_on()
         if abs(self.now() - time.time() - ahead) > 5:
             raise Trouble("the clock of the phone is another one after the restart, so nobody knows when it was off")
         # The phone only tells whole seconds, so it may be one later there.
         return there + ahead + 1, unfinished + ahead
+
+    def listen_on(self):
+        """Android 17 loses our line while it starts. As long as nothing was pressed before that, a new one is as good."""
+        lines = self.sh("logcat -d -v raw -s GYM:I").splitlines()
+        if self.first in lines:
+            return
+        if any(line.startswith("{") for line in lines):
+            raise Trouble("the log lost our line, and the practice app wrote something before that")
+        oldest = [line for line in self.sh("logcat -d -v epoch").splitlines()[:5] if not line.startswith("-")]
+        print(f"our line got lost while the phone started. The log begins with: {oldest[:1]}", flush=True)
+        self.listen()
 
     def install_over(self):
         said = self.run("-s", self.serial, "install", "-r", "-t", "-g", str(ROOT / "app/build/outputs/apk/debug/app-debug.apk"), seconds=900)
@@ -254,7 +266,8 @@ class Away(killed.Try):
         if not said or "saved=true" not in said:
             raise Trouble(f"the time can't be set: {said}")
         self.facts["planned"] = clock(at)
-        if not p.until(20, lambda: self.has_alarm(at)):
+        # Only the next alarm is with Android. One that is left from the case before may come first.
+        if not p.until(90, lambda: self.has_alarm(at)):
             raise Trouble(f"there is no alarm even before anything happened. Planned for {at}, Android has {p.alarms()}")
         return at
 

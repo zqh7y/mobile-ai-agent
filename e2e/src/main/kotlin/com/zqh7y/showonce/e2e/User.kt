@@ -88,12 +88,12 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
         error("\"$text\" isn't there. The screen says: ${Phone.words().map { w -> w.map { it.text } }}")
     }
 
-    /** Writes into the only field on the screen and presses "Send". */
-    fun writes(text: String) {
+    /** Writes into the only field on the screen and presses the button next to it. */
+    fun writes(text: String, button: String = "page_send") {
         val field = finds(PATIENT, "a field") { it.editable }
         Phone.tap(field.box.centerX(), field.box.centerY())
         Phone.write(text)
-        presses(text("page_send"))
+        presses(text(button))
     }
 
     fun picture(name: String) = Phone.picture("$lang-%02d-$name".format(pictures++))

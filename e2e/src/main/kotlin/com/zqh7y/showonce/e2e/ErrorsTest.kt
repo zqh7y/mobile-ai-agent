@@ -287,7 +287,7 @@ class ErrorsTest {
         door("load", "file" to file)
         val user = users.first().first
         user.sees(user.text("load_password_ask"))
-        user.writes("wrong one")
+        user.writes("wrong one", button = "load_open")
     }
 
     private fun leavesPage() {

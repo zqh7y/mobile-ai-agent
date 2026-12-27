@@ -390,7 +390,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
     /** A touch on the app, the keyboard or a system bar. Comes on the main thread. */
     private fun downOutside(at: Long, finger: Boolean) {
-        if (body.press.isOwnTouch(at, finger)) return
+        if (body.press.isOwnTouch(at, finger, by = this)) return
         lastTouch = at
         body.overlays.newPage()
         body.worker.now {

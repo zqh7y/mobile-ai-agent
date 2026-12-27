@@ -16,6 +16,7 @@ import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.service.read.Snapshot
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -74,9 +75,11 @@ class Press(
     @Volatile
     private var ownTouchUntil = 0L
 
-    /** Our own finger is heard once. If one more is heard, it was the user. */
-    @Volatile
-    private var stillToHear = false
+    /**
+     * Who has heard our last press already. Everybody who listens for touches hears it once, and while a question is open there are two
+     * of them. What the same one hears after that was the user.
+     */
+    private val heard: MutableSet<Any> = ConcurrentHashMap.newKeySet()
 
     @Volatile
     private var echoUntil = 0L
@@ -84,17 +87,12 @@ class Press(
     /**
      * Was this touch ours, and not the user's? Comes on the main thread.
      * @param finger true when it surely was a finger.
+     * @param by who heard it.
      */
-    fun isOwnTouch(at: Long, finger: Boolean): Boolean {
+    fun isOwnTouch(at: Long, finger: Boolean, by: Any): Boolean {
         if (finger) return false
-        if (at <= ownTouchUntil && stillToHear) {
-            stillToHear = false
-            return true
-        }
         // When a button is pressed without a finger, Android makes up one touch for everybody who listens for touches.
-        if (at > echoUntil) return false
-        echoUntil = 0
-        return true
+        return (at <= ownTouchUntil || at <= echoUntil) && heard.add(by)
     }
 
     /** Waits until it is done. Never call it on the main thread. */
@@ -165,7 +163,10 @@ class Press(
     private fun act(live: AccessibilityNodeInfo, action: Int, with: Bundle?, reason: Reason): Outcome {
         if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
         count++
-        if (action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK) echoUntil = clock.running() + ECHO
+        if (action == AccessibilityNodeInfo.ACTION_CLICK || action == AccessibilityNodeInfo.ACTION_LONG_CLICK) {
+            heard.clear()
+            echoUntil = clock.running() + ECHO
+        }
         val from = clock.running()
         val done = try {
             live.performAction(action, with)
@@ -308,8 +309,8 @@ class Press(
             }
         }
         if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
+        heard.clear()
         ownTouchUntil = Long.MAX_VALUE
-        stillToHear = true
         count++
         if (!service.dispatchGesture(gesture, callback, main)) {
             ownTouchUntil = 0
