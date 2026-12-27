@@ -642,7 +642,7 @@ class TimeTest {
         val audio = Phone.context.getSystemService(AudioManager::class.java)
         val want = if (on) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
         if (audio.mode == want) return
-        Phone.shell("am broadcast -n com.zqh7y.showonce.gym/.CallReceiver --ez on $on")
+        Phone.shell("am start-foreground-service -n com.zqh7y.showonce.gym/.CallService --ez on $on")
         check(Phone.until(20_000) { audio.mode == want }) { "the gym can't make a call" }
     }
 

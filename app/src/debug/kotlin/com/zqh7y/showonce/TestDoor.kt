@@ -333,7 +333,7 @@ private class Inside(private val graph: AppGraph, private val intent: Intent, pr
     companion object {
         val actions = setOf("keep", "forget", "tell", "say", "save", "load", "take", "die", "shop")
         private val json = Json { ignoreUnknownKeys = true }
-        private const val MANY = 100
+        private const val MANY = 1_000
 
         /** Like Android when it needs the memory: nobody is asked, nothing is tidied up. */
         private fun end(millis: Long) = Thread {

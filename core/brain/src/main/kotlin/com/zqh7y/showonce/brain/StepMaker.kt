@@ -93,6 +93,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** All of these presses by their steps, and who would get the text. */
     private val carriers = HashMap<String, String?>()
+
+    /** What went along with these goes to somebody whose name was never told. */
+    private val nobodyKnows = HashSet<String>()
+
+    /** What stood in the title before the last blind press. */
+    private var knownTitles = emptySet<String>()
     private var pendingSwipes = ArrayList<Pair<Swipe, RawTouch>>()
     private var ids = 0
 
@@ -273,6 +279,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                     StepKind.PRESS_PLACE,
                     values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, appPackage = pkg),
                     wait = waited(at),
+                    // In a web page only the names are missing, and a long press would be played as a short one.
+                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true) Doer.USER else Doer.APP,
                 )
             start(step, at, l, null)
             return
@@ -538,12 +546,25 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         carried.filter { it.at < lookAt }.forEach { it.didNothing = true }
         // Whoever goes back is only quicker than the page.
         if (!leadsAway) carried.removeAll { it.didNothing }
-        carriers[step.id] = Persons.whose(before, done, hash)
+        carriers[step.id] = whose(before)
+        if (carriers[step.id] == null && Persons.isBehindBlind(before, done)) nobodyKnows += step.id
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
     }
 
+    private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
+
+    /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
+    private fun forPerson(step: Step, person: String?, before: Look): Step {
+        val nobodyKnows = person == null && Persons.isBehindBlind(before, done)
+        return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
+    }
+
     private fun sends(id: String) {
-        fun sending(s: Step) = if (s.id == id) s.copy(once = true, person = carriers[id]) else s
+        fun sending(s: Step) = if (s.id == id) {
+            s.copy(once = true, person = carriers[id], doer = if (id in nobodyKnows) Doer.USER else s.doer)
+        } else {
+            s
+        }
         open = open?.let { Open(sending(it.step), it.at, it.before, it.node, it.fieldKey) }
         done.replaceAll(::sending)
     }
@@ -608,7 +629,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val texts = if (before != null && step.kind in taking) typedOn(before) else emptyList()
         close()
         val careful = step.kind == StepKind.TYPE || step.kind == StepKind.ENTER || step.once
-        val checked = if (careful && before != null) step.copy(person = Persons.whose(before, done, hash)) else step
+        if (before != null && Persons.isBlind(step.copy(expected = Expected(newScreen = true)))) knownTitles = Persons.windowTitles(before)
+        val checked = if (careful && before != null) forPerson(step, whose(before), before) else step
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
         lastStepAt = at

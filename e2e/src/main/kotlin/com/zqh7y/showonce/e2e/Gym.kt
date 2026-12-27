@@ -9,7 +9,7 @@ import kotlin.concurrent.thread
 
 /** The practice app. It writes down what was really pressed, so the tests know the truth. */
 object Gym {
-    private const val PACKAGE = "com.zqh7y.showonce.gym"
+    const val PACKAGE = "com.zqh7y.showonce.gym"
 
     class Truth(val at: Long, val json: JSONObject) {
         val kind: String get() = json.getString("e")

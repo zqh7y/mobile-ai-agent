@@ -44,11 +44,20 @@ internal class Locks(private val safe: KeySafe) {
         }
     }
 
-    /** Was there ever a key? */
+    /** Was there ever something that was closed with the key? */
     fun wereUsed(): Boolean = try {
-        safe.find() != null
+        safe.isMarked()
     } catch (_: Exception) {
         false
+    }
+
+    /** From now on a missing file is a loss. When the safe doesn't take the mark today, it is tried again at the next start. */
+    fun used() {
+        try {
+            if (!safe.isMarked()) safe.mark()
+        } catch (_: Exception) {
+            // Then a loss would look like a first start. Nothing else depends on it.
+        }
     }
 
     fun delete(): Boolean = try {

@@ -18,7 +18,7 @@ android {
         applicationId = "com.zqh7y.showonce"
         // Google Play never takes a number twice, so tools/build-for-play.ps1 gives every file a higher one.
         versionCode = providers.gradleProperty("versionCode").map(String::toInt).getOrElse(1)
-        versionName = "0.1.0"
+        versionName = "0.5.0"
     }
     buildFeatures { compose = true }
     androidResources { localeFilters += listOf("en", "ru") }

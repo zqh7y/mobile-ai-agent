@@ -64,12 +64,12 @@ object Hand {
         while (SystemClock.uptimeMillis() < end) {
             val page = Gym.quietPage()
             // A short message at the bottom covers the button. It goes away by itself.
-            val message = page["message_action"]?.box
+            val message = page[MESSAGE_CLOSES]?.box
             page[id]?.takeIf {
-                it.enabled && (id == "message_action" || message == null || it.box.centerY() !in message.top..message.bottom)
+                it.enabled && (id == MESSAGE_CLOSES || message == null || it.box.centerY() !in message.top..message.bottom)
             }?.let { return it }
             val popup = page["popup.no"]
-            if (page[id] != null && message != null) {
+            if (id != MESSAGE_CLOSES && message != null) {
                 // Nobody swipes at a message that is about to go away.
                 tries = 0
             } else if (popup != null) {
@@ -86,6 +86,9 @@ object Hand {
     }
 
     private const val AIMS = 4_000L
+
+    /** The button in the short message of the note page. */
+    private const val MESSAGE_CLOSES = "snackbar.ok"
 
     /** Our windows that a finger doesn't go through. */
     private val SOLID = setOf("BubbleView")

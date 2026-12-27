@@ -15,5 +15,14 @@ class MemorySafe : KeySafe {
 
     override fun delete() {
         key = null
+        marked = false
     }
+
+    private var marked = false
+
+    override fun mark() {
+        marked = true
+    }
+
+    override fun isMarked() = marked
 }

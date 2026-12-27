@@ -123,6 +123,8 @@ class StreaksTest {
 
             override fun opens() {
                 finger.opens()
+                // The app opens where it was left, so somebody goes back to the list first.
+                if (!finger.sees("@conversations_fab")) Phone.until(MOST_BACKS) { finger.back().let { finger.sees("@conversations_fab") } }
                 check(finger.sees("@conversations_fab", 60_000)) { "no list of people: ${finger.reads()}" }
             }
 

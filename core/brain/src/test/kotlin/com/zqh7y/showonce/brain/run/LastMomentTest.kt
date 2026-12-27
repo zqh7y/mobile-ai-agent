@@ -421,6 +421,23 @@ class LastMomentTest {
         assertThat(phone.questions.single()).isInstanceOf(Question.Show::class.java)
     }
 
+    @Test
+    fun `a place in a web page is never pressed blind, because its names may only be missing`() {
+        val pages = listOf(
+            screen("com.game", title = "Shop") { group(role = Role.WEB, box = Box(0, 100, 1_080, 2_300)) {} },
+            screen("com.game", title = "Shop") {
+                group(role = Role.WEB, box = Box(0, 100, 1_080, 2_300)) { text("House rules", box = Box(40, 200, 600, 260)) }
+            },
+        )
+        for (page in pages) {
+            val w = OneApp("com.game") { page }
+            val phone = FakePhone(w)
+            phone.run(task(open("com.game"), tap))
+            assertThat(w.log).isEmpty()
+            assertThat(phone.questions.single()).isInstanceOf(Question.Show::class.java)
+        }
+    }
+
     // ---- Whose chat is it by now ------------------------------------------------------------------------------------
 
     @Test

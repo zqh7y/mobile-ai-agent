@@ -110,6 +110,10 @@ class Phone(killed.Phone):
 
     def set_pin(self):
         said = self.sh(f"locksettings set-pin {PIN}")
+        if "old credential" in said:
+            # A try that broke off left its PIN behind.
+            self.sh(f"locksettings clear --old {PIN}")
+            said = self.sh(f"locksettings set-pin {PIN}")
         if "set to" not in said:
             raise Trouble(f"this phone takes no PIN: {said.strip()[:200]}")
         self.has_pin = True
@@ -137,6 +141,7 @@ class Phone(killed.Phone):
         """@return the last moment it still answered, and the last one at which its start wasn't over yet. By its own clock."""
         before = self.sh("cat /proc/sys/kernel/random/boot_id").strip()
         ahead = self.now() - time.time()
+        self.sh("setprop persist.logd.size 8M")
         self.run("-s", self.serial, "reboot")
         there = unfinished = time.time()
 
@@ -164,6 +169,8 @@ class Phone(killed.Phone):
 
         if not self.until(300, is_new, pause=1):
             raise Trouble("the phone doesn't come back after the restart")
+        # The start of a phone writes so much that our line would be gone before it is over.
+        self.sh("logcat -G 8M")
         self.listen()
         if not self.until(300, is_ready, pause=1):
             raise Trouble("the phone doesn't finish its start")
@@ -550,8 +557,10 @@ class Away(killed.Try):
 
     def tidy(self):
         p = self.p
-        p.unlock()
-        p.clear_pin()
+        try:
+            p.unlock()
+        finally:
+            p.clear_pin()
         if self.state == "protected" and p.api >= 36:
             p.sh("cmd advanced_protection set-protection-enabled false")
         if self.state == "saver":

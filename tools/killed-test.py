@@ -209,7 +209,12 @@ class Phone:
         if text:
             time.sleep(1.5 * self.patience)
             self.sh(f"input text {text.replace(' ', '%s')}")
-        if not self.until(20, lambda: len(self.gym(kind)) > before):
+        came = self.until(20, lambda: len(self.gym(kind)) > before)
+        if not came and not text:
+            # A finger that comes while a slow phone changes the page reaches nothing. Then people press once more.
+            self.sh(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+            came = self.until(20, lambda: len(self.gym(kind)) > before)
+        if not came:
             raise Trouble(f"the practice app didn't notice the finger on {name}")
         # Somebody who shows a task looks at what comes next.
         time.sleep(2 * self.patience)
@@ -231,6 +236,14 @@ class Phone:
             raise Trouble("Android doesn't start our service. Start this once more with --install")
         # The app comes to the front by itself now.
         time.sleep(5 * self.patience)
+
+    def fresh(self):
+        """Android waits four times longer after each death of the same service: 1, 4, 16, 64, 256 seconds and so on. Every try here
+        is about one death, so the service is switched off and on before it, and the waiting begins at one second again."""
+        self.sh("settings delete secure enabled_accessibility_services")
+        if not self.until(40, lambda: not self.pid() or not self.say()["on"], pause=1):
+            raise Trouble("Android doesn't stop our service")
+        self.switch_on()
 
     def home(self):
         self.sh("input keyevent KEYCODE_HOME")
@@ -545,6 +558,7 @@ class Try:
         began = p.now()
         way = getattr(self, self.state)()
         p.switch_on()
+        p.fresh()
         p.home()
         p.listen()
         self.p_before = p.say()
@@ -610,7 +624,9 @@ class Try:
         for what in ("plans", "settings"):
             if self.state != "loading" and self.lasting(before[what]) != self.lasting(now[what]):
                 self.fault(f"{what} are different now: {before[what]} and {now[what]}")
-        lost = {m["id"] for m in before["messages"]} - {m["id"] for m in now["messages"]}
+        # An open question that nobody has read is taken back when a newer one says it better. Everything else has to stay.
+        there = {m["id"] for m in now["messages"]}
+        lost = [m for m in before["messages"] if m["id"] not in there and (not m.get("choices") or m.get("closed") or m.get("chosen") is not None)]
         if lost:
             self.fault(f"{len(lost)} messages of the chat are gone")
         if now["opening"] != "FINE":

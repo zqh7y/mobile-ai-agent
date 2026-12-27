@@ -228,7 +228,7 @@ class ErrorsTest {
     private fun call(on: Boolean) {
         val audio = Phone.context.getSystemService(AudioManager::class.java)
         val want = if (on) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
-        Phone.shell("am broadcast -n $GYM/.CallReceiver --ez on $on")
+        Phone.shell("am start-foreground-service -n $GYM/.CallService --ez on $on")
         check(Phone.until(20_000) { audio.mode == want }) { "the gym can't make a call" }
     }
 

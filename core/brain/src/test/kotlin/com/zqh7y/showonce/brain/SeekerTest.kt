@@ -399,4 +399,63 @@ class SeekerTest {
         assertThat(p.moves.first()).isInstanceOf(Move.Scroll::class.java)
         assertThat(Play(Seeker(step, hash)) { login(isCut = true) }.play()).isInstanceOf(Move.AskWhich::class.java)
     }
+
+    private fun webChats(isFull: Boolean) = screen("com.web", title = "Web") {
+        group(role = Role.WEB, box = Box(0, 128, 1080, 2337)) {
+            button("Menu", id = "menu", box = Box(7, 135, 139, 267))
+            text("Chats", id = "title", box = Box(168, 167, 790, 235))
+            group(box = Box(0, 275, 1080, 2337)) {
+                if (isFull) for ((k, n) in listOf("Anna", "Ben", "Emil").withIndex()) button(n, id = "row", box = Box(0, 300 + k * 200, 1080, 480 + k * 200))
+            }
+        }
+    }
+
+    @Test
+    fun `a web page whose middle never comes is opened anew once`() {
+        val s = webChats(isFull = true)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Ben" }, hash))
+        val p = Play(Seeker(step, hash, justOpened = true)) { webChats(isFull = it.reopened > 0) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.reopened).isEqualTo(1)
+        // It doesn't go on like this for ever, and never after something was done in the app.
+        val stuck = Play(Seeker(step, hash, justOpened = true)) { webChats(isFull = false) }
+        assertThat(stuck.play()).isEqualTo(Move.AskShow)
+        assertThat(stuck.reopened).isEqualTo(1)
+        val later = Play(Seeker(step, hash)) { webChats(isFull = false) }
+        assertThat(later.play()).isEqualTo(Move.AskShow)
+        assertThat(later.reopened).isEqualTo(0)
+    }
+
+    /** The browser forgot what is in Anna's row and says only the whole of it. */
+    private fun webList(isWhole: Boolean) = screen("com.web", title = "Web") {
+        group(role = Role.WEB, box = Box(0, 128, 1080, 2337)) {
+            text("Chats", id = "title", box = Box(168, 167, 790, 235))
+            list(id = "chats", box = Box(0, 275, 1080, 2337)) {
+                for ((k, n) in listOf("Ben", "Anna", "Emil", "Olga", "Mia").withIndex()) {
+                    val y = 300 + k * 200
+                    row(id = "chat", description = "$n Hello 12:30", box = Box(0, y, 1080, y + 180)) {
+                        if (isWhole || n != "Anna") {
+                            text(n, id = "name", box = Box(160, y + 20, 800, y + 80))
+                            text("Hello", id = "last", box = Box(160, y + 90, 800, y + 140))
+                            text("12:30", id = "time", box = Box(900, y + 20, 1060, y + 80))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a web page that lost a name is opened anew, and nobody is left out because of it`() {
+        val s = webList(isWhole = true)
+        assertThat(s.webIsIncomplete()).isFalse()
+        val row = s.nodes.indices.first { s.nodes[it].description?.startsWith("Anna") == true }
+        val step = Step("s1", StepKind.PICK_IN_LIST, MarkMaker.mark(s, row, hash))
+        val p = Play(Seeker(step, hash, justOpened = true)) { webList(isWhole = it.reopened > 0) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.reopened).isEqualTo(1)
+        val later = Play(Seeker(step, hash, oneOfMany = true)) { webList(isWhole = false) }
+        assertThat(later.play()).isNotEqualTo(Move.NobodyThere)
+        assertThat(later.reopened).isEqualTo(0)
+    }
 }

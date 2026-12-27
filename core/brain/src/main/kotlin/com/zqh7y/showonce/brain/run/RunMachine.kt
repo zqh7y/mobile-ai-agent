@@ -22,9 +22,12 @@ import com.zqh7y.showonce.brain.Seeker
 import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.brain.onlyLeaves
+import com.zqh7y.showonce.brain.saysNothing
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
@@ -473,6 +476,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val height = look.screen.height
         if (step.kind == StepKind.PRESS_PLACE) {
             val touch = Action.PressPlace(x, y)
+            // An app that has told nothing yet gets a moment. A game never tells anything.
+            if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
             val hit = Guard.finger(look, touch.way(width, height))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) return act(i, touch, look, null, step)
@@ -480,12 +485,22 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return if (now - stateSince < patience.unsureFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
         }
         val shown = Action.SwipeOver(step.values.swipe ?: Swipe.UP, x, y)
+        if (step.values.swipe == Swipe.LEFT || step.values.swipe == Swipe.RIGHT) {
+            // A row that is pushed aside is archived or deleted. Only pages are turned like that.
+            if (shown.way(width, height).first().let { (fromX, fromY) -> isOnRow(look, fromX.toInt(), fromY.toInt()) }) return ask(i, Question.Show(step), now)
+        }
         val hit = Guard.finger(look, shown.way(width, height)) ?: return act(i, shown, look, null, step)
         if (hit.isSlider) return notByUs(i, hit, hit.node, look, now)
         fun page(a: Action.SwipeOver) = a.way(width, height).first().let { (fromX, fromY) -> look.moverAt(fromX.toInt(), fromY.toInt()) }
         val around = shown.beside.firstOrNull { page(it) == page(shown) && Guard.finger(look, it.way(width, height)) == null }
         // Without a ring: the user shall swipe, and not press what is in the way.
         return if (around != null) act(i, around, look, null, step) else notByUs(i, hit, null, look, now)
+    }
+
+    private fun isOnRow(look: Look, x: Int, y: Int): Boolean {
+        val n = look.at(x, y) ?: return false
+        val (_, row) = look.rowOf(n) ?: return false
+        return look.screen.nodes[row].box.height * 2 < look.screen.height && look.screen.upwards(n).none { look.screen.nodes[it].role == Role.PAGER }
     }
 
     private fun notByUs(i: Int, hit: Hit, ring: Int?, look: Look, now: Long): List<RunEffect> {
@@ -775,7 +790,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (opens && !secondTry && !isLast) {
             // Once more, the other way.
             secondTry = true
-            byFinger = !byFinger
+            // A web page can be on the next page already and still tell the old one. A finger would hit whatever is there now.
+            val inWeb = before?.let { b -> node?.let(b.screen::isInWeb) } == true
+            if (!inWeb) byFinger = !byFinger
             seeker = null
             state = RunState.Finding(i)
             return listOf(RunEffect.LookIn(0))
@@ -799,6 +816,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun canRepeat(step: Step): Boolean {
         val m = step.mark ?: return false
         val page = step.expected.screen ?: return false
+        // Nobody knows what a button without a name does. It may send.
+        if (m.saysNothing) return false
         if (step.once || mayTakeText(step) || !step.expected.newScreen || m.after != null || step.kind !in opening) return false
         val stays = m.viewId?.let { hash.of(it) in page.ids } == true || hash.line(m.text ?: m.description)?.let { it in page.texts } == true
         return !stays
@@ -1305,6 +1324,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         const val MAX_POPUPS = 5
         const val MAX_REFUSALS = 5
         const val MOST_HIDES = 2
+
+        /** How long an app that tells nothing gets before a mere place is pressed. */
+        private const val TELLS_MILLIS = 2_500L
         const val HIDES_MILLIS = 1_000L
 
         /** A window that is still there after so long didn't hear the press. */

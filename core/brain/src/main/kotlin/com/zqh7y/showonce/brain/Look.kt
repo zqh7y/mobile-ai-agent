@@ -147,7 +147,20 @@ class Look(private val raw: Screen) {
     }
 
     /** Everything in a thing that isn't a button of its own. */
-    private fun inside(i: Int): List<Int> = screen.below(i).filter { c -> nodes[c].visible && !separate(c, i) && !nodes[c].editable }.toList()
+    private fun inside(i: Int): List<Int> =
+        screen.below(i).filter { c -> (nodes[c].visible || isCutOff(c, i)) && !separate(c, i) && !nodes[c].editable }.toList()
+
+    /**
+     * A button that is half behind the edge of its list still says "Add", only the word lies just behind the edge. Words that are
+     * hidden for any other reason lie where the list is, and they don't count.
+     */
+    private fun isCutOff(c: Int, i: Int): Boolean {
+        if (!nodes[i].visible || nodes[c].box.isEmpty) return false
+        val list = screen.upwards(i).drop(1).firstOrNull { nodes[it].scrollable || nodes[it].role.holdsRows } ?: return false
+        val edge = nodes[list].box
+        val b = nodes[c].box
+        return b.left >= edge.right || b.right <= edge.left || b.top >= edge.bottom || b.bottom <= edge.top
+    }
 
     /** The name line of a thing with several lines. Null when it has only one. */
     private fun title(i: Int, inside: List<Int>): String? {
@@ -550,7 +563,7 @@ class Look(private val raw: Screen) {
         return children.map { c ->
             val name = rowName(c)
             val ad = isAd(c)
-            val header = usual != null && shapes[c] != usual && looksLikeHeader(c) || children.size > 1 && isNewBanner(c)
+            val header = usual != null && shapes[c] != usual && looksLikeHeader(c) && !isStillGrey(c, children) || children.size > 1 && isNewBanner(c)
             val real = !ad && !header
             val here = position
             if (real) position++
@@ -603,6 +616,10 @@ class Look(private val raw: Screen) {
             .map { nodes[it].role.name.take(3) + (nodes[it].viewId?.substringAfterLast('/') ?: "") }
             .toSortedSet().joinToString(",")
 
+    /** As high as the others and without a word: a row that is still loading, and no headline. */
+    private fun isStillGrey(row: Int, all: List<Int>): Boolean =
+        isEmptyRow(row) && nodes[row].box.height * 10 >= all.map { nodes[it].box.height }.sorted()[all.size / 2] * 7
+
     private fun looksLikeHeader(row: Int): Boolean {
         val anyPress = (sequenceOf(row) + screen.below(row)).any { nodes[it].clickable }
         return !anyPress || isNewBanner(row)
@@ -642,13 +659,29 @@ class Look(private val raw: Screen) {
         }
         if (titled != null) return titled
         val first = texts.minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
-        if (first != null) return first
+        if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
         return (sequenceOf(row) + screen.below(row)).firstOrNull {
             nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } ==
                 true
         }
     }
+
+    /** In the other rows this line stands next to a name. So the name of this row is missing, and this isn't it. */
+    private fun isOtherLine(text: Int, row: Int): Boolean {
+        val id = nodes[text].viewId ?: return false
+        val parent = nodes[row].parent.takeIf { it >= 0 } ?: return false
+        return id in otherLines.getOrPut(parent) {
+            screen.children(parent).flatMapTo(HashSet()) { r ->
+                val ids = (sequenceOf(r) + screen.below(r)).filter { isWritten(it) }.mapNotNull { nodes[it].viewId }.toList()
+                if (ids.any(::isNameId)) ids.filterNot(::isNameId) else emptyList()
+            }
+        }
+    }
+
+    private val otherLines = HashMap<Int, Set<String>>()
+
+    private fun isNameId(id: String): Boolean = id.substringAfterLast('/').lowercase().let { own -> nameIds.any { it in own } }
 
     /** A short text in front of the name, like the number of a bus line. Times don't count, they change. */
     private fun lead(row: Int, name: Int): String? {

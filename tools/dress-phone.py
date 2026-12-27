@@ -101,6 +101,24 @@ def dress(p, args):
     return wrong
 
 
+def settled(p):
+    """A new Android says that it has started, and then its heart stops and starts anew. Whatever is done meanwhile gets lost."""
+    if int(re.sub(r"\D", "", p.sh("getprop ro.build.version.sdk")) or 0) < 37:
+        return
+    last, since, end = None, time.time(), time.time() + 240
+    while time.time() < end:
+        heart = p.sh("pidof system_server").strip()
+        if heart != last or not heart:
+            print(f"the heart of Android is {heart or 'not there'}", flush=True)
+            last, since = heart, time.time()
+        if heart and time.time() - since > 90 and "found" in p.sh("service check package").replace("not found", ""):
+            return
+        time.sleep(3)
+    # Whoever reads this wants to know why, and nothing after this can work.
+    print(p.sh("logcat -d -b all | grep -E ' F |FATAL|Watchdog|received signal|exited with|process .* exited|SYSTEM_SERVER' | cut -c1-220 | tail -80"))
+    sys.exit("This phone never comes to rest")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--size", choices=["", *SIZES], default="", help="small is 320 dp wide, tablet 800 dp")
@@ -114,6 +132,7 @@ def main():
     if args.language and not re.fullmatch(r"[a-z]{2,3}-[A-Z]{2}", args.language):
         parser.error("a language looks like he-IL")
     p = Phone()
+    settled(p)
     wrong = dress(p, args)
     print(f"API {p.sh('getprop ro.build.version.sdk')}, {p.sh('wm size; wm density')!r}, {p.sh('am get-config').splitlines()[:1]}, "
           f"memory {p.sh('head -1 /proc/meminfo')}")

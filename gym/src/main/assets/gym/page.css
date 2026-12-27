@@ -36,7 +36,9 @@ svg { display: block; flex: none; width: 24px; height: 24px; fill: currentColor;
 .cover.sheet { align-items: flex-end; }
 .over { max-height: 80%; padding: 20px 0; overflow-y: auto; background: var(--page); border-radius: 20px; }
 .cover .over { flex: 1; }
-dialog.over { width: 340px; max-width: 100%; margin: auto; border: 0; color: inherit; outline: 0; }
+/* Old browsers put a dialog below the page when the page changes at the same moment, so its place is fixed here. */
+dialog.over { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 340px; max-width: 100%; height: -webkit-fit-content; height: fit-content; }
+dialog.over { margin: auto; border: 0; color: inherit; outline: 0; }
 dialog.over::backdrop { background: rgba(0, 0, 0, .6); }
 .over.message { position: absolute; left: 16px; right: 16px; bottom: 16px; }
 .over.message { border: 1px solid var(--soft); border-radius: 8px; background: var(--card); }

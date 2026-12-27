@@ -373,6 +373,7 @@ open class WatchMind(
                 out += Order.Stop(it)
             }
             counted(out)
+            if (Order.Missed in out) missedAt = maker.steps.size
         }
         return out
     }
@@ -418,6 +419,9 @@ open class WatchMind(
     var isEndLost = false
         private set
 
+    /** So many steps were there when he heard "Press it again". With as many at the end, he never did. */
+    private var missedAt = -1
+
     /**
      * The finger was there, and neither the app nor the page has answered yet. Our own windows never tell of a finger, so it isn't the
      * one on "Done". One more look before [finish] may still tell what it was.
@@ -445,7 +449,8 @@ open class WatchMind(
         isEndLost =
             asks || refused || waits && maker.steps.size == steps || out.any { it is Order.Which || it == Order.Missed } || open?.isPress == true ||
             homeless != null ||
-            unknown != null
+            unknown != null ||
+            missedAt == maker.steps.size
     }
 
     private fun forgetQuestions() {

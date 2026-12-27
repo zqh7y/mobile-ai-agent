@@ -19,6 +19,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
 
 /** The menu of all chats, pressed word by word. */
@@ -73,6 +74,17 @@ class MenuTest {
         finger.press("Alarm")
         finger.pass(1_500)
         assertThat(done).containsExactly("open t2")
+        assertThat(finger.sees("Alarm")).isFalse()
+    }
+
+    /** The page springs back and swings a little past its place. Every picture on the way has to be drawn. */
+    @Test
+    fun `the page can be drawn at every moment while the menu goes away`() {
+        menu()
+        // As many pictures as a phone shows.
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(8))
+        finger.press("Alarm")
+        repeat(80) { finger.pass(16) }
         assertThat(finger.sees("Alarm")).isFalse()
     }
 

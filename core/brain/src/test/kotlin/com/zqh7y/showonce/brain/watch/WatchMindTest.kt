@@ -1398,6 +1398,28 @@ class WatchMindTest {
         assertThat(m.isEndLost).isFalse()
     }
 
+    /** Seen on a slow phone: the app told about the press on "Send" five seconds later, and the task was learned without it. */
+    @Test
+    fun `whoever is told to press again and presses Done hears that the end may be missing`() {
+        for (again in listOf(false, true)) {
+            val m = mind()
+            m.see(tools)
+            now += 700
+            m.tell(Sign.Down(now))
+            now += 5_100
+            m.tell(Sign.Clicked(now, APP, 1))
+            assertThat(orders).contains(Order.Missed)
+            m.see(tools, 300)
+            if (again) {
+                m.tell(Sign.Down(now + 10))
+                m.tell(Sign.Clicked(now + 80, APP, 1))
+                m.see(tools, 900)
+            }
+            m.finish()
+            assertWithMessage("pressed again: $again").that(m.isEndLost).isEqualTo(!again)
+        }
+    }
+
     @Test
     fun `a press at the very end that nobody understands is told`() {
         val m = mind()

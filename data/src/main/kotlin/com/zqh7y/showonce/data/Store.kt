@@ -208,13 +208,13 @@ class Store(context: Context, safe: KeySafe = PhoneKeySafe(), private val backgr
     }
 
     private suspend fun look(): Opening {
-        // No file yet is the usual first start. With a key in the safe there once was one.
+        // No file yet is the usual first start. With a mark in the safe there once was one.
         if (!file.exists()) return anew(lost = locks.wereUsed())
         val database = StoreDatabase.open(context, file)
         try {
             val key = database.rows().value(ValueRow.KEY) ?: return anew(lost = locks.wereUsed())
             return when (val answer = locks.open(key)) {
-                is Locks.Answer.Open -> load(Base(database, key, Contents(answer.seal)))
+                is Locks.Answer.Open -> load(Base(database, key, Contents(answer.seal))).also { locks.used() }
                 Locks.Answer.Gone -> anew(lost = true)
                 Locks.Answer.NotNow -> Opening(Opening.How.NOT_NOW)
             }
@@ -301,6 +301,7 @@ class Store(context: Context, safe: KeySafe = PhoneKeySafe(), private val backgr
         val new = Base(StoreDatabase.open(context, file), made.closed, Contents(made.seal))
         return try {
             new.rows.put(ValueRow(ValueRow.KEY, new.key))
+            locks.used()
             new.also { base = it }
         } catch (_: SQLException) {
             new.database.close()

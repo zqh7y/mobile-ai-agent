@@ -27,7 +27,17 @@ internal class GlassSafe : KeySafe {
     override fun delete() {
         if (!deletes) throw ProviderException("this key stays")
         key = null
+        marked = false
     }
+
+    private var marked = false
+
+    override fun mark() {
+        if (!makes) throw ProviderException("no new keys today")
+        marked = true
+    }
+
+    override fun isMarked() = marked
 
     fun fail(times: Int) = repeat(times) { excuses += { throw ProviderException("busy") } }
 
