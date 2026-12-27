@@ -87,25 +87,29 @@ class AnswerTest {
         assertWithMessage("one of the two, once").that(r.pressed.single()).startsWith("ads.download")
     }
 
+    /**
+     * On an empty page the app closes a strange pop-up by going back. Here is a note with text in it that going back might lose, so it
+     * has to ask.
+     */
     @Test
     fun somethingPoppedUp() {
-        val task = show("go_online", "views", Hand.TARGET)
+        val task = show(NOTE, "views", Hand.TARGET)
         var met = false
         for (seed in 1..8) {
             var t = task
-            val first = day(t, "go_online", "views", "popup_before", seed) {
+            val first = day(t, NOTE, "views", "popup_before", seed) {
                 assertWithMessage("seed $seed").that(it).isEqualTo("Popup")
                 Hand.press("popup.no")
             }
             assertWithMessage("seed $seed").that(first.result).isInstanceOf(RunResult.Done::class.java)
             // Some pop-ups leave the button free. Then nobody has to be asked.
-            assertWithMessage("seed $seed").that(first.pressed - "popup.no").containsExactly("shift.go")
+            assertWithMessage("seed $seed").that(first.pressed - "popup.no").containsExactly("snackbar.save")
             if (first.asked.isEmpty()) continue
-            assertWithMessage("seed $seed").that(first.pressed).containsExactly("popup.no", "shift.go").inOrder()
+            assertWithMessage("seed $seed").that(first.pressed).containsExactly("popup.no", "snackbar.save").inOrder()
             met = true
             t = checkNotNull(Rerun.learned)
-            val again = day(t, "go_online", "views", "popup_before", seed, answer = nobody)
-            assertThat(again.pressed).containsExactly("popup.no", "shift.go").inOrder()
+            val again = day(t, NOTE, "views", "popup_before", seed, answer = nobody)
+            assertThat(again.pressed).containsExactly("popup.no", "snackbar.save").inOrder()
             break
         }
         assertWithMessage("a pop-up that nobody knows").that(met).isTrue()
@@ -114,13 +118,13 @@ class AnswerTest {
     /** The pop-up is gone before anybody could read the question. That is an answer, too. */
     @Test
     fun quickerThanTheQuestion() {
-        val task = show("go_online", "views", Hand.TARGET)
+        val task = show(NOTE, "views", Hand.TARGET)
         for (seed in 1..8) {
-            val r = day(task, "go_online", "views", "popup_before", seed, quick = true) { Hand.press("popup.no") }
+            val r = day(task, NOTE, "views", "popup_before", seed, quick = true) { Hand.press("popup.no") }
             assertWithMessage("seed $seed").that(r.result).isInstanceOf(RunResult.Done::class.java)
             if (r.asked.isEmpty()) continue
             assertWithMessage("seed $seed").that(r.asked).containsExactly("Popup")
-            assertWithMessage("seed $seed").that(r.pressed).containsExactly("popup.no", "shift.go").inOrder()
+            assertWithMessage("seed $seed").that(r.pressed).containsExactly("popup.no", "snackbar.save").inOrder()
             return
         }
         error("there was no pop-up that nobody knows")
@@ -175,5 +179,6 @@ class AnswerTest {
 
     private companion object {
         const val SEED = 4
+        const val NOTE = "snackbar"
     }
 }
