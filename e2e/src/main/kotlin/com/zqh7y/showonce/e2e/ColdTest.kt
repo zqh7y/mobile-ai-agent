@@ -33,7 +33,8 @@ class ColdTest {
                 val task = runCatching { OurApp.done(ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST)) }.getOrElse {
                     if (OurApp.ASKS !in it.message.orEmpty()) throw it
                     println("$kit after $pause ms: ${it.message}")
-                    OurApp.onMain { OurApp.service.finishShow() }
+                    // Without an answer no other show can start.
+                    runCatching { OurApp.answerOther() }
                     null
                 } ?: continue
                 val names = task.steps.map { Sentences.of(it).x }

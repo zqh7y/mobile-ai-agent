@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.gym
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ class GymActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        newest = this
         onBackPressedDispatcher.addCallback(this) {
             // Like most apps: the first page doesn't close, the app only goes to the background.
             if (!GymScreen.back()) moveTaskToBack(true)
@@ -36,7 +38,11 @@ class GymActivity : ComponentActivity() {
 
     override fun onDestroy() {
         unregisterReceiver(layoutAsked)
-        GymScreen.close()
+        // Opened at its start, the new one is there before the old one goes. That one must not take the new page along.
+        if (newest === this) {
+            GymScreen.close()
+            newest = null
+        }
         super.onDestroy()
     }
 
@@ -50,5 +56,8 @@ class GymActivity : ComponentActivity() {
 
     private companion object {
         const val LAYOUT = "com.zqh7y.showonce.gym.LAYOUT"
+
+        @SuppressLint("StaticFieldLeak") // Emptied when it goes.
+        private var newest: GymActivity? = null
     }
 }
