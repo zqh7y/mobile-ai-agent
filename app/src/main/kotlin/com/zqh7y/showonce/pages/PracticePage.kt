@@ -1,12 +1,16 @@
 package com.zqh7y.showonce.pages
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -14,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -40,25 +46,35 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.R
+import com.zqh7y.showonce.look.Air
+import com.zqh7y.showonce.look.Blob
 import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
 import com.zqh7y.showonce.look.Look
+import com.zqh7y.showonce.look.Mood
 import com.zqh7y.showonce.look.Says
+import com.zqh7y.showonce.look.SlimeView
+import com.zqh7y.showonce.look.Type
+import com.zqh7y.showonce.look.Writing
 import com.zqh7y.showonce.look.keepRoom
 import com.zqh7y.showonce.look.moves
-import com.zqh7y.showonce.look.path
 import com.zqh7y.showonce.look.pen
+import com.zqh7y.showonce.look.pressed
 import com.zqh7y.showonce.pen.Dot
 import com.zqh7y.showonce.pen.Ink
-import com.zqh7y.showonce.pen.Stroke
 import kotlinx.coroutines.delay
 
 /** How far the practice is. */
 enum class Practice { WATCHES, WORKS, DONE }
 
 /**
+<<<<<<< ours
  * The whole app in half a minute, without any permission: the user presses three dots, then the app presses
  * the same dots in the same order, and the line of this little task is born.
+=======
+ * The whole app in half a minute, without any permission: the user presses three dots, then the app presses
+ * the same dots in the same order, and that is the whole idea of the app.
+>>>>>>> theirs
  * @param done the dots were pressed again.
  * @param start only for pictures of the page: where to begin, with these dots pressed already.
  */
@@ -69,8 +85,8 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
     val order = rememberSaveable(saver = listSaver({ it.toList() }, { mutableStateListOf<Int>().apply { addAll(it) } })) {
         mutableStateListOf<Int>().apply { addAll(pressed) }
     }
-    // How much of the line is drawn, and which dot the app presses right now.
-    val line = remember { Animatable(if (start == Practice.WATCHES) 0f else 1f) }
+    // Where the finger of the app is, and which dot it presses right now.
+    val finger = remember { Animatable(BELOW, Offset.VectorConverter) }
     var now by remember { mutableStateOf<Int?>(null) }
     val haptic = LocalHapticFeedback.current
     fun tick() {
@@ -78,19 +94,17 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
     }
     LaunchedEffect(state, round) {
         if (state != Practice.WORKS || start == Practice.WORKS) return@LaunchedEffect
-        line.snapTo(0f)
+        finger.snapTo(BELOW)
         delay(READ)
-        val stroke = stroke(order.map { places(round)[it] })
-        order.forEachIndexed { i, dot ->
-            val share = if (i == 0) 0f else stroke.shareAfter(i - 1)
-            if (moves) line.animateTo(share, tween(GO)) else line.snapTo(share)
+        for (dot in order) {
+            val to = places(round)[dot].let { Offset(it.x, it.y) }
+            if (moves) finger.animateTo(to, tween(GO, easing = FastOutSlowInEasing)) else finger.snapTo(to)
             now = dot
             tick()
             delay(PRESS)
             now = null
             delay(PRESS / 2)
         }
-        line.snapTo(1f)
         state = Practice.DONE
         done()
     }
@@ -109,35 +123,38 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
                 val dots = places(round)
                 val wide = maxWidth
                 val high = maxHeight
-                Box(
-                    Modifier.fillMaxSize().drawBehind {
-                        val r = DOT.toPx() / 2
-                        fun at(d: Dot) = Offset(d.x * size.width, d.y * size.height)
-                        if (state != Practice.WATCHES && order.size > 1) {
-                            val whole = stroke(order.map { i -> at(dots[i]).let { Dot(it.x, it.y) } })
-                            if (line.value > 0f) drawPath(whole.part(line.value).path(), Color(ink.ink), style = pen(4.dp))
-                        }
-                        dots.forEachIndexed { i, d ->
-                            drawCircle(Color(ink.ink), r, at(d))
-                            if (state == Practice.WATCHES && i in order) drawCircle(Color(ink.ink), r * 1.45f, at(d), style = pen(3.dp))
-                            if (now == i) ring(at(d), r * 1.5f, ink)
-                        }
-                    },
-                )
-                if (state == Practice.WATCHES) {
-                    dots.forEachIndexed { i, d ->
-                        val name = stringResource(R.string.page_dot, i + 1)
-                        Box(
-                            Modifier.offset(wide * d.x - TOUCH / 2, high * d.y - TOUCH / 2).size(TOUCH).semantics { contentDescription = name }
-                                .clickable(remember { MutableInteractionSource() }, null, enabled = i !in order, role = Role.Button) {
-                                    order += i
-                                    tick()
-                                    if (order.size == dots.size) state = Practice.WORKS
-                                },
-                        )
+                dots.forEachIndexed { i, d ->
+                    val name = stringResource(R.string.page_dot, i + 1)
+                    val touch = remember { MutableInteractionSource() }
+                    val can = Modifier.semantics { contentDescription = name }.clickable(touch, null, enabled = i !in order, role = Role.Button) {
+                        order += i
+                        tick()
+                        if (order.size == dots.size) state = Practice.WORKS
                     }
+                    Box(
+                        Modifier.offset(wide * d.x - TOUCH / 2, high * d.y - TOUCH / 2).size(TOUCH).then(if (state == Practice.WATCHES) can else Modifier),
+                        contentAlignment = Alignment.Center,
+                    ) { Target(order.indexOf(i), touch, isPressed = now == i) }
+                }
+                if (state == Practice.WORKS) {
+                    Spacer(
+                        Modifier.fillMaxSize().drawBehind {
+                            val at = Offset(finger.value.x * size.width, finger.value.y * size.height)
+                            if (now != null) drawCircle(Color(ink.accent), 26.dp.toPx(), at, alpha = 0.25f)
+                            drawCircle(Color(Ink.WHITE), 13.dp.toPx(), at)
+                            drawCircle(Color(ink.accent), 10.5.dp.toPx(), at)
+                        },
+                    )
                 }
             }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                when (state) {
+                    Practice.WATCHES -> SlimeView(Mood.LOOKS, SLIME, at = { Offset(0f, -0.7f) }, nods = order.size, color = ink.watches, lines = ink.onWatches)
+                    Practice.WORKS -> SlimeView(Mood.LOOKS, SLIME, at = { Offset(finger.value.x * 2 - 1, -0.7f) }, color = ink.works, lines = ink.onWorks)
+                    Practice.DONE -> SlimeView(Mood.HAPPY, SLIME, pokes = 1)
+                }
+            }
+            Air()
             Choices(Modifier.padding(Look.sides).keepRoom(shown = state == Practice.DONE)) {
                 Circled(stringResource(R.string.in_my_apps), press = real)
                 Circled(stringResource(R.string.again)) {
@@ -150,10 +167,14 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
     }
 }
 
-/** Where the app presses right now. The bright line keeps the blue away from the dot. */
-private fun DrawScope.ring(at: Offset, radius: Float, ink: Ink) {
-    drawCircle(Color(ink.onWorks), radius, at, style = pen(8.dp))
-    drawCircle(Color(ink.works), radius, at, style = pen(5.dp))
+/** Something to press. Once it was pressed it says as which one. */
+@Composable
+private fun Target(which: Int, touch: MutableInteractionSource, isPressed: Boolean) {
+    val ink = Look.ink
+    val done = which >= 0
+    Box(Modifier.pressed(touch, if (done) ink.ink else ink.paper, Blob).size(if (isPressed) DOT * 0.9f else DOT), contentAlignment = Alignment.Center) {
+        if (done) Writing((which + 1).toString(), Type.TASK, color = ink.page) else Spacer(Modifier.size(14.dp).background(Color(ink.pale), CircleShape))
+    }
 }
 
 /** The same frame as later around the whole phone: red while it watches, blue while it works. */
@@ -173,9 +194,11 @@ private fun places(round: Int): List<Dot> = when (round % 3) {
     else -> listOf(Dot(0.5f, 0.18f), Dot(0.22f, 0.72f), Dot(0.8f, 0.62f))
 }
 
-private fun stroke(points: List<Dot>): Stroke = Stroke.through(points)
+private val DOT = 68.dp
+private val SLIME = 72.dp
 
-private val DOT = 44.dp
+/** The finger of the app comes from the slime. */
+private val BELOW = Offset(0.5f, 1.06f)
 private val TOUCH = 96.dp
 
 /** Time to read "Now hands off". */

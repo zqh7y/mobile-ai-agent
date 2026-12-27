@@ -4,12 +4,14 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -24,17 +26,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** A page to scroll. What has to be at hand all the time stands under it, next to the thumb. */
 @Composable
 fun WholePage(bottom: @Composable () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().imePadding()) {
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).statusBarsPadding().padding(vertical = Look.between), content = content)
+        Column(Modifier.weight(1f).fillMaxWidth().softEdges().verticalScroll(scroll).statusBarsPadding().padding(vertical = Look.between), content = content)
         Choices(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding()) { bottom() }
+    }
+}
+
+/** What is scrolled away does so softly, and nothing is ever seen behind the clock of the phone. */
+@Composable
+fun Modifier.softEdges(): Modifier {
+    val page = Color(Look.ink.page)
+    val none = page.copy(alpha = 0f)
+    val clock = WindowInsets.statusBars.getTop(LocalDensity.current).toFloat()
+    return drawWithContent {
+        drawContent()
+        val high = SOFT.toPx()
+        drawRect(page, size = Size(size.width, clock))
+        drawRect(Brush.verticalGradient(listOf(page, none), clock, clock + high), Offset(0f, clock), Size(size.width, high))
+        drawRect(Brush.verticalGradient(listOf(none, page), size.height - high, size.height), Offset(0f, size.height - high))
     }
 }
 
@@ -67,3 +91,6 @@ fun Note(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun Air(high: Dp = Look.between) = Spacer(Modifier.height(high))
+
+/** Less than there is above the first and below the last words of a page, so that they are never pale. */
+private val SOFT = 20.dp

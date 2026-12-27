@@ -33,6 +33,7 @@ import com.zqh7y.showonce.look.Look
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.softEdges
 
 /** A long text to read: terms, privacy policy, accessibility, contact, licences, a report. */
 @Composable
@@ -40,7 +41,7 @@ fun ReadPage(text: String, back: () -> Unit, more: @Composable () -> Unit = {}) 
     val all = remember(text) { Paragraphs.of(text) }
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
+            Modifier.weight(1f).fillMaxWidth().softEdges(),
             contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Look.between, bottom = Look.between),
         ) { items(all) { Show(it) } }
         Choices(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding()) {

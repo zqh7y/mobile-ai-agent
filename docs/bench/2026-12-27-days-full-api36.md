@@ -1,11 +1,11 @@
 ```text
-TEST DAYS   set=full   2026-12-27   commit 259b50f   Android 16 (API 36)
+TEST DAYS   set=full   2026-12-27   commit 46213bc   Android 16 (API 36)
 change                          days    right    asked   wrong
-counters changed                  10    90.0%     0.0%       0
-crashed                           10    90.0%     0.0%       0
+counters changed                  10   100.0%     0.0%       0
+crashed                           10   100.0%     0.0%       0
 dark                               9   100.0%     0.0%       0
 date changed                       9   100.0%     0.0%       0
-disabled first                    10    90.0%     0.0%       0
+disabled first                    10   100.0%     0.0%       0
 icon instead of text               9    66.7%    33.3%       0
 id changed                        10    90.0%    10.0%       0
 landscape                         10   100.0%     0.0%       0
@@ -20,7 +20,7 @@ other kit                          9    55.6%    44.4%       0
 other language                     9    33.3%    66.7%       0
 other order                       10   100.0%     0.0%       0
 other tab                          9   100.0%     0.0%       0
-other wording                     10    40.0%    60.0%       0
+other wording                     10    30.0%    70.0%       0
 popup after                        9   100.0%     0.0%       0
 popup before                      10    80.0%    20.0%       0
 prices changed                    10   100.0%     0.0%       0
@@ -32,18 +32,15 @@ slower 3                          10   100.0%     0.0%       0
 target gone                       10   100.0%     0.0%       0
 text 130                          10   100.0%     0.0%       0
 text 200                          10   100.0%     0.0%       0
-text and description changed      10    40.0%    60.0%       0
+text and description changed      10    30.0%    70.0%       0
 twice                             10   100.0%     0.0%       0
 under keyboard                    10    80.0%    20.0%       0
-TOTAL                            329    88.4%    10.6%       0
+TOTAL                            329    88.8%    11.2%       0
 
-On 76 of the right days asking or leaving it alone was the right thing.
+On 73 of the right days asking or leaving it alone was the right thing.
 Not right:
   13 messages compose other_wording 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   15 messages compose text_and_description_changed 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
-  20 messages compose counters_changed 19 en: no show, asked "", pressed , ended
-  21 messages compose disabled_first 17 en: no show, asked "", pressed , ended
-  22 messages compose crashed 10 en: no show, asked "", pressed , ended
   23 chat web moved 9 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   26 chat web icon_instead_of_text 24 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   29 chat web other_kit 13 en: asked, asked "Which", pressed [people.row.anna], ended Stopped USER at 2
@@ -57,7 +54,9 @@ Not right:
   115 slow compose other_wording 25 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   117 slow compose text_and_description_changed 40 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   127 feed web other_language 27 en: asked, asked "Show", pressed [], ended Stopped USER at 1
-  128 feed web icon_instead_of_text 33 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  128 feed web icon_instead_of_text 33 en: asked, asked "Which", pressed [], ended Stopped USER at 1
+  149 checkout compose other_wording 28 en: asked, asked "Which", pressed [], ended Stopped USER at 1
+  151 checkout compose text_and_description_changed 43 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   161 web_form web other_language 30 ru: asked, asked "Show", pressed [], ended Stopped USER at 1
   178 map views scrolled_away 30 en: asked, asked "DidItWork", pressed [map.zoom_in], ended Stopped USER at 1
   183 logged_out compose other_wording 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1

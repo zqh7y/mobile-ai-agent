@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.pages
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import com.zqh7y.showonce.look.Says
 import com.zqh7y.showonce.look.Tick
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.WriteLine
+import com.zqh7y.showonce.look.softEdges
 
 /** An app that can be opened. */
 @Immutable
@@ -35,7 +37,7 @@ fun NoTouchPage(apps: List<AppFace>, never: Set<String>, change: (String, Boolea
     val wanted = rememberTextFieldState()
     val found = apps.filter { wanted.text.trim().toString().lowercase() in it.name.lowercase() }
     Column(Modifier.fillMaxSize().imePadding()) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().softEdges(), contentPadding = PaddingValues(bottom = Look.between)) {
             item {
                 Column(Modifier.statusBarsPadding()) {
                     Air()
