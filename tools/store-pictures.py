@@ -3,7 +3,7 @@
     pip install pillow fonttools
     python tools/store-pictures.py <folder with the pictures from the emulator>
 
-Without a folder only the icon and the wide picture are made. The words come from docs/play/pictures.md, the line of the icon
+Without a folder only the icon and the wide picture are made. The words come from docs/play/pictures.md, the slime
 from the app, so nothing can be different here and there.
 """
 import re
@@ -22,20 +22,15 @@ ICON = ROOT / "app/src/main/res/drawable/icon_line.xml"
 WORDS = ROOT / "docs/play/pictures.md"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
-PAGE, INK, YELLOW = (255, 255, 255), (17, 17, 17), (255, 221, 51)
+PAGE, INK, PINK, PAPER, PALE = (255, 230, 237), (43, 13, 27), (255, 157, 184), (255, 255, 255), (242, 185, 200)
+ACCENT, SOFT = (232, 72, 112), (243, 145, 170)
 # Everything is drawn four times as large and made smaller at the end, so that lines are smooth.
 FINE = 4
 # So many straight pieces make a curve.
 FEW = 160
 
-# One line from the left edge to the right edge: a hand that points, a phone, a small loop.
-LINE = """
-M -20 196 C 60 190 118 170 168 176 C 214 181 246 196 292 197 C 330 198 366 196 392 197 C 420 198 421 231 393 233
-C 352 236 318 235 284 238 C 312 240 316 268 288 272 C 268 275 252 274 238 274 C 268 277 270 304 244 308 C 226 311 208 310 194 308
-C 160 303 128 322 150 352 C 186 402 330 410 474 410 L 606 410 C 632 410 644 398 644 372 L 644 112 C 644 86 632 74 606 74
-L 500 74 C 474 74 462 86 462 112 L 462 378 C 462 420 486 450 548 448 C 640 445 700 436 742 412 C 786 386 782 340 750 342
-C 716 344 716 402 764 416 C 836 437 950 418 1044 404
-"""
+# Almost round, like the bubbles in the app. In a box of 100 by 100.
+DROP = "M 0 48 A 52 48 0 0 1 52 0 A 48 54 0 0 1 100 54 A 46 46 0 0 1 54 100 A 54 52 0 0 1 0 48 Z"
 
 
 class Points(BasePen):
@@ -99,38 +94,55 @@ def save(im, name, alpha=False):
     print(file.relative_to(ROOT), f"{im.width}x{im.height}", f"{file.stat().st_size // 1024} KB")
 
 
-def icon():
-    """Google Play rounds the corners itself. The phone shows only the middle 72 of 108 parts of the drawing."""
-    im, d = sheet(512, 512, YELLOW)
-    s = 512 / 72
+def fill(draw, path, colour, scale=1.0, dx=0.0, dy=0.0):
+    for line in lines(path):
+        draw.polygon([((x * scale + dx) * FINE, (y * scale + dy) * FINE) for x, y in line], fill=colour)
+
+
+def slime(draw, size, dx, dy):
+    """The slime of the app icon, [size] wide, from the drawing in the app."""
     for p in ET.parse(ICON).getroot().iter("path"):
-        path = p.get(ANDROID + "pathData")
-        width = p.get(ANDROID + "strokeWidth")
-        if width:
-            stroke(d, path, float(width), INK, s, -18 * s, -18 * s)
-        else:
-            for line in lines(path):
-                d.polygon([((x - 18) * s * FINE, (y - 18) * s * FINE) for x, y in line], fill=INK)
+        fill(draw, p.get(ANDROID + "pathData"), p.get(ANDROID + "fillColor"), size / 100, dx, dy)
+
+
+def icon():
+    """Google Play rounds the corners itself."""
+    im, d = sheet(512, 512, PINK)
+    slime(d, 384, 64, 64)
     save(im, "icon-512.png", alpha=True)
 
 
+def bubble(draw, x, y, size, colour=PAPER):
+    fill(draw, DROP, colour, size / 100, x - size / 2, y - size / 2)
+
+
 def wide(words):
+    """The words, and next to them the main page: the slime with its bubbles, and a finger that presses one."""
     for lang, text in words.items():
         im, d = sheet(1024, 500)
-        stroke(d, LINE, 7, INK)
-        # What the app presses gets a yellow ring, like in the app.
-        ring = "M 510 250 C 508 222 540 216 560 217 C 592 218 606 232 604 252 C 602 276 574 282 552 281 C 526 280 510 270 511 246 C 512 236 522 226 532 222"
-        stroke(d, ring, 13, INK)
-        stroke(d, ring, 8, YELLOW)
-        stroke(d, "M 540 250 L 574 250", 8, INK)
-        f = font(58, 500)
+        f = font(74, 600)
         for i, line in enumerate(text.split(" / ")):
-            d.text((704 * FINE, (150 + 70 * i) * FINE), line, font=f, fill=INK, anchor="ls")
+            d.text((72 * FINE, (238 + 92 * i) * FINE), line, font=f, fill=INK, anchor="ls")
+        slime(d, 236, 624, 132)
+        bubble(d, 572, 112, 104, SOFT)
+        stroke(d, "M 550 112 L 594 112 M 572 90 L 572 134", 6, INK)
+        # A clock, a switch, a button and a message.
+        bubble(d, 928, 118, 104)
+        stroke(d, "M 903 118 A 25 25 0 1 1 953 118 A 25 25 0 1 1 903 118 M 928 103 L 928 119 L 939 126", 5.5, INK)
+        bubble(d, 560, 346, 104)
+        fill(d, "M 547 328 L 573 328 A 18 18 0 0 1 573 364 L 547 364 A 18 18 0 0 1 547 328 Z", ACCENT)
+        fill(d, "M 559 346 A 14 14 0 1 1 587 346 A 14 14 0 1 1 559 346 Z", PAPER)
+        bubble(d, 940, 338, 112)
+        fill(d, "M 924 322 L 956 322 A 16 16 0 0 1 956 354 L 924 354 A 16 16 0 0 1 924 322 Z", INK)
+        fill(d, "M 942 372 A 23 23 0 1 1 988 372 A 23 23 0 1 1 942 372 Z", PAPER)
+        fill(d, "M 946.5 372 A 18.5 18.5 0 1 1 983.5 372 A 18.5 18.5 0 1 1 946.5 372 Z", ACCENT)
+        bubble(d, 742, 440, 84)
+        stroke(d, "M 722 428 A 6 6 0 0 1 728 422 L 756 422 A 6 6 0 0 1 762 428 L 762 443 A 6 6 0 0 1 756 449 L 740 449 L 731 457 L 731 449 L 728 449 A 6 6 0 0 1 722 443 Z", 5, INK)
         save(im, f"{lang}/wide-1024x500.png")
 
 
 def phone(folder, words):
-    """1080x1920: one line of words, below it the real page of the phone inside a thin black line."""
+    """1080x1920: one line of words, below it the real page of the phone with round corners."""
     for n, (name, by_lang) in enumerate(words, 1):
         for lang, text in by_lang.items():
             shot = folder / f"{lang}-{name}.png"
@@ -146,8 +158,9 @@ def phone(folder, words):
             w = 936
             h = round(real.height * w / real.width)
             left, top = 72, 1920 - 40 - h
-            im.paste(real.resize((w * FINE, h * FINE), Image.LANCZOS), (left * FINE, top * FINE))
-            d.rectangle([(left - 3) * FINE, (top - 3) * FINE, (left + w + 3) * FINE, (top + h + 3) * FINE], outline=INK, width=3 * FINE)
+            mask = Image.new("L", (w * FINE, h * FINE), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * FINE, h * FINE), 56 * FINE, fill=255)
+            im.paste(real.resize((w * FINE, h * FINE), Image.LANCZOS), (left * FINE, top * FINE), mask)
             save(im, f"{lang}/{n}-{name}.png")
 
 
