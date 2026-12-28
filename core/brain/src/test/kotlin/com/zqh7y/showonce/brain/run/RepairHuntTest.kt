@@ -1266,4 +1266,54 @@ class RepairHuntTest {
             assertThat(p.questions.filterIsInstance<Question.Show>()).isEmpty()
         }
     }
+
+    // ---- Android draws its bars anew ----------------------------------------------------------------------------------------
+
+    /** The phone got dark: for some seconds something of Android lies over everything, and there is nothing on it, or a question. */
+    private class Redrawn(val until: Long, val says: String?) : World() {
+        var open = false
+        val got = ArrayList<Long>()
+
+        override fun screen(now: Long): Screen = when {
+            now < until -> screen("com.android.systemui") {
+                window(WindowKind.SYSTEM, "com.android.systemui", null, Box(0, 0, 1080, 2400)) { says?.let { text(it) } }
+            }
+
+            !open -> screen("com.home") { icon("Notes") }
+
+            else -> screen("com.notes", title = "Notes") { button("New", id = "new", box = Box(100, 400, 500, 520)) }
+        }
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a is Action.Open) open = true
+            if (a is Action.Press) got += now
+        }
+    }
+
+    @Test
+    fun `an empty page of Android is no question, and goes away by itself`() {
+        val page = Redrawn(0, null).apply { open = true }.screen(0)
+        val task = Task(
+            "t",
+            "Notes",
+            listOf(
+                Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.notes")),
+                Step("s2", StepKind.PRESS, Marks(WordHash("day")).of(page, "New")),
+            ),
+            salt = "day",
+        )
+        fun ends(w: Redrawn) = FakePhone(w).apply {
+            onAsk = { _, phone -> listOf(RunEvent.Stop(phone.now)) }
+            onTurn = { _, phone -> listOf(RunEvent.Stop(phone.now)) }
+        }.run(task)
+        val late = Redrawn(5_000, null)
+        ends(late)
+        assertThat(late.got).hasSize(1)
+        assertThat(late.got.single()).isAtLeast(5_000L)
+        // A question of Android is his at once, and an empty page that stays is his after a while.
+        for (w in listOf(Redrawn(60_000, "The app isn't responding"), Redrawn(60_000, null))) {
+            ends(w)
+            assertThat(w.got).isEmpty()
+        }
+    }
 }

@@ -1008,6 +1008,15 @@ class Look(private val raw: Screen) {
     val isSystemAsking: Boolean
         get() = hasSystemDialog || screen.packageName in Guard.systemDialogs && nodes.indices.any(::visible)
 
+    /**
+     * Something of Android lies over everything, and there is nothing on it: the bars are drawn anew because the phone got dark or its
+     * letters bigger. That goes away by itself. A real question has words.
+     */
+    val isSystemEmpty: Boolean
+        get() = screen.packageName in SystemPlaces.thePhone && nodes.indices.none { visible(it) && nodes[it].says }
+
+    private val Node.says: Boolean get() = clickable || editable || text.usable() != null || description.usable() != null
+
     /** Only a notification with buttons slid in at the top, like that of a message or an alarm. The page below is still the same. */
     val isOnlyNotice: Boolean
         get() = screen.packageName !in Guard.systemDialogs && hasSystemDialog && screen.windows.filter(::isSystemDialog).all {

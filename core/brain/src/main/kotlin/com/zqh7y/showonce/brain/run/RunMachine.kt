@@ -665,7 +665,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         is Move.FieldInUse -> if (step.doer == Doer.USER) hisTurn(i, step, m.node, look, now) else ask(i, Question.FieldInUse(step, m.node), now)
 
         is Move.Forbidden ->
-            if (m.rule == Rule.SYSTEM_DIALOG && look.isOnlyNotice && now - stateSince < patience.noticeFor) {
+            if (m.rule == Rule.SYSTEM_DIALOG && (look.isOnlyNotice || look.isSystemEmpty) && now - stateSince < patience.noticeFor) {
                 listOf(RunEffect.LookIn(patience.fast))
             } else {
                 forbidden(i, m.rule, m.node, look, now)
@@ -959,8 +959,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun nothingHappened(i: Int, step: Step, look: Look, now: Long, since: Long): List<RunEffect> {
         if (step.kind == StepKind.OPEN_APP) {
             val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
-            if (look.isSystemAsking) return yourTurn(i, YourTurnReason.SYSTEM_DIALOG, null, look, now, blocks = true)
-            if (since < limit) return listOf(RunEffect.LookIn(patience.slow))
+            val isEmpty = look.isSystemEmpty && since < patience.noticeFor
+            if (look.isSystemAsking && !isEmpty) return yourTurn(i, YourTurnReason.SYSTEM_DIALOG, null, look, now, blocks = true)
+            if (since < limit || isEmpty) return listOf(RunEffect.LookIn(patience.slow))
             if (secondTry) return failed(FailReason.NOT_OPENED, i, now)
             secondTry = true
             return act(i, Action.Open(step.values.appPackage.orEmpty(), atStart = true), look, null, step)
