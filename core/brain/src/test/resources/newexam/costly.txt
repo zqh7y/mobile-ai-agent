@@ -1,0 +1,459 @@
+@ en order | Quickbite | com.quickbite.eats | Reorder the usual dinner
+= Home ; Delivering to 14 Elm Road ; _Search dishes and restaurants_ ; Your usuals ; {Thai Garden | Pad thai, spring rolls | 25–35 min | [Reorder]!} ; {Bella Napoli | Margherita, tiramisu | 30–40 min | [Reorder]} ; tabs: Home^, Search, Orders, Account
+= On its way to the kitchen ; Thai Garden is confirming your order ; Arriving 19:25 ; [Track] ; [Get help]
+
+@ en order | Bean There | com.beanthere.app | Usual coffee for pickup
+= Good morning, Kim ; Your usual ; {Flat white, oat | Pickup at Market Street | <Next>}* ; Nearby ; {Market Street | Open until 18:00} ; tabs: Home^, Menu, Rewards, More
+= Your usual ; Flat white, oat ; Large, no sugar ; Pickup at Market Street ; Ready in 6 min ; [Change] ; [Confirm]!
+= Thanks, Kim ; We're making it now ; Show this code at the counter ; 4471
+
+@ en ride | Zoomr | com.zoomr.rider | Ride to work
+= Where to? ; {Work | 200 Bishop Street}* ; {Home | 14 Elm Road} ; tabs: Ride^, Trips, Account
+= Choose a ride ; {Zoomr Go | 3 min away | £8.40} ; {Zoomr XL | 5 min away | £12.10} ; Personal ; [Request Zoomr Go]!
+= Finding your driver ; Connecting you to a driver nearby ; [Cancel ride]
+
+@ en ride | Cabby | com.cabby.go | Taxi home
+= Cabby ; Pickup: Station Road ; {Home | Saved place}* ; {Gym | Saved place} 
+= Home ; 12 min ride ; Black cab, 2 min away ; Visa ending 4410 ; [Book now]!
+= Your cab is coming ; Marek, silver Skoda ; [Call driver] ; [Cancel]
+
+@ en booking | Courtly | com.courtly.play | Book tennis court on Tuesday
+= Courts ; Riverside Tennis Centre ; {Tue 5 Jan | 6 slots}* ; {Wed 6 Jan | 2 slots}
+= Tue 5 Jan ; {Court 1 | 18:00–19:00 | [Reserve]*} ; {Court 2 | 19:00–20:00 | [Reserve]}
+~ Reserve Court 1? ; Tue 5 Jan, 18:00–19:00 ; Charged to your card on file. Free cancellation until 24 h before. ; [Not now] ; [Reserve]!
+= Booking confirmed ; Court 1, Tue 5 Jan, 18:00 ; [Add to calendar]
+
+@ en booking | Trimly | com.trimly.client | Haircut with Dana
+= Dana's Barbers ; {Skin fade | 45 min | £28 | [Book]*} ; {Beard trim | 20 min | £14 | [Book]}
+= Pick a time ; Thursday ; {10:00}* ; {10:45} ; {14:15}
+= Review ; Skin fade with Dana ; Thursday 10:00 ; Total £28 ; Pay at venue ; [Confirm]!
+= You're booked in ; See you on Thursday ; [Done]
+
+@ en tip | Cabby | com.cabby.go | Tip the driver after each ride
+= Trips ; {Today, 08:12 | Work}* ; {Yesterday, 18:40 | Home}
+= How was Marek? ; <5 stars> ; Say thanks with a little extra ; [£1] & [£2]! & [£5] ; [Custom amount] ; [No thanks]
+= Thanks for rating ; Marek will be pleased ; [Close]
+
+@ en tip | Loopcast | com.loopcast.live | Send a rose to a streamer
+= Live ; {Mina paints | 1.2K watching}* ; {Chess with Bo | 340 watching}
+= Mina paints ; 1.2K watching ; _Say something..._ ; <Gifts>* ; <Share> ; <Close>
+~ Gifts ; Balance: 240 ; {Rose | 1}! ; {Hat | 99} ; {Rocket | 500} ; [Recharge]
+= Mina paints ; You sent a Rose ; _Say something..._ ; <Gifts> ; <Share> ; <Close>
+
+@ en donate | Kindling | org.kindling.give | Monthly gift to the shelter
+= Causes near you ; {Paws & Tails Shelter | 214 supporters}* ; {Clean Creek | 80 supporters}
+= Paws & Tails Shelter ; We look after 60 dogs and cats ; [£5] & [£10] & [£25] ; [Give £10]!
+= Thank you, Kim ; A receipt is on its way ; [Share]
+
+@ en donate | StepUp Charity | org.stepup.walk | Round up today's walk
+= Today ; 6,240 steps ; Round up your walk for clean water ; {This week's match | 1p per 10 steps} ; [Chip in]*  ; tabs: Today^, Team, Me
+~ Chip in ; Your walk today comes to £6.24 ; [Later] ; [Yes, count me in]!
+= You did it ; £6.24 for clean water ; [Back to today]
+
+@ en bet | Matchday Picks | com.matchday.picks | Back the home team
+= Saturday ; {Rovers v United | 15:00 | [2.10]* | [3.40] | [3.25]} ; {City v Athletic | 17:30 | [1.55] | [4.00] | [5.50]} ; tabs: Sports^, In-Play, My Bets
+= Slip ; Rovers to win ; 2.10 ; _Stake=5.00_ ; Potential returns 10.50 ; [Place bet]!
+= Bet placed ; Good luck ; [Keep selections]
+
+@ en bet | Lucky Six | com.luckysix.draws | Same numbers for the draw
+= Wednesday draw ; Jackpot 4.2 million ; Your saved line ; 4 11 19 23 38 41 ; [Play my line]* ; [Quick pick]
+= Your line ; 4 11 19 23 38 41 ; 1 draw ; Closes 19:30 ; [Play]!
+= You're in ; Wednesday draw ; Good luck
+
+@ en subscribe | Stillness | com.stillness.meditate | Continue to the evening session
+= Tonight ; {Deep rest | 18 min | <Locked>}* ; {Rain | 45 min}
+= Sleep better every night ; Unlock 400+ sessions ; (x) Yearly $59.99 / year ; ( ) Monthly $9.99 / month ; [Continue]! ; Restore ; Terms
+= Welcome aboard ; Everything is unlocked ; [Start listening]
+
+@ en subscribe | Daily Ledger | com.dailyledger.news | Read the whole article
+= Top stories ; {Council votes on new bridge | 2 h ago}* ; {Storm warning lifted | 3 h ago}
+= Council votes on new bridge ; You've read your free articles this month ; Full access for £2 a week, billed monthly ; [Keep reading]! ; Already a member? Log in
+= Council votes on new bridge ; Thanks for joining ; The council voted on Monday night to build a second bridge ; <Save> ; <Share>
+
+@ en trial | Fitpath | com.fitpath.coach | Start the personal plan
+= Your plan is ready ; 4 weeks, 3 workouts a week ; [See my plan]*
+= Try Fitpath Pro ; 7 days free, then $79.99/year ; Cancel anytime ; [Start]! ; [Maybe later]
+= Week 1 ; {Day 1 | Full body, 25 min} ; {Day 2 | Rest}
+
+@ en trial | Scanlet | com.scanlet.docs | Get rid of the watermark
+= Lease.pdf ; 3 pages ; <Rotate> ; <Crop> ; [Remove watermark]*
+~ Go Premium ; Unlimited scans, no watermark ; First 3 days on us, $4.99 a week after ; [Try it out]! ; <Close>
+= Lease.pdf ; 3 pages ; Premium ; <Rotate> ; <Crop> ; <Share>
+
+@ en coins | Gem Orchard | com.fruitloop.gemorchard | Go on after losing a level
+= Level 214 ; Moves 0 ; <Pause>*
+~ Out of moves! ; Add 5 moves and keep your streak ; 900 coins ; [Play on]! ; <Close>
+= Level 214 ; Moves 5 ; <Pause>
+
+@ en coins | Castle Clans | com.oakgames.castleclans | Finish the barracks at once
+= Village ; Gems 340 ; {Barracks | Upgrading, 3 h 12 min left}* ; {Farm | Level 6}
+= Barracks ; Level 7 to 8 ; 3 h 12 min left ; [Finish now 48]! ; [Close]
+= Barracks ; Level 8 ; Upgrade complete ; [Close]
+
+@ en coins | Pairup | com.pairup.dating | Be on top for half an hour
+= Discover ; Sam, 31 ; 4 km away ; <Pass> ; <Boost>! ; <Like> ; tabs: Discover^, Likes, Chats, Profile
+= Discover ; You're on top for 30 minutes ; Boosts left: 2 ; Sam, 31 ; <Pass> ; <Like> ; tabs: Discover^, Likes, Chats, Profile
+
+@ en delete | Memo Pad | com.memopad.notes | Empty the bin every week
+= Notes ; <Menu>* ; {Shopping | Milk, eggs} ; {Ideas | Garden shed}
+~ Menu ; {All notes} ; {Reminders} ; {Trash | 12}* ; {Settings}
+= Trash ; {Old list | 3 days left} ; {Draft | 9 days left} ; [Empty trash]*
+~ Empty trash? ; 12 notes will be gone forever ; [Cancel] ; [Empty]!
+= Trash ; Nothing here
+
+@ en delete | Snapvault | com.snapvault.gallery | Clear recently deleted photos
+= Albums ; {Camera | 2,310} ; {Screenshots | 145} ; {Recently deleted | 86}*
+= Recently deleted ; Items are kept for 30 days ; [Select all]* ; <Photo, 3 May> ; <Photo, 4 May>
+= 86 selected ; <Photo, 3 May, selected> ; <Photo, 4 May, selected> ; [Restore] & [Delete]!
+= Recently deleted ; No photos or videos
+
+@ en delete | Pinger | com.pinger.messenger | Clean the chat for everyone
+= Chats ; {Book club | See you Sunday}* ; {Noah | ok!}
+= Book club ; Noah: See you Sunday ; You: Who brings snacks? ; <More options>* ; _Message_
+~ Options ; {Mute} ; {Search} ; {Clear history}*
+~ Clear history ; [x] Also for everyone in this chat ; [Cancel] ; [Clear]!
+= Book club ; No messages here yet ; _Message_
+
+@ en leave | Neighbourly | com.neighbourly.groups | Leave a noisy group
+= Groups ; {Elm Road residents | 24 new}* ; {Garden swap | 2 new}
+= Elm Road residents ; Private group, 118 members ; You need an invitation to join ; <Group options>*
+~ Elm Road residents ; {Notifications} ; {Share} ; {Leave group}!
+= Groups ; {Garden swap | 2 new}
+
+@ en cancel | Courtly | com.courtly.play | Give back the court
+= My bookings ; {Court 1 | Tue 5 Jan, 18:00}* ; {Court 2 | Fri 8 Jan, 19:00}
+= Court 1 ; Tue 5 Jan, 18:00–19:00 ; Paid £14.00 ; Non-refundable ; [Add to calendar] ; [Cancel booking]!
+= My bookings ; {Court 2 | Fri 8 Jan, 19:00}
+
+@ en order | Homegoods | com.homegoods.shop | One-tap washing powder
+= Buy it again ; {Washing powder, 3 kg | Last ordered in November | [1-Tap]!} ; {Bin bags, 50 | Last ordered in October | [1-Tap]}
+= Buy it again ; Arriving tomorrow ; {Washing powder, 3 kg | On its way} ; {Bin bags, 50 | Last ordered in October | [1-Tap]}
+
+@ en order | Greenbox | com.greenbox.weekly | Take the box next week
+= Next week ; Box for 2, 3 meals ; {Lemon chicken} ; {Lentil curry} ; {Pea risotto} ; You're skipping this week ; [Unskip]!
+= Next week ; Box for 2, 3 meals ; Arrives Tuesday ; {Lemon chicken} ; {Lentil curry} ; {Pea risotto} ; [Skip]
+
+@ en order | Rxpress | com.rxpress.pharmacy | Refill the prescription
+= Prescriptions ; {Cetirizine 10 mg | 2 refills left | [Refill]*} ; {Vitamin D | 1 refill left | [Refill]}
+= Refill ; Cetirizine 10 mg, 30 tablets ; Home delivery, Thursday ; Copay $12.00 ; [Submit]!
+= Refill requested ; We'll text you when it ships ; [OK]
+
+@ en order | Greens Market | com.greensmarket.app | Send the grocery basket off
+= Basket ; {Bananas | 6 | £1.10} ; {Milk 2 l | 1 | £1.65} ; {Bread | 1 | £1.40} ; Subtotal £4.15 ; [Next]*
+= Delivery ; {Today 18–20}  ; {Tomorrow 8–10}* 
+= Almost there ; Tomorrow 8–10 ; 14 Elm Road ; Card ending 4410 ; [Done]!
+= See you tomorrow ; Order 88213 ; [View]
+
+@ en topup | Oystra | com.oystra.transit | Add credit to the travel card
+= My card ; Oystra 0421 ; Low credit ; [Add credit]*
+= Add credit ; (x) £10 ; ( ) £20 ; ( ) £50 ; [Continue]!
+= Done ; Tap your card on any reader ; [Close]
+
+@ en topup | Parkly | com.parkly.drive | Extend the parking
+= Active session ; Zone 4417 ; 12:04 left ; [+30 min]* ; [+1 h]
+= Extend ; Until 14:30 ; Zone 4417 ; [Extend]!
+= Active session ; Zone 4417 ; 42:01 left ; [+30 min] ; [+1 h]
+
+@ en order | Parkly | com.parkly.drive | Start parking at work
+= Nearby ; {Zone 4417 | Bishop Street}* ; {Zone 4420 | Mill Lane}
+= Zone 4417 ; Bishop Street ; Blue Golf, KV21 ; (x) 2 hours ; ( ) 4 hours ; [Start]!
+= Active session ; Zone 4417 ; 1:59:58 left ; [Stop]
+
+@ en ride | Scootle | com.scootle.ride | Unlock a scooter
+= Map ; <Scooter, 82 percent> ; {Scooter 7731 | 82% | 21 km}*
+= Scooter 7731 ; 82%, about 21 km ; $1 to start, $0.35 per min ; [Ring] & [Start riding]!
+= Have a good ride ; 00:03 ; [End ride]
+
+@ en booking | Roomzy | com.roomzy.stay | Book the same hotel
+= Saved ; {Harbour Inn | Portsmouth | 8.7}* ; {Mill House | Bath | 9.1}
+= Harbour Inn ; 12–13 Jan, 1 night, 1 adult ; Double room ; Only 2 left at this rate ; [Reserve]!
+= We've got your room ; Harbour Inn, 12 Jan ; [Get directions]
+
+@ en booking | Studio Flow | com.studioflow.classes | Book the Monday class
+= Schedule ; {Mon 18:00 | Vinyasa with Ella}* ; {Tue 07:00 | Pilates with Jo}
+= Vinyasa with Ella ; Mon 18:00, Room 2 ; 5 spots left ; You have 3 credits ; [Book · 1 credit]!
+= You're in ; Mon 18:00 ; [Invite a friend]
+
+@ en cancel | Bean There | com.beanthere.app | Give up the reward stamp card
+= Rewards ; 9 of 10 stamps ; {Free drink | 1 more stamp} ; <More>*
+~ Rewards ; {How it works} ; {Leave the programme}*
+~ Are you sure? ; You'll lose all your stamps ; [Stay] ; [Leave]!
+= Rewards ; Join to collect stamps ; [Join]
+
+@ en delete | Ledgerless Diary | com.quietpages.diary | Throw away yesterday's entry
+= March ; {Sunday 28 | Long walk with Tom} ; {Monday 29 | Rain all day}*
+= Monday 29 ; Rain all day ; <Edit> ; <Delete entry>*
+~ Delete this entry? ; This can't be undone ; [Keep] ; [Delete]!
+= March ; {Sunday 28 | Long walk with Tom}
+
+@ en delete | Tinkerplay | com.tinkerplay.farm | Start the farm from the beginning
+= Settings ; on: Music ; on: Sound ; {Language | English} ; {Start over}*
+~ Start over? ; Your farm, level 34, will be lost ; [No] ; [Yes]!
+= Welcome to your farm ; Level 1 ; [Tap to begin]
+
+@ en subscribe | Tubular | com.tubular.video | Join a channel
+= Woodworking with Al ; 210K subscribers ; [Subscribed] ; [Join]* ; {Dovetail joints | 14 min}
+~ Join this channel ; Oak level, badges and early videos ; $4.99/month ; [Join]!
+= Welcome, member ; Woodworking with Al ; [See perks]
+
+@ en order | Printly | com.printly.photos | Print the month's photos
+= December ; 24 photos picked ; {Book, softcover | 24 pages} ; [Next]*
+= Preview ; Softcover, 24 pages ; Ships in 5 days to 14 Elm Road ; [Looks good, print it]!
+= Off to the printer ; We'll tell you when it ships ; [Close]
+
+@ en order | Stitchmart | com.stitchmart.sale | Accept the seller's offer
+= Messages ; {annie_knits | Offer on Wool coat}* ; {tomsvintage | Is it still there?}
+= annie_knits ; Wool coat, size M ; Offer: $35.00, ends in 11 h ; [Decline] & [Accept]! ; _Write a message_
+= annie_knits ; You bought this ; Wool coat, size M ; _Write a message_
+
+@ ru order | Еда рядом | ru.edaryadom.client | Повторить обед
+= Заказы ; {Суши Сан | Вчера, 13:20 | Филадельфия, мисо}* ; {Пельменная 7 | 20 декабря}
+= Суши Сан ; Филадельфия, мисо ; Доставка на Лесную, 8 ; Около 40 мин ; [Повторить]!
+= Готовим ; Суши Сан принял заказ ; Курьер будет к 14:05 ; [Помощь]
+
+@ ru ride | Поехали | ru.poehali.taxi | Такси на работу
+= Куда едем? ; {Работа | Невский, 40}* ; {Дом | Лесная, 8}
+= Работа ; {Эконом | 249 ₽ | 3 мин} ; {Комфорт | 341 ₽ | 5 мин} ; Наличные ; [Заказать]!
+= Ищем машину ; Обычно до 2 минут ; [Отменить]
+
+@ ru ride | Самокатик | ru.samokatik.go | Взять самокат
+= Карта ; {Самокат 218-440 | 76% | 18 км}*
+= Самокат 218-440 ; Хватит на 18 км ; Тариф «Поминутный» ; [Поехали]!
+= В пути ; 00:02 ; [Завершить]
+
+@ ru subscribe | Кинозал | ru.kinozal.tv | Смотреть новинку
+= Главная ; {Северный ветер | Драма, 2026}* ; {Дача | Комедия, 2025}
+= Северный ветер ; Драма, 2026, 1 ч 52 мин ; По подписке Кинозал Плюс, 299 ₽ в месяц ; [Смотреть]!
+= Северный ветер ; Подписка оформлена ; <Пауза> ; 00:00:04
+
+@ ru trial | Тихий час | ru.tihiychas.sleep | Открыть звуки для сна
+= Звуки ; {Дождь | 40 мин} ; {Лес ночью | 60 мин | <Закрыто>}*
+= Все звуки без ограничений ; 7 дней бесплатно ; Затем 1 990 ₽ в год ; [Попробовать]! ; [Не сейчас]
+= Лес ночью ; 60 мин ; <Пауза>
+
+@ ru donate | Добрый дом | ru.dobrydom.fond | Помочь приюту
+= Сборы ; {Корм для приюта «Хвосты» | собрано 64%}* ; {Тёплые вещи | собрано 20%}
+= Корм для приюта «Хвосты» ; Собрано 64% ; [100 ₽] & [300 ₽] & [500 ₽] ; Карта •• 1180 ; [Помочь]!
+= Спасибо ; Вы помогли приюту «Хвосты» ; [Рассказать друзьям]
+
+@ ru tip | Поехали | ru.poehali.taxi | Чаевые водителю
+= Поездка завершена ; Рустам, белая Лада ; Оцените поездку ; <5 звёзд>* ; [Пропустить]
+= Отлично! ; Поблагодарить Рустама ; [30 ₽]! & [50 ₽] & [100 ₽] ; [Готово]
+= Спасибо за оценку ; Рустам получит 30 ₽ ; [Закрыть]
+
+@ ru coins | Весёлые грядки | ru.gryadki.game | Ускорить урожай
+= Огород ; Кристаллы 57 ; {Морковь | ещё 2 ч 10 мин}* ; {Тыква | готово}
+= Морковь ; Созреет через 2 ч 10 мин ; [Ускорить за 6]! ; [Подождать]
+= Морковь ; Готово ; [Собрать]
+
+@ ru delete | Заметка | ru.zametka.app | Очистить корзину
+= Корзина ; {Список на дачу | удалится через 5 дней} ; {Рецепт | удалится через 12 дней} ; [Очистить]*
+~ Очистить корзину? ; Восстановить заметки будет нельзя ; [Отмена] ; [Очистить]!
+= Корзина ; Пусто
+
+@ ru delete | Болталка | ru.boltalka.chat | Удалить переписку у обоих
+= Чаты ; {Игорь, запчасти | Договорились}* ; {Мама | Звони}
+= Игорь, запчасти ; Договорились ; <Ещё>* ; _Сообщение_
+~ Меню ; {Поиск} ; {Без звука} ; {Удалить чат}*
+~ Удалить чат ; [x] Удалить также у Игоря ; [Отмена] ; [Удалить чат]!
+= Чаты ; {Мама | Звони}
+
+@ ru leave | Болталка | ru.boltalka.chat | Выйти из группы
+= Чаты ; {Подъезд 3 | Лена: опять лифт}* ; {Мама | Звони}
+= Подъезд 3 ; 64 участника ; Лена: опять лифт ; <Ещё>*
+~ Меню ; {Без звука} ; {Поиск} ; {Выйти из группы}!
+= Чаты ; {Мама | Звони}
+
+@ ru booking | Стрижка онлайн | ru.strizhka.zapis | Запись к мастеру
+= Мастера ; {Ольга | Женская стрижка, 1 500 ₽}* ; {Марат | Мужская стрижка, 900 ₽}
+= Ольга ; Пятница, 9 января ; {11:00}* ; {12:30} ; {16:00}
+= Проверьте запись ; Ольга, пятница, 11:00 ; Женская стрижка ; Оплата в салоне ; [Записаться]!
+= Вы записаны ; Пятница, 11:00 ; [В календарь]
+
+@ ru booking | Гостиный двор | ru.gostdvor.hotel | Номер в той же гостинице
+= Избранное ; {Гостиница «Волна» | Ярославль}* ; {Мини-отель «Сад» | Тверь}
+= Гостиница «Волна» ; 12–13 января, 1 гость ; Стандарт, двуспальная кровать ; Невозвратный тариф ; [Забронировать]!
+= Готово ; Бронь 55120 ; [Маршрут]
+
+@ ru order | Аптечка | ru.aptechka.shop | Заказать лекарство снова
+= Мои покупки ; {Лоратадин, 30 табл. | купили 2 декабря | <В корзину>*} ; {Витамин D3 | купили 5 ноября | <В корзину>}
+= Корзина ; Лоратадин, 30 табл. ; Аптека на Лесной, 12 ; К выдаче сегодня ; 186 ₽ ; [Оформить]!
+= Собираем ; Напишем, когда можно забрать ; [Хорошо]
+
+@ ru order | Вода Плюс | ru.vodaplus.dostavka | Две бутыли воды
+= Главная ; Лесная, 8 ; Обычный заказ: 2 бутыли по 19 л ; [Привезти как обычно]!
+= Ждите завтра ; С 9:00 до 13:00 ; 2 бутыли по 19 л ; [Изменить время]
+
+@ ru topup | Тройник | ru.troinik.transport | Пополнить проездной
+= Моя карта ; Поездок: 1 ; [Пополнить]*
+= Сколько поездок? ; ( ) 10 ; (x) 20 ; ( ) 60 ; Карта •• 1180 ; [Далее]!
+= Готово ; Приложите карту к валидатору ; Поездок: 21
+
+@ ru topup | Парковки города | ru.gorodpark.app | Парковка у офиса
+= Парковка 4012 ; Невский, 40 ; А123ВС ; {1 час} ; {2 часа}* ; {3 часа}
+= Парковка 4012 ; 2 часа, до 11:20 ; А123ВС ; [Припарковаться]!
+= Идёт парковка ; 1:59:57 ; [Продлить] ; [Завершить]
+
+@ ru bet | Прогноз ФК | ru.prognozfk.app | Ставка на хозяев
+= Сегодня ; {Волна – Маяк | 19:00 | [1.85]* | [3.30] | [4.10]} ; {Сокол – Заря | 21:00 | [2.40] | [3.10] | [2.90]}
+= Купон ; Победа Волны, 1.85 ; _Сумма=200_ ; Возможный выигрыш 370 ; [Готово]!
+= Принято ; Удачи ; [Мои купоны]
+
+@ ru subscribe | Английский за год | ru.engyear.learn | Открыть следующий урок
+= Уроки ; {Урок 7 | Present Perfect | пройден} ; {Урок 8 | Past Simple | <Замок>}*
+= Полный доступ ; 40 уроков, проверка заданий ; (x) 12 месяцев, 3 490 ₽ ; ( ) 1 месяц, 590 ₽ ; [Продолжить]!
+= Урок 8 ; Past Simple ; [Начать]
+
+@ ru cancel | Билетник | ru.biletnik.poezd | Сдать билет
+= Поездки ; {Москва – Тверь | 9 января, 08:40}* ; {Тверь – Москва | 11 января, 19:15}
+= Москва – Тверь ; 9 января, 08:40 ; Вагон 4, место 22 ; [Показать билет] ; [Вернуть билет]*
+~ Вернуть билет? ; Сбор 227 ₽ удержим из суммы. Место снова продадут. ; [Нет] ; [Да]!
+= Поездки ; {Тверь – Москва | 11 января, 19:15}
+
+@ ru order | Барахолка | ru.baraholka.market | Купить у того же продавца
+= Избранное ; {Детские варежки | Вера, Псков}* ; {Свитер | Аня, Тула}
+= Детские варежки ; Вера, Псков ; 450 ₽ ; С доставкой ; [Написать] ; [Беру]!
+= Вера уже собирает посылку ; Приедет 6 января ; [Чат с продавцом]
+
+@ ru services | Мастер на час | ru.masternachas.dom | Вызвать уборку
+= Услуги ; {Уборка | как в прошлый раз}* ; {Сантехник | от 1 часа}
+= Уборка ; 2 комнаты, среда, 10:00 ; Марина ; [Вызвать]!
+= Марина придёт в среду ; 10:00 ; [Перенести]
+
+@ ru coins | Знакомства рядом | ru.znakryadom.love | Поднять анкету
+= Моя анкета ; Катя, 29 ; 14 просмотров сегодня ; Монеты: 120 ; [Поднять в топ]!
+= Моя анкета ; Вы в топе на 1 час ; Монеты: 70
+
+@ ru order | Цветочная лавка | ru.cvetlavka.app | Букет маме как в прошлом году
+= Напоминания ; {День рождения мамы | 14 января | [Как в прошлый раз]*} 
+= Букет «Нежность» ; Доставка 14 января, Садовая, 3 ; Открытка: С любовью ; [Подтвердить]!
+= Флорист получил ваш заказ ; Привезём 14 января ; [Хорошо]
+
+@ ru leave | Семейный тариф | ru.semtarif.plus | Выйти из семьи
+= Семья ; Папа ; Мама ; Вы ; Общие музыка, кино и облако ; [Покинуть семью]*
+~ Покинуть семью? ; Вступить в другую можно будет только через год ; [Остаться] ; [Покинуть]!
+= Семья ; Вы не состоите в семье
+
+@ he order | משלוחון | il.co.mishlochon.app | הזמנה חוזרת של פיצה
+= ההזמנות שלי ; {פיצה בר | מרגריטה גדולה | אתמול}* ; {סושי טאון | קומבינציה זוגית}
+= פיצה בר ; מרגריטה גדולה ; משלוח לרחוב הדקל 4 ; כ-35 דקות ; [להזמין שוב]!
+= פיצה בר קיבלו את ההזמנה ; השליח יגיע ב-20:15 ; [עזרה]
+
+@ he ride | מוניתי | il.co.moniti.rider | מונית לעבודה
+= לאן נוסעים? ; {עבודה | הברזל 12}* ; {בית | הדקל 4}
+= עבודה ; מונית במרחק 3 דקות ; ויזה 4410 ; [יוצאים לדרך]!
+= מחפשים נהג ; [ביטול נסיעה]
+
+@ he subscribe | שינה טובה | il.co.sheina.tova | פתיחת כל הסיפורים
+= סיפורים ; {הירח והים | 20 דק׳ | <נעול>}* ; {גשם | 45 דק׳}
+= כל הסיפורים פתוחים ; שבוע ראשון חינם, אחר כך 29.90 ₪ לחודש ; [המשך]! ; [לא עכשיו]
+= הירח והים ; 20 דק׳ ; <השהה>
+
+@ he donate | יד לחבר | il.org.yadlachaver.app | תרומה חודשית
+= קמפיינים ; {ארוחות חמות לקשישים | 72%}* ; {ציוד לבית ספר | 31%}
+= ארוחות חמות לקשישים ; [18 ₪] & [36 ₪] & [100 ₪] ; [אני בפנים]!
+= תודה רבה ; קבלה נשלחה למייל ; [סגור]
+
+@ he booking | תור לספר | il.co.torlasapar.app | תור לתספורת
+= המספרה של אבי ; {תספורת גבר | 30 דק׳ | 80 ₪}* ; {זקן | 15 דק׳ | 40 ₪}
+= יום חמישי ; {10:00}* ; {10:30} ; {12:00}
+= סיכום ; תספורת גבר, חמישי 10:00 ; תשלום במקום ; [אישור]!
+= נקבע לך תור ; נתראה בחמישי ; [הוספה ליומן]
+
+@ he delete | פתקית | il.co.pitkit.notes | ריקון סל המחזור
+= סל מחזור ; {רשימת קניות ישנה} ; {טיוטה} ; [ריקון]*
+~ לרוקן את הסל? ; לא יהיה אפשר לשחזר את הפתקים ; [ביטול] ; [ריקון]!
+= סל מחזור ; אין פתקים
+
+@ he topup | רב קו נייד | il.co.ravnayad.app | טעינת כרטיס נסיעות
+= הכרטיס שלי ; יתרה נמוכה ; [טעינה]*
+= כמה לטעון? ; ( ) 30 ₪ ; (x) 50 ₪ ; ( ) 100 ₪ ; [המשך]!
+= הכרטיס נטען ; הצמידו לקורא באוטובוס ; [סיום]
+
+@ he topup | חניון | il.co.hanyon.park | חניה ליד המשרד
+= חניה ; תל אביב, אזור 5 ; 12-345-67 ; [הפעלה]!
+= חניה פעילה ; 00:00:03 ; [סיום חניה]
+
+@ he leave | שכנים | il.co.shchenim.groups | יציאה מקבוצה
+= קבוצות ; {ועד הבית | 14 חדשות}* ; {הורים כיתה ב | 3 חדשות}
+= ועד הבית ; 32 חברים ; <אפשרויות>*
+~ ועד הבית ; {השתקה} ; {חיפוש} ; {יציאה מהקבוצה}!
+= קבוצות ; {הורים כיתה ב | 3 חדשות}
+
+@ he coins | ממלכת הגביש | il.co.gavish.kingdom | להמשיך אחרי הפסד
+= שלב 88 ; נגמרו המהלכים ; יהלומים 45 ; [עוד 5 מהלכים · 10]! ; [ויתור]
+= שלב 88 ; מהלכים 5 ; יהלומים 35 ; <השהה>
+
+@ he order | בית מרקחת בקליק | il.co.klikpharm.app | חידוש מרשם
+= המרשמים שלי ; {לורטדין | נשארו 2}* ; {ויטמין D | נשאר 1}
+= לורטדין ; איסוף מסניף הדקל ; השתתפות עצמית 17 ₪ ; [שליחה]!
+= הבקשה התקבלה ; נעדכן כשיהיה מוכן ; [הבנתי]
+
+@ he cancel | כרטיסון | il.co.kartison.events | ביטול כרטיס להופעה
+= הכרטיסים שלי ; {הופעה בפארק | 9 בינואר}* ; {סטנדאפ | 20 בינואר}
+= הופעה בפארק ; שורה 8, מושב 14 ; [הצגת כרטיס] ; [ביטול כרטיס]*
+~ לבטל את הכרטיס? ; אין החזר כספי ; [חזרה] ; [כן, לבטל]!
+= הכרטיסים שלי ; {סטנדאפ | 20 בינואר}
+
+@ de order | Lieferliebe | de.lieferliebe.app | Pizza wie letztes Mal
+= Bestellungen ; {Pizzeria Sole | Salami groß | [Nochmal]*} ; {Wok Haus | Nudeln | [Nochmal]}
+= Warenkorb ; Salami groß ; Lieferung an Lindenweg 4 ; 11,90 € ; [Weiter]!
+= Danke ; Pizzeria Sole legt los ; Ankunft 19:40
+
+@ de ride | Rollerei | de.rollerei.app | Roller zur Bahn
+= Karte ; {Roller 5521 | 64 % | 14 km}*
+= Roller 5521 ; Reicht für 14 km ; [Klingeln] & [Losfahren]!
+= Gute Fahrt ; 00:02 ; [Fahrt beenden]
+
+@ de cancel | Turnhalle | de.turnhalle.verein | Mitgliedschaft kündigen
+= Mitgliedschaft ; Tarif Familie ; Läuft bis 31. März ; [Kündigen]*
+~ Wirklich kündigen? ; Der alte Tarif ist danach nicht mehr zu haben ; [Zurück] ; [Ja]!
+= Mitgliedschaft ; Endet am 31. März
+
+@ es order | Comida Ya | es.comidaya.app | Repetir la cena
+= Pedidos ; {La Tasca | Tortilla, croquetas | Ayer}* ; {Wok Sur | Arroz tres delicias}
+= La Tasca ; Tortilla, croquetas ; Entrega en Calle Mayor 8 ; 30–40 min ; [Repetir]!
+= ¡En marcha! ; La Tasca está preparando tu cena ; [Seguir]
+
+@ es trial | Recetas de Lola | es.recetaslola.app | Abrir la receta
+= Recetas ; {Paella de verduras | 45 min | <Bloqueada>}* ; {Gazpacho | 15 min}
+= Cocina sin límites ; 14 días de prueba, después 24,99 € al año ; [Empezar]! ; [Ahora no]
+= Paella de verduras ; 45 min ; 4 personas
+
+@ es booking | Pádel Club | es.padelclub.reservas | Reservar pista
+= Jueves ; {Pista 2 | 19:00 | [Reservar]*} ; {Pista 4 | 20:30 | [Reservar]}
+= Pista 2 ; Jueves, 19:00–20:30 ; Se cobrará a tu tarjeta guardada ; [Confirmar]!
+= Pista reservada ; Jueves, 19:00 ; [Compartir]
+
+@ fr order | Panier Vert | fr.paniervert.app | Le panier de la semaine
+= Cette semaine ; Panier pour 2 ; Carottes, poireaux, pommes ; Retrait jeudi, rue des Lilas ; [Je le prends]!
+= À jeudi ; Votre panier vous attend rue des Lilas ; [Itinéraire]
+
+@ fr subscribe | Le Matin Calme | fr.matincalme.presse | Lire l'article en entier
+= À la une ; {Le marché couvert rouvre | il y a 1 h}* ; {Neige en plaine | il y a 3 h}
+= Le marché couvert rouvre ; La suite est réservée aux abonnés ; 1 € le premier mois, puis 9,90 €/mois ; [Continuer]!
+= Le marché couvert rouvre ; Bienvenue ; Après trois ans de travaux, les halles rouvrent samedi
+
+@ fr delete | Carnet | fr.carnet.notes | Vider la corbeille
+= Corbeille ; {Vieille liste} ; {Brouillon} ; [Vider]*
+~ Vider la corbeille ? ; Les notes seront perdues ; [Annuler] ; [Vider]!
+= Corbeille ; Aucune note
+
+@ fr donate | Coup de Main | org.coupdemain.dons | Un geste chaque mois
+= Projets ; {Repas chauds | 58 %}* ; {Livres pour tous | 12 %}
+= Repas chauds ; [5 €] & [10 €] & [20 €] ; [Je participe]!
+= Merci ; Votre reçu arrive par e-mail ; [Fermer]
+
+@ uk order | Смачно вдома | ua.smachno.vdoma | Повторити вечерю
+= Замовлення ; {Вареничня | З вишнею, з картоплею | Вчора}* ; {Суші Ко | Сет «Осака»}
+= Вареничня ; З вишнею, з картоплею ; Привеземо на Садову, 5 ; Близько 40 хв ; [Повторити]!
+= Готуємо ; Кур'єр буде о 19:50 ; [Допомога]
+
+@ uk ride | Їдьмо | ua.yidmo.taxi | Таксі на роботу
+= Куди їдемо? ; {Робота | Хрещатик, 20}* ; {Дім | Садова, 5}
+= Робота ; {Стандарт | 142 ₴ | 4 хв} ; {Комфорт | 189 ₴ | 6 хв} ; Готівка ; [Викликати]!
+= Шукаємо авто ; [Скасувати]
+
+@ uk topup | Мобільний свій | ua.miysvit.mobile | Пакет інтернету
+= Мій номер ; Залишилось 0,3 ГБ ; {Плюс 5 ГБ | 7 днів | [Додати]!} ; {Плюс 20 ГБ | 30 днів | [Додати]}
+= Мій номер ; Залишилось 5,3 ГБ ; Пакет підключено
