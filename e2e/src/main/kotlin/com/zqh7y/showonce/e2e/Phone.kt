@@ -141,9 +141,11 @@ object Phone {
             shell("input text ${text.replace(" ", "%s")}")
             return
         }
-        val field = checkNotNull(ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) { "no field has the cursor" }
         val with = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, with)) { "the field doesn't take a text" }
+        // The keyboard may still be on its way, and the field moves with it.
+        check(until(5_000) { ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, with) == true }) {
+            "no field with the cursor takes a text"
+        }
     }
 
     /** Something with words on the screen, the way a screen reader finds it. Pictures without words have only an [id]. */

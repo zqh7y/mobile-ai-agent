@@ -1083,10 +1083,13 @@ internal object Phrases {
             what do/can you see on screen
             what do you know
             what do you know about
-            is it/this safe/secure
-            are you safe/secure
+            is it/this/everything/data/app safe/secure/private
+            is this app safe/secure/private
+            is it really safe/secure/private
+            how safe/secure/private is it/this
+            are you safe/secure/private
             is it/this safe to use
-            safe/safety/privacy/security/passwords
+            safe/safety/private/privacy/security/passwords
             do/can you see/read/save/store/send/collect/share/sell/steal/keep/upload messages/passwords/everything/data/screen
             do/can you see/read/save/store/send/collect/share/sell/steal/keep/upload all messages/passwords/data
             do you use/need/have internet
@@ -1108,8 +1111,11 @@ internal object Phrases {
             что ты/вы можешь/можете видеть
             что видишь
             что ты/вы знаешь/знаете
-            это безопасно
-            безопасно
+            это безопасно/конфиденциально/приватно/надежно
+            безопасно/приватно/конфиденциально
+            а это безопасно/приватно
+            приложение безопасно/безопасное
+            это безопасное приложение
             безопасно ли это
             это безопасно ли
             насколько это безопасно

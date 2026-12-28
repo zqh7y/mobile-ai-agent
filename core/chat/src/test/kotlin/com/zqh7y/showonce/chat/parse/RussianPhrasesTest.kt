@@ -174,6 +174,9 @@ internal val russianPhrases = listOf(
     // Безопасность
     "что ты видишь" to "privacy",
     "это безопасно" to "privacy",
+    "это приватно?" to "privacy",
+    "а это безопасно?" to "privacy",
+    "приложение безопасное?" to "privacy",
     "Это безопасно?" to "privacy",
     "ты читаешь мои сообщения?" to "privacy",
     "что вы видите" to "privacy",
