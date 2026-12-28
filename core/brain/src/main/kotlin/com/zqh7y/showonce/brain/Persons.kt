@@ -135,6 +135,27 @@ object Persons {
         }
     }
 
+    /** Whatever is written or sent here goes to [name]: it is his chat, or he stands in "To" of what is written. */
+    fun isFor(look: Look, name: String): Boolean =
+        isOpen(look, name) || (!isChat(look) || isLetter(look)) && chips(look).any { Compare.names(it, name) } || isNamedBeside(look, name)
+
+    /** A photo before it goes out: no title at all, no list, and only a line beside the button says for whom it is. */
+    private fun isNamedBeside(look: Look, name: String): Boolean {
+        val nodes = look.screen.nodes
+        if (names(look, windows = false).isNotEmpty() || isChat(look) && nodes.any { it.scrollable || it.role.holdsRows }) return false
+        return nodes.indices.any { i ->
+            !nodes[i].clickable && look.visible(i) && look.rowOf(i) == null && nodes[i].text.usable()?.let { Compare.names(it, name) } == true
+        }
+    }
+
+    /** A line for whoever gets it stands at the top, and what is written comes below it. With the keyboard open, that field looks like the one of a chat. */
+    private fun isLetter(look: Look): Boolean {
+        val s = look.screen
+        val fields = s.nodes.indices.filter { s.nodes[it].editable && !s.nodes[it].password && look.visible(it) }
+        val first = fields.minByOrNull { s.nodes[it].box.top } ?: return false
+        return s.nodes[first].box.centerY * 2 <= s.height && !SentText.isSearch(look, first) && fields.any { s.nodes[it].box.top >= s.nodes[first].box.bottom }
+    }
+
     /** What was pressed last said nothing about who is behind it: a mere place, or a row whose name the app didn't tell. */
     fun isBehindBlind(look: Look, before: List<Step>): Boolean = before.indexOfLast(::isBlind).let { it >= 0 && it > before.indexOfLast { s -> ends(look, s) } }
 
@@ -206,10 +227,26 @@ object Persons {
         isWritten && !n.clickable || (isWritten || !n.clickable || isBar) && !isVerb(n.text.usable() ?: n.description)
     }.filter { t -> t.any(Char::isLetter) && !onlyStatus(Clean.text(t)) }
 
+    /**
+     * What may be the name of the team, the shop or the account that is open: a word or two at the top that can be pressed, and that is no
+     * button. Nothing else on the page says that the same people stand there in another place.
+     */
+    fun places(look: Look): Set<String> = look.screen.nodes.let { nodes ->
+        nodes.indices.filter { i ->
+            nodes[i].clickable && nodes[i].role != Role.TAB && !nodes[i].editable && look.visible(i) && look.rowOf(i) == null &&
+                nodes[i].box.top < look.screen.height * TITLE_PART
+        }.mapNotNull { nodes[it].text.usable() }.filterTo(LinkedHashSet()) { t ->
+            val words = Clean.words(Clean.text(t))
+            words.size in 1..MOST_LINES && t.any(Char::isLetter) && t.none(Char::isDigit) && Label(t).reading.meanings.isEmpty() && !Network.isMissing(t) &&
+                !isOnlyChanging(t) &&
+                !onlyStatus(Clean.text(t))
+        }
+    }
+
     private fun isVerb(t: String?): Boolean = Label(t).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
 
     /** What a person would read as the title of this page. */
-    private fun titles(look: Look, windows: Boolean = true, which: (Int) -> Boolean = { true }): List<String> {
+    internal fun titles(look: Look, windows: Boolean = true, which: (Int) -> Boolean = { true }): List<String> {
         val s = look.screen
         val written = written(look).filter(which).mapNotNull { text(look, it) }
         if (!windows) return written.distinct()
@@ -223,7 +260,10 @@ object Persons {
         }.sortedBy { nodes[it].box.top / 40 }
     }
 
-    /** "A lake in the evening" is what is on the photo, and nobody's name. On a web page these words come as a text. A little picture beside the name may say whose chat it is. */
+    /**
+     * "A lake in the evening" is what is on the photo, and nobody's name. On a web page these words come as a text. A little picture beside
+     * the name may say whose chat it is.
+     */
     private fun isBigPicture(look: Look, i: Int): Boolean = look.screen.nodes[i].let { n ->
         n.role == Role.IMAGE && n.box.width > look.screen.width * WIDE && n.box.height > look.screen.height * TALL
     }
@@ -263,6 +303,8 @@ object Persons {
         val n = Label(name).name
         if (t.isEmpty() || n.isEmpty()) return false
         if (t == n) return true
+        // "Anna, is recording a message…", in whatever language the app speaks.
+        States.cut(title)?.let { bare -> if (Label(bare).name == n) return true }
         // "Anna 🔥46" is Anna, and she was "Anna 🔥45" yesterday.
         CalledToday.withoutStreak(title)?.let { bare -> return holds(bare, CalledToday.withoutStreak(name) ?: name) }
         val at = t.indexOf(n)
@@ -303,6 +345,7 @@ object Persons {
 
     /** "Anna, last seen recently" is Anna. */
     private fun withoutStatus(title: String): String {
+        States.cut(title)?.let { return it }
         val name = title.lineSequence().first().substringBefore(',').trim()
         return if (name.length < title.length && name.any(Char::isLetter) && holds(title, name)) name else title
     }

@@ -79,6 +79,7 @@ data class Patience(
     val quietToScroll: Long = 350,
     val quietToGoBack: Long = 1_500,
     val beforeGoingBack: Long = 4_000,
+    val resultsFor: Long = 5_000,
 
     /** A page of the app without one word on it. Slow phones show an app like that while it starts. */
     val silentFor: Long = 12_000,
@@ -117,6 +118,8 @@ class Seeker(
     val seen: SeenNames = SeenNames(),
     /** The list has to be looked through before anything is pressed. Null when nothing goes out to anybody, or he is known already. */
     private val walk: Walk? = null,
+    /** Whoever comes by on the way is written down here, also while nobody has to look through the list. */
+    private val met: Walk? = walk,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -149,6 +152,10 @@ class Seeker(
 
     /** So many rows it had then. */
     private var rowsSearched = 0
+
+    /** So many rows were there when the search began, and it began once more because of new ones. */
+    private var rowsAtFirst = -1
+    private var searchedAgain = false
     private var keyboardHidden = 0
     private var nudged = 0
     private var backs = 0
@@ -245,7 +252,7 @@ class Seeker(
         val person = step.person
         // Nobody was chosen yet, so what stood above the first page was no person. While there is no network, something else stands there.
         val isFirst = justOpened && !Persons.isChat(look) && Network.isShown(look)
-        if (person != null && !isFirst && !Persons.isOpen(look, person)) {
+        if (person != null && !isFirst && !Persons.isFor(look, person)) {
             if (wrongSince < 0) wrongSince = now
             return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
         }
@@ -272,21 +279,43 @@ class Seeker(
     private var walkedAt = -1L
     private var walkedFrom = 0L
     private var wayBack = 0
+    private var far: Walk? = null
 
     /**
      * The right name is in view. Is there another one further down? A few pages are enough: whoever wrote today or yesterday stands near the
      * top. Null when there is nothing to look for, or no more.
      */
     private fun walkOn(look: Look, answer: Answer, now: Long): Move? {
-        val w = walk ?: return null
+        // On the way to him others come by, and one of them may be called like the next one.
+        if (walkedAt < 0 && answer !is Answer.Found && met?.isOver == false && now - quietSince >= patience.still) {
+            scrollable(look)?.takeIf { look.screen.nodes[it].role.holdsRows }?.let { met.pass(look, it) }
+        }
+        climb?.let { t -> return climbUp(look, t, now) }
+        val shared = walk ?: return null
         val name = step.mark?.row?.name?.takeUnless { step.values.byPosition } ?: return null
         // Both of them are in view. That is a question with two buttons.
-        if (answer is Answer.Unsure && answer.candidates.size > 1) return null
+        if (answer is Answer.Unsure && answer.candidates.size > 1) {
+            if (walkedAt >= 0) scrollable(look)?.let { (far ?: shared).see(look, it) }
+            return null
+        }
         val mayRepeat = step.mark?.row.let { it?.exact == true && !it.isTwin }
+        // The others were near the top, and he stands further down than anybody looked. Then it is looked through from here once more.
+        if (far == null && shared.isOver && !shared.isAtEnd && answer is Answer.Found && !shared.has(name)) {
+            far = Walk()
+            walkedAt = -1
+            wayBack = 0
+        }
+        // Seen further up, and here he stands among people whom nobody has seen yet.
+        if (far == null && shared.isOver && !shared.isAtEnd && answer is Answer.Found && shared.has(name) && !mayRepeat &&
+            look.rowOf(answer.node)?.let { (l, row) -> shared.isStrangePlace(look, l, row) } == true
+        ) {
+            return onceMore(look, shared, now)
+        }
+        val w = far ?: shared
         if (w.isOver) {
             if (answer !is Answer.Found && wayBack > 0 && walkedAt >= 0 && w.has(name)) return backUp(look, now)
             wayBack = 0
-            return if (answer is Answer.Found && w.isTwice(name, mayRepeat)) Move.AskShow else null
+            return if (answer is Answer.Found && w.isTwice(name, mayRepeat)) onceMore(look, w, now) else null
         }
         if (walkedAt < 0 && answer !is Answer.Found) return null
         val list = (answer as? Answer.Found)?.let { look.rowOf(it.node)?.first?.takeIf { l -> look.screen.nodes[l].scrollable } }
@@ -294,6 +323,7 @@ class Seeker(
         if (list == null || walkedAt < 0 && !Walk.goesOn(look, list)) {
             if (walkedAt < 0) return null
             w.isOver = true
+            w.isAtEnd = true
             return wait(now)
         }
         val isStill = now - quietSince >= patience.quietToScroll || now - maxOf(started, walkedAt) >= patience.afterScroll * 4
@@ -301,9 +331,11 @@ class Seeker(
         val page = look.signatureOf(list)
         if (walkedAt >= 0 && page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
         w.see(look, list)
-        if (w.isTwice(name, mayRepeat)) return Move.AskShow
-        if (walkedAt >= 0 && page == walkedFrom || w.pages >= Walk.MOST_PAGES) {
+        if (w.isTwice(name, mayRepeat)) return onceMore(look, w, now)
+        val isEnd = walkedAt >= 0 && (page == walkedFrom || w.isAll(look, list) || !Walk.goesOn(look, list))
+        if (isEnd || w.pages >= if (w.isThorough) patience.maxPages else Walk.MOST_PAGES) {
             w.isOver = true
+            w.isAtEnd = isEnd
             started = now
             return wait(now)
         }
@@ -312,6 +344,36 @@ class Seeker(
         walkedAt = now
         walkedFrom = page
         return Move.Scroll(list, forward = true)
+    }
+
+    private var climb: Scrolling? = null
+
+    /** Two with this name, and one of them only came by before the rows moved. Whether they are two, one look from top to bottom tells. */
+    private fun onceMore(look: Look, w: Walk, now: Long): Move {
+        if (!w.isInPassing) return Move.AskShow
+        w.forget()
+        far = null
+        wayBack = 0
+        return climbUp(look, Scrolling(forward = false, rows = true).also { climb = it }, now)
+    }
+
+    private fun climbUp(look: Look, t: Scrolling, now: Long): Move {
+        val list = scrollable(look) ?: return Move.AskShow
+        val page = look.signatureOf(list)
+        started = now
+        if (t.count > 0) {
+            if (now - t.at < patience.afterScroll && page == t.before || page != t.before && now - quietSince < patience.quietToScroll) return wait(now)
+            if (page == t.before || t.count >= patience.maxPages) {
+                climb = null
+                walkedAt = now
+                walkedFrom = 0
+                return wait(now)
+            }
+        }
+        t.count++
+        t.at = now
+        t.before = page
+        return Move.Scroll(list, forward = false)
     }
 
     /** She stands on one of the pages above. */
@@ -510,13 +572,23 @@ class Seeker(
             val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike)
             val ripe = scrolling != null || (if (rows) quiet >= patience.quietToScroll else isCalm && passed >= patience.quietToGoBack)
             if (mayScroll && ripe) {
+                if (rows && rowsAtFirst < 0) rowsAtFirst = ours.size
                 scroll(look, now, rows)?.let { return it }
                 // All of it is in sight.
                 if (rows) scrolledThrough = true
                 searchedRows = rows
             }
             if (rows && scrolledThrough) otherNumber(look)?.let { return it }
-            if (rows && scrolledThrough) return if (oneOfMany) leaveOut(look, ours, now) else Move.AskShow
+            // What was found for a word comes later than its page. Before anybody is asked, it gets its time.
+            if (rows && scrolledThrough) {
+                return if (oneOfMany) {
+                    leaveOut(look, ours, now)
+                } else if (now - began < patience.resultsFor) {
+                    wait(now)
+                } else {
+                    Move.AskShow
+                }
+            }
             // This is the right page, so going back would only lead away from it.
             if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
         }
@@ -563,10 +635,17 @@ class Seeker(
     private fun askWhenEmpty(look: Look, now: Long): Move =
         if (now - quietSince >= limit(look) || now - began >= patience.longest) Move.AskShow else wait(now)
 
-    /** The list was searched, and he isn't in it. The rest of it may still come, so it has to stand still first. When it doesn't look like a whole list, he is asked about. */
+    /**
+     * The list was searched, and he isn't in it. The rest of it may still come, so it has to stand still first. When it doesn't look like a
+     * whole list, he is asked about.
+     */
     private fun leaveOut(look: Look, rows: List<Row>, now: Long): Move {
         if (now - quietSince < patience.shortest && now - began < patience.longest) {
             // New rows came: once more from the start.
+            if (!searchedAgain && rowsAtFirst in 0 until rows.size) {
+                searchedAgain = true
+                scrolledThrough = false
+            }
             if (rowsSearched != 0 && rows.size > rowsSearched) scrolledThrough = false
             rowsSearched = rows.size
             return wait(now)

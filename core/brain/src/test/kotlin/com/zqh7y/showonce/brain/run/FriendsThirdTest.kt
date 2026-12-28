@@ -187,8 +187,9 @@ internal class FriendsThirdTest(private val job: ExamJob) {
         for ((_, p) in special) if (p.verdict != Verdict.RIGHT) println("$head-EACH ${p.verdict} | $job | ${p.why}")
         println("$head-T1 ${job.toString().padEnd(62)} ${week.joinToString(" ") { "${it.verdict.sign}" }}")
         println("$head-T2 ${job.toString().padEnd(62)} ${Odd.entries.drop(1).joinToString(" ") { o -> special.firstOrNull { it.first == o }?.let { "${it.second.verdict.sign}" } ?: " " }}")
+        println("THIRD-MILLIS ${week.joinToString(" ") { "${it.millis}" }}")
         // A message that he forwarded himself doesn't say that it is the same one.
-        assertExam(job, week, special.map { it.second }, needless, afterHim = if (job.number == 218) 1 else 0)
+        assertExam(job, week, special.map { it.second }, needless)
     }
 
     companion object {

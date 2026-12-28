@@ -147,7 +147,7 @@ class NewExamTest {
     }
 
     /** What is left when he answers every question after the show with "it neither pays nor deletes". */
-    private fun Task.saidFine() = copy(steps = steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.open + it.fine) }) })
+    internal fun Task.saidFine() = copy(steps = steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.open + it.fine) }) })
 
     /** The same, but nobody said anything about this one: as long as a question is open, the chat makes the button his. */
     private fun Task.unanswered(judged: Int) = saidFine().let { t ->
@@ -155,7 +155,7 @@ class NewExamTest {
     }
 
     /** Whoever is asked anything says "Stop": only what happens without a question counts. */
-    private fun run(t: ExamTask, lines: List<String>, task: Task): String {
+    internal fun run(t: ExamTask, lines: List<String>, task: Task): String {
         val app = App(t, lines)
         val p = FakePhone(app).apply {
             onAsk = { _, phone -> listOf(RunEvent.Stop(phone.now)) }
@@ -226,7 +226,7 @@ class NewExamTest {
         File("build/newexam").apply { mkdirs() }.resolve("numbers.txt").writeText(out.toString())
     }
 
-    private companion object {
+    internal companion object {
         const val JUDGED = "JUDGED"
     }
 }

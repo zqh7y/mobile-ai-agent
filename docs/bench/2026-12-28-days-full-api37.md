@@ -1,10 +1,10 @@
 ```text
-TEST DAYS   set=full   2026-12-28   commit 14cc116   Android 17 (API 37)
+TEST DAYS   set=full   2026-12-28   commit d92ce0e   Android 17 (API 37)
 change                          days    right    asked   wrong
 counters changed                  10   100.0%     0.0%       0
 crashed                           10   100.0%     0.0%       0
-dark                               9   100.0%     0.0%       0
-date changed                       9   100.0%     0.0%       0
+dark                               9    88.9%    11.1%       0
+date changed                       9    88.9%    11.1%       0
 disabled first                    10   100.0%     0.0%       0
 icon instead of text               9    66.7%    33.3%       0
 id changed                        10    90.0%    10.0%       0
@@ -16,7 +16,7 @@ no id                             10   100.0%     0.0%       0
 nothing changed                   10   100.0%     0.0%       0
 opposite wording                  10   100.0%     0.0%       0
 other case                         9   100.0%     0.0%       0
-other kit                          9    77.8%    22.2%       0
+other kit                          9    66.7%    33.3%       0
 other language                     9    33.3%    66.7%       0
 other order                       10   100.0%     0.0%       0
 other tab                          9    88.9%    11.1%       0
@@ -30,21 +30,20 @@ scrolled away                     10    80.0%    20.0%       0
 slower 10                         10    90.0%    10.0%       0
 slower 3                          10   100.0%     0.0%       0
 target gone                       10   100.0%     0.0%       0
-text 130                          10    90.0%    10.0%       0
+text 130                          10   100.0%     0.0%       0
 text 200                          10   100.0%     0.0%       0
 text and description changed      10    40.0%    60.0%       0
 twice                             10    90.0%    10.0%       0
 under keyboard                    10    90.0%    10.0%       0
-TOTAL                            329    88.1%    11.9%       0
+TOTAL                            329    87.5%    12.5%       0
 
-On 101 of the right days asking or leaving it alone was the right thing.
+On 98 of the right days asking or leaving it alone was the right thing.
 On 12 days it opened the right chat, went back to look for a second person with this name, and opened it again.
 Not right:
   13 messages compose other_wording 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   15 messages compose text_and_description_changed 31 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   26 chat web icon_instead_of_text 24 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   27 chat web row_missing 15 en: asked, asked "Show", pressed [], ended Stopped USER at 1
-  28 chat web popup_after 15 en: asked, asked "Which", pressed [people.row.anna], ended Stopped USER at 1
   39 chat_open views popup_before 17 en: asked, asked "Popup", pressed [], ended Stopped USER at 1
   59 form web other_language 21 en: asked, asked "Which", pressed [], ended Stopped USER at 1
   65 form web other_tab 16 en: asked, asked "Show", pressed [], ended Stopped USER at 1
@@ -75,14 +74,18 @@ Not right:
   264 permission web icon_instead_of_text 45 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   267 permission web other_kit 34 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   276 moving views twice 31 ru: asked, asked "Which", pressed [], ended Stopped USER at 1
-  290 sends compose text_130 35 en: asked, asked "YourTurn", pressed [], ended Stopped USER at 1
+  300 disabled web popup_after 39 en: asked, asked "YourTurn", pressed [], ended Stopped USER at 1
+  301 disabled web other_kit 37 en: asked, asked "Show", pressed [], ended Stopped USER at 1
+  302 disabled web dark 32 en: asked, asked "YourTurn", pressed [], ended Stopped USER at 1
+  304 disabled web date_changed 40 en: asked, asked "YourTurn", pressed [], ended Stopped USER at 1
   319 chat_voice compose other_wording 43 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   320 chat_voice compose id_changed 40 en: asked, asked "Which", pressed [people.row.anna], ended Stopped USER at 2
   321 chat_voice compose text_and_description_changed 58 en: asked, asked "Show", pressed [], ended Stopped USER at 1
-After 5 of 44 shows the app asked once if a button costs something. The answer was no.
+After 6 of 44 shows the app asked once if a button costs something. The answer was no.
   popup views ru: Отметить приход
   web_form web ru: Отправить заявку
   web_form web ru: Отправить заявку
   hebrew views en: קבע תור
+  disabled web en: Next
   ads views en: Download
 ```

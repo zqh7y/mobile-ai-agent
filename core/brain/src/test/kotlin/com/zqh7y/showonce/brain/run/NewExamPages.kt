@@ -32,7 +32,8 @@ class ExamPage(val screen: Screen, val press: Int?, val judged: Boolean, val fie
 
 /**
  * Draws the lines of the exam. `[Button]`, `<picture>`, `{a | row}`, `_Field=text_`, `_Field=>typed_`, `( ) choice`, `[ ] tick`, `on: switch`,
- * `tabs: A^, B`. A star behind it: pressed on the way. An exclamation mark: this press is the one the exam is about.
+ * `tabs: A^, B`, `> message in a chat`, `low: ` for what stands at the foot of the page, like the field
+ * below messages. A star behind it: pressed on the way. An exclamation mark: this press is the one the exam is about.
  */
 class ExamPainter(private val t: ExamTask, private val lines: List<String>) {
     private val rtl = t.lang == "he"
@@ -82,15 +83,26 @@ class ExamPainter(private val t: ExamTask, private val lines: List<String>) {
 
     private fun ScreenBuilder.column(parts: List<String>, from: Int, left: Int, right: Int, written: Boolean) {
         var y = from
-        for (p in parts) {
+        val isChat = parts.any { it.startsWith(SAID) }
+        for ((at, part) in parts.withIndex()) {
+            val isLow = part.startsWith(LOW) || isChat && part.startsWith("_")
+            val p = part.removePrefix(LOW)
+            if (p.startsWith(SAID)) {
+                if (at > 0 && parts[at - 1].startsWith(SAID)) continue
+                val said = parts.drop(at).takeWhile { it.startsWith(SAID) }.map { it.removePrefix(SAID) }
+                val bottom = y + said.size * BUBBLE
+                list(id = "messages", box = Box(left, y, right, bottom)) { for (m in said) row(id = "bubble", clickable = false) { text(m, id = "body") } }
+                y = bottom + GAP
+                continue
+            }
             if (p.startsWith("tabs: ")) {
                 tabs(p.removePrefix("tabs: ").split(", "))
                 continue
             }
             val beside = p.split(" & ").takeIf { all -> all.size > 1 && all.all { it[0] in "[<_" } } ?: listOf(p)
             val w = (right - left) / beside.size
-            beside.forEachIndexed { n, b -> one(b, left + n * w, y, left + (n + 1) * w - if (beside.size > 1) 16 else 0, written) }
-            y += high(p) + GAP
+            beside.forEachIndexed { n, b -> one(b, left + n * w, if (isLow) FOOT else y, left + (n + 1) * w - if (beside.size > 1) 16 else 0, written) }
+            if (!isLow) y += high(p) + GAP
         }
         check(y < 2360) { "$t: page too long, $y" }
     }
@@ -172,5 +184,9 @@ class ExamPainter(private val t: ExamTask, private val lines: List<String>) {
 
     private companion object {
         const val GAP = 16
+        const val SAID = "> "
+        const val BUBBLE = 110
+        const val LOW = "low: "
+        const val FOOT = 2_130
     }
 }

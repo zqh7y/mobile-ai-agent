@@ -17,9 +17,10 @@ fun Step.mayGoOut(hash: WordHash): Boolean =
 
 /** Does this task write, call or send something to somebody? */
 val Task.reachesSomebody: Boolean get() = WordHash(salt).let { hash ->
-    flat.any {
-        it.step.mayGoOut(hash) &&
-            (it.step.person != null || it.member != null || it.step.isSending)
+    val reach = Reach.of(flat, hash)
+    reach.steps.withIndex().any { (i, f) ->
+        reach.out[i] &&
+            (f.step.person != null || f.member != null || reach.opener[i] >= 0 || reach.isInRow(i) || f.step.isSending)
     }
 }
 
@@ -37,9 +38,10 @@ object Served {
      */
     fun of(steps: List<FlatStep>, sent: Set<String>, hash: WordHash): Set<String> {
         if (sent.isEmpty()) return emptySet()
-        return people(steps).filter { all ->
+        val out = out(steps, hash)
+        return people(Reach.of(steps, hash).steps).filter { all ->
             val once = all.filter { it.step.once }
-            all.any { !it.step.once && it.key in sent && it.step.mayGoOut(hash) } ||
+            all.any { !it.step.once && it.key in sent && it.key in out } ||
                 all[0].member != null && once.isNotEmpty() && once.all { it.key in sent }
         }.flatMapTo(HashSet()) { all -> all.map { it.key } } + ticked(steps, sent)
     }
@@ -53,10 +55,16 @@ object Served {
     }.map { steps[it].key }
 
     /** Went something out to this person, but not everything, and nobody knows what it was? Then he should look there himself. */
-    fun unsure(steps: List<FlatStep>, sent: Set<String>, hash: WordHash): Set<String> = people(steps).filter { all ->
-        val out = all.filter { it.step.mayGoOut(hash) }
-        out.any { !it.step.once && it.key in sent } && out.any { it.key !in sent }
-    }.flatMapTo(HashSet()) { all -> all.map { it.key }.filter { it in sent } }
+    fun unsure(steps: List<FlatStep>, sent: Set<String>, hash: WordHash): Set<String> = out(steps, hash).let { goesOut ->
+        people(Reach.of(steps, hash).steps).filter { all ->
+            val out = all.filter { it.key in goesOut }
+            out.any { !it.step.once && it.key in sent } && out.any { it.key !in sent }
+        }.flatMapTo(HashSet()) { all -> all.map { it.key }.filter { it in sent } }
+    }
+
+    private fun out(steps: List<FlatStep>, hash: WordHash): Set<String> = Reach.of(steps, hash).let { r ->
+        steps.indices.filter { r.out[it] }.mapTo(HashSet()) { steps[it].key }
+    }
 
     /** The steps of everybody, those of a group member together with the way to him. */
     private fun people(steps: List<FlatStep>): List<List<FlatStep>> {

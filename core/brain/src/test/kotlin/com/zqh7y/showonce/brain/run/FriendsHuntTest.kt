@@ -115,6 +115,7 @@ internal class AnsweredRun(val app: Messenger, task: Task, private val teacher: 
                 is Question.DidItWork -> "Did it work ${name(q.step)}"
                 is Question.FieldInUse -> "Field in use"
                 is Question.SentToday -> "Sent today"
+                is Question.OtherPlace -> "Other place"
             }
             answer(q, p)
         }
@@ -182,7 +183,7 @@ internal class AnsweredRun(val app: Messenger, task: Task, private val teacher: 
         is Question.DidItWork -> listOf(RunEvent.Answered(app.failed == null && (app.didSomething || app.isDone(key(q.step))), p.now))
 
         // The same words from today are there already. One time is enough.
-        is Question.FieldInUse, is Question.SentToday -> listOf(RunEvent.Answered(false, p.now))
+        is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> listOf(RunEvent.Answered(false, p.now))
     }
 }
 

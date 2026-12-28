@@ -123,6 +123,20 @@ object Learner {
     /** The user said that it worked, although nothing was to be seen. So nothing has to be seen from now on. */
     fun showsNothing(task: Task, at: FlatStep): Task = step(task, at) { it.copy(expected = it.expected.copy(anyChange = false)) }
 
+    /** The chat behind this row said nothing about whose it is. From now on the list is looked through before it is opened. */
+    fun looksFirst(task: Task, at: FlatStep, now: Boolean = true): Task = mark(task, at) { m -> m.copy(row = m.row?.copy(looksFirst = now)) }
+
+    /** He wants it once more, though it stands there already. Perhaps it stands there every day. */
+    fun staysThere(task: Task, at: FlatStep): Task = mark(task, at) { it.copy(came = null) }
+
+    /** Something else stood at the top of the page, and he said that it is the right place all the same. */
+    fun samePlace(task: Task, at: FlatStep, lines: Set<Long>): Task = mark(task, at) { m -> m.copy(screen = m.screen.copy(texts = m.screen.texts + lines)) }
+
+    private fun mark(task: Task, at: FlatStep, how: (Mark) -> Mark): Task {
+        val old = task.flat.firstOrNull { it.key == at.key }?.step ?: return task
+        return changeMark(task, at, how(old.mark ?: return task), old.learned)
+    }
+
     /** The page speaks of something new that only the user can judge. He is asked about it after the run. */
     fun doubts(task: Task, at: FlatStep, signs: Set<Long>): Task = step(task, at) { s ->
         val known = s.doubt ?: Doubt()

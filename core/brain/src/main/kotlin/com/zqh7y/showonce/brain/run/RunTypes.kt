@@ -107,6 +107,9 @@ sealed interface Question {
 
     /** The same words from today stand in this chat already. Send them once more? */
     data class SentToday(val step: Step, val node: Int) : Question
+
+    /** [name] stands at the top, and in the show another one stood there: another team or shop with the same people. Go on there? */
+    data class OtherPlace(val step: Step, val name: String) : Question
 }
 
 sealed interface RunState {

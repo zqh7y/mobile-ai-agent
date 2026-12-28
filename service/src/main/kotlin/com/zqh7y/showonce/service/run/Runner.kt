@@ -463,6 +463,11 @@ internal class Runner(
                 val answers = listOf(yesNo(R.string.choice_do_not_send, false), yesNo(R.string.choice_send_again, true))
                 main { body.overlays.ask(words.getString(R.string.sent_today), answers, ::stopped) }
             }
+
+            is Question.OtherPlace -> {
+                val answers = listOf(yesNo(R.string.choice_no, false), yesNo(R.string.choice_yes, true))
+                main { body.overlays.ask(words.getString(R.string.other_place, q.name), answers, ::stopped) }
+            }
         }
         body.main.post { keyboard(false) }
     }

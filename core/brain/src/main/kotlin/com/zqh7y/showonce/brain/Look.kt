@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSign
+import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Neighbour
@@ -231,6 +233,14 @@ class Look(private val raw: Screen) {
     fun namesOf(i: Int): List<String> {
         val face = face(i)
         val all = listOfNotNull(face.text, face.description)
+        if (all.any { partEnds.containsMatchIn(it) || '\n' in it } && People.isEntry(this, i)) {
+            return all.flatMap { t ->
+                t.split('\n').flatMap { it.split(partEnds) }.filter(String::isNotBlank).map(String::trim).let { p ->
+                    p.take(1) +
+                        p.drop(1).filter(::isOnlyVerb)
+                }
+            }
+        }
         val (list, row) = rowOf(i) ?: return all
         if (!isWholeRow(i, row)) return all
         val alike = looksLikeAnother(list, row)
@@ -867,6 +877,16 @@ class Look(private val raw: Screen) {
         }
         return ScreenPrint(ids, texts)
     }
+
+    /** Every line on the page that says something, also those in lists, without days, hours and signs of what is on its way. */
+    fun lines(hash: WordHash): Set<Long> = nodes.indices.filter {
+        visible(it) && !nodes[it].editable && !nodes[it].password && nodes[it].role != Role.TAB &&
+            pressable(it) == null
+    }
+        .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }.map { SentText.words(it) }
+        .filter { t ->
+            t.any(Char::isLetterOrDigit) && !Numbers.isNews(t) && PostSigns.read(t).let { it == null || it == PostSign.OUT }
+        }.mapNotNullTo(HashSet()) { hash.line(it) }
 
     /** Changes whenever a person would see a change: texts, states, places. Loading circles don't count. */
     val signature: Long by lazy(LazyThreadSafetyMode.NONE) { sign(nodes.indices.asSequence()) }

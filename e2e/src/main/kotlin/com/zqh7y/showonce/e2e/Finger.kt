@@ -226,11 +226,20 @@ class Finger(private val app: String) {
         return checkNotNull(w) { "\"$what\" isn't there. The page says: ${reads()}. Windows: ${Phone.windows()}" }
     }
 
+    /** [what] may also be "the line > 1": the first thing after the words of a line that can be pressed, for things without a name. */
     private fun look(what: String, pressable: Boolean = true): Phone.Word? {
+        if (" > " in what) return beside(what.substringBefore(" > "), what.substringAfter(" > ").toInt())
         val (name, number) = what.split('#').let { it[0] to (it.getOrNull(1)?.toInt() ?: 1) }
         val all = Phone.words().flatten().filter { w -> (w.pressable || !pressable) && w.app != Phone.context.packageName }
         val same = if (name.startsWith("@")) all.filter { it.id == name.drop(1) } else all.filter { clean(it.text) == clean(name) }
         return same.distinctBy { it.box }.getOrNull(number - 1)
+    }
+
+    private fun beside(line: String, number: Int): Phone.Word? {
+        val words = look(line, pressable = false)?.box ?: return null
+        return Phone.words(nameless = true).flatten()
+            .filter { it.pressable && it.app == app && it.box.left >= words.right && it.box.top < words.centerY() && it.box.bottom > words.centerY() }
+            .distinctBy { it.box }.sortedBy { it.box.left }.getOrNull(number - 1)
     }
 
     private fun clean(s: String) = s.replace(Regex("[\\s\\u2066-\\u2069\\u200e\\u200f]+"), " ").trim().lowercase(Locale.ROOT)

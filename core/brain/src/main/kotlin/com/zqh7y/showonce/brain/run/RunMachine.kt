@@ -5,6 +5,7 @@ import com.zqh7y.showonce.brain.Aftermath
 import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.Blocked
 import com.zqh7y.showonce.brain.BrainConfig
+import com.zqh7y.showonce.brain.ButtonKind
 import com.zqh7y.showonce.brain.CalendarPage
 import com.zqh7y.showonce.brain.CalledToday
 import com.zqh7y.showonce.brain.Clean
@@ -14,6 +15,7 @@ import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.FirstRows
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Hit
+import com.zqh7y.showonce.brain.Kinds
 import com.zqh7y.showonce.brain.Label
 import com.zqh7y.showonce.brain.LastPress
 import com.zqh7y.showonce.brain.Learner
@@ -26,7 +28,9 @@ import com.zqh7y.showonce.brain.NotHere
 import com.zqh7y.showonce.brain.Numbers
 import com.zqh7y.showonce.brain.PageTurner
 import com.zqh7y.showonce.brain.Patience
+import com.zqh7y.showonce.brain.People
 import com.zqh7y.showonce.brain.Persons
+import com.zqh7y.showonce.brain.Reach
 import com.zqh7y.showonce.brain.Row
 import com.zqh7y.showonce.brain.RowShape
 import com.zqh7y.showonce.brain.Rule
@@ -38,7 +42,6 @@ import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.Walk
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.isInWeb
-import com.zqh7y.showonce.brain.mayGoOut
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.onlyOpens
 import com.zqh7y.showonce.brain.saysNothing
@@ -52,6 +55,7 @@ import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.Whose
 import com.zqh7y.showonce.model.YourTurnReason
 import java.time.LocalDate
 
@@ -79,17 +83,21 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     fun soFar(at: Long, now: Boolean): SoFar? {
         val t = task ?: return null
         val i = index()
-        val key = steps.getOrNull(i)?.takeIf { now && it.step.mayGoOut(hash) }?.key
+        val key = steps.getOrNull(i)?.takeIf { now && reach.out[i] }?.key
         return SoFar(t.id, i, done + if (now) 1 else 0, at - startedAt, sent + setOfNotNull(key))
     }
 
     /** Then it is written down before it is done. */
-    fun mayGoOut(e: RunEffect.Act): Boolean = state is RunState.Pressing && e.step?.mayGoOut(hash) == true
+    fun mayGoOut(e: RunEffect.Act): Boolean = (state as? RunState.Pressing)?.let { e.step != null && reach.out[it.i] } == true
 
     private val finder = Finder(config)
     private var hash = WordHash("")
     private var aftermath = Aftermath(hash)
     private var steps: List<FlatStep> = emptyList()
+
+    /** Which of them go out to somebody, and to whom. */
+    private var reach = Reach.of(emptyList(), hash)
+    private var people: Set<Long> = emptySet()
     private var sometimes: List<Step> = emptyList()
     private var speed = Speed.NORMAL
     private var from = 0
@@ -226,6 +234,25 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private class Picked(val i: Int, val look: Look, val node: Int)
     private var picked: Picked? = null
 
+    /** People for whom he said "Send it once more". */
+    private val mayTwice = HashSet<String>()
+
+    /** Whose page is open, by the step that led there, and since when. */
+    private class Inside(val opener: Int, val at: Long) {
+        var wasChat = false
+    }
+    private var inside: Inside? = null
+
+    /** On the way back out of somebody's page, to the row of this step. */
+    private class Left(val to: Int, val heading: String?, val hadKeyboard: Boolean, val things: Int)
+    private var left: Left? = null
+
+    /** What stood at the top in place of the name from the show, and he was asked about it. */
+    private val places = HashSet<String>()
+
+    /** What the list of chats said today of what he sent himself: to whom, and what. */
+    private val listed = HashMap<String, String>()
+
     /** One friend stood there twice, and one of the two rows was pressed. */
     private var bothOf: String? = null
 
@@ -349,6 +376,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         walks.clear()
         pointedAt.clear()
         inDoubt.clear()
+        mayTwice.clear()
+        inside = null
+        left = null
+        places.clear()
         picked = null
         bothOf = null
         shown = null
@@ -364,7 +395,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun spread(t: Task) {
         val all = t.flat
-        steps = all.filterNot { it.step.sometimes }
+        reach = Reach.of(all.filterNot { it.step.sometimes }, hash)
+        steps = reach.steps
+        people = People.hashes(hash)
         sometimes = all.filter { it.step.sometimes }.map { it.step }
     }
 
@@ -470,9 +503,28 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             .filter { it.kind in ticking && it.person == null }
             // The page looks like a new one when the first of them is ticked and "Send" appears.
             .let { all -> all.filterIndexed { k, s -> !s.expected.newScreen || all.getOrNull(k - 1)?.let { !it.expected.newScreen } == true } }
-            .mapNotNull { s -> s.mark?.row?.takeIf { it.whole }?.name }
+            // "New mail" was pressed on the way there. Where somebody was chosen in a list, only those count.
+            .let { all ->
+                all.mapNotNull { s -> s.mark?.row?.takeIf { it.whole }?.name }.ifEmpty {
+                    all.mapNotNull { s ->
+                        s.mark?.takeIf {
+                            it.row == null &&
+                                People.isList(it, people)
+                        }?.name
+                    }
+                }
+            }
         if (step.once && ticked.isNotEmpty()) return ticked.reversed().map { setOf(it) }
-        val own = listOfNotNull(personOf(i), step.person, step.mark?.row?.name?.takeIf { step.person == null }).toSet()
+        // "New mail" is only what the page is called. Whoever stands in "To" gets it.
+        val chosen = picked(i)
+        if (chosen.isNotEmpty() && step.person?.let { p -> chosen.none { Compare.names(p, it) } } == true &&
+            before?.let { b -> Persons.chips(b).any { c -> chosen.any { Compare.names(c, it) } } } == true
+        ) {
+            return chosen.map { setOf(it) }
+        }
+        // The cake among the stickers is no friend. He is the one whose page they were opened on.
+        val page = steps.getOrNull(reach.opener[i])?.step?.mark?.row
+        val own = listOfNotNull(personOf(i), step.person, (page ?: step.mark?.row)?.name?.takeIf { step.person == null }).toSet()
         if (own.isNotEmpty()) return listOf(own)
         return (i - 1 downTo 0).takeWhile { !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP }
             .mapNotNull { k ->
@@ -548,6 +600,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
+        if (steps.any { it.step.kind == StepKind.HOLD } && !Persons.isChat(look)) listed += SentText.lastOfToday(look)
         post.look(look, steps.getOrNull(index())?.let { step(index()).person }, now)
         if (wasHis) {
             // What he wrote when it was his turn belongs to the task.
@@ -581,6 +634,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         money.seen(look)
         Guard.screen(look.screen, noTouch)?.let { return forbidden(i, it, null, look, now) }
         val step = step(i)
+        val opener = if (reach.opener[i] < 0 && steps[i].step.mark?.row != null) ON_LIST else reach.opener[i]
+        if (inside?.opener != opener) inside = Inside(opener, now)
+        if (Persons.isChat(look)) inside?.wasChat = true
+        isStillInside(i, step, look, now)?.let { return it }
         hisPress?.let { h -> if (h.i == i) afterHisPress(h, step, look, now)?.let { return it } else hisPress = null }
         chosen?.let { c -> pressChosen(i, step, c, look, now)?.let { return it } }
         if (secondTry && pressedOn != null && hasCome(i, look)) return next(now)
@@ -644,6 +701,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             title = titleOf(i),
             seen = seen,
             walk = walkFor(i),
+            met = if (decidesWho(i)) walkOf(i) else null,
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
     }
@@ -657,8 +715,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun decidesWho(i: Int): Boolean {
         val s = steps[i].step
         val name = s.mark?.row?.name ?: return false
-        if (s.kind !in ticking || s.person != null || s.values.byPosition || s.doer != Doer.APP) return false
-        if (s.once || s.expected.newScreen && forHim(i).any { steps[it].step.mayGoOut(hash) }) return true
+        if (s.kind !in ticking || s.values.byPosition || s.doer != Doer.APP || reach.opener[i] >= 0) return false
+        // Whatever stands above the list, the button in his row is his.
+        if (reach.out[i] && reach.isInRow(i)) return true
+        if (s.person != null) return false
+        if (s.once || s.expected.newScreen && forHim(i).any { reach.out[it] }) return true
         val out = (i + 1 until steps.size).takeWhile { steps[it].step.kind != StepKind.OPEN_APP }.firstOrNull { steps[it].step.once } ?: return false
         return reached(out).any { name in it }
     }
@@ -667,10 +728,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun traces(i: Int): List<String> = if (!steps[i].step.expected.newScreen || isWithoutWayBack(i)) {
         emptyList()
     } else {
-        forHim(i).map { steps[it].step }.mapNotNull { s ->
+        forHim(i).mapNotNull { k ->
+            val s = steps[k].step
             when {
                 s.kind == StepKind.TYPE -> s.values.text?.takeIf { !s.values.askText && it.isNotBlank() }
-                !s.once && s.mayGoOut(hash) -> s.mark?.takeIf { !it.textVaries }?.name?.takeIf { it.none(Char::isDigit) }
+                !s.once && reach.out[k] -> s.mark?.takeIf { !it.textVaries }?.name?.takeIf { it.none(Char::isDigit) }
                 else -> null
             }
         }
@@ -683,7 +745,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** All rows of one list share this: a list of chats, or the page on which several are ticked. */
     private fun walkOf(i: Int): Walk {
         val m = steps[i].step.mark
-        val key = if (forHim(i).any { steps[it].step.mayGoOut(hash) }) {
+        val key = if (reach.out[i] || forHim(i).any { reach.out[it] }) {
             "${m?.packageName}/${m?.tab}/${m?.folder}/${m?.row?.listId}"
         } else {
             "${(i downTo 0).firstOrNull { steps[it].step.let { s -> s.kind !in ticking || s.mark?.row?.name == null } }}"
@@ -697,26 +759,39 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      */
     private fun walkFor(i: Int): Walk? {
         if (steps[i].key in pointedAt || !decidesWho(i)) return null
-        return walkOf(i).takeIf { it.isOver || steps[i].key in inDoubt || traces(i).isEmpty() }
+        return walkOf(i).takeIf { it.isOver || steps[i].key in inDoubt || steps[i].step.mark?.row?.looksFirst == true || !canTell(i) }
     }
+
+    /** May the page behind this row show whose it is? Then nobody has to look through the whole list. */
+    private fun canTell(p: Int): Boolean = traces(p).isNotEmpty() || steps[p].step.expected.newScreen && !steps[p].step.mark?.own.isNullOrEmpty()
+
+    /** What he wrote there himself, in the show, before it or on the days since then, stands in this chat. */
+    private fun isProven(p: Int, look: Look): Boolean = traces(p).any { SentText.isHisOwn(look, it) } ||
+        steps[p].step.mark?.own?.let { own -> SentText.ownLines(look, hash, isProof = true).any { it in own } } == true
 
     /** The chat was just opened, and nothing in it is known. Then it is left again, and the list is looked through before anything goes out. */
     private fun isPerhapsOther(i: Int, look: Look, now: Long): List<RunEffect>? {
-        val p = i - 1
+        val p = reach.opener[i]
         if (p < 0 || steps[i].step.person == null || steps[i].member != steps[p].member || !steps[p].step.expected.newScreen || !decidesWho(p)) return null
         val key = steps[p].key
+        // What he got on the days before stands there now. So tomorrow the chat itself tells it again, and nobody looks through the list.
+        if (steps[p].step.mark?.row?.looksFirst == true && Persons.isChat(look) && Persons.isOpen(look, steps[i].step.person.orEmpty()) && isProven(p, look)) {
+            return task?.let { save(Learner.looksFirst(it, steps[p], now = false)) }.orEmpty() + RunEffect.LookIn(patience.fast)
+        }
         if (key in pointedAt || key in inDoubt || walkOf(p).isOver || !Persons.isChat(look)) return null
         val from = picked?.takeIf { it.i == p }
         // Everybody was in view.
         if (from != null && from.look.rowOf(from.node)?.let { (list, _) -> Walk.goesOn(from.look, list) } != true) return null
         // The run before this one was stopped here: what it wrote still stands in the field, and then it had looked already.
         if (from == null && look.screen.nodes.any { it.editable && it.visible && Clean.text(it.text).let { t -> t.isNotEmpty() && t in ownTexts } }) return null
-        if (traces(p).any { SentText.isHisOwn(look, it) }) return null
+        if ((p until i).any { reach.out[it] } || isProven(p, look)) return null
         // Messages come a moment after their page.
         if (now - stateSince < TRACES_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
         inDoubt += key
+        // This chat never shows it. So on the next day the list comes first, and nobody's chat is opened in vain.
+        val save = task?.let { save(Learner.looksFirst(it, steps[p])) }.orEmpty()
         goTo(p, now)
-        return aside(Action.Back, look)
+        return save + leave(p, look)
     }
 
     /** Two rows had this name, and a press on one of them marks both, or they are two people. */
@@ -787,7 +862,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** A place doesn't know whose chat it is in. */
     private fun otherChat(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
         val person = step.person ?: return null
-        if (Persons.isOpen(look, person)) return null
+        if (Persons.isFor(look, person)) return null
         return if (now - stateSince < patience.wrongPersonFor) listOf(RunEffect.LookIn(patience.fast)) else wrongPerson(i, person, look, now)
     }
 
@@ -796,7 +871,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      * swiped around, if that moves the same page. Whoever moves over a slider means the slider: that is the user's.
      */
     private fun finger(i: Int, step: Step, look: Look, now: Long): List<RunEffect> {
-        if (mayBeDone(step, look)) return askIfDone(i, step, now)
+        if (mayBeDone(i, step, look)) return askIfDone(i, step, now)
         val x = step.values.x ?: 0.5f
         val y = step.values.y ?: 0.5f
         val width = look.screen.width
@@ -901,7 +976,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             ask(i, Question.Which(step, m.nodes, look), now)
         }
 
-        is Move.AskShow -> if (step.doer == Doer.USER) hisTurn(i, step, null, look, now) else ask(i, Question.Show(step), now)
+        // Nobody finds her in the list of another team.
+        is Move.AskShow -> if (step.doer == Doer.USER) hisTurn(i, step, null, look, now) else otherPlace(i, step, look, now) ?: ask(i, Question.Show(step), now)
 
         is Move.NobodyThere -> skipPerson(i, RunNote.Skipped(personOf(i) ?: step.mark?.row?.name.orEmpty()), now)
 
@@ -927,8 +1003,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun press(i: Int, step: Step, n: Int, look: Look, now: Long): List<RunEffect> {
-        if (mayBeDone(step, look)) return askIfDone(i, step, now)
-        if (step.doer == Doer.APP && isOtherAccount(look)) return ask(i, Question.Show(step), now)
+        if (mayBeDone(i, step, look)) return askIfDone(i, step, now)
+        if (step.doer == Doer.APP) {
+            if (isOtherAccount(look)) return ask(i, Question.Show(step), now)
+            otherPlace(i, step, look, now)?.let { return it }
+            isOtherKind(i, step, look, n, now)?.let { return it }
+            if (hasOtherAddress(i, look, n)) return ask(i, Question.Show(step), now)
+            isAnothers(i, look)?.let { return if (now - stateSince < KIND_MILLIS) listOf(RunEffect.LookIn(patience.fast)) else wrongPerson(i, it, look, now) }
+        }
         if (step.doer == Doer.APP && hasMore(i, step, look, n)) return hisTurn(i, step, n, look, now)
         if (step.doer == Doer.APP && isChosenOtherwise(i, step, look, n)) {
             return hisTurn(i, step, n, look, now).also { otherChoice = look.chosenAround(n, hash) }
@@ -936,6 +1018,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         doubtful(i, step, look, n, now)?.let { return it }
         if (step.doer == Doer.APP) isPerhapsOther(i, look, now)?.let { return it }
         beforeWriting(i, step, look, n, now)?.let { return it }
+        // Whoever hangs up at once never hears that nobody was reached.
+        if (step.doer == Doer.APP && isAfterCall(i) && post.isWaiting(now, RINGS_MILLIS)) return listOf(RunEffect.LookIn(patience.fast))
         node = n
         val action = when (step.kind) {
             StepKind.TYPE -> {
@@ -956,11 +1040,37 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return act(i, action, look, n, step)
     }
 
+    /** Also in a language without the word for it: the button in his row brought a page of its own, and now that one is closed. */
+    private fun isAfterCall(i: Int): Boolean =
+        steps.getOrNull(i - 1)?.step?.let { Reach.isCall(it) || it.once && it.expected.newScreen && reach.isInRow(i - 1) } == true
+
     /** What the page says about money or an end, and what he hasn't called harmless for this button. */
     private fun doubts(step: Step, look: Look, n: Int): Set<Long> {
         if (step.doer != Doer.APP || step.kind == StepKind.TYPE || step.kind == StepKind.SET_SWITCH) return emptySet()
+        // Whatever somebody wrote in his chat about prices, a ready answer or a heart is still only that.
+        if (isAnswer(step, look, n) || opensHisPage(step, look, n)) return emptySet()
         val signs = Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty()
         return if (mayCostHere(step, look)) signs + hash.of(MoneyApps.TAKES) else signs
+    }
+
+    /** The row of a friend, or the button that opens what he showed. Whatever is written around it is what somebody said. */
+    private fun opensHisPage(step: Step, look: Look, n: Int): Boolean {
+        val i = index()
+        val s = steps.getOrNull(i)?.step?.takeIf { it.id == step.id && !it.once && it.expected.newScreen && !reach.out[i] } ?: return false
+        val row = s.mark?.row?.takeIf { it.name != null } ?: return false
+        if ((i + 1 until steps.size).none { reach.opener[it] == i && (steps[it].step.kind == StepKind.TYPE || reach.out[it]) }) return false
+        if (row.whose == Whose.FIRM || Kinds.ofRow(look, n) == Whose.FIRM) return false
+        return row.whole ||
+            look.face(n).name == s.mark?.name && ButtonKind.of(look.namesOf(n).map(Clean::text)).let { it == ButtonKind.UNKNOWN || it == ButtonKind.CALM }
+    }
+
+    private fun isAnswer(step: Step, look: Look, n: Int): Boolean {
+        val i = index()
+        val name = step.mark?.name
+        return i in steps.indices && steps[i].step.id == step.id && reach.opener[i] >= 0 && step.person != null && name != null && Persons.isChat(look) &&
+            Kinds.ofPage(look) != Whose.FIRM &&
+            steps[reach.opener[i]].step.mark?.row?.whose != Whose.FIRM && look.face(n).name == name && look.rowOf(n) == null &&
+            ButtonKind.of(look.namesOf(n).map(Clean::text)).let { it == ButtonKind.UNKNOWN || it == ButtonKind.CALM }
     }
 
     /**
@@ -985,7 +1095,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** What he has to say before something is written into this field: his own words stand in it, or he sent the same himself today. */
     private fun beforeWriting(i: Int, step: Step, look: Look, n: Int, now: Long): List<RunEffect>? {
         if (step.doer != Doer.APP) return null
-        if (step.kind != StepKind.TYPE) return beforeSticker(i, step, look, n, now)
+        if (step.kind != StepKind.TYPE) return beforeSending(i, step, look, n, now)
         // He pointed at the field, and nobody has looked yet what stands in it.
         if (Seeker.isInUse(look, n, step, replaceText, ownTexts)) {
             pointed = Chosen(look, n)
@@ -993,20 +1103,147 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         val who = step.person ?: return null
         val text = step.values.text.orEmpty()
-        if (sendAgain || mayRepeat || post.hasSent(who, text) || !goesOutNow(i) || !SentText.isFromToday(look, text)) return null
+        if (sendAgain || mayRepeat || whom(i) in mayTwice || post.hasSent(who, text) || !goesOutNow(i) || !isThere(i, look, text)) return null
         pointed = Chosen(look, n)
         return ask(i, Question.SentToday(step, n), now)
     }
 
-    /** The same sticker, and he has sent it himself today. */
-    private fun beforeSticker(i: Int, step: Step, look: Look, n: Int, now: Long): List<RunEffect>? {
-        val who = step.person ?: return null
-        val name = step.mark?.name ?: return null
-        if (step.once || sendAgain || mayRepeat || !step.mayGoOut(hash) || post.hasSent(who, name) || look.rowOf(n) == null) return null
-        val list = look.rowOf(n)?.first ?: return null
-        if (!SentText.isFromToday(look, name, above = look.screen.nodes[list].box.top)) return null
-        pointed = Chosen(look, n)
-        return ask(i, Question.SentToday(step, n), now)
+    /** The same went out today already, by his own hand or from another device. Looked at once more right before it goes out. */
+    private fun beforeSending(i: Int, step: Step, look: Look, n: Int, now: Long): List<RunEffect>? {
+        if (sendAgain || mayRepeat || whom(i) in mayTwice) return null
+        val typed = isInWriting(i)
+        if (isToday(i, look, n) || hasFromHim(i)) {
+            pointed = Chosen(look, n)
+            return ask(i, Question.SentToday(step, n), now)
+        }
+        // What was sent on another device comes a moment after the page. Whoever types is slower than that anyway.
+        val since = inside?.at ?: return null
+        val isFirst = reach.opener[i] >= 0 || reach.isInRow(i) && steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP
+        if (isFirst && !typed && outsFrom(i).isNotEmpty() && now - since < SYNC_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+        return null
+    }
+
+    /** His chat isn't opened when he is only ticked. But the list, where the way began, showed that he got the same one today. */
+    private fun hasFromHim(i: Int): Boolean {
+        val s = steps[i].step
+        if (s.kind !in ticking || s.expected.newScreen) return false
+        val name = s.mark?.row?.name ?: return false
+        val short = listed[Clean.text(name)] ?: return false
+        val before = (i - 1 downTo 0).takeWhile { steps[it].step.kind != StepKind.OPEN_APP }.map(::step)
+        val what = before.firstOrNull { it.kind == StepKind.HOLD }?.mark?.name ?: return false
+        return SentText.isStartOf(short, what) && !post.hasSent(name)
+    }
+
+    private fun whom(i: Int): String = steps.getOrNull(reach.opener[i])?.key ?: steps[i].key
+
+    private fun isInWriting(i: Int): Boolean = (i downTo maxOf(reach.opener[i], 0)).any { steps[it].step.kind == StepKind.TYPE }
+
+    /** What goes out to the same one from here on. */
+    private fun outsFrom(
+        i: Int,
+    ): List<Int> = (i until steps.size).takeWhile { it == i || reach.opener[it] >= 0 && reach.opener[it] == reach.opener[i] }.filter { reach.out[it] }
+
+    /** Does what is about to go out stand there already, from today? */
+    private fun isToday(i: Int, look: Look, n: Int): Boolean {
+        val step = steps[i].step
+        val who = step.person ?: steps.getOrNull(reach.opener[i])?.step?.mark?.row?.name ?: return false
+        val text = step(i).takeIf { it.once }?.let { typedFor(i) }
+        if (text != null) return !post.hasSent(who, text) && isThere(i, look, text)
+        if (reach.opener[i] < 0 || post.hasSent(who)) return false
+        val outs = outsFrom(i).map { steps[it].step }
+        val came = outs.flatMapTo(HashSet()) { it.mark?.came.orEmpty() }
+        // Below a picture no line says from which day it is. In a chat one does, however the list of chats was built.
+        if (isPost(i) && !SentText.hasDay(look)) return came.isNotEmpty() && look.lines(hash).any { it in came }
+        // A little page above the chat, like the one with the stickers, shows nothing of what stands in it.
+        if (!Persons.isChat(look)) {
+            return inside?.wasChat != true && came.isNotEmpty() && look.lines(hash).any { it in came } &&
+                step.kind != StepKind.PICK_IN_LIST
+        }
+        // Also what comes after this: once the stickers are open, they may lie on what stands in the chat.
+        val names = outs.filter { !it.once }.mapNotNull { it.mark?.name }
+        val above = look.rowOf(n)?.let { look.screen.nodes[it.first].box.top } ?: look.screen.nodes[n].box.top
+        return came.isNotEmpty() && SentText.hasOwnToday(look, came, hash) || names.any { SentText.isFromToday(look, it, above) }
+    }
+
+    /** Below a picture nothing says from which day a line is. But the picture is a new one each time, so whatever stands there is about this one. */
+    private fun isThere(i: Int, look: Look, text: String): Boolean = SentText.isFromToday(look, text) || isPost(i) && SentText.isFromYou(look, text) ||
+        isPost(i) && outsFrom(i).flatMap { steps[it].step.mark?.came.orEmpty() }.let { came -> look.lines(hash).any { it in came } }
+
+    /** Not the chat of somebody, but what he showed to everybody. */
+    private fun isPost(i: Int): Boolean = steps.getOrNull(reach.opener[i])?.step.let { p ->
+        p != null &&
+            (p.kind == StepKind.PRESS || p.mark?.row?.whole == false)
+    }
+
+    /** Another team is open, or another shop with the same people. Only he knows if that is all right. */
+    private fun otherPlace(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        val m = step.mark ?: return null
+        if (!decidesWho(i) || step.values.byPosition) return null
+        val prints = task?.flat.orEmpty().flatMap { f ->
+            f.step.learned.map { it.mark.screen } +
+                listOfNotNull(f.step.mark?.takeIf { it.packageName == m.packageName }?.screen, f.step.expected.screen)
+        }
+        val known = prints.flatMapTo(HashSet()) { it.texts }
+        val new = Persons.places(look).filter { hash.line(it).let { h -> h != null && h !in known } && places.add(it) }
+        val today = look.print(hash).texts
+        // One name in place of another. Something more at the top is only news.
+        if (new.isEmpty() || (listOf(m.screen) + steps[i].step.learned.map { it.mark.screen }).any { p -> p.texts.all { it in today } }) return null
+        return ask(i, Question.OtherPlace(step, new.first()), now)
+    }
+
+    /**
+     * A group, a shop and a friend can have the same name, and beside it stands which of them it is. In the show it was another one, so
+     * nothing goes out to this one.
+     */
+    private fun isOtherKind(i: Int, step: Step, look: Look, n: Int, now: Long): List<RunEffect>? {
+        val p = reach.opener[i]
+        val name = step.person ?: step.mark?.row?.name ?: look.owner(n)?.name ?: return null
+        if (p < 0) {
+            val isHis = reach.isInRow(i) || decidesWho(i) && !steps[i].step.expected.newScreen
+            if (!isHis) return null
+            val today = Kinds.ofRow(look, n)
+            val s = steps[i].step
+            val known = (listOf(s.mark) + s.learned.map { it.mark }).map { it?.row?.whose }
+            val beside = s.mark?.neighbours.orEmpty().flatMapTo(HashSet()) { it.words }
+            val stood = today != null && Kinds.linesOf(look, n).any { l -> hash.words(l).let { it.isNotEmpty() && beside.containsAll(it) } }
+            if (today in known || stood || today == null && s.mark?.row == null) return null
+            return if (steps[i].member != null) skipPerson(i, RunNote.Skipped(personOf(i) ?: name), now) else ask(i, Question.Show(step), now)
+        }
+        if (step.person == null || steps[p].step.values.byPosition || steps[p].key in pointedAt) return null
+        val s = steps[p].step
+        val today = Kinds.ofPage(look)
+        val known = (listOf(s.mark) + s.learned.map { it.mark }).map { it?.row?.whose }
+        if (today in known) return null
+        val prints = (p..i).mapNotNull { steps[it].step.mark?.screen?.texts } + listOfNotNull(s.expected.screen?.texts)
+        val isFine = if (today != null) Kinds.linesAbove(look).any { l -> hash.line(l).let { h -> prints.any { h in it } } } else isProven(p, look)
+        if (isFine) return null
+        // "5 members" may come a moment after the page.
+        if (today == null && now - (inside?.at ?: now) < KIND_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+        return wrongPerson(i, name, look, now)
+    }
+
+    /** The name is the right one, and the address or the number below it isn't. */
+    private fun hasOtherAddress(i: Int, look: Look, n: Int): Boolean {
+        if (!decidesWho(i) || steps[i].key in pointedAt) return false
+        val s = steps[i].step
+        val known = (listOfNotNull(s.mark) + s.learned.map { it.mark }).mapNotNull { it.row?.address }
+        return known.isNotEmpty() && Kinds.addressOf(look, n)?.let(hash::line).let { it != null && it !in known }
+    }
+
+    /**
+     * In the show the page didn't tell whose it is. Today it is called like another one of those who stood in the list: the rows moved while
+     * one of them was pressed. Null when it isn't, otherwise the name of the right one.
+     */
+    private fun isAnothers(i: Int, look: Look): String? {
+        val p = reach.opener[i].takeIf { it >= 0 && steps[i].step.person == null } ?: return null
+        val name = steps[p].step.mark?.row?.name ?: return null
+        val from = picked?.takeIf { it.i == p && !steps[p].step.values.byPosition && steps[p].key !in pointedAt } ?: return null
+        val title = Persons.heading(look) ?: return null
+        if (Compare.names(title, name) || Persons.isOpen(look, name)) return null
+        val nodes = from.look.screen.nodes
+        return name.takeIf {
+            nodes.indices.any { k -> nodes[k].role.holdsRows && from.look.rows(k).any { r -> r.name?.let { Compare.names(title, it) } == true } }
+        }
     }
 
     /** What is written here is sent to the same person right after it. */
@@ -1015,8 +1252,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             .any { steps[it].step.once && !isLeftOut(it) }
 
     /** He may have been quicker than we were. One question more is better than a second message. */
-    private fun mayBeDone(step: Step, look: Look): Boolean = step.once &&
+    private fun mayBeDone(i: Int, step: Step, look: Look): Boolean = if (!step.once) {
+        // A ready answer or a heart is gone with one press of his finger.
+        reach.out[i] && fingers.mayHaveSent(isTextThere = false) && touchedOn?.let { aftermath.mayBeSent(it, look) } == true
+    } else {
         (fingers.mayHaveSent(isTextThere = SentText.typed(look).isNotEmpty()) || touchedOn?.let { aftermath.mayBeSent(it, look) } == true)
+    }
 
     /** Something would go out that wasn't there in the show: a text he had begun, or somebody who is still checked from the last time. */
     private fun hasMore(i: Int, step: Step, look: Look, n: Int): Boolean {
@@ -1025,10 +1266,28 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (mark.filled?.let { SentText.strange(look, ownTexts) > it } == true) return true
         return step.once &&
             (
-                SentText.isInOtherMode(look, n, mark.screen, hash) ||
+                isSomebodyLeft(i, look, mark.checks.orEmpty()) || SentText.isInOtherMode(look, n, mark.screen, hash) ||
                     mark.checks?.let { (look.checks(hash) - it).isNotEmpty() } == true ||
                     mark.chips?.let { known -> Persons.chips(look).any { hash.of(Clean.text(it)) !in known && !isChosen(i, it) } } == true
                 )
+    }
+
+    /** Several were ticked, and one more has the same mark: he is still chosen from the last time, perhaps far down in the list. */
+    private fun isSomebodyLeft(i: Int, look: Look, known: Set<Long>): Boolean {
+        val ours = picked(i)
+        // Behind a row stands his own page. A name at the top of a page with ticks is only what that page is called.
+        if (ours.isEmpty() || steps[i].step.person?.let { p -> ours.any { Compare.names(p, it) } } == true) return false
+        val lists = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
+        val here = lists.flatMap(look::rows).filter { r ->
+            (sequenceOf(r.node) + look.screen.below(r.node)).any {
+                look.screen.nodes[it].checked == true ||
+                    look.screen.nodes[it].selected
+            }
+        }.map { it.name.orEmpty() }
+        val far = (i - 1 downTo 0).takeWhile {
+            !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP
+        }.filter { decidesWho(it) }.flatMap { walkOf(it).marked }
+        return (here + far).any { n -> n.isNotBlank() && hash.line(n) !in known && ours.none { Compare.names(n, it) || CalledToday.isSameButStreak(n, it) } }
     }
 
     /**
@@ -1132,7 +1391,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             else -> return a
         }
         if (s is RunState.Pressing) {
-            if (step?.person?.let { !Persons.isOpen(now, it) } == true) return null
+            if (step?.person?.let { !Persons.isFor(now, it) } == true) return null
+            // It came from another device in the last moment.
+            if (there != null && step?.doer == Doer.APP && !sendAgain && !mayRepeat && whom(s.i) !in mayTwice && isToday(s.i, now, there)) return null
             before = now
             node = there
         }
@@ -1201,11 +1462,31 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun isOut(i: Int, now: Long) {
         val step = steps[i].step
-        if (step.mayGoOut(hash)) sent += steps[i].key
+        if (reach.out[i]) sent += steps[i].key
         fingers.isOut(i, types = step.kind == StepKind.TYPE, once = step.once)
         // "Share" on the first page goes to nobody yet, whatever stands above it.
-        val isFirst = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP && before?.let(Persons::isChat) != true
-        if (step.mayGoOut(hash) && !isFirst) post.wentOut(i, reached(i), if (step.once) typedFor(i) else step.mark?.name, before, now)
+        val isFirst = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP && before?.let(Persons::isChat) != true && !reach.isInRow(i)
+        if (reach.out[i] && !isFirst) writeDown(i, now, isHis = false)
+    }
+
+    /** From now on the pages are asked whether it really went. */
+    private fun writeDown(i: Int, now: Long, isHis: Boolean) {
+        val step = steps[i].step
+        val text = (if (step.once) typedFor(i) else null) ?: step.mark?.name?.takeUnless { step.once }
+        // "Share" only leads to the page on which they are ticked.
+        val next = (i + 1 until steps.size).takeWhile { steps[it].step.kind != StepKind.OPEN_APP }
+        val tick = next.firstOrNull { steps[it].step.kind in ticking && steps[it].step.person == null && !steps[it].step.expected.newScreen }
+        if (step.once && step.expected.newScreen && tick != null && picked(i).isEmpty() && next.firstOrNull {
+                steps[it].step.once
+            }?.let { it > tick } == true &&
+            next.takeWhile { it < tick }.none { steps[it].step.onlyLeaves }
+        ) {
+            return
+        }
+        val button = node.takeIf { reach.isInRow(i) && !step.expected.newScreen }
+        // In a heap of buttons without rows only the page of today says whose it was.
+        val people = reached(i).ifEmpty { listOfNotNull(button?.let { before?.owner(it) }?.let { setOf(it.name) }) }
+        post.wentOut(i, people, text, before, now, button, isHis)
     }
 
     /**
@@ -1317,6 +1598,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             saidSlow = true
             return listOfNotNull(if (say) RunEffect.StillLoading else null, RunEffect.LookIn(patience.slow))
         }
+        // The page before said that there is no network. Then it is no wonder that nothing happens, and a second press would send it twice.
+        if (reach.out[i] && post.isOffline) return next(now)
         pressedAt = stateSince
         return ask(i, if (harmless && !isLast) Question.Show(step) else Question.DidItWork(step), now)
     }
@@ -1393,17 +1676,47 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return goTo(k, now)
     }
 
+    private fun leave(to: Int, look: Look): List<RunEffect> {
+        left = Left(to, Persons.heading(look), look.screen.keyboard != null, look.screen.nodes.count { it.visible })
+        return aside(Action.Back, look)
+    }
+
+    /** "Back" closed only a window or the keyboard, and the page of somebody is still open. His row can't be found there. */
+    private fun isStillInside(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        val l = left?.takeIf { it.to == i } ?: return null
+        val name = step.mark?.row?.name
+        val isInList = look.screen.nodes.indices.any { n ->
+            look.visible(n) && look.rowOf(n)?.second == n &&
+                look.rowName(n)?.let { Compare.names(look.screen.nodes[it].text, name) } == true
+        }
+        if (isInList || l.heading == null || !Persons.isChat(look) || Persons.heading(look) != l.heading) {
+            if (now - stateSince > LEAVES_MILLIS) left = null
+            return null
+        }
+        // Something that lay over his page went away, or the keyboard did. Otherwise the page is only slow to go.
+        val isUncovered = l.hadKeyboard && look.screen.keyboard == null || look.screen.nodes.count { it.visible } < l.things
+        if (now - stateSince < if (isUncovered) LEAVES_MILLIS else SLOWLY_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+        if (!isUncovered) {
+            left = null
+            return null
+        }
+        // Once more is enough. Whatever holds him there then is not for us to guess.
+        left = null
+        stateSince = now
+        return aside(Action.Back, look)
+    }
+
     private fun wrongPerson(i: Int, name: String, look: Look, now: Long): List<RunEffect> {
         val pick = (i downTo 0).firstOrNull {
             steps[it].step.kind == StepKind.PICK_IN_LIST && steps[it].step.person == null && steps[it].member == steps[i].member &&
                 steps[it].step.group == steps[i].step.group
         }
         // A sticker doesn't say that it was sent. So once anything was pressed in this chat, it isn't done anew.
-        val somethingDone = pick != null && ((pick..i).any { steps[it].key in sent } || (pick + 1 until i).any { steps[it].step.kind != StepKind.TYPE })
+        val somethingDone = pick != null && ((pick..i).any { steps[it].key in sent } || (pick + 1 until i).any { reach.out[it] })
         if (pick != null && !somethingDone && retried.add(steps[pick].key) && !look.writtenText(ownTexts)) {
             // Back to the list and into the right chat, once.
             goTo(pick, now)
-            return aside(Action.Back, look)
+            return leave(pick, look)
         }
         if (steps[i].member != null) return skipPerson(i, RunNote.WrongChat(name), now)
         // Nobody was picked, and this is no chat with somebody else. Perhaps the name was never one, or it stands somewhere else today.
@@ -1495,7 +1808,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (q.byUser || pageSaidNo) return null
             return Sign.WORKED.takeIf { aftermath.check(step, old, node, look, now - pressedAt) == After.FINE }
         }
-        if (q is Question.FieldInUse || q is Question.SentToday || step.mark == null) return null
+        if (q is Question.FieldInUse || q is Question.SentToday || q is Question.OtherPlace || step.mark == null) return null
         val answer = finder.find(look, step, hash, title = titleOf(s.i))
         if (q == Question.Popup) {
             val free = answer !is Answer.InTheWay && look.screen.packageName == on.screen.packageName
@@ -1536,7 +1849,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             // Only if it is still there a moment later.
             Question.Popup -> emptyList<RunEffect>().also { missedAt = now }
 
-            is Question.DidItWork, is Question.FieldInUse, is Question.SentToday -> emptyList()
+            is Question.DidItWork, is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> emptyList()
         }
     }
 
@@ -1559,9 +1872,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun pressChosen(i: Int, step: Step, c: Chosen, look: Look, now: Long): List<RunEffect>? {
         chosen = null
         val n = SameThing.find(c.at, c.node, look) ?: return null
-        if (step.person?.let { !Persons.isOpen(look, it) } == true) return null
+        if (step.person?.let { !Persons.isFor(look, it) } == true) return null
         if (step.doer == Doer.USER) return hisTurn(i, step, n, look, now)
-        if (Guard.press(look, n, enter = step.kind == StepKind.ENTER) != null || !look.screen.nodes[n].enabled) return null
+        // He has said which one it is, and this app may not press it. So he does it, and isn't asked once more.
+        if (Guard.press(look, n, enter = step.kind == StepKind.ENTER) != null) return hisTurn(i, step, n, look, now)
+        if (!look.screen.nodes[n].enabled) return null
         return press(i, step, n, look, now)
     }
 
@@ -1605,7 +1920,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             // The same button in another chat is his own business.
             val isElsewhere = isOtherChat(step(s.i), e.look)
             val mine = !isElsewhere && his != null && before?.let { same(it, his, e.look, e.node) } == true
-            if (mine && !s.reason.isTyping) return agreed(s, e) + turnOver(s, e.now)
+            // Whoever only touches the field has sent nothing yet.
+            val isOnlyField = steps[s.i].step.kind == StepKind.ENTER && e.look.screen.nodes[e.node].editable
+            if (mine && !s.reason.isTyping && !isOnlyField) return agreed(s, e) + turnOver(s, e.now)
             if (!isElsewhere && step(s.i).once && isTryingAgain(e.look, e.node)) return turnOver(s, e.now, again = true)
             // Something in this chat, that has no name for us. Perhaps that sent it.
             triedElse = triedElse || !isElsewhere && !e.look.screen.nodes[e.node].editable
@@ -1632,7 +1949,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             is Question.Show, is Question.Which, is Question.DidItWork -> Unit
 
-            is Question.FieldInUse, is Question.SentToday -> return emptyList()
+            is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> return emptyList()
         }
         if (s.question is Question.DidItWork && step.once && isTryingAgain(e.look, e.node)) {
             sent += steps[i].key
@@ -1663,13 +1980,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // What sends has gone out, and is never done anew. And a row is whoever stands in it.
         shown =
             known?.takeIf {
-                s.question is Question.Show && !step.mayGoOut(hash) && step.mark?.saysNothing == false && step.mark?.row == null &&
+                s.question is Question.Show && !reach.out[i] && step.mark?.saysNothing == false && step.mark?.row == null &&
                     !Danger.isOnce(e.look, e.node)
             }
                 ?.let { Shown(i, it, e.look, e.node, e.now) }
         if (step.kind == StepKind.SET_SWITCH) return save + RunEffect.GoesOn + goTo(i, e.now)
         // The user's press was the step.
-        if (step.mayGoOut(hash)) sent += steps[i].key
+        if (reach.out[i]) sent += steps[i].key
         hisOwn(step)
         if (steps[i].step.opensSomebody) row = whoIsIn(e.look, e.node)
         before = e.look
@@ -1765,7 +2082,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         is Question.DidItWork -> if (s.question.byUser) {
             hisOwn(steps[s.i].step)
             if (yes) {
-                if (steps[s.i].step.mayGoOut(hash)) sent += steps[s.i].key
+                if (reach.out[s.i]) sent += steps[s.i].key
                 RunEffect.GoesOn + next(now)
             } else {
                 // Then it is still to do, and it stays his. He says when he is ready.
@@ -1806,20 +2123,53 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 yes -> {
                     val field = pointed
                     val replaces = replaceText
+                    mayTwice += whom(s.i)
+                    // A page without a day says this on every day. So it is no reason to ask again.
+                    val old = last
+                    val always = old != null && !Persons.isChat(old)
+                    val save = if (always) {
+                        task?.let { t ->
+                            save(outsFrom(s.i).fold(t) { all, k -> Learner.staysThere(all, steps[k]) })
+                        }.orEmpty()
+                    } else {
+                        emptyList()
+                    }
                     val go = goTo(s.i, now)
                     sendAgain = true
                     replaceText = replaces
                     chosen = field
-                    RunEffect.GoesOn + go
+                    save + RunEffect.GoesOn + go
                 }
 
-                name != null -> RunEffect.GoesOn + skipPerson(s.i, RunNote.HasIt(name), now)
+                name != null -> RunEffect.GoesOn + leaveIt(s.i, name, now)
 
                 else -> stopped(StopReason.USER, now)
             }
         }
 
+        is Question.OtherPlace -> if (yes) {
+            val line = setOfNotNull(hash.line(s.question.name))
+            val save = task?.let { save(Learner.samePlace(it, steps[s.i], line)) }.orEmpty()
+            save + RunEffect.GoesOn + goTo(s.i, now)
+        } else {
+            stopped(StopReason.USER, now)
+        }
+
         else -> emptyList()
+    }
+
+    /** He has it already. What was just written for him is taken out of the field again. */
+    private fun leaveIt(i: Int, name: String, now: Long): List<RunEffect> {
+        val look = last
+        val text = Clean.text(typedFor(i))
+        val go = skipPerson(i, RunNote.HasIt(name), now)
+        val field = look?.takeIf { text.isNotEmpty() && state is RunState.Finding }?.screen?.nodes?.indices?.firstOrNull { k ->
+            look.screen.nodes[k].let {
+                it.editable &&
+                    Clean.text(it.text) == text
+            }
+        }
+        return if (look != null && field != null) aside(Action.Write(field, ""), look) else go
     }
 
     private val YourTurnReason.isTyping: Boolean get() = this == YourTurnReason.PASSWORD || this == YourTurnReason.CODE || this == YourTurnReason.KEYBOARD
@@ -1881,6 +2231,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (now - stateSince > ANSWER_MILLIS) return stopped(StopReason.NO_PRESS, now)
         val again = listOf(RunEffect.LookIn(IDLE_LOOK))
         val old = before ?: return again
+        // He sent it himself, and nobody heard which button that was.
+        val typed = typedFor(s.i)?.takeIf { !turnBlocksStep && steps[s.i].step.once && !isOtherChat(step(s.i), look) }
+        if (typed != null && SentText.typed(old).any { Clean.text(it.text) == Clean.text(typed) } &&
+            SentText.typed(look).none { Clean.text(it.text) == Clean.text(typed) } &&
+            SentText.wentOut(old, look, typed)
+        ) {
+            return turnOver(s, now)
+        }
         if (s.node == null) {
             val dialogGone = look.screen.packageName !in Guard.systemDialogs && !look.hasSystemDialog &&
                 look.screen.windows.none { it.packageName in Guard.systemDialogs }
@@ -1953,7 +2311,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     /** The step belongs to somebody, and this page to somebody else. */
-    private fun isOtherChat(step: Step, look: Look): Boolean = step.person?.let { !Persons.isOpen(look, it) } == true
+    private fun isOtherChat(step: Step, look: Look): Boolean = step.person?.let { !Persons.isFor(look, it) } == true
 
     /** @param again it was the "Try again" of the app, and not the button of the step. What becomes of it is watched like the first time. */
     private fun turnOver(s: RunState.YourTurn, now: Long, again: Boolean = false): List<RunEffect> {
@@ -1963,7 +2321,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (step.once && !turnBlocksStep) {
             sent += steps[s.i].key
             hisOwn(step)
-            if (again) post.isTriedAgain(s.i, now) else post.isSettled(s.i)
+            if (again) {
+                post.isTriedAgain(s.i, now)
+            } else {
+                post.isSettled(s.i)
+                writeDown(s.i, now, isHis = true)
+            }
         }
         // Our own press did nothing here, but the finger of the user did.
         val save = task?.takeIf { doubted && !step.byFinger && !again }?.let { save(Learner.needsFinger(it, steps[s.i])) }.orEmpty()
@@ -2017,6 +2380,20 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private companion object {
         const val COUNT_FROM = 3
+        private const val ON_LIST = -2
+
+        /** So long a page gets to go away after "back". */
+        private const val LEAVES_MILLIS = 700L
+        private const val SLOWLY_MILLIS = 5_000L
+
+        /** So long a call gets to say that it reaches nobody. */
+        private const val RINGS_MILLIS = 1_700L
+
+        /** So long the messages from his other devices get to come, before something goes out with a single press. */
+        private const val SYNC_MILLIS = 1_500L
+
+        /** So long the line below the name gets to come. */
+        private const val KIND_MILLIS = 1_500L
 
         /** So long the messages of a chat get to come. */
         const val TRACES_MILLIS = 1_200L

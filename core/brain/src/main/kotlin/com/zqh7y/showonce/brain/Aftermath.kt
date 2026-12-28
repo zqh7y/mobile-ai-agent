@@ -37,7 +37,9 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
             StepKind.SWIPE, StepKind.PRESS_PLACE ->
                 if (step.once) pressed(step, before, null, now, since) else now.signature != before.signature || since >= SHORT * 2
 
-            StepKind.TYPE -> target != null && sameText(twin(now, target)?.let { now.screen.nodes[it].text }, step.values.text)
+            StepKind.TYPE ->
+                target != null &&
+                    listOfNotNull(twin(now, target), movedField(now, target.node)).any { sameText(now.screen.nodes[it].text, step.values.text) }
 
             StepKind.SET_SWITCH -> switched(step, before, node, now)
 
@@ -119,6 +121,12 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         return (changed || saysSomethingElse(before, target, now)) && since >= SHORT / 2
     }
 
+    /** Above the keyboard the field stands somewhere else, and many apps give it no name. Then it is the only one on the page to write into. */
+    private fun movedField(now: Look, old: Node): Int? = SentText.field(now, old)
+        ?: now.screen.nodes.indices.singleOrNull {
+            now.screen.nodes[it].let { n -> n.editable && !n.password } && now.visible(it) && !SentText.isSearch(now, it)
+        }
+
     /** "Add" became "Remove", but the button is half behind the edge of its list, and nobody else on the page changed. */
     private fun saysSomethingElse(before: Look, target: Target?, now: Look): Boolean {
         val twin = target?.let { twin(now, it) } ?: return false
@@ -158,7 +166,8 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         val known = before.screen.nodes.mapTo(HashSet()) { Clean.text(it.text) }
         return now.screen.nodes.indices.any { i ->
             val words = Clean.text(now.screen.nodes[i].text)
-            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) && failed.matches(words) &&
+            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) &&
+                (failed.matches(words) || words.any(Char::isLetter) && PostSigns.read(words) == PostSign.LOST) &&
                 // "Sorry, we couldn't answer, please try again later" is what a shop writes. What the app says about a message is nothing but that.
                 (!isChat || now.rowOf(i) == null || PostSigns.read(words) == PostSign.LOST)
         }

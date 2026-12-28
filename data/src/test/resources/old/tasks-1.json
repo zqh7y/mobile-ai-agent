@@ -147,7 +147,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -275,7 +277,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -411,7 +415,9 @@
                         "account": null,
                         "chosen": [
                             []
-                        ]
+                        ],
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -527,7 +533,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -654,7 +662,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -753,7 +763,10 @@
                             "lead": null,
                             "exact": false,
                             "isTwin": false,
-                            "headline": null
+                            "headline": null,
+                            "whose": null,
+                            "looksFirst": false,
+                            "address": null
                         },
                         "place": {
                             "left": 0.0,
@@ -777,7 +790,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -893,7 +908,10 @@
                             "lead": null,
                             "exact": false,
                             "isTwin": false,
-                            "headline": null
+                            "headline": null,
+                            "whose": null,
+                            "looksFirst": false,
+                            "address": null
                         },
                         "place": {
                             "left": 0.27407408,
@@ -914,7 +932,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1023,7 +1043,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1183,7 +1205,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1329,7 +1353,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1577,7 +1603,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1702,7 +1730,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1810,7 +1840,10 @@
                             "lead": null,
                             "exact": false,
                             "isTwin": false,
-                            "headline": null
+                            "headline": null,
+                            "whose": null,
+                            "looksFirst": false,
+                            "address": null
                         },
                         "place": {
                             "left": 0.0,
@@ -1834,7 +1867,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -1965,7 +2000,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -2087,7 +2124,9 @@
                         "account": null,
                         "chosen": [
                             []
-                        ]
+                        ],
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -2281,7 +2320,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -2389,7 +2430,10 @@
                             "lead": null,
                             "exact": true,
                             "isTwin": true,
-                            "headline": null
+                            "headline": null,
+                            "whose": null,
+                            "looksFirst": false,
+                            "address": null
                         },
                         "place": {
                             "left": 0.0,
@@ -2413,7 +2457,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -2549,7 +2595,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -2660,7 +2708,10 @@
                                         "lead": null,
                                         "exact": false,
                                         "isTwin": false,
-                                        "headline": null
+                                        "headline": null,
+                                        "whose": null,
+                                        "looksFirst": false,
+                                        "address": null
                                     },
                                     "place": {
                                         "left": 0.0,
@@ -2684,7 +2735,9 @@
                                     "checks": null,
                                     "chips": null,
                                     "account": null,
-                                    "chosen": null
+                                    "chosen": null,
+                                    "own": null,
+                                    "came": null
                                 }
                             },
                             "learned": {},
@@ -2754,7 +2807,10 @@
                                         "lead": null,
                                         "exact": false,
                                         "isTwin": false,
-                                        "headline": null
+                                        "headline": null,
+                                        "whose": null,
+                                        "looksFirst": false,
+                                        "address": null
                                     },
                                     "place": {
                                         "left": 0.0,
@@ -2778,7 +2834,9 @@
                                     "checks": null,
                                     "chips": null,
                                     "account": null,
-                                    "chosen": null
+                                    "chosen": null,
+                                    "own": null,
+                                    "came": null
                                 }
                             },
                             "learned": {},
@@ -2850,7 +2908,10 @@
                                         "lead": null,
                                         "exact": false,
                                         "isTwin": false,
-                                        "headline": null
+                                        "headline": null,
+                                        "whose": null,
+                                        "looksFirst": false,
+                                        "address": null
                                     },
                                     "place": {
                                         "left": 0.0,
@@ -2874,7 +2935,9 @@
                                     "checks": null,
                                     "chips": null,
                                     "account": null,
-                                    "chosen": null
+                                    "chosen": null,
+                                    "own": null,
+                                    "came": null
                                 }
                             },
                             "learned": {},
@@ -3019,7 +3082,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -3136,7 +3201,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {
@@ -3346,7 +3413,9 @@
                         "checks": null,
                         "chips": null,
                         "account": null,
-                        "chosen": null
+                        "chosen": null,
+                        "own": null,
+                        "came": null
                     },
                     "learned": [],
                     "values": {

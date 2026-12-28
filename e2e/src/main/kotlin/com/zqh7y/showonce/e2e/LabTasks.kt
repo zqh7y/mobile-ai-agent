@@ -441,7 +441,8 @@ object LabTasks {
                     press("@buttonSave")
                 }
             },
-            show = { press("Water the flowers") },
+            // Today is the first of the five crosses. They have no name, and holding one makes it a tick.
+            show = { hold("Water the flowers > 1") },
             truth = {
                 val ticked = "select name from habits h join repetitions r on r.habit=h.id where r.value=2"
                 Truth.of(knows("databases/uhabits.db", ticked), "Water the flowers")

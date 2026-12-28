@@ -704,6 +704,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun forPerson(step: Step, before: Look, hasText: Boolean): Step {
         val picked = whose(before)
         if (picked != null && isUnnamed(step, before, picked, hasText)) return step
+        // Above a list with a button for everybody stands "Chats", and that is nobody.
+        val m = step.mark
+        if (m?.row?.let { it.name != null && !it.whole } == true && picked == null && !Persons.isChat(before)) {
+            return step.copy(person = null)
+        }
         val isBlind = Persons.isBehindBlind(before, done)
         val person = picked ?: if (!isBlind && (step.once || step.kind !in writing)) leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) } else null
         val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && !isOnlyTheApp(before))
@@ -807,6 +812,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (checked.once) typedFor(checked.person)
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
+        if (before != null) knowsChat(before)
         if (before != null && node != null) {
             proofs[checked.id] = LastPress.proof(before, node)
             if (checked.doer == Doer.APP && Guard.isPricedEntry(before, node)) priced += checked.id
@@ -821,6 +827,41 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     private val Step.isCareful: Boolean get() = kind in writing || once
+
+    /** The first time anything is done in a chat, before anything goes out: what tells it from the chat of somebody else with the same name. */
+    private fun knowsChat(before: Look) {
+        val k = done.indexOfLast { it.kind in opens || it.onlyLeaves || it.mark?.row?.name != null && it.person == null && it.expected.newScreen }
+        val pick = done.getOrNull(k)?.takeIf { it.kind == StepKind.PICK_IN_LIST } ?: return
+        val mark = pick.mark ?: return
+        val whose = mark.row?.whose ?: Kinds.ofPage(before)
+        val own =
+            mark.own
+                ?: if (Persons.isChat(before) &&
+                    done.drop(k + 1).none { it.once }
+                ) {
+                    SentText.ownLines(before, hash, isProof = true).take(MOST_OWN).toSet()
+                } else {
+                    null
+                }
+        if (whose != mark.row?.whose || own != mark.own) done[k] = pick.copy(mark = mark.copy(own = own, row = mark.row?.copy(whose = whose)))
+    }
+
+    /** What stands there since the press: a sticker, "Voice message", "Checked in today". The words that were typed are known anyway. */
+    private fun came(o: Open, before: Look, now: Look, newScreen: Boolean): Set<Long>? {
+        if (o.step.kind !in pressing || o.step.onlyLeaves) return null
+        val k = done.indexOfLast { it.kind in opens || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.person == null }
+        val pick = done.getOrNull(k)?.takeIf { it.mark?.row?.name != null || it.mark?.line != null } ?: return null
+        val typed = done.drop(k + 1).filter { it.kind == StepKind.TYPE }.mapNotNull { hash.line(it.values.text) }
+        val isPost = pick.kind == StepKind.PRESS || pick.mark?.row?.whole == false
+        val new = if (Persons.isChat(now) && !isPost) {
+            SentText.ownLines(now, hash, isProof = false) - SentText.ownLines(before, hash, isProof = false) - pick.mark?.own.orEmpty()
+        } else if (newScreen) {
+            return o.step.mark?.came
+        } else {
+            now.lines(hash) - before.lines(hash)
+        }
+        return (o.step.mark?.came.orEmpty() + (new - typed.toSet())).take(MOST_OWN).toSet().ifEmpty { null }
+    }
 
     /** What has to be the same on the page before this is done again. */
     private fun noted(step: Step, before: Look, node: Int?): Step {
@@ -877,7 +918,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
-            mark = SameFriend.shown((named ?: mark).copy(after = after), before, o.node, now),
+            mark = SameFriend.shown((named ?: mark).copy(after = after, came = came(o, before, now, newScreen)), before, o.node, now),
             expected = Expected(
                 newScreen = newScreen,
                 anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
@@ -981,6 +1022,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         const val APP_FILLS_MILLIS = 900L
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L
+        private const val MOST_OWN = 12
         private val writing = setOf(StepKind.TYPE, StepKind.ENTER)
         private val opens = setOf(StepKind.OPEN_APP, StepKind.HOME)
         private val pressing =
@@ -1034,9 +1076,12 @@ object Danger {
 
     fun isOnce(look: Look, node: Int): Boolean {
         if (CalledToday.isSpokenChat(look, node)) return false
+        // "Book club" is a group, and books nothing. "Call Anna" calls, wherever it stands.
+        val isPerson = People.isRow(look, node)
         val face = look.face(node)
         val names = look.namesOf(node) + listOfNotNull(face.label)
-        if (names.any { Label(it).reading.meanings.any { m -> m in meanings } || words.matches(Clean.text(it)) }) return true
+        if (names.any { Label(it).reading.meanings.any { m -> m in meanings } || !isPerson && words.matches(Clean.text(it)) }) return true
+        if (isPerson) return false
         val id = idOf(look, node)
         if (leadsAway(look, node) || id.any { it in leadingId }) return false
         val whole = id.joinToString("_")
