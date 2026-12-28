@@ -85,11 +85,16 @@ internal class Purpose {
     /** Surely one of those that nobody pays in. */
     fun isCalm(app: String, offersHere: Boolean): Boolean = apps[app]?.let { (if (it.writes) !offersHere else it.offers.isEmpty()) && it.isSurelyCalm } == true
 
+    fun teaches(app: String): Boolean = apps[app]?.teaches == true
+
     /** Something is brought, booked, lent or given away here, or a number stands there that nobody explains. */
     fun offers(app: String, offersHere: Boolean): Boolean =
         apps[app]?.let { (if (it.writes) offersHere else it.offers.isNotEmpty()) || it.maybe.isNotEmpty() && !it.isSurelyCalm } == true
 
     companion object {
+        /** "Alarm", "Living room" */
+        fun isCalmWord(line: String): Boolean = Clean.words(line).size <= FEW && calm.matches(line) || units.containsMatchIn(line)
+
         /** The page of this button offers something. Only what the page says itself counts, and not its title or its lists. */
         fun offersOn(look: Look): Boolean {
             val s = look.screen
@@ -339,7 +344,7 @@ internal object Harmless {
         val out = HashSet<String>()
         // The next press of the same app that may be the real one.
         var next: Step? = null
-        for (s in steps.asReversed()) {
+        for ((i, s) in steps.withIndex().reversed()) {
             if (s.kind == StepKind.OPEN_APP || s.kind == StepKind.HOME) next = null
             if (s.values.yourTurn == YourTurnReason.MONEY || s.values.yourTurn == YourTurnReason.DELETE_ACCOUNT) next = s
             if (!LastPress.isPress(s)) continue
@@ -349,16 +354,46 @@ internal object Harmless {
             // What stays on its page and is followed by something else only makes that ready: "+", a row with a tick.
             val leads = next != null && proof?.isTold != true &&
                 (s.expected.newScreen || s.mark?.after?.selected == true || !offers)
-            if (!leads && !isKnown(s, proof, offers, money.purpose.isCalm(app, proof?.offersHere == true) && !money.takes(app))) out += s.id
+            val before = steps.subList(0, i).asReversed().takeWhile { it.kind != StepKind.OPEN_APP && it.kind != StepKind.HOME }.firstOrNull(LastPress::isPress)
+            // No app is so calm that it outweighs what this page or the one before says.
+            val isCalm = money.purpose.isCalm(app, proof?.offersHere == true) && !money.takes(app) &&
+                proof?.isAgainst != true && proofs[before?.id]?.isAgainst != true
+            val isLesson = isCalm && money.purpose.teaches(app)
+            val isSwitched = before != null && before.mark?.role?.hasState == true && !before.expected.newScreen
+            if (!leads && !isKnown(s, if (isLesson) proof?.copy(isHisOwn = true) else proof, offers, isCalm, isSwitched, money.takes(app))) out += s.id
             // "OK" and "Back" only close what is over.
-            if (!isOnlyEnd(s)) next = s
+            if (!isOnlyEnd(s) || proof?.hasChoices == true) next = s
         }
         return out
     }
 
-    private fun isKnown(s: Step, proof: LastPress.Proof?, offers: Boolean, isCalm: Boolean): Boolean {
+    private fun isKnown(s: Step, proof: LastPress.Proof?, offers: Boolean, isCalm: Boolean, isSwitched: Boolean, takes: Boolean): Boolean {
         val names = LastPress.namesOf(s)
-        if (offers && proof?.isTold == true) return false
+        // "Zoom in" only changes what he sees.
+        if (names.isNotEmpty() && names.all { n -> Clean.words(n).let { views.lengthAt(it, 0) == it.size } }) return true
+        if (proof?.isTab == true && s.mark?.after?.selected == true && !proof.isPaid && !takes) return true
+        if (offers && proof?.isTold == true && !(proof.tells && names.all(::onlySends) && !proof.offersHere)) return false
+        if (proof?.endsIts == true) return false
+        if (proof?.onlyLeaves == true) return true
+        // "New note" opened a page that says "Welcome".
+        val isDaily = isCalm && !proof.let { it?.isTold == true } && names.isNotEmpty() && names.all(::isEveryday)
+        if (proof?.isTaken == true && !isDaily && s.mark?.role != Role.TAB && !names.all(WayOut::isWhole)) return false
+        // "Dark" below "Theme"
+        if (proof?.isLook == true && !takes) return true
+        // "SMS" beside the field sent what he typed.
+        if (proof?.isSent == true && !proof.isPaid && !takes) return true
+        val isOdd = proof?.oddNumber != null && s.mark?.role != Role.TAB && s.mark?.role?.hasState != true && s.mark?.row?.whole != true && proof.entry == null
+        if (isOdd) return false
+        // "Station Road" led to the page of Station Road.
+        val isOpened = proof?.isOpened == true && !proof.isTaken && s.expected.newScreen
+        if (isOpened && !takes && !proof.asksHere) return true
+        val mayBeQuiet = !takes && proof != null && !proof.isAgainst && !proof.isTaken && !proof.asksHere && !proof.endsHere
+        val isComing = proof?.mayRefuse == true && s.mark?.after?.selected == true && !takes && !proof.isTaken && !proof.offersHere && !proof.hadPrice
+        if (isComing && names.isNotEmpty() && names.all { n -> Clean.words(n).let { comes.lengthAt(it, 0) == it.size } }) return true
+        // "Start training" above "Ask a coach, $29" takes nothing.
+        val isApart = proof != null && proof.isPricedElsewhere && !proof.isAgainst && !proof.isTaken && !proof.asksHere && !proof.endsHere
+        if (isApart && names.isNotEmpty() && (proof.isParcel && names.all(::onlySends) || names.all(::beginsOwn) || names.all(::onlySaves))) return true
+        if (mayBeQuiet && isSmall(names, proof, s, isSwitched)) return true
         // Whoever has a name may be a dog walker, and "Send it off" beside a field may be a question to a doctor.
         val inChat = proof?.onChat == true && (s.mark?.row != null || s.kind == StepKind.ENTER || s.mark?.role != Role.BUTTON || names.all(::onlySends))
         val isSure = LastPress.isHarmless(s.copy(person = null), proof?.copy(inChat = inChat))
@@ -375,10 +410,58 @@ internal object Harmless {
             return false
         }
         if (isSure && (!WayOut.isMeant(names) || names.all(WayOut::isWhole))) return true
-        if (proof?.isTurned == true || names.isNotEmpty() && names.all(::isEveryday)) return true
+        // "Start" became "Stop" at a rented boat, too.
+        val begun = names.any { n -> Label(n).reading.let { r -> Meaning.START in r.meanings || begins.lengthAt(Clean.words(n), 0) > 0 } }
+        if (proof?.isTurned == true && !proof.isAgainst && (!begun || proof.isHisOwn) || names.isNotEmpty() && names.all(::isEveryday)) return true
         // "Book Rita" and "Get it" take something, also beside a lamp.
-        return isCalm && (names.all { begins.lengthAt(Clean.words(it), 0) > 0 } || kind != ButtonKind.TAKES)
+        // What stands on another page of the app says nothing about a button here.
+        return isCalm && (begun || kind != ButtonKind.TAKES) && (proof?.isHisOwn == true || kind == ButtonKind.CALM || kind == ButtonKind.GOES_ON)
     }
+
+    /** What people do many times a day, where the page says nothing of a price, a loan or somebody who comes. */
+    private fun isSmall(names: List<String>, proof: LastPress.Proof, s: Step, isSwitched: Boolean): Boolean {
+        if (names.isEmpty()) return false
+        fun all(list: WordList) = names.all { n -> Clean.words(n).let { list.lengthAt(it, 0) == it.size } }
+        if (proof.tells && names.all { onlySends(it) || informs.lengthAt(Clean.words(it), 0) > 0 } || proof.isPicking) return true
+        if (proof.offersHere) return false
+        if (names.all(::beginsOwn)) return true
+        return proof.isRunning && proof.isHisOwn && all(begins) || proof.isReacting || names.all(Against::isWhich) || all(copies) || all(likes) ||
+            (proof.mayRefuse || s.mark?.after?.selected == true) && all(comes) ||
+            (isSwitched || proof.hasChoices) && names.all { n -> Label(n).reading.let { r -> r.rest.isEmpty() && r.meanings.isNotEmpty() && r.meanings.all { it in closing } } || n == "гаразд" } ||
+            names.all { more.matches(it) }
+    }
+
+    private val informs = WordList("tell", "inform", "report", "let them know", "сообщить", "предупредить", "דיווח", "לדווח", "להודיע", "повідомити", "melden", "bescheid", "avisar", "informar", "prévenir", "signaler", "avvisa", "zgłoś", "bildir", loose = true)
+    private val closing = setOf(Meaning.OK, Meaning.DONE, Meaning.SAVE, Meaning.CLOSE)
+
+    private val views = WordList(
+        "while using the app", "only this time", "don't allow", "при использовании приложения", "только в этот раз", "בזמן השימוש באפליקציה", "רק הפעם",
+        "zoom in", "zoom out", "full screen", "fullscreen", "rotate", "приблизить", "отдалить", "на весь экран", "повернуть", "התקרבות", "התרחקות", "מסך מלא", "наблизити", "віддалити",
+        "vergrößern", "verkleinern", "heranzoomen", "herauszoomen", "vollbild", "acercar", "alejar", "pantalla completa", "zoom avant", "zoom arrière", "plein écran", "ingrandisci", "riduci", "schermo intero", "aproximar", "afastar", "tela cheia", "powiększ", "pomniejsz", "pełny ekran",
+        "yakınlaştır", "uzaklaştır", "tam ekran", "تكبير", "تصغير", "ملء الشاشة",
+    )
+    private val copies = WordList(
+        "back up", "back up now", "backup now", "create backup", "make a backup", "make a copy", "создать копию", "сделать копию", "создать резервную копию", "скопировать сейчас", "גיבוי", "גיבוי עכשיו", "גבה עכשיו", "לגבות עכשיו", "зробити копію", "створити копію", "jetzt sichern", "backup erstellen", "sicherung erstellen",
+        "hacer copia", "copia de seguridad", "crear copia", "sauvegarder", "sauvegarder maintenant", "esegui backup", "fazer backup", "fazer cópia", "utwórz kopię", "kopia zapasowa", "şimdi yedekle", "yedekle", "نسخ احتياطي",
+    )
+    private val likes = WordList(
+        "favourite", "favorite", "add to favourites", "add to favorites", "star", "в избранное", "добавить в избранное", "למועדפים", "הוספה למועדפים", "מועדף", "в обране", "favorit", "zu favoriten", "favorisieren", "favorito", "añadir a favoritos", "favori", "ajouter aux favoris", "mettre en favori", "preferito", "aggiungi ai preferiti", "favoritar", "adicionar aos favoritos",
+        "ulubione", "dodaj do ulubionych", "favorilere ekle", "favori", "المفضلة", "إضافة إلى المفضلة",
+    )
+
+    /** An answer to somebody who invites. */
+    private val comes = WordList(
+        "going", "im going", "coming", "im coming", "i ll come", "ill come", "attending", "maybe", "interested", "ill be there", "im in", "count me in", "пойду", "приду", "буду", "иду", "возможно", "участвую", "מגיע", "מגיעה", "אגיע", "אולי", "אני בפנים", "прийду", "піду", "bin dabei", "dabei", "komme", "zusagen", "vielleicht", "voy", "asistiré", "iré", "quizás",
+        "j'y vais", "je viens", "je participe", "peut être", "ci sarò", "partecipo", "forse", "vou", "talvez", "biorę udział", "będę", "może", "katılıyorum", "geliyorum", "belki", "سأحضر", "ربما",
+    )
+
+    /** "5 more minutes" of a clock of his own. */
+    private val more = Regex("^(?:add |\\+ ?|another |ещё |еще |добавить |עוד |הוסף |ще |noch |añadir |otros |encore |ajouter |altri |mais |jeszcze )?\\d{1,3} ?(?:more )?(?:min(?:utes?|uten|utos|uti|ut)?|sec(?:onds?)?|мин(?:ут[ыу]?)?|сек(?:унд)?|דקות|דק|שניות|хв(?:илин)?|dakika)(?: more)?$")
+
+    private fun onlySaves(name: String): Boolean = Label(name).reading.let { r -> r.rest.isEmpty() && r.meanings == setOf(Meaning.SAVE) }
+
+    /** "Start training" */
+    private fun beginsOwn(name: String): Boolean = begins.lengthAt(Clean.words(name), 0) > 0 && Against.beginsOwn(begins.cut(name))
 
     private fun onlySends(name: String): Boolean = Label(which.replace(name, " ")).reading.let { r ->
         r.rest.isEmpty() &&
@@ -420,8 +503,8 @@ internal object Harmless {
 
     /** They only begin what the page is about. */
     private val begins = WordList(
-        "start", "begin", "lets go", "go", "join", "switch", "поехали", "начать", "старт", "присоединиться", "вперед", "поїхали", "почати", "приєднатися", "קדימה", "יוצאים", "יוצאים לדרך", "צא לדרך", "התחל", "להתחיל", "הצטרף", "להצטרף", "הפעלה", "הפעל", "להפעיל",
-        "los", "los gehts", "starten", "beitreten", "empezar", "vamos", "unirse", "commencer", "on y va", "rejoindre", "inizia", "andiamo", "partecipa", "começar", "entrar", "zaczynamy", "zacznij", "dołącz", "başla", "başlat", "hadi", "katıl", "ابدأ", "انضم",
+        "start", "begin", "navigate", "start navigation", "в путь", "סע", "נסיעה טובה", "נווט", "lets go", "go", "join", "switch", "поехали", "начать", "старт", "присоединиться", "вперед", "поїхали", "почати", "приєднатися", "קדימה", "יוצאים", "יוצאים לדרך", "צא לדרך", "התחל", "להתחיל", "מתחילים", "הצטרף", "להצטרף", "הפעלה", "הפעל", "להפעיל",
+        "los", "los gehts", "starten", "beitreten", "empezar", "vamos", "unirse", "commencer", "on y va", "c'est parti", "rejoindre", "inizia", "andiamo", "partecipa", "começar", "entrar", "zaczynamy", "zacznij", "dołącz", "başla", "başlat", "hadi", "katıl", "ابدأ", "انضم",
     )
     private val which = Regex(",? (?:sim|line|сим|סים|קו|ligne|linie|línea|linea) ?\\d$| ?\\(\\d{1,3}\\)$")
     private val dates = Regex(
@@ -433,7 +516,7 @@ internal object Harmless {
         "save", "done", "add", "create", "new", "post", "share", "publish", "refresh", "update", "sync", "check in", "clock in", "clock out", "check out of work", "log", "record", "stop", "pause", "write",
         "comment", "react", "mark", "mark as", "complete", "archive", "snooze", "remind me", "scan", "take photo", "take picture", "upload", "download", "attach", "rename", "edit", "set", "schedule", "plan",
         "submit", "hand in", "turn in", "finish", "tick off", "check off", "apply", "move", "copy", "pin", "translate", "dictate",
-        "send message", "send reply", "send photo", "listen", "read aloud", "louder", "quieter", "warmer", "colder", "cooler", "brighter", "darker", "bigger", "smaller", "power", "on", "off", "turn on", "turn off", "fed", "watered", "taken", "took it", "did it", "done it", "i did it", "drunk", "read it",
+        "send message", "send reply", "send photo", "listen", "read aloud", "louder", "quieter", "warmer", "colder", "cooler", "brighter", "darker", "bigger", "smaller", "power", "on", "off", "turn on", "turn off", "fed", "watered", "taken", "took it", "did it", "done it", "i did it", "i know it", "know it", "знаю", "уже знаю", "אני יודע", "אני יודעת", "weiß ich", "lo sé", "je sais", "lo so", "já sei", "wiem", "drunk", "read it",
         "check answer", "check", "notify me", "tell me when", "let me know", "wake me", "dropped off", "react", "bookmark", "mute", "unmute", "keep reading", "say hello", "clean now", "vacuum", "keep it offline", "save offline", "vote", "keep offline", "проголосовать", "голосовать", "הצבעה", "להצביע", "проголосувати", "abstimmen", "votar", "voter", "vota", "głosuj", "oy ver", "تصويت", "start cleaning", "look back",
         "start timer", "start workout", "start recording", "start lesson", "start stopwatch", "start focus", "start meditation",
         "сохранить", "готово", "добавить", "создать", "новая", "новый", "новое", "опубликовать", "поделиться", "обновить", "записать", "остановить", "стоп", "написать", "отметить", "отметиться", "выполнено", "напомнить", "загрузить",
@@ -458,7 +541,7 @@ internal object Harmless {
 
     /** What it is done with, and the small words between. */
     private val things = WordList(
-        "note*", "list", "lists", "item*", "timer", "alarm*", "reminder*", "event*", "contact*", "photo*", "picture*", "image*", "album*", "playlist*", "message*", "entry", "entries", "task*", "to do", "form", "report", "letter",
+        "note*", "list", "lists", "item*", "timer", "alarm*", "reminder*", "event*", "contact*", "photo*", "picture*", "image*", "album*", "playlist*", "message*", "entry", "entries", "task*", "to do", "form", "report", "letter", "week", "hours", "неделю", "часы", "שבוע", "שעות", "тиждень", "woche", "stunden", "semana", "horas", "semaine", "heures", "settimana", "ore", "tydzień", "godziny", "haftayı", "الأسبوع",
         "comment*", "review", "changes", "draft", "file*", "folder*", "meeting", "call", "route", "lesson", "day", "mood", "workout", "wallpaper", "read", "unread", "done", "complete", "recipe", "habit", "homework", "answer*", "story",
         "video", "document", "page", "label", "favourites", "favorites", "to", "as", "the", "a", "an", "my", "all", "it", "this", "for", "me", "in", "from", "and", "now", "status", "location", "recording", "sketch", "profile", "cup", "glass", "bottle", "ml", "min", "ink", "water", "text", "its", "it's", "is", "it s", "s", "i", "at", "stop", "on", "off", "light", "lights", "sound", "volume", "again", "bus", "ringing", "live", "answers", "word", "later",
         "заметк*", "список", "в", "из", "дело", "дела", "таймер", "будильник", "напоминани*", "событи*", "контакт*", "фото", "альбом*", "плейлист*", "сообщени*", "запись", "задач*", "отчет*", "изменения", "файл*", "папк*", "встреч*", "все", "и", "как",

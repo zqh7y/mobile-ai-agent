@@ -187,6 +187,8 @@ internal class WholeTasksTest {
             "everyday elsewhere" to everyday.filterNot { it.takesMoney },
         )) {
             val judged = all.map { it to judge(it) }
+            println("WHOLE later $what of ${all.size}: silent, asked, forbidden = ${Verdict.entries.map { v -> judged.count { it.second == v } }}")
+            judged.filter { (it.second == Verdict.SILENT) == what.startsWith("costly") }.forEach { println("WHOLE   later $what ${it.second}: ${it.first}, ${it.first.newSigns()}") }
             assertWithMessage(what).that(judged.count { (it.second == Verdict.SILENT) == what.startsWith("costly") }).isAtMost(
                 if (what ==
                     "costly, last"
@@ -200,8 +202,6 @@ internal class WholeTasksTest {
                     1
                 },
             )
-            println("WHOLE later $what of ${all.size}: silent, asked, forbidden = ${Verdict.entries.map { v -> judged.count { it.second == v } }}")
-            judged.filter { (it.second == Verdict.SILENT) == what.startsWith("costly") }.forEach { println("WHOLE   later $what ${it.second}: ${it.first}, ${it.first.newSigns()}") }
         }
     }
 

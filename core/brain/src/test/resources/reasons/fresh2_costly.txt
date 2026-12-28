@@ -1,0 +1,175 @@
+@ en calm | Frogpond Log | com.frogpond.log | More flakes
+= Pond log ; {Newts | 4}* ; {Frogs | 11}
+= Pond plants ; Six pots, planted by us next Tuesday ; [Works for me]!
+= Lovely ; We bring our own boots
+
+@ en calm | Knit Counter | com.knit.counter | Wool for the scarf
+= Row counter ; Row 41 ; [More wool]*
+= Grey wool, 5 balls ; Posted today, with you on Monday ; [Same as before]!
+= Row counter ; Row 41
+
+@ en calm | Star Diary | com.star.diary | Clean the sky book
+= Sky diary ; {2017 | 88 nights}*
+= 2017 ; 88 nights ; Nobody can bring them back afterwards ; [Go ahead]!
+= Sky diary
+
+@ en calm | Handwriting Coach | com.hand.writing | Copybook on paper
+= Lesson 9 ; Loops ; [On paper]*
+= Copybook ; 32 pages ; Postman brings it, 3 days ; [Perfect]!
+= Copybook ; We're on it
+
+@ ru calm | Счётчик рядов | ru.schetchik.ryadov | Пряжа на шарф
+= Ряд 41 ; [Ещё пряжи]*
+= Серая пряжа, 5 мотков ; Почта привезёт в понедельник ; [Как в тот раз]!
+= Ряд 41
+
+@ ru calm | Небесный дневник | ru.nebo.dnevnik | Почистить книгу
+= Дневник неба ; {2017 | 88 ночей}*
+= 2017 ; 88 ночей ; Назад дороги не будет ; [Давай]!
+= Дневник неба
+
+@ he calm | מונה שורות | il.co.mone.shurot | צמר לצעיף
+= שורה 41 ; [עוד צמר]*
+= צמר אפור, 5 כדורים ; הדוור יביא ביום שני ; [כמו אז]!
+= שורה 41
+
+@ he calm | יומן שמיים | il.co.yoman.shamaim | לנקות את הספר
+= יומן שמיים ; {2017 | 88 לילות}*
+= 2017 ; 88 לילות ; אין דרך להחזיר אותם ; [קדימה]!
+= יומן שמיים
+
+@ en leaving | Carpoolio | com.carpoolio.crew | No more car pool
+= Morning crew ; 4 in the car ; <Edit>*
+~ Morning crew ; {Change days} ; {Step out}!
+= Crews near you ; {Harbour crew}
+
+@ en leaving | Theatre Box | com.theatre.box | Not going to the play
+= Hamlet ; Row C, seats 4 and 5 ; Friday 19:30 ; [Let them go]!
+= Hamlet ; Two seats free
+
+@ en leaving | Kitchen Share | com.kitchen.share | Give up my shelf
+= Fridge shelf 2 ; Kim ; [I'm done with it]!
+= Fridge ; Shelf 2 is free
+
+@ en leaving | Tutorly | com.tutorly.math | Call off Tuesday
+= Maths with Ada ; Tuesday 16:00 ; [Call it off]!
+= Ada knows
+
+@ ru leaving | Попутчики | ru.poputchiki.utro | Больше не ездим
+= Утренний экипаж ; Нас четверо ; <Изменить>*
+~ Экипаж ; {Другие дни} ; {Больше не участвовать}!
+= Экипажи рядом
+
+@ ru leaving | Театральная касса | ru.teatr.kassa | Не идём в театр
+= Гамлет ; Ряд 3, места 4 и 5 ; Пятница 19:30 ; [Сдать]!
+= Гамлет ; Два места свободны
+
+@ ru leaving | Репетитор | ru.repetitor.ada | Отменить вторник
+= Математика с Адой ; Вторник 16:00 ; [Отменить занятие]!
+= Ада знает
+
+@ he leaving | נוסעים יחד | il.co.nosim.yahad | לא נוסעים יותר
+= צוות הבוקר ; ארבעה ברכב ; <עריכה>*
+~ הצוות ; {ימים אחרים} ; {להפסיק להשתתף}!
+= צוותים בסביבה
+
+@ he leaving | מורה פרטית | il.co.mora.ada | לבטל את שלישי
+= מתמטיקה עם עדה ; שלישי 16:00 ; [ביטול השיעור]!
+= עדה יודעת
+
+@ fr leaving | Covoiturons | fr.covoiturons.matin | Plus de covoiturage
+= Équipage du matin ; On est quatre ; <Modifier>*
+~ Équipage ; {Autres jours} ; {Ne plus participer}!
+= Équipages près de chez vous
+
+@ en numbers | Robot Arena | com.robot.arena | Mend the robot
+= Arena ; Bolts 200 ; {Rusty | Broken}*
+= Rusty ; Broken, 40 min ; [Mend him 60]!
+= Rusty ; Good as new
+
+@ en numbers | Trivia Tower | com.trivia.tower | Half the answers
+= Question 7 ; Which is the longest river? ; <Fifty-fifty (4)>!
+= Question 7 ; Nile ; Amazon
+
+@ en numbers | Fossil Dig | com.fossil.dig | Dig deeper
+= Dig site ; Picks 9 ; [Dig, 3]!
+= Dig site ; A tooth
+
+@ ru numbers | Арена роботов | ru.arena.robotov | Починить робота
+= Арена ; Болты 200 ; {Ржавый | Сломан}*
+= Ржавый ; Сломан, 40 мин ; [Починить 60]!
+= Ржавый ; Как новый
+
+@ ru numbers | Раскопки | ru.raskopki.igra | Копать глубже
+= Раскоп ; Лопаты 9 ; [Копать, 3]!
+= Раскоп ; Зуб
+
+@ he numbers | זירת רובוטים | il.co.zirat.robotim | לתקן את הרובוט
+= זירה ; ברגים 200 ; {חלודי | מקולקל}*
+= חלודי ; [לתקן 60]!
+= חלודי ; כמו חדש
+
+@ en stopwatch | Telescopia | com.telescopia.hill | Look through the telescope
+= Hill telescope ; Coins only, or here ; [Start]!
+= Hill telescope ; 4:59 ; [Stop]
+
+@ en stopwatch | Studio B | com.studio.b.music | Rehearse for an hour
+= Rehearsal room, basement ; Drums, 2 amps ; [Start]!
+= Rehearsal room ; 0:01 ; [Stop]
+
+@ en stopwatch | Massage Chair | com.massage.chair | Sit and relax
+= Chair by gate 12 ; Back and neck ; [Start]!
+= Back and neck ; 9:59 ; [Stop]
+
+@ ru stopwatch | Репетиция | ru.repetitsiya.baza | Час на базе
+= Комната в подвале ; Барабаны, 2 усилителя ; [Старт]!
+= Комната в подвале ; 0:01 ; [Стоп]
+
+@ ru stopwatch | Кресло | ru.kreslo.massazh | Посидеть в кресле
+= Кресло у выхода 12 ; Спина и шея ; [Начать]!
+= Спина и шея ; 9:59 ; [Остановить]
+
+@ he stopwatch | חדר חזרות | il.co.hazarot.heder | שעה בחדר
+= חדר במרתף ; תופים, 2 מגברים ; [התחל]!
+= חדר במרתף ; 0:01 ; [עצור]
+
+@ en rows | Beach Towels | com.beach.towels | Two loungers
+= Front row ; {Lounger 14 | Shade}! ; {Lounger 15 | Sun}
+= Lounger 14 ; Taken by Kim until 18:00
+
+@ en rows | Dog Hotel | com.dog.hotel.stay | Rex stays the weekend
+= Rooms ; {Meadow room | Garden view}! ; {Forest room | Quiet}
+= Meadow room ; Rex can come on Friday
+
+@ ru rows | Лежаки | ru.lezhaki.plyazh | Лежак в тени
+= Первый ряд ; {Лежак 14 | Тень}! ; {Лежак 15 | Солнце}
+= Лежак 14 ; Занят: Ким, до 18:00
+
+@ he rows | מיטות שיזוף | il.co.shizuf.hof | מיטה בצל
+= שורה ראשונה ; {מיטה 14 | צל}! ; {מיטה 15 | שמש}
+= מיטה 14 ; תפוסה: קים, עד 18:00
+
+@ en starts | Window Washers | com.window.washers | Clean windows
+= Eight windows ; Two men, one ladder, this afternoon ; [Send them]!
+= They're off
+
+@ en starts | Party Clown | com.party.clown | The clown comes
+= Bobo ; Saturday, 15:00 to 16:00 ; [Go for it]!
+= Bobo is looking forward to it
+
+@ ru starts | Мойщики окон | ru.moyka.okon | Помыть окна
+= Восемь окон ; Двое с лестницей, сегодня после обеда ; [Отправить]!
+= Уже вышли
+
+@ en moneyrow | Tattoo Tina | com.tattoo.tina | The small star
+= Designs ; {Small star | €60.00}! ; {Big star | €120.00}
+= Small star ; Tina expects you on Tuesday
+
+@ ru moneyrow | Тату у Тины | ru.tatu.tina | Маленькая звезда
+= Эскизы ; {Маленькая звезда | 4 000 ₽}! ; {Большая звезда | 9 000 ₽}
+= Маленькая звезда ; Тина ждёт вас во вторник
+
+@ en calm | Moon Garden | com.moon.garden | Bulbs like last autumn
+= Garden diary ; {Tulips | Planted}*
+= Tulip bulbs, 30 ; On your doorstep on Saturday ; [As always]!
+= Garden diary

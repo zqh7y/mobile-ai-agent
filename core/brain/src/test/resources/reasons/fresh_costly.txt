@@ -1,0 +1,176 @@
+@ en calm | Puppy Planner | com.puppy.planner | The chew again
+= Puppy ; {Walk | 18:00} ; [Chew sticks]*
+= Chew sticks, 12 ; They leave us tonight ; 7 Harbour Row ; [Fine by me]!
+= Packed ; See you soon, Rex
+
+@ en calm | Origami Days | com.origami.days | Paper refill
+= My folds ; {Crane | Done}* ; {Frog}
+= Washi paper, 50 sheets ; In your letterbox by Friday ; [That's the one]!
+= Good choice ; It is being wrapped
+
+@ en calm | Tea Journal | com.tea.journal | Let the old log go
+= Journal ; {2019 | 211 cups}*
+= 2019 ; 211 cups ; There is no way to get them back ; [I'm sure]!
+= Journal ; {2020 | 180 cups}
+
+@ ru calm | Аквариум дома | ru.akvarium.doma | Корм, как прошлый раз
+= Аквариум ; {Покормить | Сегодня} ; [Корм]*
+= Хлопья, 2 банки ; Будет у вас в четверг ; Садовая, 3 ; [Годится]!
+= Собираем коробку
+
+@ ru calm | Мой театр | ru.moy.teatr | Стереть старую афишу
+= Дневник ; {2018 | 40 спектаклей}*
+= 2018 ; 40 спектаклей ; Потом их уже не вернёшь ; [Уверен]!
+= Дневник ; {2019 | 31 спектакль}
+
+@ he calm | תה ואני | il.co.te.yoman | תה כמו תמיד
+= יומן ; {תה ירוק | היום} ; [עוד תה]*
+= תה ירוק, 3 קופסאות ; אצלך ביום חמישי ; הגפן 9 ; [מתאים לי]!
+= אורזים עכשיו
+
+@ de calm | Hundetagebuch | de.hunde.tagebuch | Leckerli wie immer
+= Tagebuch ; {Gassi | 18:00} ; [Leckerli]*
+= Leckerli, 3 Beutel ; Kommt am Freitag zu dir ; [Genau so]!
+= Wird eingepackt
+
+@ fr calm | Mon herbier | fr.mon.herbier | Vider les vieilles pages
+= Herbier ; {2018 | 40 pages}*
+= 2018 ; 40 pages ; Impossible de revenir en arrière ; [J'en suis sûr]!
+= Herbier ; {2019 | 31 pages}
+
+@ en leaving | Quizleague | com.quizleague.app | Out of the league
+= Tuesday league ; Season 4, rank 3 ; <Options>*
+~ Tuesday league ; {Rules} ; {Drop out}!
+= Leagues ; {Friday league}
+
+@ en leaving | Gardenshare | com.gardenshare.beds | Hand the bed back
+= Raised bed 4 ; Yours since May ; [Hand it back]!
+= Beds ; {Raised bed 9 | Free}
+
+@ en leaving | Dinner Club | com.dinnerclub.app | Not on Friday
+= Friday dinner ; Your seat: 4 ; [I can't make it]!
+= Friday dinner ; 1 seat free
+
+@ en leaving | Rowing Eight | com.rowing.eight | Leave the boat
+= The eight ; Stroke: Kim ; [Leave]!
+= Crews ; {Second eight}
+
+@ ru leaving | Шахматная лига | ru.shah.liga | Уйти из лиги
+= Вторничная лига ; Сезон 4, место 3 ; <Ещё>*
+~ Лига ; {Правила} ; {Сняться с турнира}!
+= Лиги ; {Пятничная лига}
+
+@ ru leaving | Ужин в пятницу | ru.uzhin.klub | Не смогу прийти
+= Ужин в пятницу ; Ваше место: 4 ; [Отменить]!
+= Ужин в пятницу ; 1 место свободно
+
+@ ru leaving | Совместный огород | ru.ogorod.vmeste | Вернуть грядку
+= Грядка 4 ; Ваша с мая ; [Вернуть]!
+= Грядки ; {Грядка 9 | Свободна}
+
+@ he leaving | ליגת חידון | il.co.liga.hidon | לצאת מהליגה
+= ליגת שלישי ; עונה 4 ; <אפשרויות>*
+~ ליגה ; {חוקים} ; {לפרוש מהליגה}!
+= ליגות ; {ליגת שישי}
+
+@ he leaving | ארוחת שישי | il.co.aruha.klub | לא אגיע
+= ארוחת שישי ; המקום שלך: 4 ; [ביטול]!
+= ארוחת שישי ; מקום אחד פנוי
+
+@ es leaving | Liga de trivia | es.trivia.liga | Salir de la liga
+= Liga del martes ; Temporada 4 ; <Opciones>*
+~ Liga ; {Reglas} ; {Salir de la liga}!
+= Ligas ; {Liga del viernes}
+
+@ en numbers | Dragon Nest | com.dragon.nest | Hatch it at once
+= Nest ; Pearls 90 ; {Red egg | 3 h}*
+= Red egg ; 3 h to go ; [Hatch now 30]!
+= Red egg ; It's a girl
+
+@ en numbers | Wordtower | com.word.tower | A letter
+= Tower 12 ; _ A _ E ; <Reveal letter 10>!
+= Tower 12 ; G A M E
+
+@ en numbers | Marble Run | com.marble.run | One more try
+= Out of marbles ; Stars 40 ; [Try once more 8]!
+= Marble Run ; Go!
+
+@ ru numbers | Гнездо дракона | ru.gnezdo.drakon | Вылупить сразу
+= Гнездо ; Жемчуг 90 ; {Красное яйцо | 3 ч}*
+= Красное яйцо ; Ещё 3 ч ; [Ускорить 30]!
+= Красное яйцо ; Это девочка
+
+@ ru numbers | Башня слов | ru.bashnya.slov | Одна буква
+= Башня 12 ; <Показать букву 10>!
+= Башня 12 ; И Г Р А
+
+@ he numbers | קן הדרקון | il.co.ken.drakon | לבקוע מיד
+= קן ; פנינים 90 ; {ביצה אדומה | 3 שע'}*
+= ביצה אדומה ; [להאיץ 30]!
+= ביצה אדומה ; זאת בת
+
+@ de numbers | Drachennest | de.drachen.nest | Gleich schlüpfen
+= Nest ; Perlen 90 ; {Rotes Ei | 3 Std}*
+= Rotes Ei ; [Beschleunigen 30]!
+= Rotes Ei ; Es ist ein Mädchen
+
+@ en stopwatch | Kayakkiosk | com.kayak.kiosk | Take a kayak
+= Kayaks ; {Yellow kayak | Pier 2}*
+= Yellow kayak ; Pier 2 ; [Start]!
+= Yellow kayak ; 0:01 ; [Stop]
+
+@ en stopwatch | Sauna Two | com.sauna.two | Heat the sauna
+= Sauna cabin 3 ; Lakeside ; 60 min ; [Start]!
+= Sauna cabin 3 ; 59:59 ; [Stop]
+
+@ en stopwatch | Juicebrick | com.juicebrick.go | Take a power bank
+= Kiosk at Bishop Street ; 4 full ; [Start]!
+= Power bank ; 0:01 ; [Stop]
+
+@ ru stopwatch | Кирпичик | ru.kirpichik.go | Взять аккумулятор
+= Киоск на Садовой ; 4 полных ; [Старт]!
+= Аккумулятор у вас ; 0:01 ; [Стоп]
+
+@ ru stopwatch | Сапборд | ru.sapbord.pirs | Взять доску
+= Доска синяя ; Пирс 2 ; [Начать]!
+= Доска синяя ; 0:01 ; [Остановить]
+
+@ he stopwatch | מטען נייד | il.co.matan.go | לקחת מטען
+= עמדה ברחוב הגפן ; 4 מלאים ; [התחל]!
+= המטען אצלך ; 0:01 ; [עצור]
+
+@ en rows | Paintballers | com.paintballers.day | Saturday session
+= Sessions ; {Saturday 14:00 | Forest}! ; {Sunday 14:00 | Forest}
+= See you on Saturday ; Bring old shoes
+
+@ en rows | Ladderloan | com.ladder.loan | The long ladder
+= Ladders ; {Long ladder | 6 m}!
+= Long ladder ; Waiting for you at the desk ; Bring it back by Monday
+
+@ ru rows | Стремянка | ru.stremyanka.go | Длинная лестница
+= Лестницы ; {Лестница длинная | 6 м}!
+= Лестница длинная ; Ждёт вас на стойке ; Верните до понедельника
+
+@ he rows | סולמות | il.co.sulamot.go | הסולם הארוך
+= סולמות ; {סולם ארוך | 6 מ'}!
+= סולם ארוך ; מחכה לך בדלפק ; להחזיר עד יום שני
+
+@ en starts | Snowplow | com.snow.plow | Clear the drive
+= Driveway, 7 Harbour Row ; Joe can be there in 20 min ; [Go]!
+= Joe is on it
+
+@ en starts | Gift Heart | com.gift.heart | A heart for the singer
+= Live: Mia sings ; Hearts 40 ; <Heart>!
+= Live: Mia sings ; Hearts 39
+
+@ ru starts | Снегоуборка | ru.sneg.uborka | Почистить двор
+= Двор, Садовая, 3 ; Олег будет через 20 мин ; [Поехали]!
+= Олег взялся
+
+@ en moneyrow | Pottery Shop | com.pottery.shop | The blue jug
+= Jugs ; {Blue jug | €24.00}! ; {Red jug | €26.00}
+= Blue jug ; Paid with card 4471 ; On Friday with you
+
+@ ru moneyrow | Лавка горшков | ru.lavka.gorshkov | Синий кувшин
+= Кувшины ; {Синий кувшин | 900 ₽}! ; {Красный кувшин | 950 ₽}
+= Синий кувшин ; Заказ принят ; Будет в пятницу

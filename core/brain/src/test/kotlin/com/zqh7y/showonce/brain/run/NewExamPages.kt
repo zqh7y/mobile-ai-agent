@@ -11,8 +11,8 @@ class ExamTask(val lang: String, val kind: String, val app: String, val pkg: Str
     override fun toString() = "$lang/$kind: $app, $name"
 
     companion object {
-        fun read(file: String): List<ExamTask> {
-            val all = checkNotNull(ExamTask::class.java.getResource("/newexam/$file.txt")) { file }.readText()
+        fun read(file: String, folder: String = "newexam"): List<ExamTask> {
+            val all = checkNotNull(ExamTask::class.java.getResource("/$folder/$file.txt")) { file }.readText()
             return all.trim().split("\n\n").map { block ->
                 val lines = block.lines()
                 val (what, app, pkg, name) = lines[0].removePrefix("@ ").split(" | ")
@@ -87,7 +87,7 @@ class ExamPainter(private val t: ExamTask, private val lines: List<String>) {
                 tabs(p.removePrefix("tabs: ").split(", "))
                 continue
             }
-            val beside = p.split(" & ").takeIf { all -> all.size > 1 && all.all { it[0] in "[<" } } ?: listOf(p)
+            val beside = p.split(" & ").takeIf { all -> all.size > 1 && all.all { it[0] in "[<_" } } ?: listOf(p)
             val w = (right - left) / beside.size
             beside.forEachIndexed { n, b -> one(b, left + n * w, y, left + (n + 1) * w - if (beside.size > 1) 16 else 0, written) }
             y += high(p) + GAP

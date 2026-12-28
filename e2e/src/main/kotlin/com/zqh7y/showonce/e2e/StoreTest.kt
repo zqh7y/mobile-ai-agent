@@ -78,14 +78,21 @@ class StoreTest {
     @Test
     fun ourOwnPages() {
         if (!isWanted) return
+        // "8:00" in both languages, whatever the phone does by itself.
+        Phone.shell("settings put system time_12_24 24")
         user.opensTheApp()
         user.writes(if (lang == "ru") "Это безопасно?" else "Is it private?")
         user.sees(user.text("privacy"))
-        SystemClock.sleep(2_000)
-        picture("offline")
-        user.writes(if (lang == "ru") "запускай каждый день в 8" else "run it every day at 8")
+        withoutKeyboard("offline")
+        user.writes(if (lang == "ru") "запускай каждый день в 8 утра" else "run it every day at 8 am")
         SystemClock.sleep(4_000)
-        picture("daily")
+        withoutKeyboard("daily")
+    }
+
+    private fun withoutKeyboard(name: String) {
+        if (Phone.shell("dumpsys input_method").contains("mInputShown=true")) Phone.back()
+        SystemClock.sleep(2_000)
+        picture(name)
     }
 
     private companion object {

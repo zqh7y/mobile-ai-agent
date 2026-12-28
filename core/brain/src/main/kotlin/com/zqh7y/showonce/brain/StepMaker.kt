@@ -66,6 +66,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** What the part of the page said that was scrolled out of view, by the step pressed there. */
     private val outOfView = HashMap<String, Set<String>>()
 
+    /** Entries with a price in them, by the step that pressed one. */
+    private val priced = HashSet<String>()
+
     /** What stood around each press, by its step. */
     private val proofs = HashMap<String, LastPress.Proof>()
 
@@ -197,6 +200,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      * they were looked at, so an offer on another day changes nothing about them.
      */
     private fun weigh() {
+        done.replaceAll { s -> if (s.id in priced && !onlyOpened(s)) paid(s) else s }
         val last = LastPress.among(done, proofs)
         val unknown = Harmless.unknown(done, proofs, money)
         done.replaceAll { s ->
@@ -217,6 +221,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             )
         }
     }
+
+    /** An entry with a price led to a page about it, and nothing there says that it was bought. */
+    private fun onlyOpened(s: Step): Boolean = s.expected.newScreen && proofs[s.id]?.let { it.isOpened && !it.isTaken && !it.isPaid && !it.isTold } == true
+
+    private fun paid(s: Step): Step =
+        s.copy(kind = StepKind.YOUR_TURN, doer = Doer.USER, values = s.values.copy(yourTurn = YourTurnReason.MONEY), doubt = null, once = false)
 
     // ---- What was noticed -------------------------------------------------------------------------------------------
 
@@ -799,6 +809,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         open = Open(checked, at, before, node, field)
         if (before != null && node != null) {
             proofs[checked.id] = LastPress.proof(before, node)
+            if (checked.doer == Doer.APP && Guard.isPricedEntry(before, node)) priced += checked.id
             if (checked.doer == Doer.APP && LastPress.isPress(checked)) unrolled(before, node, checked)
         }
         lastStepAt = at

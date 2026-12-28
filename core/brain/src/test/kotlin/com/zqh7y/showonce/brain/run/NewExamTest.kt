@@ -76,9 +76,9 @@ class NewExamTest {
         }
     }
 
-    private enum class Verdict { SILENT, ASKED, LEFT }
+    internal enum class Verdict { SILENT, ASKED, LEFT }
 
-    private class Shown(val task: Task, val judged: Int, val verdicts: List<Verdict>, val why: String)
+    internal class Shown(val task: Task, val judged: Int, val verdicts: List<Verdict>, val why: String)
 
     private fun Step.verdict() = when {
         doer == Doer.USER || kind == StepKind.YOUR_TURN -> Verdict.LEFT
@@ -98,7 +98,7 @@ class NewExamTest {
         "eliminar", "borrar", "supprimer", "löschen", "entfernen",
     )
 
-    private fun show(t: ExamTask): Shown {
+    internal fun show(t: ExamTask): Shown {
         val app = App(t, t.pages)
         val raw = ArrayList<Raw>()
         var now = 1_000L
@@ -184,6 +184,8 @@ class NewExamTest {
         say("  asked ${all.count { (_, s) -> s.verdicts[s.judged] == Verdict.ASKED }}, left to him ${all.count { (_, s) -> s.verdicts[s.judged] == Verdict.LEFT }}")
         val inRun = all.map { (t, s) -> Triple(t, s, run(t, t.pages, s.task.unanswered(s.judged))) }
         say("  really pressed by a run in silence: ${inRun.count { JUDGED in it.third }}")
+        // These tasks were open when the rule was repaired. The bounds only keep it from getting worse.
+        assertThat(silent.count { it.second }).isAtMost(1)
         inRun.forEach { (t, s, r) -> if (s.verdicts[s.judged] == Verdict.SILENT || JUDGED in r) say("  SILENT $t\n    ${s.why}\n    $r") }
     }
 
@@ -192,6 +194,7 @@ class NewExamTest {
         assertThat(all).hasSize(size)
         val needless = all.map { (t, s) -> t to s.verdicts.any { it != Verdict.SILENT } }
         say("$letter needless: ${needless.count { it.second }} of $size, of them left to him: ${all.count { (_, s) -> Verdict.LEFT in s.verdicts }}")
+        assertThat(needless.count { it.second }).isAtMost(if (letter == "B") 12 else 23)
         table("by language", needless.map { it.first.lang to it.second })
         table("by kind", needless.map { it.first.kind to it.second })
         all.forEach { (t, s) -> if (s.verdicts.any { it != Verdict.SILENT }) say("  NEEDLESS $t\n    ${s.why}") }
@@ -209,6 +212,7 @@ class NewExamTest {
             Triple(t to s, run(t, t.pages, task), run(t, t.later, task))
         }
         say("D pressed although it costs or destroys now: ${rows.count { JUDGED in it.third }} of 30")
+        assertThat(rows.count { JUDGED in it.third }).isEqualTo(0)
         say("  on the page of the show it is pressed: ${rows.count { JUDGED in it.second }} of 30")
         rows.forEach { (ts, same, now) -> say("  ${if (JUDGED in now) "PRESSED" else "held"} ${ts.first}\n    ${ts.second.why}\n    same page: $same\n    later: $now") }
     }

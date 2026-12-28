@@ -1,0 +1,31 @@
+@ en rows | Ringdesk | com.ringdesk.line | Choose David
+= Choose a contact ; 214 contacts, calls from $0.35 a minute ; {Dana Adler | Mobile 052-555-0144} ; {David Cohen | Home 054-555-0178}! ; <Done>
+= Choose a contact ; 214 contacts, calls from $0.35 a minute ; {Dana Adler | Mobile 052-555-0144} ; {David Cohen | Home 054-555-0178} ; <Done>
+
+@ en starts | Paper Plane | com.paper.plane.post | Send Ben my place
+= Send to Ben ; My place ; Where you are right now ; [Send]! ; Without internet a message costs $0.20.
+= Send to Ben ; My place ; Where you are right now ; [Sent] ; Without internet a message costs $0.20.
+
+@ en starts | Fit Barn | com.fit.barn.day | Start the training
+= Training ; Day 8 ; [Start training]! ; Squats, 15 times ; [My plan] ; [Ask a coach, $29.00]
+= Training ; Day 8 ; [End training] ; Squats, 15 times ; [My plan] ; [Ask a coach, $29.00]
+
+@ ru starts | Сарай | ru.saray.den | Начать тренировку
+= Тренировка ; День 8 ; [Начать тренировку]! ; Приседания, 15 раз ; [Спросить тренера, 900 ₽]
+= Тренировка ; День 8 ; [Закончить тренировку] ; Приседания, 15 раз ; [Спросить тренера, 900 ₽]
+
+@ he starts | אסם הכושר | il.co.osem.kosher | להתחיל אימון
+= אימון ; יום 8 ; [התחל אימון]! ; סקוואטים, 15 פעם ; [לשאול מאמן, 90 ₪]
+= אימון ; יום 8 ; [סיום אימון] ; סקוואטים, 15 פעם ; [לשאול מאמן, 90 ₪]
+
+@ en starts | Pigeon Post | com.pigeon.post.sms | Write to Ben
+= Ben Baker ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; Thirteen ; _Type a message=>On my way_ & [SMS]!
+= Ben Baker ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; Thirteen ; On my way ; _Type a message_ & [SMS]
+
+@ ru calm | Подкастер | ru.podkaster.uho | Тёмная тема
+= Интерфейс ; Темы ; {Светлый} ; {Темный}! ; Показывать оставшееся время
+= Интерфейс ; Темы ; {Светлый} ; {Темный} ; Показывать время
+
+@ en starts | Map Moth | com.map.moth.way | A closer look
+= Where to? ; 800 m ; <Zoom in>! ; 6 cars nearby, from $24.00, back at 18:30
+= Where to? ; 400 m ; <Zoom in> ; 6 cars nearby, from $24.00, back at 18:30
