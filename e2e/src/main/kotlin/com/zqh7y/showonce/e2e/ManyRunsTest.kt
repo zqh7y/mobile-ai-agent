@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.e2e
 
+import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
 import com.google.common.truth.Truth.assertWithMessage
@@ -23,6 +24,9 @@ class ManyRunsTest {
 
     /** Writes down who holds which piece of memory (`native=1`, only through phoneTest). */
     private val tracks = Phone.args.getString("native") == "1"
+
+    /** Saves everything on the heap early and at the end (`heap=1`), to see what is still held after a run. */
+    private val dumps = Phone.args.getString("heap") == "1"
     private val out = File(Phone.results, "many-runs.jsonl")
     private val began = System.currentTimeMillis()
 
@@ -116,6 +120,7 @@ class ManyRunsTest {
             .mapNotNull { f -> runCatching { Files.readSymbolicLink(f.toPath()).toString().replace(Regex("\\d+"), "#") }.getOrNull() }
         val memory = Phone.memory()
         val c = Count(run, memory, threads, files, Phone.oursOnTop(), if (tracks) driverKb(run) else 0)
+        if (dumps && (run == EARLY || run == times)) Debug.dumpHprofData(File(Phone.results, "heap-$run.hprof").path)
         say(
             JSONObject().put("after", run).put("pssKb", c.memory.all).put("javaKb", c.memory.java).put("nativeKb", c.memory.native)
                 .put("ourWindows", c.onTop.size).put("viewRoots", c.memory.windows).put("threads", threads.size)
@@ -204,6 +209,7 @@ class ManyRunsTest {
 
         /** So many runs warm it up. */
         const val WARM = 20
+        const val EARLY = 40
 
         /** The number swings by itself. 25 KB more with every run would already be too much after two hundred. */
         const val MOST_KB = 5_000
