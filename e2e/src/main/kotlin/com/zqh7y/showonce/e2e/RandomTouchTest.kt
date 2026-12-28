@@ -347,7 +347,8 @@ class RandomTouchTest {
         if (Phone.isInFront(there)) return
         did("comes back")
         if (there == GYM) Gym.openByIcon() else user.opensTheApp()
-        if (!Phone.until(30_000) { Phone.isInFront(there) }) breaks("$there doesn't come back")
+        // The last press may have started a show: then our page is meant to go away.
+        if (!Phone.until(30_000) { Phone.isInFront(there) || there != GYM && kind == OURS && OurApp.isBusy }) breaks("$there doesn't come back")
     }
 
     private fun goesOn() {
