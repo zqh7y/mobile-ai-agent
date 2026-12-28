@@ -90,6 +90,9 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
 
     /** Writes into the only field on the screen and presses the button next to it. */
     fun writes(text: String, button: String = "page_send") {
+        finds(PATIENT, "a field") { it.editable }
+        // The page may still be opening, and a finger would land somewhere else.
+        SystemClock.sleep(STILL)
         val field = finds(PATIENT, "a field") { it.editable }
         Phone.tap(field.box.centerX(), field.box.centerY())
         Phone.write(text)

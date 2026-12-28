@@ -266,6 +266,8 @@ object Phone {
     class Memory(val all: Int, val java: Int, val native: Int, val windows: Int)
 
     fun memory(): Memory {
+        // What this test heard and kept waiting isn't the memory of the app: 11,000 events after 200 runs on Android 13.
+        forgetPages()
         Runtime.getRuntime().run {
             gc()
             runFinalization()
