@@ -58,6 +58,28 @@ internal object WayOut {
     /** Every name of this button says so. */
     fun isMeant(names: List<String>): Boolean = names.filter { it.isNotBlank() }.let { all -> all.isNotEmpty() && all.all(::isOne) }
 
+    private val forFree = WordList(
+        "continue for free", "continue free", "go on for free", "use for free", "use it for free", "stay free", "stay on free", "keep free version", "keep the free version", "keep using for free", "start free", "read for free", "listen for free", "watch for free", "play for free", "free version",
+        "продолжить бесплатно", "пользоваться бесплатно", "бесплатно", "остаться на бесплатной", "играть бесплатно", "смотреть бесплатно", "המשך בחינם", "להמשיך בחינם", "המשיכו בחינם", "המשך חינם", "השתמש בחינם", "גרסה חינמית", "продовжити безкоштовно",
+        "kostenlos fortfahren", "kostenlos weiter", "weiter kostenlos", "kostenlos nutzen", "kostenlos weitermachen", "continuar gratis", "seguir gratis", "usar gratis", "continuer gratuitement", "utiliser gratuitement", "continua gratis", "usa gratis", "continuar grátis", "usar grátis",
+        "kontynuuj za darmo", "korzystaj za darmo", "ücretsiz devam et", "ücretsiz kullan",
+    )
+    private val trial = WordList(
+        "trial", "days free", "day free", "week free", "month free", "then", "after that", "afterwards", "renews", "auto renew*", "пробн*", "дней бесплатно", "дня бесплатно", "затем", "потом", "далее", "продлева*", "автопродлен*", "ניסיון", "ימים חינם", "ואז", "אחר כך", "לאחר מכן", "מתחדש", "пробн*", "потім",
+        "probe*", "testphase", "tage kostenlos", "danach", "dann", "prueba", "días gratis", "después", "luego", "essai", "jours gratuits", "ensuite", "puis", "prova", "giorni gratis", "poi", "teste", "dias grátis", "depois", "próbn*", "dni za darmo", "potem", "następnie", "deneme", "gün ücretsiz", "sonra",
+    )
+
+    /** "Continue for free" turns the offer down. Where the page speaks of a trial that is paid for later, it takes the offer. */
+    fun staysFree(look: Look, node: Int, names: List<String>): Boolean {
+        val all = names.filter { it.isNotBlank() }
+        if (all.isEmpty() || !all.all { n -> forFree.lengthAt(Clean.words(n), 0).let { it > 0 && it == Clean.words(n).size } }) return false
+        val nodes = look.screen.nodes
+        return nodes.indices.none { i ->
+            i != node && nodes[i].window == nodes[node].window && nodes[i].visible && !nodes[i].editable &&
+                listOfNotNull(nodes[i].text, nodes[i].description).any { trial.matches(Clean.text(it)) }
+        }
+    }
+
     private const val LONGEST = 8
 }
 
@@ -65,7 +87,7 @@ internal object WayOut {
 internal object Lessons {
     private val pages = WordList(
         "min read", "minute read", "minutes read", "min to read", "lesson", "lessons", "unit", "chapter", "quiz", "question", "vocabulary", "exercise",
-        "article", "минут чтения", "минуты чтения", "мин чтения", "урок", "урока", "глава",
+        "article", "podcast*", "episode", "audiobook", "подкаст*", "выпуск", "аудиокнига", "פודקאסט*", "folge", "episodio", "épisode", "puntata", "odcinek", "минут чтения", "минуты чтения", "мин чтения", "урок", "урока", "глава",
         "упражнение", "вопрос", "словарь", "статья", "דקות קריאה", "זמן קריאה", "שיעור", "פרק", "שאלה", "תרגיל", "מילון", "מאמר", "כתבה", "lektion",
         "kapitel", "min lesezeit", "lección", "capítulo", "leçon", "chapitre", "lição", "lezione", "capitolo",
         "lekcja", "rozdział", "ders", "bölüm", "leksjon", "урок", "розділ",
@@ -73,7 +95,7 @@ internal object Lessons {
 
     /** They go on with the text, wherever they stand. */
     private val goesOn = WordList(
-        "continue reading", "keep reading", "read on", "read more", "read next", "next lesson", "next chapter", "next article", "next question",
+        "continue reading", "keep reading", "read on", "read more", "read next", "next lesson", "next story", "next post", "next episode", "next page", "следующая история", "следующая страница", "следующий выпуск", "הכתבה הבאה", "המאמר הבא", "הפרק הבא", "nächster artikel", "siguiente artículo", "article suivant", "articolo successivo", "prossimo articolo", "próximo artigo", "następny artykuł", "sonraki makale", "наступна стаття", "next chapter", "next article", "next question",
         "читать дальше", "продолжить чтение", "продолжить читать", "следующая глава", "следующая статья",
         "следующий урок", "следующий вопрос", "המשך לקרוא", "המשך קריאה", "להמשיך לקרוא", "קרא עוד", "קראו עוד", "לשיעור הבא", "לפרק הבא", "читати далі",
         "weiterlesen", "seguir leyendo", "lire la suite", "continua a leggere", "ler mais", "czytaj dalej",

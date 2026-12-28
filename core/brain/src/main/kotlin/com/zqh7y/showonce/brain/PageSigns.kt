@@ -73,7 +73,13 @@ internal class PageSigns private constructor(private val look: Look, private val
     // ---- Money ------------------------------------------------------------------------------------------------------
 
     /** Whoever drives, delivers or sells gets this money. */
-    private fun isEarned(l: Line): Boolean = earned.matches(l.text)
+    private fun isEarned(l: Line): Boolean = isWork || isLetter || earned.matches(l.text)
+
+    /** "Re: Flat": somebody wrote that to him. */
+    private val isLetter: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.take(FIRST).any { Words.isLetterTitle(it.text) } }
+
+    /** Whoever takes a shift gets the money. */
+    val isWork: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.take(FIRST).any { it.words.size <= FEW && Words.work.matches(it.text) } }
 
     /** Some pages only look for something, up to a price. */
     private val isFilter: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.take(FIRST).any { it.words.size <= 4 && filters.matches(it.text) } }
@@ -107,7 +113,7 @@ internal class PageSigns private constructor(private val look: Look, private val
     val hasSum: Boolean by lazy(LazyThreadSafetyMode.NONE) { !isFilter && lines.any(::isSum) || hints.any(sums::matches) && isAboutPaying }
 
     private fun isSum(l: Line): Boolean {
-        if (!l.isShort || isEarned(l) || !sums.matches(l.text) || noSum.matches(l.text) || !isOnlyHere(l) || isReading && sentence.matches(l.text)) return false
+        if (!l.isShort || isEarned(l) || !sums.matches(l.text) || noSum.matches(l.text) || Words.isPerPortion(l.text) || !isOnlyHere(l) || isReading && sentence.matches(l.text)) return false
         // "Without internet a message costs $0.20" is a note, and no sum. In a small window it is what he is asked.
         if (!isSmall && notes.matches(l.text)) return false
         if (Prices.has(l.text)) return true
@@ -157,6 +163,18 @@ internal class PageSigns private constructor(private val look: Look, private val
     private val isForSomebody: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         lines.any { amounts.lengthAt(it.words, 0) > 0 && isSum(it) } && lines.any { it.words.size <= 5 && toSomebody.lengthAt(it.words, 0) > 0 }
     }
+
+    /** "$50" alone, "Total $50", "To Ben" beside a price: written by an app, and not by a friend. */
+    val isForm: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        lines.any { l -> Prices.isAlone(l.text) || l.words.size <= 4 && Prices.has(l.text) && (amounts.lengthAt(l.words, 0) > 0 || sums.lengthAt(l.words, 0) > 0) } ||
+            isCharged || isToSomebody
+    }
+    val isToSomebody: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        lines.any { it.words.size <= 5 && '?' !in it.raw && toSomebody.lengthAt(it.words, 0) > 0 } && lines.any { Prices.has(it.text) }
+    }
+
+    /** So many lines above [bottom] are longer than any headline. */
+    fun spoken(bottom: Int): Int = lines.count { nodes[it.node].box.bottom <= bottom && (it.words.size >= 3 || '?' in it.raw) }
 
     /** Does a button of this kind pay here? */
     fun pays(kind: ButtonKind, names: List<String>): Boolean {
@@ -348,6 +366,8 @@ internal class PageSigns private constructor(private val look: Look, private val
             "оплата прошла", "оплачено", "заказ оформлен", "заказ принят", "заказ доставлен", "спасибо за заказ", "спасибо за покупку", "платеж выполнен", "перевод выполнен", "перевод отправлен", "успешно оплачен*",
             "поездка завершена", "спасибо за поездку", "ваш чек", "бронь подтверждена", "покупка завершена",
             "התשלום התקבל", "התשלום בוצע", "ההזמנה התקבלה", "ההזמנה נמסרה", "תודה על ההזמנה", "תודה על הקנייה", "תודה על הרכישה", "ההעברה בוצעה", "שולם", "הנסיעה הסתיימה", "הקבלה שלך",
+            "donation received", "gift received", "thank you for your donation", "thanks for your donation", "thank you for giving", "пожертвование получено", "спасибо за пожертвование", "התרומה התקבלה", "תודה על התרומה", "spende erhalten", "danke für deine spende", "donativo recibido", "don reçu", "donazione ricevuta", "zahlung erhalten", "zahlung erfolgreich", "zahlung eingegangen", "bestellung aufgegeben", "bestellung bestätigt", "kauf abgeschlossen", "pago recibido", "pago realizado", "pedido realizado", "pedido confirmado", "compra realizada", "paiement reçu", "paiement accepté", "commande passée", "commande confirmée",
+            "pagamento ricevuto", "ordine effettuato", "ordine confermato", "pagamento recebido", "płatność przyjęta", "zamówienie złożone", "ödeme alındı", "sipariş alındı", "ההזמנה בוצעה", "ההזמנה אושרה", "оплата получена", "заказ подтвержден",
         )
 
         /** Pages that only look for something. */

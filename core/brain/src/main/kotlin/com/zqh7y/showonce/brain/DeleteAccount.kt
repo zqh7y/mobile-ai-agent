@@ -110,6 +110,22 @@ internal object DeleteAccount {
 
     fun isMeant(name: String): Boolean = words.matches(name) || ends(name) || endsAbroad(name)
 
+    private val saving = WordList(
+        "download", "export", "save", "get a copy", "request a copy", "copy", "back up", "backup", "take out", "скач*", "экспорт*", "сохран*", "получить копию", "копия", "копию", "выгрузить", "הורד", "הורדת", "להוריד", "ייצוא", "ייצא", "שמור", "קבל עותק", "עותק", "גיבוי",
+        "завантаж*", "експорт*", "зберегти", "herunterladen", "exportieren", "sichern", "kopie", "descargar", "exportar", "guardar", "télécharger", "exporter", "sauvegarder", "scarica", "esporta", "salva", "baixar", "pobierz", "eksportuj", "zapisz", "indir", "dışa aktar", "kaydet",
+        loose = true,
+    )
+    private val saved = WordList(
+        "data", "copy", "photos", "files", "chats", "everything", "information", "archive", "backup", "messages", "данны*", "копи*", "фото*", "файл*", "чат*", "все", "архив*", "נתונים", "הנתונים", "עותק", "תמונות", "קבצים", "המידע", "מידע", "צאטים", "גיבוי", "дані", "копію", "daten", "kopie", "fotos",
+        "datos", "copia", "données", "copie", "photos", "dati", "dados", "cópia", "dane", "kopię", "zdjęcia", "veriler*", "kopya*", loose = true,
+    )
+    private val also = WordList("and", "then", "и", "затем", "ואז", "ומחק", "und", "y", "et", "e", "i", "ve")
+
+    /** "Download my data" ends nothing, also right before the end. "Download and delete" does. */
+    fun onlySaves(names: List<String>): Boolean = names.filter { it.isNotBlank() }.let { all ->
+        all.isNotEmpty() && all.all { n -> saving.matches(n) && saved.matches(n) && !also.matches(n) && !ending.matches(n) && !deleting.matches(n) && !isMeant(n) }
+    }
+
     fun isTitle(title: String): Boolean = titles.matches(title) || ends(title) || endsAbroad(title)
 
     /** "Delete your Example account": the name of the app may stand between the two, but nothing more. */

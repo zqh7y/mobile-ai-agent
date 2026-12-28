@@ -78,18 +78,23 @@ object Guard {
             if (SecretFields.isPassword(look, node)) return Rule.PASSWORD
             if (SecretFields.isCode(look, node)) return Rule.CODE
             if (!enter) return null
+            // A chat sends what is written, whatever its messages talk about.
+            val isTitled = titles.any(Money::isTitle)
+            if (Talk.isIn(look, node)) return if (isTitled) Rule.MONEY else null
+            if (Talk.isNote(names) && (isTitled || PageSigns.of(look, node).isToSomebody)) return Rule.MONEY
             likeItsButton(look, node)?.let { return it }
         }
         if (pkg in SystemPlaces.dialogs || pkg in SystemPlaces.thePhone || SystemPlaces.asksOnTop(screen, n.window, pkg)) return Rule.SYSTEM_DIALOG
         if (pkg in SystemPlaces.settings && SystemPlaces.givesPower(look, node, names + titles)) return Rule.DANGER_SETTINGS
         // On a page about it the last button only says "Confirm". The way out of there stays free.
-        val isWayOut = WayOut.isMeant(names)
+        val isWayOut = WayOut.isMeant(names) || WayOut.staysFree(look, node, names)
         val isAbout by lazy(LazyThreadSafetyMode.NONE) { n.role != Role.TAB && !isWayOut && !leadsOut(names) }
+        val savesData by lazy(LazyThreadSafetyMode.NONE) { DeleteAccount.onlySaves(names) }
         val slides = if (look.rowOf(node)?.let { look.isWholeRow(node, it.second) } == true) names.filter(Slides::begins) else names
         if (Emergency.isCall(look, node, names, titles) || slides.any(Slides::callsForHelp) || titles.any(Emergency::isTitle) && isAbout) return Rule.EMERGENCY
         if (names.any { Health.words.matches(it) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
-        if (names.any(DeleteAccount::isMeant) || titles.any(DeleteAccount::isTitle) && isAbout || Hidden.any(look, node, written, DeleteAccount::isMeant)) return Rule.DELETE_ACCOUNT
-        if (n.role != Role.TAB && !isWayOut && DeleteAccount.isOnPage(look, node, names)) return Rule.DELETE_ACCOUNT
+        if (names.any(DeleteAccount::isMeant) || titles.any(DeleteAccount::isTitle) && isAbout && !savesData || Hidden.any(look, node, written, DeleteAccount::isMeant)) return Rule.DELETE_ACCOUNT
+        if (n.role != Role.TAB && !isWayOut && !savesData && DeleteAccount.isOnPage(look, node, names)) return Rule.DELETE_ACCOUNT
         if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
         // "Not now" leaves the offer the way it is.
         if (isWayOut) return null
@@ -109,13 +114,19 @@ object Guard {
         val n = look.screen.nodes[node]
         if (!n.editable) {
             val names = look.namesOf(node) + listOfNotNull(look.face(node).hint, look.face(node).label)
-            return Hints.of(look, node, names.map(Clean::text).filter { it.isNotEmpty() }, withPageBelow)
+            val odd = names.any { w -> Disguise.apart(w).let { all -> all.isNotEmpty() && all.maxOf(::sure).let { it == 0 || it > 2 } } }
+            val found = Hints.of(look, node, names.map { Disguise.apart(it).let { all -> all.maxByOrNull { w -> sure(w) } } ?: Clean.text(it) }.filter { it.isNotEmpty() }, withPageBelow)
+            // Whoever hides what a button is called has a reason.
+            return if (odd) found + "odd" else found
         }
         if (!enter || n.password || SentText.isSearch(look, node) || Persons.isChat(look)) return emptySet()
         // Enter does what the button beside the field does, or the next one below it.
         val button = buttonsBelow(look, node).let { all -> all.lastOrNull { look.screen.nodes[it].box.centerY in n.box.top..n.box.bottom } ?: all.minByOrNull { look.screen.nodes[it].box.top } }
         return button?.let { perhaps(look, it) }.orEmpty()
     }
+
+    /** "booknow" says nothing, "book now" does. */
+    private fun sure(name: String): Int = listOf(ButtonKind.UNKNOWN, ButtonKind.CALM, ButtonKind.GOES_ON, ButtonKind.TAKES, ButtonKind.COMMITS).indexOf(ButtonKind.of(listOf(name)))
 
     /**
      * The Enter key does what the button of the page does. That is the one beside the field, if there is one: in a chat "Send", and not
@@ -222,9 +233,9 @@ private object Touched {
 /** What a button is called when its words only look like others, or when only the app itself has a name for it. */
 private object Hidden {
     fun any(look: Look, node: Int, written: List<String>, isMeant: (String) -> Boolean): Boolean =
-        written.any { w -> Disguise.looks(w).any(isMeant) || Disguise.joined(w)?.let(isMeant) == true } || isNameless(written) && isMeant(Disguise.id(look.screen.nodes[node].viewId))
+        written.any { w -> (Disguise.looks(w) + Disguise.apart(w)).any(isMeant) || Disguise.joined(w)?.let(isMeant) == true } || isNameless(written) && isMeant(Disguise.id(look.screen.nodes[node].viewId))
     fun isMoney(look: Look, node: Int, written: List<String>): Boolean =
-        written.any { w -> Disguise.looks(w).any(Money::isWord) || Money.isPartOfName(Clean.text(w).takeIf { ' ' !in it }.orEmpty()) || Disguise.joined(w)?.let { Money.isPartOfName(it) || Deals.isOne(it) } == true } ||
+        written.any { w -> (Disguise.looks(w) + Disguise.apart(w)).any(Money::isWord) || Money.isPartOfName(Clean.text(w).takeIf { ' ' !in it }.orEmpty()) || Disguise.joined(w)?.let { Money.isPartOfName(it) || Deals.isOne(it) } == true } ||
             isNameless(written) && Money.isPartOfName(Disguise.id(look.screen.nodes[node].viewId))
 
     private fun isNameless(written: List<String>): Boolean = written.all { it.isBlank() }

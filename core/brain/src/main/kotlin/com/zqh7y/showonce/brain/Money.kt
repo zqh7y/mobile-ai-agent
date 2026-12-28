@@ -103,7 +103,7 @@ internal object Money {
     private val binned = WordList("удал*", "видал*", "восстанов*", "віднов*", "дней", "дня", "день", "днів", "очист*")
 
     /** "Transfer files" is a harmless title. "My purchases" is a harmless button, but no harmless page. */
-    private fun withoutHarmless(title: String): String = if (purchases.matches(title)) title else notMoney.cut(title)
+    fun withoutHarmless(title: String): String = if (purchases.matches(title)) title else notMoney.cut(title)
 
     private val purchases = WordList("my purchases", "purchases", "покупки")
 
@@ -159,6 +159,9 @@ internal object Money {
         Meaning.LESS, Meaning.SKIP, Meaning.SHOW, Meaning.HIDE, Meaning.EXPAND, Meaning.COLLAPSE, Meaning.MESSAGES, Meaning.CALL,
     )
 
+    /** Everything moves to the new phone. */
+    private val moves = listOf("to", "from").flatMap { w -> listOf("new", "old", "other", "another", "your new", "your old", "your other", "my new", "my old", "this", "your").flatMap { o -> listOf("phone", "device", "tablet", "computer", "watch", "laptop").map { "transfer $w $o $it" } } }.toTypedArray()
+
     /** "Buy" as part of a harmless expression. */
     private val notMoney = WordList(
         "mark as done", "pay you back", "pay me back", "pay her back", "pay him back", "pay it back", "paid me back", "mark as complete", "mark as finished",
@@ -176,7 +179,9 @@ internal object Money {
         "перевести сообщение", "tip of the day", "move to a new phone", "transfer to a new phone", "transfer from an old phone",
         "transfer from your old phone", "transfer from another phone", "transfer to this phone", "transfer your photos", "transfer your files",
         "transfer your contacts", "transfer your chats", "transfer your data", "transfer your apps", "transfer your music", "transfer your messages",
-        "transfer to another device", "transfer to this device",
+        "transfer to another device", "transfer to this device", *moves, "transfer to new device", "transfer to a new device", "transfer to your new device", "transfer to your new phone", "transfer to my new phone", "transfer from old device", "transfer from another device", "transfer from your old device", "transfer from an old device",
+        "transfer to new tablet", "transfer to new computer", "transfer to new watch", "transfer to your new watch", "transfer to new account", "transferir a un dispositivo nuevo", "transferir al nuevo dispositivo", "transferir datos", "transferir archivos", "transferir para o novo dispositivo", "transférer vers un nouvel appareil", "transférer les données",
+        "transfert de données", "trasferisci sul nuovo dispositivo", "trasferimento dati", "auf neues gerät übertragen", "daten übertragen", "перевод на новое устройство", "перевести на новое устройство", "העברה לטאבלט חדש", "העברה למכשיר", "העברה לטלפון", "העברה ממכשיר ישן",
         "перенос файлов", "передача файлов", "перевод текста", "перевод слова", "перевод песни", "העברת אנשי קשר", "העברת סרטונים", "העברת צאטים",
         "העברה לטלפון חדש", "העברה למכשיר חדש", "העברת מידע", "передача даних", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום",
         "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty", "pedir ayuda",
@@ -219,6 +224,8 @@ internal object Money {
         val small = window != null && window.box.area * 10 < screen.width.toLong() * screen.height * 9
         return small || screen.packageName != pkg || screen.windows.any { it.kind == WindowKind.APP && it.packageName != null && it.packageName != pkg }
     }
+
+    fun isTitle(title: String): Boolean = withoutHarmless(title).let { titles.matches(it) || hebrew.matches(it) || words.matches(it) } && !calmTitles.matches(title)
 
     /** A button that says itself that it pays. */
     fun isNamed(clean: String): Boolean = words.matches(notMoney.cut(clean))
@@ -269,7 +276,7 @@ internal object Money {
     private fun paysOnPage(page: PageSigns, kind: ButtonKind, names: List<String>): Boolean {
         if (page.pays(kind, names)) return true
         if (page.opensOnlyARow(kind) || kind == ButtonKind.UNKNOWN && !page.isMain) return false
-        if (kind != ButtonKind.TAKES && page.isReading) return false
+        if (kind != ButtonKind.TAKES && (page.isReading || page.isWork) || Lessons.goesOn(names)) return false
         return page.headlines.any { all ->
             val t = withoutHarmless(all)
             if (isTrash(t)) return@any false

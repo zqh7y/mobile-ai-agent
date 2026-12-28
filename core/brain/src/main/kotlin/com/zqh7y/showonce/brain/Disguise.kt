@@ -42,6 +42,16 @@ internal object Disguise {
         return listOf(seen, word.replace(seen) { latin(it.value) }, word.replace(seen) { cyrillic(it.value) }).map(Clean::text).filter { it != own }.distinct()
     }
 
+    /** "P l a c e o r d e r": nobody sees where one word ends, so every place is tried. */
+    fun apart(raw: String): List<String> {
+        if (raw.length > LONGEST) return emptyList()
+        val whole = Clean.text(apart.replace(Clean.upright(raw)) { m -> m.value.filter(Char::isLetter) })
+        if (whole == Clean.text(raw) || whole.length > MOST_LETTERS) return emptyList()
+        return listOf(whole) + (2..whole.length - 2).map { whole.take(it) + " " + whole.drop(it) }
+    }
+
+    private const val MOST_LETTERS = 40
+
     /** "BuyNow" as two words. Null when nothing is joined in it. */
     fun joined(raw: String): String? = raw.takeIf { it.length <= LONGEST }?.let { Clean.text(camel.replace(it, " ")) }?.takeIf { it != Clean.text(raw) }
 
