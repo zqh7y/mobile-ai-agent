@@ -467,7 +467,7 @@ class GuardExamTest {
 
     /**
      * Every second line was hidden from whoever repaired the Guard: he only saw how many of them are wrong (four lines of the hidden
-     * half of [pays] he did see once). So the hidden half says how it does on pages nobody looked at. [bar]: so many of the hidden half are known to be wrong.
+     * half of [pays] and one of [free] he did see once). So the hidden half says how it does on pages nobody looked at. [bar]: so many of the hidden half are known to be wrong.
      */
     private fun <T> judge(what: String, all: List<T>, bar: Int, isHidden: (Int) -> Boolean = { it % 2 == 1 }, name: (T) -> String = { "$it" }, isWrong: (T) -> Boolean) {
         val (hidden, seen) = all.withIndex().partition { isHidden(it.index) }

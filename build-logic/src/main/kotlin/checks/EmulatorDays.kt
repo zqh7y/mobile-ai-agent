@@ -68,6 +68,8 @@ abstract class EmulatorDays : OnVirtualPhone() {
         appendLine()
         val leftAlone = all.count { it["outcome"] == "right" && "${it["result"]}".startsWith("Stopped") }
         appendLine("On $leftAlone of the right days asking or leaving it alone was the right thing.")
+        val looked = all.count { it["looked"] == true }
+        if (looked > 0) appendLine("On $looked days it opened the right chat, went back to look for a second person with this name, and opened it again.")
         val rest = all.filter { it["outcome"] != "right" }
         if (rest.isNotEmpty()) appendLine("Not right:")
         for (l in rest) appendLine("  ${brief(l)}")

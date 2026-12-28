@@ -186,6 +186,12 @@ internal enum class ButtonKind {
         private val inFront =
             setOf("yes", "and", "now", "please", "ok", "just", "hold", "press", "tap", "to", "i", "да", "и", "כן", "עכשיו", "нажмите", "удерживайте", "чтобы")
 
+        /** All of it is something harmless that everybody says: "Start lesson", "End call". */
+        fun isPhrase(name: String): Boolean = name.any(Char::isLetter) && phrases.cut(name).none(Char::isLetterOrDigit)
+
+        /** It begins with something that is only looked at, answered or put away. */
+        fun isCalm(name: String): Boolean = Clean.words(name).let { it.isNotEmpty() && calm.lengthAt(it, 0) > 0 } && of(name) == CALM
+
         /** All names of one button. The most daring one counts. */
         fun of(names: List<String>): ButtonKind = names.filter { it.isNotBlank() }.map(::of).maxByOrNull(::daring) ?: CALM
 

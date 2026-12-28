@@ -99,11 +99,14 @@ class ManyRunsTest {
         SystemClock.sleep(500)
         val did = did()
         return when {
-            did == t.did && r is RunResult.Done -> null
+            r is RunResult.Done && (did == t.did || openedOnce(did) == t.did) -> null
             did.size != did.distinct().size -> "pressed twice: $did, $r".take(500)
             else -> "$did instead of ${t.did}, asked ${OurApp.asked}, $r".take(500)
         }
     }
+
+    /** It may go back from the chat, look for a second person with this name and open the same chat again. */
+    private fun openedOnce(did: List<String>) = did.filterIndexed { i, it -> !it.startsWith("press people.row.") || i == 0 || did[i - 1] != it }
 
     private fun count(run: Int): Count {
         // The bar is taken down on the main thread after the run has ended.

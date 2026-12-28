@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.MoneyApps
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.TextMatch
@@ -197,6 +198,98 @@ class JourneyRepairsTest {
 
         // A task from before knows nothing about it.
         assertThat(phone(shown.copy(steps = shown.steps.map { it.copy(doubt = null) }), app("You have 3 coins")).turns).hasSize(1)
+    }
+
+    @Test
+    fun `in an app that takes money the last press is his turn until he says that it is free`() {
+        val shop = "Basket"
+        val shown = task(Clock("New", day = shop), "New", "Save")
+        val takes = WordHash("day").of(MoneyApps.TAKES)
+        assertThat(shown.steps.filter { it.doubt?.open.orEmpty().contains(takes) }.map { it.mark?.text }).containsExactly("Save")
+        val app = Clock("New", day = shop)
+        assertThat(phone(shown, app).turns).hasSize(1)
+        assertThat(app.got).isEmpty()
+
+        val fine = shown.copy(steps = shown.steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.fine + it.open) }) })
+        assertThat(phone(fine, Clock("New", day = shop)).isQuiet).isTrue()
+    }
+
+    @Test
+    fun `a shop that turns up one day changes nothing about a press that was free`() {
+        val shown = task(Clock("New"), "New", "Save")
+        assertThat(phone(shown, Clock("New", day = "Basket")).isQuiet).isTrue()
+    }
+
+    /** A page of an ordinary app, longer than the screen. Further down it says [below], and only [isDown] brings that into view. */
+    private class Manuals(val below: String?, val isDown: Boolean = false) : World() {
+        private var isFront = false
+        private var isDone = false
+
+        override fun screen(now: Long): Screen = if (!isFront) {
+            screen("com.home") { icon("App") }
+        } else {
+            screen("com.clock", title = "Manuals") {
+                text("Free manuals", id = "header", box = Box(60, 120, 900, 200))
+                button(if (isDone) "Delete download" else "Continue", id = "get", box = if (isDown) Box(40, 1_700, 1_040, 1_840) else Box(40, 2_000, 1_040, 2_140))
+                below?.let { text(it, id = "more", visible = isDown, box = if (isDown) Box(40, 2_000, 1_040, 2_060) else Box(40, 2_600, 1_040, 2_337)) }
+            }
+        }
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a is Action.Open) isFront = true
+            if (a is Action.Press) isDone = true
+        }
+    }
+
+    private fun shown(app: Manuals): Task {
+        val raw = ArrayList<Raw>()
+        raw += RawScreen(1_000, app.screen(0))
+        app.act(Action.Open("com.clock", atStart = false), app.screen(0), null, 0)
+        val s = app.screen(0)
+        raw += RawScreen(2_000, s)
+        s.nodes.single { it.text == "Continue" }.box.let { raw += RawTouch(4_000, TouchKind.TAP, it.centerX, it.centerY) }
+        app.act(Action.Press(0, hold = false, byFinger = true), s, 0, 0)
+        raw += RawScreen(5_000, app.screen(0))
+        return Task("t", "Day", StepMaker.makeSteps(raw, ShowContext("com.zqh7y.showonce", setOf("com.home"), LocalDate.of(2026, 12, 25)), hash), salt = "day", hasRun = true)
+    }
+
+    private fun day(task: Task, app: Manuals): FakePhone = FakePhone(app).apply {
+        onAsk = { _, p -> listOf(RunEvent.Stop(p.now)) }
+        onTurn = { _, p -> listOf(RunEvent.Stop(p.now)) }
+        run(task)
+    }
+
+    @Test
+    fun `what already stood further down on the page is no news when it comes into view`() {
+        val price = "Only today: \$2.90"
+        val task = shown(Manuals(price))
+        // The show asks about it at once, although nobody saw it there.
+        assertThat(checkNotNull(task.steps.last().doubt).open).contains(hash.of("price"))
+        val fine = task.copy(steps = task.steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.fine + it.open) }) })
+        assertThat(day(fine, Manuals(price, isDown = true)).isQuiet).isTrue()
+
+        // A price that never stood there is news, in view of the same button.
+        assertThat(day(shown(Manuals(null)), Manuals(price, isDown = true)).turns).hasSize(1)
+        assertThat(day(shown(Manuals("For beginners")), Manuals(price, isDown = true)).turns).hasSize(1)
+    }
+
+    @Test
+    fun `a piece of advice isn't money for somebody`() {
+        val task = shown(Manuals(null))
+        for (line in listOf("A tip for today", "Tip of the day", "טיפ להיום")) assertWithMessage(line).that(day(task, Manuals(line, isDown = true)).isQuiet).isTrue()
+        for (line in listOf("Leave a tip", "A tip for Leo", "כמה טיפ להשאיר?")) assertWithMessage(line).that(day(task, Manuals(line, isDown = true)).turns).hasSize(1)
+    }
+
+    @Test
+    fun `a task from before is asked about when its app takes money, or is a game`() {
+        val feed = "Feed one"
+        val old = task(Clock(feed), feed).let { t -> t.copy(steps = t.steps.map { it.copy(doubt = null) }) }
+        assertThat(phone(old, Clock(feed)).isQuiet).isTrue()
+        val asked = phone(old, Clock(feed, day = "Basket"))
+        assertThat(asked.turns).hasSize(1)
+        val step = checkNotNull(asked.saved).steps.single { it.mark?.text == feed }
+        assertThat(checkNotNull(step.doubt).open).contains(WordHash("day").of(MoneyApps.TAKES))
+        assertThat(phone(old, Clock(feed)) { isGame = { it == "com.clock" } }.turns).hasSize(1)
     }
 
     @Test

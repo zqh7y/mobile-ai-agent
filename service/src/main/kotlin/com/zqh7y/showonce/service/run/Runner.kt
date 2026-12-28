@@ -121,7 +121,7 @@ internal class Runner(
         body.worker.now {
             val s = body.settings
             val today = body.clock.here().toLocalDate()
-            give(RunEvent.Start(task, now(), s.speed, request.from, request.until, request.sent, s.noTouch, today, request.again))
+            give(RunEvent.Start(task, now(), s.speed, request.from, request.until, request.sent, s.noTouch, today, request.again, body.kinds::isGame))
             isBegun = true
             early?.let { give(RunEvent.Touched(now(), onPage = it)) }
         }

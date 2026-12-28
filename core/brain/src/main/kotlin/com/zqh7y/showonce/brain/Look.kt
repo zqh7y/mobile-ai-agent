@@ -70,6 +70,45 @@ class Look(private val raw: Screen) {
         return seen.area * 5 >= n.box.area * 2 || seen.height >= 40 && seen.width >= 40
     }
 
+    /**
+     * The same page as if the screen were as high as all of it, or null when nothing is out of view. Many apps also tell what isn't in
+     * view: below it the top is right and the bottom is cut off, and above it the other way round.
+     */
+    fun unrolled(): Look? {
+        val out = nodes.indices.filter { i ->
+            val b = nodes[i].box
+            !nodes[i].visible && inApp(i) && b.bottom < b.top && (nodes[i].text.usable() ?: nodes[i].description.usable()) != null
+        }.toSet()
+        if (out.isEmpty()) return null
+        fun whole(i: Int): Box = nodes[i].box.let { b ->
+            if (b.bottom <
+                area.height / 2
+            ) {
+                Box(b.left, b.bottom - LINE, b.right, b.bottom)
+            } else {
+                Box(b.left, b.top, b.right, b.top + LINE)
+            }
+        }
+        val up = -minOf(0, out.minOf { whole(it).top })
+        val height = maxOf(area.height, out.maxOf { whole(it).bottom }) + up
+        fun moved(b: Box) = Box(b.left, b.top + up, b.right, b.bottom + up)
+        return Look(
+            screen.copy(
+                height = height,
+                nodes = nodes.mapIndexed { i, n -> if (i in out) n.copy(visible = true, box = moved(whole(i))) else n.copy(box = moved(n.box)) },
+                windows = screen.windows.map { w ->
+                    if (w.box.height * 2 >
+                        area.height
+                    ) {
+                        w.copy(box = Box(w.box.left, 0, w.box.right, height))
+                    } else {
+                        w.copy(box = moved(w.box))
+                    }
+                },
+            ),
+        )
+    }
+
     val idCount: Map<String, Int> by lazy(LazyThreadSafetyMode.NONE) {
         val m = HashMap<String, Int>()
         for (i in nodes.indices) if (visible(i)) nodes[i].viewId?.let { m.merge(it, 1, Int::plus) }
@@ -1146,6 +1185,9 @@ class Look(private val raw: Screen) {
         const val MAX_TEXTS = 3
         const val MAX_NEIGHBOURS = 4
         const val MAX_PATH = 6
+
+        /** About as high as one line of text. */
+        private const val LINE = 60
         private const val SIGN_WORDS = 3
         private const val SIGN_LENGTH = 24
         private const val SHORT_LINE = 40

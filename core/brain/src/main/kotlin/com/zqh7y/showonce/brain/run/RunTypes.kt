@@ -139,6 +139,8 @@ sealed interface RunEvent {
         val today: LocalDate? = null,
         /** He said that everything shall go out once more, so nobody asks him that in each chat. */
         val again: Boolean = false,
+        /** Android itself calls this app a game. */
+        val isGame: (String) -> Boolean = { false },
     ) : RunEvent
     data class Checked(val problem: StartProblem?) : RunEvent
 

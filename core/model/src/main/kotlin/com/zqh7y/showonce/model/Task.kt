@@ -100,7 +100,10 @@ data class FirstRow(
 data class Doubt(
     /** Nobody has said anything about these yet, or he said that he presses it himself. With one of them on the page the app never presses. */
     val open: Set<Long> = emptySet(),
-    /** He said that the button neither pays nor deletes. That holds for these signs, and not for a new one. */
+    /**
+     * He said that the button neither pays nor deletes. That holds for these signs, and not for a new one. "Looked at during the show" is
+     * here, too: then the app itself found nothing.
+     */
     val fine: Set<Long> = emptySet(),
     /** He was asked about the open ones. */
     val asked: Boolean = false,

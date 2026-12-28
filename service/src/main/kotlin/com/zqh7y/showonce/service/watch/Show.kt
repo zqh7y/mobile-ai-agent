@@ -343,6 +343,7 @@ internal class Show(
                 appName = body.phone::name,
                 signer = body.phone::signer,
                 inMiddle = inMiddle,
+                isGame = body.kinds::isGame,
             )
         }
     }

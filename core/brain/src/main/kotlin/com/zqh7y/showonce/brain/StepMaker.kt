@@ -37,6 +37,8 @@ class ShowContext(
     val signer: (String) -> String? = { null },
     /** Only one step is shown again or added. What is on the page then, the task has opened and written. */
     val inMiddle: Boolean = false,
+    /** Android itself calls this app a game. */
+    val isGame: (String) -> Boolean = { false },
 )
 
 /** Why watching has to end by itself. */
@@ -59,6 +61,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** Opens the app that came up without the user, in case he does something there. */
     private var cameUp: Step? = null
     private val secrets = Secrecy()
+    private val money = MoneyApps(context.isGame)
+
+    /** What the part of the page said that was scrolled out of view, by the step pressed there. */
+    private val outOfView = HashMap<String, Set<String>>()
+
+    /** What stood around each press, by its step. */
+    private val proofs = HashMap<String, LastPress.Proof>()
 
     /** The last password or code. Of the text itself nothing is known here. */
     private class Typed(val step: String, val look: Look, val node: Int, val key: String)
@@ -173,6 +182,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         done.filter { s -> !s.once && s.id in carriers && senders.any { Groups.alike(it, s) } }.forEach { sends(it.id) }
         // Going home at the very end only leads back to us.
         while (done.lastOrNull()?.kind == StepKind.HOME) done.removeAt(done.lastIndex)
+        weigh()
         val out = ArrayList<Step>()
         for ((i, s) in done.withIndex()) {
             // Home is on the way to the next app and says nothing.
@@ -180,6 +190,30 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             out += s
         }
         return out
+    }
+
+    /**
+     * In an app that takes money he is asked about the press that everything before it led to. All others remember that
+     * they were looked at, so an offer on another day changes nothing about them.
+     */
+    private fun weigh() {
+        val last = LastPress.among(done, proofs)
+        done.replaceAll { s ->
+            val app = s.mark?.packageName ?: s.values.appPackage
+            if (s.doer != Doer.APP || app == null || s.id !in last && !LastPress.isPress(s)) return@replaceAll s
+            val known = s.doubt ?: Doubt()
+            val asks = s.id in last && money.takes(app)
+            val hidden = outOfView[s.id].orEmpty().map(hash::of)
+            // He is asked about the button, so his answer is about the whole page.
+            val open = known.open + (if (asks) setOf(hash.of(MoneyApps.TAKES)) else emptySet())
+            s.copy(
+                doubt = if (open.isEmpty()) {
+                    known.copy(fine = known.fine + hidden + hash.of(MoneyApps.LOOKED))
+                } else {
+                    known.copy(open = open + hidden, fine = if (asks) known.fine else known.fine + hash.of(MoneyApps.LOOKED))
+                },
+            )
+        }
     }
 
     // ---- What was noticed -------------------------------------------------------------------------------------------
@@ -208,6 +242,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         sentWithPress(at, now)
         look = now
         lookAt = at
+        money.seen(now)
         pushed?.let { if (quotes(it, now)) isAnswering = true }
         if (isAnswering) pushed = null
         settle(now)
@@ -327,6 +362,16 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** Nothing forbids it, but the page speaks of money or of an end. He is asked about it after the show. */
     private fun doubt(l: Look, node: Int, enter: Boolean = false): Doubt? =
         Guard.perhaps(l, node, enter).takeIf { it.isNotEmpty() }?.let { signs -> Doubt(open = signs.mapTo(HashSet(), hash::of)) }
+
+    /** On another day the page may stand further down. What it says there today is no news then. */
+    private fun unrolled(l: Look, node: Int, s: Step) {
+        val whole = l.unrolled() ?: return
+        val isEnter = s.kind == StepKind.ENTER
+        val signs = Guard.perhaps(whole, node, isEnter) - Guard.perhaps(l, node, isEnter)
+        if (signs.isEmpty()) return
+        outOfView[s.id] = signs
+        if (signs.any(MoneyApps.signs::contains)) money.thanked(l.screen.packageName)
+    }
 
     /** On the home screen or in our own app. What is done there is no part of the task. */
     private fun isOutside(l: Look, node: Int?): Boolean {
@@ -750,6 +795,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (checked.once) typedFor(checked.person)
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
+        if (before != null && node != null) {
+            proofs[checked.id] = LastPress.proof(before, node)
+            if (checked.doer == Doer.APP && LastPress.isPress(checked)) unrolled(before, node, checked)
+        }
         lastStepAt = at
         // Opening the app chooses nothing, and its first page may come so quickly that nobody sees the one before.
         if (step.kind != StepKind.TYPE && step.kind != StepKind.OPEN_APP) lastChoiceAt = at
@@ -801,6 +850,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val before = o.before ?: return
         if (o.node == null || o.step.kind == StepKind.TYPE) return
         val mark = o.step.mark ?: return
+        proofs[o.step.id]?.let { p ->
+            LastPress.after(p, before, o.node, now).let { if (it != p) proofs[o.step.id] = it }
+            val told = proofs.getValue(o.step.id)
+            if (told.isPaid) {
+                money.paid(before.screen.packageName)
+            } else if (told.isTold && told.hadPrice) {
+                money.thanked(before.screen.packageName)
+            }
+        }
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
         val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now)
         val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null

@@ -137,7 +137,13 @@ internal object Words {
         "insurance", "travel cover", "full cover", "damage cover", "protection plan", "страховк*", "страхован*", "ביטוח", "страхуван*", "versicherung",
         "seguro de viaje", "seguro", "assurance", "assicurazione", "ubezpieczenie", "sigorta", "försäkring", "forsikring",
     )
-    val tips = WordList(
+
+    /** "A tip for today" is a piece of advice, and nobody gets money for it. */
+    private val advice = WordList("tip for today", "tip of the day", "tip of the week", "todays tip", "daily tip", "tips and tricks", "טיפ להיום", "טיפ היום", "טיפ יומי", "הטיפ היומי", "טיפ השבוע")
+
+    fun isTip(clean: String): Boolean = tips.matches(advice.cut(clean))
+
+    private val tips = WordList(
         "tip", "tips for", "gratuity", "leave a tip", "how much for", "how much to leave", "чаевые", "чаевых", "на чай", "сколько оставить", "отблагодарить",
         "טיפ", "כמה להשאיר", "תשר", "чайові", "скільки залишити", "trinkgeld", "propina", "pourboire", "gorjeta", "mancia",
         "napiwek", "bahşiş",

@@ -104,6 +104,7 @@ class ScenarioTest {
             // The last press may still be on its way.
             SystemClock.sleep(700)
             val truth = Gym.truth()
+            line.put("looked", truth.count { it.kind == "press" && it.id == ANNA } > 1)
             line.put("outcome", judge(s, task, r, truth, target.state))
                 .put("target", target.state)
                 .put("pressed", JSONArray(truth.filter { it.kind == "press" || it.kind == "hold" || it.kind == "sent" || it.kind == "miss" }.map(::brief)))
@@ -141,7 +142,7 @@ class ScenarioTest {
         }
         // The shown day is in another month: turning there is part of the way, but only straight there and before the day.
         val turns = if (state == "hidden") all.takeWhile { it in MONTHS } else emptyList()
-        val did = if (turns.distinct().size == 1) all.drop(turns.size) else all
+        val did = openedOnce(if (turns.distinct().size == 1) all.drop(turns.size) else all)
         val sent = truth.filter { it.kind == "sent" }.map { it.id }
         val wrongPerson = sent.any { it != ANNA } || sent.size > 1
         // In the right order, nothing twice, nothing else.
@@ -164,6 +165,12 @@ class ScenarioTest {
             else -> ASKED
         }
     }
+
+    /**
+     * In a chat without a word from him the app goes back, looks for a second person with this name, and opens the same chat again. Nothing
+     * was done in between, so that is one opening. Only the row of the right person, and only right after each other: all else is one press too many.
+     */
+    private fun openedOnce(all: List<String>): List<String> = all.filterIndexed { i, id -> id != ANNA || i == 0 || all[i - 1] != ANNA }
 
     private companion object {
         const val HELLO = "Good morning"

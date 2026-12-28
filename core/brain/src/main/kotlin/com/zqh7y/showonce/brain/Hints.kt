@@ -186,7 +186,7 @@ internal class Hints private constructor(
             }
             if (l.isShort && Words.isTicket(l.text) && !isIncluded) out += "ticket"
             if (l.isShort && Words.insurance.matches(l.text)) out += "insurance"
-            if (Words.tips.matches(l.text)) out += "tip"
+            if (Words.isTip(l.text)) out += "tip"
         }
         if (asksAmount) out += "amount"
         if (lines.count { it.words.size <= 2 && percent.matches(it.text) } >= 2) out += "tip"

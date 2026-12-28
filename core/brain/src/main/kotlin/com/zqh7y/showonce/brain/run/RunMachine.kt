@@ -15,10 +15,12 @@ import com.zqh7y.showonce.brain.FirstRows
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Hit
 import com.zqh7y.showonce.brain.Label
+import com.zqh7y.showonce.brain.LastPress
 import com.zqh7y.showonce.brain.Learner
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.MarkMaker
 import com.zqh7y.showonce.brain.Meaning
+import com.zqh7y.showonce.brain.MoneyApps
 import com.zqh7y.showonce.brain.Move
 import com.zqh7y.showonce.brain.NotHere
 import com.zqh7y.showonce.brain.Numbers
@@ -93,6 +95,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private var from = 0
     private var until = Int.MAX_VALUE
     private var noTouch: Set<String> = emptySet()
+    private var money = MoneyApps()
     private var today: LocalDate? = null
     private var texts: Map<String, String> = emptyMap()
 
@@ -316,6 +319,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         from = e.from
         until = e.until
         noTouch = e.noTouch
+        money = MoneyApps(e.isGame)
         today = e.today
         mayRepeat = e.again
         startedAt = e.now
@@ -574,6 +578,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun find(i: Int, look: Look, now: Long): List<RunEffect> {
+        money.seen(look)
         Guard.screen(look.screen, noTouch)?.let { return forbidden(i, it, null, look, now) }
         val step = step(i)
         hisPress?.let { h -> if (h.i == i) afterHisPress(h, step, look, now)?.let { return it } else hisPress = null }
@@ -954,7 +959,19 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** What the page says about money or an end, and what he hasn't called harmless for this button. */
     private fun doubts(step: Step, look: Look, n: Int): Set<Long> {
         if (step.doer != Doer.APP || step.kind == StepKind.TYPE || step.kind == StepKind.SET_SWITCH) return emptySet()
-        return Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty()
+        val signs = Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty()
+        return if (mayCostHere(step, look)) signs + hash.of(MoneyApps.TAKES) else signs
+    }
+
+    /**
+     * The app takes money, and this press is the one that everything before it led to. What was looked at during the show stays what it
+     * was, as long as it is the very same press: a sale that comes along one day is no reason to ask.
+     */
+    private fun mayCostHere(step: Step, look: Look): Boolean {
+        if (!money.takes(look.screen.packageName)) return false
+        val fine = step.doubt?.fine.orEmpty()
+        if (hash.of(MoneyApps.TAKES) in fine || hash.of(MoneyApps.LOOKED) in fine && usedMark == null) return false
+        return step.id in LastPress.among(steps.map { it.step })
     }
 
     /** Then it is his today, and the chat asks him afterwards. */
