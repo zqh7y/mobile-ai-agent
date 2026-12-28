@@ -360,12 +360,21 @@ internal object Harmless {
                 proof?.isAgainst != true && proofs[before?.id]?.isAgainst != true
             val isLesson = isCalm && money.purpose.teaches(app)
             val isSwitched = before != null && before.mark?.role?.hasState == true && !before.expected.newScreen
-            if (!leads && !isKnown(s, if (isLesson) proof?.copy(isHisOwn = true) else proof, offers, isCalm, isSwitched, money.takes(app))) out += s.id
+            if (!leads && !isKnown(s, if (isLesson) proof?.copy(isHisOwn = true) else proof, offers, isCalm, isSwitched, money.takes(app)) ||
+                next == null && proof?.isBinding == true && !isWay(s, proof)
+            ) {
+                out += s.id
+            }
             // "OK" and "Back" only close what is over.
             if (!isOnlyEnd(s) || proof?.hasChoices == true) next = s
         }
         return out
     }
+
+    /** It opens something, changes a choice or goes back. The sentences of the page aren't about that. */
+    private fun isWay(s: Step, proof: LastPress.Proof): Boolean = s.onlyLeaves || proof.onlyLeaves || proof.isTab || s.mark?.role == Role.TAB || s.mark?.role?.hasState == true ||
+        s.kind == StepKind.PICK_IN_LIST || s.mark?.row?.whole == true || proof.entry != null || proof.isReacting ||
+        LastPress.namesOf(s).let { all -> all.isNotEmpty() && all.all { WayOut.isWhole(it) } }
 
     private fun isKnown(s: Step, proof: LastPress.Proof?, offers: Boolean, isCalm: Boolean, isSwitched: Boolean, takes: Boolean): Boolean {
         val names = LastPress.namesOf(s)
@@ -375,6 +384,10 @@ internal object Harmless {
         if (offers && proof?.isTold == true && !(proof.tells && names.all(::onlySends) && !proof.offersHere)) return false
         if (proof?.endsIts == true) return false
         if (proof?.onlyLeaves == true) return true
+        val isQuiet = proof != null && !takes && !proof.isBinding && !proof.isAgainst && !proof.asksHere && !proof.pricesHere && !proof.isTaken
+        if (isQuiet && proof.sendsToTicked && names.isNotEmpty() && names.all(::onlySends)) return true
+        if (isQuiet && (proof.isInPlace && !proof.offersHere || !offers && proof.isWritten && !proof.onChat)) return true
+        if (isQuiet && proof.isTab && s.expected.newScreen) return true
         // "New note" opened a page that says "Welcome".
         val isDaily = isCalm && !proof.let { it?.isTold == true } && names.isNotEmpty() && names.all(::isEveryday)
         if (proof?.isTaken == true && !isDaily && s.mark?.role != Role.TAB && !names.all(WayOut::isWhole)) return false

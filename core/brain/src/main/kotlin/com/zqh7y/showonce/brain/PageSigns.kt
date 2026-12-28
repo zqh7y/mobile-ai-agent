@@ -40,6 +40,15 @@ internal class PageSigns private constructor(private val look: Look, private val
     }
     val isBesideField: Boolean get() = entry != null
 
+    /** His own voice is being recorded: a clock runs on the line of the button, and there is a way out on it. What friends wrote above it is no price. */
+    val isRecording: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        val b = nodes[node].box
+        fun onLine(i: Int) = i != node && nodes[i].window == window && look.visible(i) && nodes[i].box.centerY in b.top..b.bottom
+        nodes.indices.any { i -> onLine(i) && look.pressable(i) == null && nodes[i].text?.let { running.matches(it.trim()) } == true } &&
+            nodes.indices.any { i -> onLine(i) && nodes[i].clickable && look.namesOf(i).any { WayOut.isWhole(Clean.text(it)) } } &&
+            look.namesOf(node).any { Meaning.SEND in Label(it).reading.meanings }
+    }
+
     /** Everything written here, but not on other buttons and not what somebody typed. */
     private val lines: List<Line> = nodes.indices.filter { i ->
         val n = nodes[i]
@@ -112,8 +121,12 @@ internal class PageSigns private constructor(private val look: Look, private val
     /** "Total $43.99", also when the number is a text of its own beside it or below it. */
     val hasSum: Boolean by lazy(LazyThreadSafetyMode.NONE) { !isFilter && lines.any(::isSum) || hints.any(sums::matches) && isAboutPaying }
 
+    private val isLeafing: Boolean by lazy(LazyThreadSafetyMode.NONE) { Binding.isLeafing(lines.map { it.text }) && lines.count { it.raw.trim().endsWith('.') } >= 2 }
+
     private fun isSum(l: Line): Boolean {
         if (!l.isShort || isEarned(l) || !sums.matches(l.text) || noSum.matches(l.text) || Words.isPerPortion(l.text) || !isOnlyHere(l) || isReading && sentence.matches(l.text)) return false
+        // "A lost key costs $50." on page 2 of 4: one of many sentences, and the page is only turned.
+        if (isLeafing && !isSmall && l.raw.trim().endsWith('.')) return false
         // "Without internet a message costs $0.20" is a note, and no sum. In a small window it is what he is asked.
         if (!isSmall && notes.matches(l.text)) return false
         if (Prices.has(l.text)) return true
@@ -183,7 +196,7 @@ internal class PageSigns private constructor(private val look: Look, private val
             val asks = look.face(f).let { listOfNotNull(it.hint, it.label, it.description) }.map(Clean::text)
             return isForSomebody || asks.any(payField::matches) || kind == ButtonKind.TAKES && hasPrice && !Persons.isChat(look)
         }
-        if (opensRow(kind)) return false
+        if (opensRow(kind) || isRecording) return false
         val known = kind != ButtonKind.UNKNOWN
         if (hasCardFields && (known || isMain)) return true
         if (isOver && ButtonKind.onlyEnds(names)) return false
@@ -275,6 +288,9 @@ internal class PageSigns private constructor(private val look: Look, private val
             val known = last?.takeIf { it.first === look }?.second
             return synchronized(this) { (known ?: HashMap<Int, PageSigns>().also { last = look to it }).getOrPut(node) { PageSigns(look, node) } }
         }
+
+        /** "● 0:07" */
+        private val running = Regex("[^\\p{L}\\d]*\\d{1,2}:\\d{2}(?:[.,]\\d)?")
 
         /** "Payment received": what was paid is paid. */
         fun isOver(clean: String): Boolean = over.matches(clean)

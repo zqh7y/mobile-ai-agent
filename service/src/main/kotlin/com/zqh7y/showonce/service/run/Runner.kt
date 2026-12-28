@@ -500,7 +500,13 @@ internal class Runner(
 
             YourTurnReason.SYSTEM_DIALOG -> words.getString(R.string.your_dialog)
 
-            else -> if (name != null) words.getString(R.string.your_turn, name) else words.getString(R.string.your_turn_nameless)
+            else -> if (e.news != null) {
+                words.getString(R.string.your_turn_news, e.news.orEmpty().let { if (it.length > NEWS) it.take(NEWS).trim() + "…" else it })
+            } else if (name != null) {
+                words.getString(R.string.your_turn, name)
+            } else {
+                words.getString(R.string.your_turn_nameless)
+            }
         }
         val typing = e.reason.isTyping
         // What the user typed can't be seen, and must not be, and a slide isn't heard like a press. So he says when it is done.
@@ -613,5 +619,8 @@ internal class Runner(
 
         /** So long a message waits for its note at most. */
         const val MOST_SAVING = 1_500L
+
+        /** So much of a new sentence stands in the bubble. */
+        const val NEWS = 140
     }
 }

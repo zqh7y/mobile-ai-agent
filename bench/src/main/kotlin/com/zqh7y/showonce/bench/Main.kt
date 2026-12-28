@@ -122,6 +122,9 @@ fun main(args: Array<String>) {
         // A show that was written down on a virtual phone, sign by sign.
         "replay" -> replay(checkNotNull(filter) { "which file?" })
 
+        // A file with the names of many recordings of the same shows: how often is there a new sentence at a button?
+        "days" -> days(File(checkNotNull(filter) { "which list?" }).readLines().filter { it.isNotBlank() })
+
         // A file with the names of many recordings: how often would the user hear that the end may be missing?
         "ends" -> ends(File(checkNotNull(filter) { "which list?" }).readLines().filter { it.isNotBlank() }, args.getOrNull(2)?.toLong())
 

@@ -59,6 +59,8 @@
     <string name="other_place">“%1$s” is open now. Last time it was another one. Go on here?</string>
     <string name="your_turn">Your turn: press “%1$s”. Then I’ll go on.</string>
     <string name="your_turn_nameless">Your turn: press the next button yourself. Then I’ll go on.</string>
+    <!-- A sentence that stands beside the button today and not in the show -->
+    <string name="your_turn_news">New here: “%1$s”. Your turn: press the button if that’s fine.</string>
     <string name="your_password">Your turn: type the password.</string>
     <string name="your_code">Your turn: type the code.</string>
     <string name="your_text">Your turn: type “%1$s”. I can’t do it here.</string>

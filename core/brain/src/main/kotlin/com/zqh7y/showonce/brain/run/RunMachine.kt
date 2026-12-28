@@ -24,6 +24,7 @@ import com.zqh7y.showonce.brain.MarkMaker
 import com.zqh7y.showonce.brain.Meaning
 import com.zqh7y.showonce.brain.MoneyApps
 import com.zqh7y.showonce.brain.Move
+import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.NotHere
 import com.zqh7y.showonce.brain.Numbers
 import com.zqh7y.showonce.brain.PageTurner
@@ -1048,8 +1049,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun doubts(step: Step, look: Look, n: Int): Set<Long> {
         if (step.doer != Doer.APP || step.kind == StepKind.TYPE || step.kind == StepKind.SET_SWITCH) return emptySet()
         // Whatever somebody wrote in his chat about prices, a ready answer or a heart is still only that.
-        if (isAnswer(step, look, n) || opensHisPage(step, look, n)) return emptySet()
-        val signs = Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty()
+        if (opensHisPage(step, look, n)) return emptySet()
+        val new = NewLines.signs(newLines(step, look, n), step, hash)
+        if (isAnswer(step, look, n)) return new
+        val signs = Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty() + new
         return if (mayCostHere(step, look)) signs + hash.of(MoneyApps.TAKES) else signs
     }
 
@@ -1072,6 +1075,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             steps[reach.opener[i]].step.mark?.row?.whose != Whose.FIRM && look.face(n).name == name && look.rowOf(n) == null &&
             ButtonKind.of(look.namesOf(n).map(Clean::text)).let { it == ButtonKind.UNKNOWN || it == ButtonKind.CALM }
     }
+
+    private fun newLines(step: Step, look: Look, n: Int): List<NewLines.New> = NewLines.of(
+        look,
+        n,
+        step,
+        hash,
+        ownTexts.toList() + listOfNotNull(step.person, row) + picked(index()) + ticked(index()),
+    )
 
     /**
      * The app takes money, and this press is the one that everything before it led to. What was looked at during the show stays what it
@@ -1301,9 +1312,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             .any { k -> steps[k].step.let { it.values.byPosition || it.doer == Doer.USER || it.kind == StepKind.PICK_DATE && it.values.date == null } }
         if (isOpen) return false
         // Whom the task has just ticked itself is no choice from the last time.
-        val ours = picked(i)
+        val boxes = ticked(i)
+        val ours = picked(i) + boxes
         val hashes = ours.flatMapTo(HashSet()) { p -> listOf(Clean.text(p), Numbers.withoutNews(Clean.text(p))).map { MarkMaker.choiceHash(it, hash) } }
-        val today = look.chosenAround(n, hash) { now -> ours.any { Compare.names(now, it) || CalledToday.isSameButStreak(now, it) } } - hashes
+        val today =
+            look.chosenAround(n, hash) { now ->
+                ours.any { Compare.names(now, it) || CalledToday.isSameButStreak(now, it) } || isTickedToday(look, now, boxes)
+            } -
+                hashes
         if (today in known) return false
         val off = look.notChosenAround(n, hash)
         return known.map { it - hashes }.none { k -> (today - k).isEmpty() && (k - today).none { it in off } }
@@ -1312,6 +1328,18 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** The rows that were picked for the next thing that goes out. */
     private fun picked(i: Int): List<String> = (i - 1 downTo 0).takeWhile { !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP }
         .mapNotNull { k -> steps[k].step.takeIf { it.kind in ticking }?.mark?.row?.takeIf { it.whole }?.name }
+
+    /** The task ticked "Ben 14" as "Ben 15", because nobody is called "Ben 14" today. */
+    private fun isTickedToday(look: Look, now: String, boxes: List<String>): Boolean = boxes.any { was ->
+        val name = Clean.text(was)
+        Numbers.without(name).let { it.isNotEmpty() && it != name && it == Numbers.without(Clean.text(now)) } &&
+            look.screen.nodes.indices.filter { look.screen.nodes[it].checkable && look.visible(it) }.map { Clean.text(look.face(it).name) }
+                .let { all -> name !in all && all.count { Numbers.without(it) == Numbers.without(name) } == 1 }
+    }
+
+    /** Boxes with a name of their own, in no list: "Ben 14", tomorrow "Ben 15". */
+    private fun ticked(i: Int): List<String> = (i - 1 downTo 0).takeWhile { !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP }
+        .mapNotNull { k -> steps[k].step.takeIf { it.kind == StepKind.SET_SWITCH && it.values.switchOn != false && it.mark?.row == null }?.mark?.name }
 
     /** Did the task put this name there itself, since the last thing it sent? */
     private fun isChosen(i: Int, chip: String): Boolean = (i - 1 downTo 0).takeWhile { !steps[it].step.once && steps[it].step.kind != StepKind.OPEN_APP }.any {
@@ -2213,7 +2241,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         mustPause = false
         if (!isSameTurn) stoodThere.clear()
         look?.let { l -> fields(l).forEach { (k, text) -> stoodThere.putIfAbsent(k, text) } }
-        return listOf(RunEffect.YourTurn(step(i), reason, n, look), RunEffect.LookIn(IDLE_LOOK))
+        val news = if (n != null && look != null && step(i).doer == Doer.APP) newLines(step(i), look, n).firstOrNull()?.line else null
+        return listOf(RunEffect.YourTurn(step(i), reason, n, look, news), RunEffect.LookIn(IDLE_LOOK))
     }
 
     private var goneSince = -1L

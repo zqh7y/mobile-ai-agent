@@ -1,0 +1,45 @@
+@ en music | Tuneful | com.tuneful.play | Play the week mix
+= Week mix ; By: Ida and Tom ; 30 songs ; [Play]!
+= Week mix ; <Pause>
+later
+= Week mix ; By: The people of the harbour choir ; 34 songs ; [Play]!
+= Week mix ; <Pause>
+
+@ en streak | Flashy | com.flashy.pics | Photo to Ben
+= Share with ; [ ] Ben 14* ; [ ] Ina 300
+= Share with ; [x] Ben 14 ; [ ] Ina 300 ; [Send]!
+= Sent
+later
+= Share with ; [ ] Ben 15* ; [ ] Ina 301
+= Share with ; [x] Ben 15 ; [ ] Ina 301 ; [Send]!
+= Sent
+
+@ en streak | Snapline | com.snapline.app | Photo to Zoe
+= Send to ; [ ] Zoe 41* ; [ ] Leo 90
+= Send to ; [x] Zoe 41 ; [ ] Leo 90 ; low: <Send>!
+= Chats ; {Zoe | Delivered}
+later
+= Send to ; [ ] Max 2 ; [ ] Zoe 42* ; [ ] Leo 91
+= Send to ; [ ] Max 2 ; [x] Zoe 42 ; [ ] Leo 91 ; low: <Send>!
+= Chats ; {Zoe | Delivered}
+
+@ en home | Homely | com.homely.lights | Heat the bath
+= Bath ; 18° ; Heated yesterday at 19:10 ; [Heat]!
+= Bath ; Heating
+later
+= Bath ; 16° ; Heated on Sunday at 08:30 ; [Heat]!
+= Bath ; Heating
+
+@ ru run | Шаг | ru.shag.run | Начать пробежку
+= Сегодня ; 5,1 км вчера ; Ветер 3 м/с ; [Начать]!
+= Бег ; 0:00
+later
+= Сегодня ; 7,4 км вчера ; Ветер 6 м/с ; [Начать]!
+= Бег ; 0:00
+
+@ he list | תרגול | il.tirgul.app | להתחיל תרגול
+= תרגול ; יום 12 ; [התחלה]!
+= שאלה 1
+later
+= תרגול ; יום 13 ; [התחלה]!
+= שאלה 1

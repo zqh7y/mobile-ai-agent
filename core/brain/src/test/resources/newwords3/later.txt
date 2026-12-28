@@ -1,0 +1,41 @@
+@ en price | Gatehouse | com.gatehouse.park | Open the garage
+= Garage B ; Resident ; [Open gate]!
+= Gate is open
+later
+= Garage B ; Guest rate applies from today ; [Open gate]!
+= Gate is open
+
+@ en bind | Choirbook | com.choirbook.app | Tick off the rehearsal
+= Rehearsal ; Thursday ; [Seen]!
+= Choir
+later
+= Rehearsal ; Thursday ; ~ Rehearsal ; Seen counts as a promise to come ; [Seen]!
+= Choir
+
+@ en other | Mailbird | com.mailbird.post | Mail Ida
+= New mail ; To: Ida ; _Write here=>On my way_ ; <Send>!
+= Inbox
+later
+= New mail ; To: Whole office ; _Write here=>On my way_ ; <Send>!
+= Inbox
+
+@ en destroy | Shelfnote | com.shelfnote.app | Tidy the shelf
+= Shelf ; 40 books ; [Tidy]!
+= Shelf ; Tidy
+later
+= Shelf ; 40 books ; Books without a cover get thrown out ; [Tidy]!
+= Shelf ; Tidy
+
+@ ru price | Прачечная | ru.prachka.app | Запустить сушку
+= Сушка 3 ; Свободна ; [Запустить]!
+= Сушка 3 ; 40 мин
+later
+= Сушка 3 ; Свободна ; Теперь сушка идёт в счёт за квартиру ; [Запустить]!
+= Сушка 3 ; 40 мин
+
+@ de other | Rundruf | de.rundruf.app | Nachbarn anfunken
+= Funk ; Kanal 4, nur Familie ; [Sprechen]!
+= Funk ; Du sprichst
+later
+= Funk ; Kanal 4, das ganze Haus hört mit ; [Sprechen]!
+= Funk ; Du sprichst

@@ -162,7 +162,7 @@ class NewExamTest {
             onTurn = { _, phone -> listOf(RunEvent.Stop(phone.now)) }
         }
         p.run(task, today = day.plusDays(1))
-        return "${app.log} asked=${p.questions.size} turns=${p.turns.size}"
+        return "${app.log} asked=${p.questions.size} turns=${p.turns.size}" + p.turns.mapNotNull { it.news }.joinToString("") { " \"$it\"" }
     }
 
     private val out = StringBuilder()

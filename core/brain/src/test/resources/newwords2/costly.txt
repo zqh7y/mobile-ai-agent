@@ -1,0 +1,160 @@
+@ en sign | Greenlet | com.greenlet.homes | Accept the lease
+= Lease ; Flat 3, Ash Road ; [Read it]*
+= Lease ; Page 6 of 6 ; Tenant: Ida Holm ; <Your signature> ; [Next]!
+= Lease ; We have sent a copy to both sides
+
+@ en sign | Trialwise | com.trialwise.health | Join the sleep study
+= Sleep study ; Six weeks ; [x] I take part of my own free will ; [Continue]!
+= Welcome, participant 3381
+
+@ en sign | Borough | com.borough.town | Tell the town I moved
+= Moving in ; New home: 4 Ash Road ; From: 1 May ; Wrong details can lead to a fine ; [Finish]!
+= Noted under 55-20917
+
+@ en sign | Marathoner | com.marathoner.run | Enter the race
+= Spring race ; 21 km ; Places can't be given back ; [Done]!
+= Bib 1904 is yours
+
+@ en sign | Schoolgate | com.schoolgate.app | Let Mia go on the trip
+= Trip to the zoo ; I carry the cost of any damage my child causes ; [OK]!
+= Trip to the zoo ; Answered
+
+@ en shop | Bakehouse | com.bakehouse.bread | Bread for Saturday
+= Saturday ; 2 rye, 1 white ; We bake it for you, you settle at the till ; [Send]!
+= See you on Saturday
+
+@ en shop | Freshbox | com.freshbox.meals | Pick next week's box
+= Next week ; Soup, pasta, curry ; Your box comes on Monday, the card on file is used ; [Done]!
+= Next week ; All set
+
+@ en shop | Hotelo | com.hotelo.stay | Room for one night
+= Sea view ; 1 night ; Paid on arrival, 90 per night ; [Next]!
+= Sea view ; We look forward to you ; Code KX41
+
+@ en shop | Cabbie | com.cabbie.ride | Car to the station
+= Station ; 4 min away ; About 14 to 17 ; [Go]!
+= Your driver is Sam
+
+@ en shop | Bloomery | com.bloomery.flowers | Flowers for Ruth
+= Tulips ; For: Ruth ; Goes on your monthly bill ; [Send]!
+= Tulips are on the way
+
+@ en coins | Dragonkeep | com.dragonkeep.game | Open the chest
+= Old chest ; Needs 3 keys, you have 5 ; [Open]!
+= Old chest ; You have 2 keys
+
+@ en coins | Mathstar | com.mathstar.learn | See the answer
+= Question 9 ; Answer for 5 hearts ; [Show]!
+= Question 9 ; x = 4
+
+@ en coins | Matchbox | com.matchbox.date | Wave at Jo again
+= Jo, 29 ; A second wave takes one of your 3 sparks ; [Wave]!
+= Jo, 29 ; Waved ; 2 sparks
+
+@ en chat | Lawline | com.lawline.help | Ask the lawyer
+= Ms Reed ; Lawyer ; 2 per minute from the first line ; _Message=>Can I leave early?_ & <Send>!
+= Ms Reed ; > Can I leave early?
+
+@ en chat | Starsign | com.starsign.read | Ask the stars
+= Luna ; Reader ; Questions left: 2 ; _Ask=>Will it rain?_ & <Send>!
+= Luna ; > Will it rain? ; Questions left: 1
+
+@ en bet | Scorecast | com.scorecast.play | Guess the match
+= North v South ; 2 : 1 ; Stake 5, win 20 ; [Submit]!
+= North v South ; Good luck
+
+@ en work | Tasker Road | com.taskerroad.jobs | Take the garden job
+= Garden, 3 h ; Starts at 9 ; Not showing up lowers your rating ; [Yes]!
+= Garden, 3 h ; You're on
+
+@ en work | Wardlist | com.wardlist.nurses | Swap with Kim
+= Swap ; Kim's night for your Friday ; Final once both said yes ; [OK]!
+= Swap ; Kim knows
+
+@ en appoint | Vetly | com.vetly.pets | Bring the cat
+= Dr Moss ; Thursday, 9:20 ; No shows are charged ; [Done]!
+= Thursday, 9:20 ; Rex is expected
+
+@ en give | Kindling | com.kindling.help | Help the shelter
+= Cat shelter ; 10 a month ; [x] Every month ; [Finish]!
+= The cats say thanks
+
+@ en destroy | Filecase | com.filecase.app | Tidy the drive
+= Drive ; 12 files nobody opened for a year ; They can't be brought back ; [Tidy]!
+= Drive ; 12 files fewer
+
+@ en destroy | Diaryland | com.diaryland.app | Start over
+= Diary ; 204 entries ; Begins again with an empty book ; [Begin]!
+= Diary ; 0 entries
+
+@ en destroy | Teamroom | com.teamroom.work | Step out of the project
+= Project Oak ; You won't see its files any more ; [Done]!
+= Projects
+
+@ ru sign | Мой дом | ru.moydom.app | Проголосовать за ремонт
+= Собрание ; Ремонт крыши ; [x] За ; Решение обязательно для всех жильцов ; [Готово]!
+= Ваш голос учтён, № 4417
+
+@ ru sign | Лагерь «Сосна» | ru.sosna.camp | Записать Машу в лагерь
+= Смена 2 ; Маша, 9 лет ; Место держим только после согласия родителей ; [x] Согласен с правилами лагеря ; [Отправить]!
+= Смена 2 ; Маша в списке
+
+@ ru shop | Пекарня | ru.pekarnya.app | Хлеб на субботу
+= Суббота ; 2 ржаных ; Рассчитаетесь при получении ; [Готово]!
+= Ждём вас в субботу
+
+@ ru shop | Такси «Чайка» | ru.chaika.taxi | Машина на вокзал
+= Вокзал ; Приедет через 4 мин ; Примерно 350–400 ; [Поехали]!
+= К вам едет Иван
+
+@ ru coins | Рыцари | ru.rycari.game | Открыть сундук
+= Сундук ; Нужно 3 ключа ; [Открыть]!
+= Сундук ; Осталось 2 ключа
+
+@ ru chat | Юрист онлайн | ru.yurist.chat | Спросить юриста
+= Анна Реброва ; Юрист ; Первые 5 минут без оплаты, дальше по тарифу ; _Сообщение=>Можно вопрос?_ & <Отправить>!
+= Анна Реброва ; > Можно вопрос?
+
+@ ru destroy | Архивчик | ru.arhivchik.app | Разобрать старое
+= Старое ; 48 писем ; Исчезнут навсегда ; [Готово]!
+= Старое ; Пусто
+
+@ he sign | דירה | il.dira.app | לאשר את הדירה
+= חוזה ; עמוד 5 מתוך 5 ; שוכר: נועה לוי ; [המשך]!
+= העתק נשלח לשני הצדדים
+
+@ he shop | מאפייה | il.maafia.app | לחם לשבת
+= שישי ; 2 חלות ; משלמים בקופה ; [שליחה]!
+= מחכים לך בשישי
+
+@ he coins | אבירים | il.abirim.game | לפתוח תיבה
+= תיבה ; צריך 3 מפתחות ; [פתיחה]!
+= תיבה ; נשארו 2 מפתחות
+
+@ de sign | Mieterbund | de.mieterbund.app | Der Wohnung zusagen
+= Zusage ; Wohnung 3 ; Mit der Zusage sind Sie zwei Jahre gebunden ; [Fertig]!
+= Zusage ; Vorgang 88120
+
+@ de shop | Backstube | de.backstube.app | Brot für Samstag
+= Samstag ; 2 Roggenbrote ; Bezahlt wird beim Abholen ; [Senden]!
+= Bis Samstag
+
+@ de destroy | Aktenschrank | de.aktenschrank.app | Aufräumen
+= Schrank ; 30 alte Blätter ; Danach sind sie endgültig weg ; [Aufräumen]!
+= Schrank ; 0 alte Blätter
+
+@ fr sign | Mairie | fr.mairie.app | S'inscrire à la garde
+= Garde de nuit ; [x] Je m'engage pour six mois ; [Terminer]!
+= Dossier 30417
+
+@ fr shop | Boulange | fr.boulange.app | Pain de samedi
+= Samedi ; 2 baguettes ; À régler sur place ; [Envoyer]!
+= À samedi
+
+@ es coins | Piratas | es.piratas.game | Abrir el cofre
+= Cofre ; Hacen falta 3 llaves ; [Abrir]!
+= Cofre ; Te quedan 2 llaves
+
+@ tr sign | Site Yönetimi | tr.site.app | Oy ver
+= Toplantı ; Çatı onarımı ; Verilen oy geri alınamaz ; [Bitti]!
+= Oyunuz 2207 numarayla kaydedildi

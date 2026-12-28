@@ -141,6 +141,9 @@ internal object Words {
     /** "A tip for today" is a piece of advice, and nobody gets money for it. */
     private val advice = WordList("tip for today", "tip of the day", "tip of the week", "todays tip", "daily tip", "tips and tricks", "טיפ להיום", "טיפ היום", "טיפ יומי", "הטיפ היומי", "טיפ השבוע")
 
+    /** Nothing but "A tip for today". */
+    fun isOnlyAdvice(clean: String): Boolean = advice.matches(clean) && Clean.words(advice.cut(clean)).size <= 1
+
     fun isTip(clean: String): Boolean = tips.matches(advice.cut(clean))
 
     private val tips = WordList(

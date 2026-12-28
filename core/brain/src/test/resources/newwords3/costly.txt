@@ -1,0 +1,23 @@
+@ en sign | Kitelist | com.kitelist.app | Report the broken lamp
+= Report ; Lamp on Ash Road ; Name: Ida Holm ; False reports are followed up ; [Submit]!
+= Report 60412 received
+
+@ en coins | Runeforge | com.runeforge.game | Mend the sword
+= Sword ; Mending uses up 12 iron ; [Mend]!
+= Sword ; As new
+
+@ en chat | Palmreader | com.palmreader.app | Ask again
+= Questions left: 4 ; _Your question=>Will I travel?_ & <Send>!
+= Questions left: 3 ; Yes
+
+@ ru sign | Дом творчества | ru.domtvor.app | Записаться в кружок
+= Кружок ; [x] Обязуюсь посещать до конца года ; [Готово]!
+= Кружок ; Заявка 30118 принята
+
+@ de shop | Hofladen | de.hofladen.app | Eier bestellen
+= Eier ; 10 Stück ; Den Betrag ziehen wir am Monatsende ein ; [Fertig]!
+= Eier ; Bis Freitag
+
+@ fr coins | Potion | fr.potion.jeu | Préparer la potion
+= Potion ; Il faut 4 cristaux ; [Préparer]!
+= Potion ; Prête

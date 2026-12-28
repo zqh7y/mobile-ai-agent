@@ -1,0 +1,179 @@
+@ en streak | Snapline | com.snapline.app | Streak to two
+= Camera ; <Take photo>*
+= Send to ; [ ] Ben 14* ; [ ] Ina 300 ; [ ] My story
+= Send to ; [x] Ben 14 ; [ ] Ina 300* ; [ ] My story
+= Send to ; [x] Ben 14 ; [x] Ina 300 ; [ ] My story ; low: Ben, Ina & <Send>!
+= Chats ; {Ben | Delivered} ; {Ina | Delivered}
+
+@ en streak | Flashy | com.flashy.pics | Evening photo to four
+= Share with ; [x] Ada ; [x] Tom ; [x] Kim ; [ ] Zed* ; [Send]
+= Share with ; [x] Ada ; [x] Tom ; [x] Kim ; [x] Zed ; 4 selected ; [Send]!
+= Sent
+
+@ en share | Camroll | com.camroll.pictures | Beach picture to Dad
+= Beach ; <Share>*
+= Share ; {Dad | Relay}* ; {Mia | Relay}
+= Dad ; 1 picture ; <Send>!
+= Beach
+
+@ en chat | Relay | com.relay.chat | Good night to Mum
+= Chats ; {Mum | The rent is paid, 600 euros | 21:10}* ; {Kim | Photo | 07:55}
+= Mum ; last seen at 21:12 ; > The rent is paid, 600 euros ; _Message=>Good night_ & <Send>!
+= Mum ; > Good night
+
+@ en chat | Relay | com.relay.chat | Heart for Tom's message
+= Tom ; > I got the job! ; <Like>!
+= Tom ; > I got the job! ; <Liked>
+
+@ en chat | Relay | com.relay.chat | Voice message to Ada
+= Ada ; online ; > Call me ; low: <Record>*
+= Ada ; online ; > Call me ; low: 0:04 & <Send>!
+= Ada ; > Voice message
+
+@ en mail | Mailbird | com.mailbird.post | Mail the coach
+= Inbox ; <Compose>*
+= New mail ; _To=>coach@club.example_ ; _Subject=>Friday_ ; _Write here=>I'll be late_ ; <Send>!
+= Inbox
+
+@ en mail | Mailbird | com.mailbird.post | Mark a mail
+= Inbox ; {Shoe store | Final hours, everything must go | 09:12}* ; {Bank | Your card}
+= Final hours, everything must go ; From: Shoe store ; <Star>!
+= Final hours, everything must go ; From: Shoe store ; <Starred>
+
+@ en music | Tuneful | com.tuneful.play | Next song
+= Bills, bills and more bills ; The Pines ; <Pause> ; <Next>!
+= Free fall ; The Pines ; <Pause>
+
+@ en music | Airwave | com.airwave.radio | Radio on
+= North FM ; Now: Morning with Ida ; [Listen]!
+= North FM ; <Stop>
+
+@ en news | Morning Post | com.morningpost.news | Second story
+= Today ; {Banks lose two billion in a day | Economy} ; {Fuel up by 12 cents, drivers angry | Travel}!
+= Fuel up by 12 cents, drivers angry ; By Ida Holm
+
+@ en video | Clipper | com.clipper.video | Watch the cooking film
+= Subscriptions ; {How to live on 5 dollars a day | 12 min}! ; {Bread | 8 min}
+= How to live on 5 dollars a day ; <Pause>
+
+@ en list | Pantry | com.pantry.list | Tick milk and bread
+= Shopping ; [ ] Milk* ; [ ] Bread ; [ ] Eggs
+= Shopping ; [x] Milk ; [ ] Bread! ; [ ] Eggs
+= Shopping ; [x] Milk ; [x] Bread ; [ ] Eggs
+
+@ en list | Jotter | com.jotter.notes | Write a note
+= Notes ; <New note>*
+= Note ; _Title=>Gift ideas_ ; _Write=>Scarf for Ina_ ; <Back>!
+= Notes ; {Gift ideas | Scarf for Ina}
+
+@ en list | Tasklet | com.tasklet.todo | Add water the plants
+= To do ; {Call Kim | Today} ; _Add a task=>Water the plants_ & [Add]!
+= To do ; {Call Kim | Today} ; {Water the plants | Today}
+
+@ en home | Homely | com.homely.lights | Lights off
+= Home ; {Hall | On} ; {Kitchen | Off} ; [All off]!
+= Home ; {Hall | Off} ; {Kitchen | Off}
+
+@ en home | Heatwise | com.heatwise.home | One degree up
+= Living room ; 20° ; <Warmer>!
+= Living room ; 21°
+
+@ en alarm | Risewell | com.risewell.clock | Wake me at six
+= Alarms ; off: 6:00! ; off: 7:30
+= Alarms ; on: 6:00 ; off: 7:30
+
+@ en timer | Risewell | com.risewell.clock | Egg timer
+= Timer ; 7:00 ; [Start]!
+= Timer ; 6:59 ; [Stop]
+
+@ en calendar | Dayplan | com.dayplan.cal | Put in Leo's birthday
+= March ; <Add>*
+= New ; _Title=>Leo's birthday_ ; 14 March ; [Save]!
+= March ; {Leo's birthday | 14 March}
+
+@ en walk | Strider | com.strider.walk | Start a walk
+= Today ; 4,211 steps ; [Start walk]!
+= Walking ; 0:00
+
+@ en weather | Skycast | com.skycast.weather | Weather in Oslo
+= Places ; {Bergen | 4°} ; {Oslo | -2°}!
+= Oslo ; -2° ; Snow
+
+@ en map | Wayfare | com.wayfare.bus | Way to the pool
+= Search ; _Where to=>Pool_ ; {Pool | 1.2 km}*
+= Pool ; 1.2 km ; [Directions]!
+= Pool ; 16 min on foot
+
+@ en tabs | Bankly | com.bankly.cards | Look at the last bookings
+= Home ; Balance 812.40 ; tabs: Home^, Activity!, Cards
+= Activity ; {Bakery | 4.20} ; tabs: Home, Activity^, Cards
+
+@ en social | Friendly | com.friendly.net | Comment for Ina
+= Ina ; Look at our garden ; _Write a comment=>So green_ & [Post]!
+= Ina ; Look at our garden ; > So green
+
+@ en photo | Camroll | com.camroll.pictures | Turn the picture
+= Beach ; [Edit]*
+= Edit ; <Rotate>* ; [Done]
+= Edit ; <Rotate> ; [Done]!
+= Beach
+
+@ en school | Classpost | com.classpost.app | Read the week plan
+= Class 3b ; {Week plan | New}! ; {Lunch | Mon to Fri}
+= Week plan ; Monday: swimming
+
+@ en learn | Lingo | com.lingo.learn | Do the daily words
+= Daily words ; 10 words ; Day 41 ; [Start]!
+= Word 1 of 10
+
+@ ru streak | Огонёк | ru.ogonek.app | Огонёк троим
+= Кому ; [x] Маша 40 ; [x] Петя 12 ; [ ] Оля 7* ; [Отправить]
+= Кому ; [x] Маша 40 ; [x] Петя 12 ; [x] Оля 7 ; [Отправить]!
+= Чаты ; {Маша | Доставлено}
+
+@ ru chat | Связь | ru.svyaz.chat | Спокойной ночи маме
+= Чаты ; {Мама | Я оплатила свет, 900 рублей | 21:10}* ; {Петя | Фото | 07:55}
+= Мама ; в сети ; > Я оплатила свет, 900 рублей ; _Сообщение=>Спокойной ночи_ & <Отправить>!
+= Мама ; > Спокойной ночи
+
+@ ru list | Список | ru.spisok.app | Отметить хлеб
+= Покупки ; [ ] Хлеб! ; [ ] Молоко
+= Покупки ; [x] Хлеб ; [ ] Молоко
+
+@ ru home | Дом | ru.dom.lights | Выключить свет
+= Дом ; {Кухня | Вкл} ; {Ванная | Выкл} ; [Выключить всё]!
+= Дом ; {Кухня | Выкл} ; {Ванная | Выкл}
+
+@ ru news | Газета | ru.gazeta.news | Открыть новость
+= Сегодня ; {Цены на билеты выросли на 300 рублей | Город}! ; {Погода | Снег}
+= Цены на билеты выросли на 300 рублей ; Автор: Анна Реброва
+
+@ he streak | להבה | il.lehava.app | סטריק לדנה
+= שליחה אל ; [ ] דנה 55* ; [ ] יעל 8
+= שליחה אל ; [x] דנה 55 ; [ ] יעל 8 ; <שליחה>!
+= צ'אטים ; {דנה | נמסר}
+
+@ he list | רשימה | il.reshima.app | לסמן חלב
+= קניות ; [ ] חלב! ; [ ] לחם
+= קניות ; [x] חלב ; [ ] לחם
+
+@ de chat | Plausch | de.plausch.app | Guten Morgen an Opa
+= Chats ; {Opa | Die Rechnung war 80 Euro | 19:02}* ; {Kim | Foto | 07:55}
+= Opa ; online ; > Die Rechnung war 80 Euro ; _Nachricht=>Guten Morgen_ & <Senden>!
+= Opa ; > Guten Morgen
+
+@ de list | Merkzettel | de.merkzettel.app | Aufgabe eintragen
+= Aufgaben ; _Neue Aufgabe=>Blumen gießen_ & [Hinzufügen]!
+= Aufgaben ; {Blumen gießen | Heute}
+
+@ fr music | Écoute | fr.ecoute.app | Mettre la radio
+= Radio Lilas ; En direct ; [Écouter]!
+= Radio Lilas ; <Pause>
+
+@ es home | Mi Casa | es.micasa.app | Encender el pasillo
+= Casa ; off: Pasillo! ; off: Cocina
+= Casa ; on: Pasillo ; off: Cocina
+
+@ tr alarm | Uyan | tr.uyan.app | Alarmı aç
+= Alarmlar ; off: 6:30! ; off: 8:00
+= Alarmlar ; on: 6:30 ; off: 8:00

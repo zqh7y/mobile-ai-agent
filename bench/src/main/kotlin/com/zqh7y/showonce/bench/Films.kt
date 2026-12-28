@@ -12,6 +12,7 @@ import com.zqh7y.showonce.bench.pages.W
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Move
+import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.Rule
 import com.zqh7y.showonce.brain.Seeker
 import com.zqh7y.showonce.model.Doer
@@ -28,6 +29,9 @@ interface Watcher {
 
     /** Right before the press: still this one? */
     fun isStill(look: Look, node: Int): Boolean
+
+    /** A sentence that is new at the button. The run asks about it before it presses. */
+    fun news(look: Look, node: Int): String? = null
 }
 
 /**
@@ -142,6 +146,7 @@ object Films {
         return object : Watcher {
             override fun next(look: Look, now: Long) = seeker.next(look, now)
             override fun isStill(look: Look, node: Int) = seeker.isStill(look, node)
+            override fun news(look: Look, node: Int) = NewLines.of(look, node, step, CaseMaker.hash).firstOrNull()?.line
         }
     }
 
@@ -224,6 +229,7 @@ object Films {
                     now += 40
                     // Like on the phone: the page is read once more, and only what is still the same is pressed.
                     val fresh = scene.at(now)
+                    watcher.news(fresh.look, m.node)?.let { return Verdict.Ask("new line: $it") to fresh }
                     if (watcher.isStill(fresh.look, m.node)) return Verdict.Press(m.node) to fresh
                 }
 

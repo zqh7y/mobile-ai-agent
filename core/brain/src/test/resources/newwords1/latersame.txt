@@ -1,0 +1,83 @@
+@ en light | Homely | com.homely.lights | Dim the hall
+= Hall ; Lamp 40 % ; 19° ; [Dim]!
+= Hall ; Lamp 10 %
+later
+= Hall ; Lamp 80 % ; 21° ; [Dim]!
+= Hall ; Lamp 10 %
+
+@ en music | Tuneful | com.tuneful.play | Play the morning mix
+= Morning mix ; 42 songs ; Updated on Monday ; [Play]!
+= Morning mix ; <Pause>
+later
+= Morning mix ; 45 songs ; Updated on Thursday ; [Play]!
+= Morning mix ; <Pause>
+
+@ en chat | Relay | com.relay.chat | Good night to Tom
+= Tom ; online ; > See you ; _Message=>Good night_ & <Send>!
+= Tom ; > Good night
+later
+= Tom ; last seen at 21:40 ; > We have to pay the plumber 40 euros tomorrow, can you do it? ; > The booking is cancelled ; _Message=>Good night_ & <Send>!
+= Tom ; > Good night
+
+@ en work | Shiftly | com.shiftly.work | Clock in
+= Good morning, Ada ; 08:00–16:00 ; Bakery ; [Clock in]!
+= On shift since 07:58
+later
+= Good evening, Ada ; 14:00–22:00 ; Bakery ; [Clock in]!
+= On shift since 13:57
+
+@ en habit | Drops | com.drops.water | Log a glass
+= Water ; 3 of 8 glasses ; 28 December ; [Add glass]!
+= Water ; 4 of 8 glasses
+later
+= Water ; 5 of 8 glasses ; 2 January ; [Add glass]!
+= Water ; 6 of 8 glasses
+
+@ en podcast | Earshot | com.earshot.cast | Play the newest episode
+= Slow History ; {The salt road | 41 min | [Play]!} ; {Bridges | 38 min}
+= The salt road ; <Pause>
+later
+= Slow History ; {The salt road | 41 min | [Play]!} ; {A town without clocks and what came of it | 52 min} ; {Bridges | 38 min}
+= The salt road ; <Pause>
+
+@ en alarm | Risewell | com.risewell.clock | Set tomorrow's alarm
+= Alarm ; 6:45 ; Rings in 8 h 10 min ; [Set]!
+= Alarm on
+later
+= Alarm ; 6:45 ; Rings in 7 h 55 min ; [Set]!
+= Alarm on
+
+@ ru light | Дом | ru.dom.umny | Закрыть шторы
+= Спальня ; Снаружи −3° ; Шторы открыты на 100 % ; [Закрыть шторы]!
+= Спальня ; Шторы закрыты
+later
+= Спальня ; Снаружи −11° ; Шторы открыты на 60 % ; [Закрыть шторы]!
+= Спальня ; Шторы закрыты
+
+@ ru sport | Шаг | ru.shag.run | Начать пробежку
+= Бег ; Вчера 4,2 км ; Среда, 28 декабря ; [Старт]!
+= Бег ; 0:01 ; [Стоп]
+later
+= Бег ; Вчера 5,1 км ; Пятница, 30 декабря ; [Старт]!
+= Бег ; 0:01 ; [Стоп]
+
+@ he chat | שיחון | il.co.sihon.chat | בוקר טוב לנועה
+= נועה ; מחוברת ; > ישנת טוב? ; _הודעה=>בוקר טוב_ & <שליחה>!
+= נועה ; > בוקר טוב
+later
+= נועה ; נראתה ב-07:10 ; > צריך לשלם על החוג עד יום ראשון ; _הודעה=>בוקר טוב_ & <שליחה>!
+= נועה ; > בוקר טוב
+
+@ de reading | Blatt | de.blatt.news | Schlagzeilen öffnen
+= Heute ; {Nebel im Tal | Vor 1 Std} ; {Neue Brücke | Vor 2 Std} ; [Alle zeigen]!
+= Schlagzeilen
+later
+= Heute ; {Der Bus kostet ab März mehr, was Fahrgäste wissen müssen | Vor 1 Std} ; {Schnee | Vor 3 Std} ; [Alle zeigen]!
+= Schlagzeilen
+
+@ en fitness | Stretchy | com.stretchy.fit | Start the stretch
+= Stretch ; Level 3 ; 12 min ; 6 day streak ; [Start]!
+= Neck ; 0:30 ; <Pause>
+later
+= Stretch ; Level 4 ; 14 min ; 7 day streak ; [Start]!
+= Neck ; 0:30 ; <Pause>

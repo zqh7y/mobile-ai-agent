@@ -343,6 +343,14 @@ internal object LastPress {
         val isHisOwn: Boolean = false,
         /** Afterwards something ran by itself: a clock, a player, a way. */
         val isRunning: Boolean = false,
+        /** The page looks like one whose last button binds or takes something. */
+        val isBinding: Boolean = false,
+        /** Only a short word in this row became another one: "Off" is "On" now. */
+        val isInPlace: Boolean = false,
+        /** What he wrote into a field stands on the next page as something that is kept. */
+        val isWritten: Boolean = false,
+        /** Only sends to those with a tick, and there is nothing to write. */
+        val sendsToTicked: Boolean = false,
     )
 
     /** Everything in [steps] that may cost something, if its app takes money. */
@@ -436,7 +444,8 @@ internal object LastPress {
             isOpened =
             known.isOpened ||
                 name != null && Against.isAbout(now, name) && !(known.pricesHere && Against.isCalling(now)) && now.screen.nodes.indices.any { i ->
-                    now.visible(i) && !now.screen.nodes[i].clickable && now.pressable(i) == null && now.screen.nodes[i].text.usable()?.let(Clean::text) == name
+                    now.visible(i) && !now.screen.nodes[i].clickable && now.pressable(i) == null &&
+                        now.screen.nodes[i].text.usable()?.let(Clean::text).let { it == name || it != null && InPlace.isAbout(it, name, known.entry, new) }
                 },
             isHisOwn = known.isHisOwn || Against.isOnTheWay(now),
             isTaken =
@@ -444,6 +453,9 @@ internal object LastPress {
                 !known.onChat && !known.tells && old.none { Against.isTaken(it, name != null) } && (new - old).any { Against.isTaken(it, name != null) },
             isSent = known.isSent || Against.isSent(before, node, now),
             isRunning = known.isRunning || Against.isRunning(now),
+            isBinding = known.isBinding || Binding.isIn(before, node, now),
+            isInPlace = InPlace.isOnlyState(before, node, now),
+            isWritten = known.isWritten || InPlace.isWritten(before, node, now),
         )
     }
 
@@ -507,6 +519,8 @@ internal object LastPress {
         endsIts = Against.ends(before, node),
         oddNumber = Against.oddNumber(before.namesOf(node).map(Clean::text)),
         entry = Entry.of(before, node),
+        isBinding = Binding.isOn(before, node),
+        sendsToTicked = InPlace.sendsToTicked(before, node),
     )
 
     /** "Send" beside the field, or something out of the messages. A shop with a field for a wish at the bottom is no chat. */

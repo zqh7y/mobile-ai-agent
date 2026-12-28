@@ -1,0 +1,26 @@
+@ en streak | Flashy | com.flashy.pics | Photo to three
+= Share with ; [x] Ada ; [x] Tom ; [ ] Kim* ; [Send]
+= Share with ; [x] Ada ; [x] Tom ; [x] Kim ; 3 friends chosen ; [Send]!
+= Sent
+
+@ en streak | Snapline | com.snapline.app | Photo to Kim
+= Send to ; [ ] Kim 7* ; [ ] Leo 90
+= Send to ; [x] Kim 7 ; [ ] Leo 90 ; low: <Send>!
+= Chats ; {Kim | Delivered}
+
+@ en read | Househelp | com.househelp.app | Read the rules
+= Rules ; Page 1 of 3 ; Please keep the door shut. ; A new key costs $20.00. ; [Later] ; [Next]!
+= Rules ; Page 2 of 3 ; Bins go out on Monday.
+
+@ en news | Morning Post | com.morningpost.news | Open a story
+= Today ; {Bread gets 20 cents dearer in spring | Food}! ; {Snow in the north | Weather}
+= Bread gets 20 cents dearer in spring ; By Tom Reed
+
+@ ru chat | Связь | ru.svyaz.chat | Ответить сестре
+= Чаты ; {Сестра | Билеты стоили 1200 рублей | 20:05}* ; {Петя | Фото | 07:55}
+= Сестра ; > Билеты стоили 1200 рублей ; _Сообщение=>Хорошо_ & <Отправить>!
+= Сестра ; > Хорошо
+
+@ de home | Zuhause | de.zuhause.app | Licht im Bad
+= Licht ; off: Bad! ; off: Flur
+= Licht ; on: Bad ; off: Flur

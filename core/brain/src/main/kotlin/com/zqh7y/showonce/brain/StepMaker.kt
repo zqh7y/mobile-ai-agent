@@ -66,6 +66,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** What the part of the page said that was scrolled out of view, by the step pressed there. */
     private val outOfView = HashMap<String, Set<String>>()
 
+    /** "To: Ruth", by the step that sends there. Ruth is the one he picked or typed before. */
+    private val addressed = HashMap<String, String>()
+
     /** Entries with a price in them, by the step that pressed one. */
     private val priced = HashSet<String>()
 
@@ -209,7 +212,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             val known = s.doubt ?: Doubt()
             val takes = s.id in last && money.takes(app)
             val asks = takes || s.id in unknown
-            val hidden = outOfView[s.id].orEmpty().map(hash::of)
+            val hidden = outOfView[s.id].orEmpty().map(hash::of) + addressed[s.id]?.let { Addressed.signs(it) }.orEmpty().map(hash::of)
             // He is asked about the button, so his answer is about the whole page.
             val open = known.open + (if (asks) setOf(hash.of(if (takes) MoneyApps.TAKES else MoneyApps.UNKNOWN)) else emptySet())
             s.copy(
@@ -673,7 +676,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val picked = whose(before)
         val isUnnamed = picked != null && isUnnamed(step, before, picked, hasText = true)
         carriers[step.id] = if (isUnnamed) null else picked ?: leftOpen(before)
-        if (carriers[step.id] == null && !isUnnamed && !isOnlyTheApp(before)) nobodyKnows += step.id
+        if (carriers[step.id] == null && !isUnnamed && !isOnlyTheApp(before) && !isAddressed(step, before)) nobodyKnows += step.id
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
     }
 
@@ -711,9 +714,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
         val isBlind = Persons.isBehindBlind(before, done)
         val person = picked ?: if (!isBlind && (step.once || step.kind !in writing)) leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) } else null
-        val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && !isOnlyTheApp(before))
+        val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
+
+    /** A mail has no title with a name, but a line that says to whom it goes. */
+    private fun isAddressed(step: Step, before: Look): Boolean =
+        Addressed.line(before, steps.filter { it.id != step.id })?.let { addressed[step.id] = it } != null
 
     /** What was typed for it belongs to the same person. */
     private fun typedFor(person: String?) {

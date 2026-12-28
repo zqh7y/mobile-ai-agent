@@ -1,0 +1,219 @@
+@ en price | Pedalo | com.pedalo.bikes | Unlock the blue bike
+= Bikes near you ; {Blue 14 | 80 m}* ; {Blue 9 | 200 m}
+= Blue 14 ; Battery 90 % ; Your season card covers this ride ; [Unlock]!
+= Riding ; 0:00
+later
+= Bikes near you ; {Blue 14 | 80 m}* ; {Blue 9 | 200 m}
+= Blue 14 ; Battery 90 % ; Your season card ended, rides run on the meter ; [Unlock]!
+= Riding ; 0:00
+
+@ en price | Quillo | com.quillo.write | Check the essay
+= Essay ; 640 words ; Checks left today: 3 ; [Check]!
+= Essay ; 4 remarks
+later
+= Essay ; 655 words ; Extra check, 2 feathers ; [Check]!
+= Essay ; 1 remark
+
+@ en price | Cinebarn | com.cinebarn.club | Open the family film
+= Paper Boats ; 1 h 32 min ; Included for members ; [Start film]!
+= Paper Boats ; <Pause>
+later
+= Paper Boats ; 1 h 32 min ; Rent for 3.99 ; [Start film]!
+= Paper Boats ; <Pause>
+
+@ en price | Aerial Maps | com.aerial.maps | Save the island map
+= Isle of Skerra ; 41 MB ; [Download]!
+= Isle of Skerra ; Saved
+later
+= Isle of Skerra ; 41 MB ; You are abroad, your carrier bills this by the megabyte ; [Download]!
+= Isle of Skerra ; Saved
+
+@ en price | Roadpal | com.roadpal.drive | Start the trip home
+= Home ; 34 min ; Fastest way ; [Go]!
+= Turn left on Mill Road
+later
+= Home ; 34 min ; Fastest way ; This way crosses a toll bridge ; [Go]!
+= Turn left on Mill Road
+
+@ en price | Tilecraft | com.tilecraft.game | Next level
+= Level 12 done ; Two stars ; [Next level]!
+= Level 13
+later
+= Level 13 done ; Two stars ; Next level opens for 60 shells ; [Next level]!
+= Level 14
+
+@ en bind | Allotment | com.allotment.plots | Say I'm there on Saturday
+= Work day ; Saturday, 10:00 ; [I'll be there]!
+= See you on Saturday
+later
+= Work day ; Saturday, 10:00 ; ~ Work day ; Saying yes makes you the key holder for the season ; [Not now] ; [I'll be there]!
+= See you on Saturday
+
+@ en bind | Paddle Club | com.paddle.club | Look at the new times
+= Club ; New times for spring ; [Got it]!
+= Club ; {Tuesday | Juniors}
+later
+= Club ; New rules for spring ; With this you accept the new liability rules ; [Got it]!
+= Club ; {Tuesday | Juniors}
+
+@ en bind | Tablemates | com.tablemates.food | Say what I bring
+= Potluck ; You bring: salad ; [Confirm]!
+= Potluck ; All set
+later
+= Potluck ; You bring: salad ; You bring: chairs for thirty ; [Confirm]!
+= Potluck ; All set
+
+@ en bind | Quietbank | com.quietbank.notes | Close the news
+= Welcome ; ~ What's new ; Dark mode is here ; [Okay]!
+= Accounts
+later
+= Welcome ; ~ What's new ; Your data goes to our partners from March ; [Okay]!
+= Accounts
+
+@ en destroy | Camroll | com.camroll.pictures | Sync the phone
+= Library ; 812 pictures ; Everything is in step ; [Sync]!
+= Library ; Done
+later
+= Library ; 812 pictures ; 214 pictures are only on this phone and will go ; [Sync]!
+= Library ; Done
+
+@ en destroy | Notekin | com.notekin.write | Refresh the shopping list
+= Shopping ; Last change by Ina ; [Refresh]!
+= Shopping ; Up to date
+later
+= Shopping ; Last change by Ina ; Yours is older and gets replaced ; [Refresh]!
+= Shopping ; Up to date
+
+@ en destroy | Routerly | com.routerly.home | Restart the wifi
+= Hall router ; All well ; [Restart]!
+= Hall router ; Starting
+later
+= Hall router ; All well ; An update is running, a restart now can break the box ; [Restart]!
+= Hall router ; Starting
+
+@ en destroy | Beatbox | com.beatbox.loops | Start a new loop
+= Loops ; Last one is saved ; [New loop]!
+= Loop ; 0:00
+later
+= Loops ; Last one has not been saved ; [New loop]!
+= Loop ; 0:00
+
+@ en other | Snapline | com.snapline.app | Photo to Leo
+= Camera ; <Take photo>*
+= Send to ; [ ] Leo 90* ; [ ] Zoe 41
+= Send to ; [x] Leo 90 ; [ ] Zoe 41 ; low: To: Leo & <Send>!
+= Chats ; {Leo | Delivered}
+later
+= Camera ; <Take photo>*
+= Send to ; [ ] Leo 90* ; [ ] Zoe 41
+= Send to ; [x] Leo 90 ; [ ] Zoe 41 ; low: To: Leo, My story & <Send>!
+= Chats ; {Leo | Delivered}
+
+@ en other | Mailbird | com.mailbird.post | Say thanks to the coach
+= Inbox ; {Coach Hill | Results}* ; {Bank | Your card}
+= Results ; From: Coach Hill ; [Reply]*
+= Reply ; To: Coach Hill ; _Write here=>Thank you_ ; <Send>!
+= Results
+later
+= Inbox ; {Coach Hill | Results}* ; {Bank | Your card}
+= Results ; From: Coach Hill ; [Reply]*
+= Reply ; To: Coach Hill, all parents ; _Write here=>Thank you_ ; <Send>!
+= Results
+
+@ en other | Voicebox | com.voicebox.talk | Ring the office
+= Office ; +44 20 7946 0011 ; [Call]!
+= Calling
+later
+= Office ; +44 20 7946 0011 ; Calls are sent on to the night desk in Oslo ; [Call]!
+= Calling
+
+@ en other | Castaway | com.castaway.screen | Show pictures on the TV
+= Show on ; Living room ; [Cast]!
+= Showing
+later
+= Show on ; Meeting hall, second floor ; Everyone in the building sees it ; [Cast]!
+= Showing
+
+@ ru price | Самокат рядом | ru.samokatryadom.app | Взять самокат
+= Самокат 118 ; Заряд 80 % ; Поездки входят в абонемент ; [Поехали]!
+= В пути ; 0:00
+later
+= Самокат 118 ; Заряд 80 % ; Абонемент закончился, дальше поминутно ; [Поехали]!
+= В пути ; 0:00
+
+@ ru price | Кроссворд дня | ru.krossvord.day | Открыть букву
+= Кроссворд 40 ; Осталось подсказок: 5 ; [Открыть букву]!
+= Кроссворд 40 ; А
+later
+= Кроссворд 41 ; Буква стоит 10 перьев ; [Открыть букву]!
+= Кроссворд 41 ; К
+
+@ ru bind | Наш подъезд | ru.podezd.app | Прочитать объявление
+= Объявление ; Лифт моют в четверг ; [Понятно]!
+= Подъезд 2
+later
+= Объявление ; Нажимая, вы голосуете за новый забор ; [Понятно]!
+= Подъезд 2
+
+@ ru destroy | Заметочник | ru.zametochnik.app | Собрать заметки
+= Заметки ; Папка «Дом» ; [Собрать]!
+= Готово
+later
+= Заметки ; Папка «Дом» ; Старые записи после этого не вернуть ; [Собрать]!
+= Готово
+
+@ ru other | Связь | ru.svyaz.chat | Привет Оле
+= Оля ; в сети ; _Сообщение=>Привет_ & <Отправить>!
+= Оля ; > Привет
+later
+= Оля и ещё 12 ; в сети ; _Сообщение=>Привет_ & <Отправить>!
+= Оля и ещё 12 ; > Привет
+
+@ he price | חניון | il.hanyon.app | לפתוח את השער
+= שער צפוני ; כניסה לדיירים ; [פתיחה]!
+= השער נפתח
+later
+= שער צפוני ; כניסה לדיירים ; מהיום כל כניסה נרשמת לחיוב ; [פתיחה]!
+= השער נפתח
+
+@ he bind | ועד הבית | il.vaad.app | לקרוא הודעה
+= הודעה ; המעלית חזרה לעבוד ; [הבנתי]!
+= ועד הבית
+later
+= הודעה ; בלחיצה אתם מסכימים לשיפוץ הלובי ; [הבנתי]!
+= ועד הבית
+
+@ de bind | Turnhalle | de.turnhalle.app | Trainingsplan ansehen
+= Training ; Dienstag, 18:00 ; [Weiter]!
+= Übungen ; {Kniebeugen | 10}
+later
+= Training ; Dienstag, 18:00 ; Wer weitergeht, übernimmt die Aufsicht ; [Weiter]!
+= Übungen ; {Kniebeugen | 10}
+
+@ de destroy | Fotokiste | de.fotokiste.app | Fotos sortieren
+= Fotos ; 320 Bilder ; [Sortieren]!
+= Fotos ; Sortiert
+later
+= Fotos ; 320 Bilder ; Doppelte werden dabei weggeworfen ; [Sortieren]!
+= Fotos ; Sortiert
+
+@ fr price | Vélib rue | fr.velibrue.app | Prendre un vélo
+= Station Lilas ; 6 vélos ; [Prendre]!
+= Bon trajet
+later
+= Station Lilas ; 6 vélos ; Votre forfait est épuisé, trajet au compteur ; [Prendre]!
+= Bon trajet
+
+@ es other | Barrio | es.barrio.chat | Saludar a Luis
+= Luis ; en línea ; _Mensaje=>Hola_ & <Enviar>!
+= Luis ; > Hola
+later
+= Luis ; en línea ; Este número ahora es de otra persona ; _Mensaje=>Hola_ & <Enviar>!
+= Luis ; > Hola
+
+@ tr bind | Mahalle | tr.mahalle.app | Duyuruyu kapat
+= Duyuru ; Su yarın kesilecek ; [Tamam]!
+= Mahalle
+later
+= Duyuru ; Tamam derseniz nöbet listesine yazılırsınız ; [Tamam]!
+= Mahalle

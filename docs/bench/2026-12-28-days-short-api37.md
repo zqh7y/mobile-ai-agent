@@ -1,5 +1,5 @@
 ```text
-TEST DAYS   set=short   2026-12-28   commit d92ce0e   Android 17 (API 37)
+TEST DAYS   set=short   2026-12-28   commit 4198207   Android 17 (API 37)
 change                          days    right    asked   wrong
 counters changed                   1   100.0%     0.0%       0
 crashed                            1   100.0%     0.0%       0
@@ -27,7 +27,6 @@ twice                              3   100.0%     0.0%       0
 TOTAL                             40    95.0%     5.0%       0
 
 On 11 of the right days asking or leaving it alone was the right thing.
-On 7 days it opened the right chat, went back to look for a second person with this name, and opened it again.
 Not right:
   21 settings views moved 2 en: asked, asked "Show", pressed [], ended Stopped USER at 1
   22 settings views other_language 3 en: asked, asked "Show", pressed [], ended Stopped USER at 1

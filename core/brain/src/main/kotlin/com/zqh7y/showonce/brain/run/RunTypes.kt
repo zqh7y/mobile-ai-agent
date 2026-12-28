@@ -268,8 +268,11 @@ sealed interface RunEffect {
     /** "I missed that one. Press it again." Only for what can be pressed again without harm. */
     data object MissedIt : RunEffect
 
-    /** Put a ring around the button and wait for the user. */
-    data class YourTurn(val step: Step, val reason: YourTurnReason, val node: Int?, val look: Look?) : RunEffect
+    /**
+     * Put a ring around the button and wait for the user.
+     * @param news the sentence that stands at the button and didn't stand there in the show. Only to be read now, it is never kept.
+     */
+    data class YourTurn(val step: Step, val reason: YourTurnReason, val node: Int?, val look: Look?, val news: String? = null) : RunEffect
     data object Paused : RunEffect
     data object GoesOn : RunEffect
 

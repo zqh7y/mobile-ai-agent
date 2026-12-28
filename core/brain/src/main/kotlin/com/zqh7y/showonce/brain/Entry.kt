@@ -18,9 +18,12 @@ internal class Entry private constructor(val name: String, val lines: List<Strin
             val below = look.screen.below(node).filter { nodes[it].visible }.toList()
             // Another button lies in it, or a picture that says something. Then nobody can tell which of the two was meant.
             if (below.any { nodes[it].clickable || nodes[it].editable || nodes[it].text.usable() == null && nodes[it].description.usable() != null }) return null
-            val lines = below.mapNotNull { nodes[it].text.usable() }.map(Clean::text).filter { it.isNotEmpty() }
-            val name = lines.firstOrNull()?.takeIf { l -> l.any(Char::isLetterOrDigit) && !Prices.has(l) } ?: return null
-            val hasPrice = lines.any(Prices::onButton)
+            val all = below.mapNotNull { nodes[it].text.usable() }.map(Clean::text).filter { it.isNotEmpty() }
+            val isOneOfSome = look.rowOf(node) != null || look.isCardAmongOthers(node)
+            val lines = if (isOneOfSome) all.take(1) + all.drop(1).filterNot { look.isPreview(it, all) } else all
+            val isHeadline = isOneOfSome && NewLines.size(lines.firstOrNull().orEmpty()) >= HEADLINE
+            val name = lines.firstOrNull()?.takeIf { l -> l.any(Char::isLetterOrDigit) && (isHeadline || !Prices.has(l)) } ?: return null
+            val hasPrice = lines.drop(if (isHeadline) 1 else 0).any(Prices::onButton)
             // "Continue, 45 ₪" is a button, however it is drawn.
             if ((lines.size < 2 || hasPrice) && ButtonKind.of(listOf(name)) != ButtonKind.UNKNOWN) return null
             if (n.description.usable()?.let { d -> Clean.text(d).let { all -> lines.none(all::contains) } } == true) return null
@@ -28,6 +31,8 @@ internal class Entry private constructor(val name: String, val lines: List<Strin
             if (lines.any(::buys)) return null
             return Entry(name, lines.filterNot(Prices::onButton), hasPrice)
         }
+
+        private const val HEADLINE = 6
 
         private fun buys(line: String): Boolean {
             val said = if (Prices.has(line)) line.filterNot { it.isDigit() }.trim() else line
