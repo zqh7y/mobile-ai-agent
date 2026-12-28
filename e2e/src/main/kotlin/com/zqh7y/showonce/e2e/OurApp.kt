@@ -296,16 +296,18 @@ object OurApp : Host {
     }
 
     /** "Done" waits for an answer. It was something else, and then the show has to end. */
-    fun answerOther(): List<Step> {
+    fun answerOther(ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): List<Step> {
         asks = null
         choose(Phone.context.getString(com.zqh7y.showonce.service.R.string.choice_other))
-        return shownByHand()
+        return shownByHand(ends)
     }
 
     /** Ends a show in which fingers only pressed around. It may say that its end is missing. */
     fun endAnyhow() {
         onMain { service.finishShow() }
-        shownByHand(setOf(ShowEnd.DONE, ShowEnd.END_LOST))
+        val ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST)
+        // It may also ask what the last finger hit. That was something else.
+        if (Phone.until(30_000) { shown.isNotEmpty() || asks != null } && shown.isEmpty()) answerOther(ends) else shownByHand(ends)
     }
 
     /** The same, when somebody pressed "Done" himself. */

@@ -2,6 +2,7 @@ package com.zqh7y.showonce.e2e
 
 import android.graphics.Rect
 import android.os.SystemClock
+import java.io.File
 
 /** The hand of somebody who knows the practice app: finds a button, presses it, and answers when we ask what it was. */
 object Hand {
@@ -21,10 +22,12 @@ object Hand {
         if (!isField) {
             if (!Phone.until(15_000) { Gym.truth().any { it.kind == "press" && it.id == id } }) {
                 Phone.picture("no-finger-$id")
+                File(Phone.results, "no-finger-$id.txt").writeText("$x, $y\n${Phone.shell("dumpsys input")}\n${Phone.shell("logcat -d -t 400")}")
                 error("the gym didn't notice the finger on $id")
             }
         } else {
-            // The keyboard comes and moves the page.
+            // The keyboard comes and moves the page. Nobody types before he sees it.
+            Phone.until(15_000) { Phone.keyboardTop < Phone.size.y }
             SystemClock.sleep(1_500)
             Phone.shell("input text ${what.substringAfter('=').replace(" ", "%s")}")
             check(Phone.until(15_000) { Gym.truth().any { it.kind == "type" && it.id == id } }) { "nothing was written into $id" }
