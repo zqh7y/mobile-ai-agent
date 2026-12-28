@@ -92,6 +92,20 @@ data class FirstRow(
     }
 }
 
+/**
+ * The page spoke of money or of something that goes away for good, and the app can't tell if this button has to do with it. Only the user
+ * can. All of these are hashes of the signs on the page, like "price", and never the words of the page themselves.
+ */
+@Serializable
+data class Doubt(
+    /** Nobody has said anything about these yet, or he said that he presses it himself. With one of them on the page the app never presses. */
+    val open: Set<Long> = emptySet(),
+    /** He said that the button neither pays nor deletes. That holds for these signs, and not for a new one. */
+    val fine: Set<Long> = emptySet(),
+    /** He was asked about the open ones. */
+    val asked: Boolean = false,
+)
+
 /** @param day days since 1970 */
 @Serializable
 data class FirstAnswer(val day: Long, val name: String)
@@ -122,6 +136,8 @@ data class Step(
     val learnedAt: Long = 0,
     /** Learned from his answers during runs. When he said it himself after a show, only [StepValues.byPosition] is set. */
     val first: FirstRow? = null,
+    /** Null when the page never said anything that has to be asked about. */
+    val doubt: Doubt? = null,
 ) {
     companion object {
         const val MAX_LEARNED = 3

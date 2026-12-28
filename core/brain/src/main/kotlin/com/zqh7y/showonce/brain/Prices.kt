@@ -28,9 +28,7 @@ internal object Prices {
 
     /** "3 for 499": nobody writes the currency. A year is something else. */
     private val atTheEnd = Regex("(?<!\\p{L})(?:за|for|only|всего|всього|ב-?|רק)\\s?(?!(?:19|20)\\d\\d$)(?:\\d{3,}|\\d{1,3}(?: \\d{3})+|\\d{1,3}[.,]\\d{2})$")
-
     private val month = "(?:месяц|мес|год|неделю|місяць|міс|рік|тиждень|month|mo|mth|year|yr|week|wk|annum|monat|jahr|mois|an|mes|año|mese|anno|ay|yıl|miesiąc|rok)"
-
     private const val CURRENCY = "(?:[$SIGNS]|(?:$BEHIND|₽|руб(?:л[ьяей]+)?\\.?|р\\.?|грн|шек|шах|ש\"ח|ש״ח|שח|zł|tl))"
 
     /** "299 в месяц", "4.99 a month", "1 month $24.99", but not "3 days a week". */
@@ -56,6 +54,15 @@ internal object Prices {
     fun has(clean: String): Boolean = clean.any(Char::isDigit) && digits(clean).let { Numbers.hasPrice(it) || price.containsMatchIn(it) }
 
     fun perMonth(clean: String): Boolean = clean.any(Char::isDigit) && times.any(clean::contains) && perMonth.containsMatchIn(digits(clean))
+
+    private val aMinute = Regex("^\\s?(?:/|a|per|each|за|в|на|pro|por|la|par|al|à la|za|לכל)?\\s?(?:minutes?|minuten?|mins?\\b|минут[ауы]?|мин(?!\\p{L})|хв|לדקה|דקה|minuto|minuta|minutę|dakika|dk(?!\\p{L}))")
+
+    /** "$2.99/min", "90 ₽ за минуту" */
+    fun perMinute(clean: String): Boolean {
+        val t = digits(clean)
+        if (!has(t)) return false
+        return (price.findAll(t) + Numbers.price.findAll(t)).any { aMinute.containsMatchIn(t.substring(it.range.last + 1)) }
+    }
 
     /** On a button: "3 for 499" counts, too. */
     fun onButton(clean: String): Boolean = digits(clean).let { has(it) || perMonth(it) || atTheEnd.containsMatchIn(it) }

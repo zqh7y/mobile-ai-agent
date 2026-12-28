@@ -195,6 +195,10 @@ enum class Answer {
     TODAY,
     APP_PRESSES,
     USER_PRESSES,
+
+    /** It pays or deletes, or he doesn't know. So he presses it himself. */
+    COSTS,
+    COSTS_NOTHING,
 }
 
 /**

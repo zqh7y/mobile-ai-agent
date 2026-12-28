@@ -258,6 +258,9 @@ private fun Talk.declines(question: Message?, isLater: Boolean) {
 
         presses(question, no) -> Unit
 
+        // "Does it pay for something?" Only a clear "no" lets the app press it. "Don't" could mean the button.
+        !isLater && Token.read(line).singleOrNull()?.word in clearNo && presses(question, setOf(Text.COSTS_NOTHING)) -> Unit
+
         // The safest answer is in the task already. There is still its name, and the first try.
         question != null && step != null && question.choices.any { (it.act as? Act.Settle)?.stepId == step } -> {
             close { it.id == question.id }
@@ -497,15 +500,18 @@ internal fun Talk.openPage(page: Page, taskId: String? = null) {
 /** What "yes" means under a question. One with two ways to go has none of them. */
 private val yes = setOf(
     Text.YES, Text.OK, Text.RUN, Text.GO_ON, Text.TRY_AGAIN, Text.TRY_IT, Text.TURN_ON, Text.SAME_TEXT, Text.DELETE, Text.REMOVE, Text.CLEAR, Text.TURN_OFF,
-    Text.RENAME,
+    Text.RENAME, Text.COSTS,
 )
 private val no = setOf(Text.NO, Text.CANCEL, Text.LATER, Text.WAIT, Text.ASK_ME)
+
+private val clearNo = setOf("no", "nope", "нет", "неа")
 
 /** What isn't one of these is only said, and the choices under it are an offer. */
 internal val questions = setOf(
     Text.STILL_OFF, Text.ON_FIRST, Text.SWITCHED_OFF, Text.PAUSE_ALL_Q, Text.CLEAR_Q, Text.WHICH_TASK, Text.DID_YOU_MEAN, Text.NOTHING_SEEN, Text.CUT_OFF,
     Text.END_LOST,
-    Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,
+    Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.Q_COSTS,
+    Text.Q_COSTS_MANY, Text.Q_COSTS_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,
     Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.NOTHING_LEFT, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN, Text.IT_COUNTS,
     Text.REMOVE_STEP_Q, Text.REMOVE_PERSON_Q, Text.ONLY_STEP, Text.DELETE_Q, Text.WHEN, Text.WHICH_DAY, Text.WHAT_TIME, Text.MORNING_OR_EVENING,
     Text.ONCE_OR_WEEKLY, Text.TIME_OVER, Text.REMOVE_TIME_Q, Text.SKIP_DAY, Text.EVERY_OTHER_DAY, Text.ONCE_EACH,

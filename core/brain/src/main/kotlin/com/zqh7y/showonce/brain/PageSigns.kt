@@ -21,6 +21,9 @@ internal class PageSigns private constructor(private val look: Look, private val
     /** A question or a sheet on top of a page. It only speaks of one thing. */
     val isSmall: Boolean = look.windowBox(node).area * 10 < look.area.area * 8
 
+    /** Does this belong to the button? Beside other things in a row only the row does. */
+    fun isNear(i: Int): Boolean = row == null || i == row || look.screen.isAbove(row, i)
+
     private class Line(val node: Int, val text: String, val raw: String) {
         val words = Clean.words(text)
         val isShort = raw.length <= SHORT && '\n' !in raw.trim() && '?' !in raw && words.size <= FEW
@@ -104,7 +107,9 @@ internal class PageSigns private constructor(private val look: Look, private val
     val hasSum: Boolean by lazy(LazyThreadSafetyMode.NONE) { !isFilter && lines.any(::isSum) || hints.any(sums::matches) && isAboutPaying }
 
     private fun isSum(l: Line): Boolean {
-        if (!l.isShort || isEarned(l) || !sums.matches(l.text) || noSum.matches(l.text) || !isOnlyHere(l)) return false
+        if (!l.isShort || isEarned(l) || !sums.matches(l.text) || noSum.matches(l.text) || !isOnlyHere(l) || isReading && sentence.matches(l.text)) return false
+        // "Without internet a message costs $0.20" is a note, and no sum. In a small window it is what he is asked.
+        if (!isSmall && notes.matches(l.text)) return false
         if (Prices.has(l.text)) return true
         val a = nodes[l.node].box
         return lines.any { p ->
@@ -137,6 +142,14 @@ internal class PageSigns private constructor(private val look: Look, private val
 
     private val hasCard: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.any { it.isShort && SavedCard.isIn(it.text) } }
 
+    /** "We will use your Visa 4471 for this", and not what was paid with it. */
+    private val hasCardInText: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        lines.any { it.raw.length <= LONG && '?' !in it.raw && SavedCard.isIn(it.text) && !Words.past.matches(it.text) && !negated.matches(it.text) && !over.matches(it.text) && !isEarned(it) }
+    }
+
+    /** "$2.99 a minute", with the button to call. */
+    val hasPerMinute: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.any { it.raw.length <= LONG && Prices.perMinute(it.text) } }
+
     /** What was paid is paid. */
     private val isOver: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.any { it.raw.length <= SHORT * 2 && over.matches(it.text) } }
 
@@ -157,7 +170,7 @@ internal class PageSigns private constructor(private val look: Look, private val
         if (hasCardFields && (known || isMain)) return true
         if (isOver && ButtonKind.onlyEnds(names)) return false
         return when {
-            hasCard -> true
+            hasCard || hasCardInText && known -> true
             isCharged || hasPerMonth || hasSum -> known || isMain
             isSmall && hasPrice -> true
             kind == ButtonKind.TAKES || kind == ButtonKind.COMMITS -> hasPrice
@@ -176,6 +189,9 @@ internal class PageSigns private constructor(private val look: Look, private val
         return texts > 1 || kind == ButtonKind.UNKNOWN && n.role != Role.BUTTON
     }
 
+    /** A lesson or something to read. Its sentences may speak of anything. */
+    val isReading: Boolean by lazy(LazyThreadSafetyMode.NONE) { lines.sortedBy { nodes[it.node].box.top }.take(FIRST + 1).any { Lessons.isPage(it.text) } }
+
     /** The big one of the page. What nobody knows is money there, and a little button nobody knows isn't. */
     val isMain: Boolean get() = isSmall || nodes[node].box.width * 10 >= page.width * 4
 
@@ -193,6 +209,8 @@ internal class PageSigns private constructor(private val look: Look, private val
         val short = still.filter { it.raw.length <= SHORT }
         val b = nodes[node].box
         val first = short.filter { look.rowOf(it.node) == null }.minByOrNull { nodes[it.node].box.top }
+        // "Buy milk" on such a list is still to be done, and not here.
+        if (first != null && Words.toDo.matches(first.text)) return@lazy listOf(first.text)
         // Below a bar with the name of the app stands what the page is about.
         val second = first?.let { f ->
             short.filter {
@@ -243,6 +261,9 @@ internal class PageSigns private constructor(private val look: Look, private val
         /** "Payment received": what was paid is paid. */
         fun isOver(clean: String): Boolean = over.matches(clean)
 
+        /** "$6.80 for you" comes in, and doesn't go out. */
+        fun isEarnedBy(clean: String): Boolean = earned.matches(clean)
+
         private val cents = Regex("(?<!\\d)\\d{1,3}[.,]\\d{2}(?!\\d)")
 
         private val cardNumber =
@@ -278,6 +299,16 @@ internal class PageSigns private constructor(private val look: Look, private val
             "free delivery", "free shipping", "over", "under", "up to", "from", "at least", "minimum", "бесплатн*", "свыше", "при заказе от", "от", "до", "минимальн*", "חינם", "מעל", "עד", "החל מ", "מינימום", "безкоштовн*",
         )
 
+        /** What something would cost one day, or what one message costs. */
+        private val notes = WordList(
+            "message costs", "messages cost", "one message", "per message", "each message", "sms costs", "per sms", "text costs", "per text", "call costs", "a call costs", "per call", "without internet", "may cost", "can cost",
+            "might cost", "would cost", "will cost if", "rates apply", "rates may apply", "charges may apply", "fees may apply", "outside your plan", "outside the plan", "abroad",
+            "сообщение стоит", "за сообщение", "за смс", "за sms", "смс стоит", "sms стоит", "звонок стоит", "за звонок", "без интернета", "может стоить", "могут взиматься", "может взиматься", "может взиматься плата", "по тарифу оператора",
+            "по тарифам оператора", "в роуминге", "הודעה עולה", "להודעה", "עלות הודעה", "לסמס", "ללא אינטרנט", "בלי אינטרנט", "עשוי לעלות", "עשויים לחול", "עלול לחייב", "לפי תעריף", "повідомлення коштує", "за повідомлення", "без інтернету",
+            "можуть стягуватися", "pro nachricht", "pro sms", "ohne internet", "können kosten anfallen", "por mensaje", "sin internet", "pueden aplicarse", "par message", "par sms", "sans internet", "per messaggio", "senza internet", "za sms",
+            "bez internetu",
+        )
+
         /** What stands beside the sum at the end. "Price" isn't here: that is what a filter and every product says. */
         private val sums = WordList(
             "total", "subtotal", "sub total", "grand total", "totals", "amount", "amount due", "amount to pay", "to pay", "fee", "fees", "fare", "cost", "costs", "due", "balance due", "deposit", "tip", "delivery", "shipping",
@@ -289,6 +320,9 @@ internal class PageSigns private constructor(private val look: Look, private val
             "gesamt", "summe", "betrag", "gebühr", "total a pagar", "importe", "montant", "frais", "totale", "importo", "valor", "toplam", "tutar", "razem", "suma", "kwota", "المجموع", "المبلغ", "الإجمالي", "رسوم",
             loose = true,
         )
+
+        /** "It costs $5" is something to learn on the page of a lesson. */
+        private val sentence = WordList("cost", "costs", "стоит", "עולה", "עולים", "коштує", "kostet", "cuesta", "coûte", "custa", "costa", "kosztuje")
         private val toSomebody = WordList(
             "to", "recipient", "payee", "beneficiary", "receiver", "from", "iban", "account number", "sort code", "кому", "получател*", "перевод", "с карты", "на карту", "со счета", "на счет", "по номеру", "למוטב", "מוטב", "לכבוד",
             "מחשבון", "לחשבון", "לחשבונו", "נמען", "кому", "отримувач", "empfänger", "destinatario", "bénéficiaire", "alıcı", "odbiorca",

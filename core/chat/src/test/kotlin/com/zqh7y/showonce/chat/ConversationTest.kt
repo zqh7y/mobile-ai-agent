@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.model.Doer
 import org.junit.Test
 
 /** Whole conversations, from the first word to the last. */
@@ -52,6 +53,84 @@ class ConversationTest {
 
         p.quiet().presses(Text.YES)
         assertThat(p.heard).containsExactly("SAVED [WHEN_WORD] [SHOW_NEW]")
+    }
+
+    private fun game() = Phone().ready().also { p ->
+        p.types("new").shows {
+            open("Game")
+            tap("Continue")
+        }
+    }
+
+    private val question = "Q_COSTS(Continue) [COSTS] [COSTS_NOTHING]"
+
+    /** Whether the app pressed "Continue" by itself in this run. */
+    private fun Phone.pressed(says: String = lab.gameSays): Boolean {
+        lab.gameSays = says
+        lab.closeAll()
+        lab.help = Lab.Help.AWAY
+        val before = lab.goesOn
+        quiet().types("continue the game").runs()
+        return lab.goesOn > before
+    }
+
+    @Test
+    fun `a button that may cost something is asked about once, and a no holds until the page says something new`() {
+        val p = game()
+        assertThat(p.heard.last()).isEqualTo(question)
+        // As long as he hasn't answered it is his.
+        assertThat(p.tasks.single().steps.last().doer).isEqualTo(Doer.USER)
+
+        p.quiet().presses(Text.COSTS_NOTHING)
+        assertThat(p.tasks.single().steps.last().doer).isEqualTo(Doer.APP)
+        p.presses(Text.RENAME).types("Continue the game").presses(Text.LATER)
+        assertThat(p.pressed()).isTrue()
+        // The number is another one every day.
+        assertThat(p.pressed("You have 7 coins")).isTrue()
+        assertThat(p.heard).doesNotContain(question)
+
+        assertThat(p.pressed("You have 7 coins. Your progress will be lost for good")).isFalse()
+        assertThat(p.lab.asked).hasSize(1)
+        assertThat(p.heard).contains(question)
+        // Nobody answers. Then it stays his, and he isn't asked every day.
+        assertThat(p.pressed()).isFalse()
+        assertThat(p.heard).doesNotContain(question)
+        assertThat(p.tasks.single().steps.last().doer).isEqualTo(Doer.USER)
+    }
+
+    @Test
+    fun `after a run the same question can still be answered`() {
+        val p = game().presses(Text.COSTS_NOTHING).presses(Text.RENAME).types("Continue the game").presses(Text.LATER)
+        val lost = "You have 7 coins. Your progress will be lost for good"
+        assertThat(p.pressed(lost)).isFalse()
+        p.quiet().types("no")
+        assertThat(p.heard).containsExactly("> no", "CHANGED").inOrder()
+        assertThat(p.pressed(lost)).isTrue()
+        assertThat(p.heard).doesNotContain(question)
+    }
+
+    @Test
+    fun `a button that costs something is his, whatever way he says it`() {
+        for (answer in listOf("yes", "later", "cancel", "don't")) {
+            val p = game()
+            p.quiet().types(answer)
+            assertThat(p.heard.last()).startsWith("NAME_IT(")
+            p.presses(Text.RENAME).types("Continue the game").presses(Text.LATER)
+            assertThat(p.tasks.single().steps.last().doer).isEqualTo(Doer.USER)
+            assertThat(p.pressed()).isFalse()
+            assertThat(p.heard).doesNotContain(question)
+        }
+    }
+
+    @Test
+    fun `a task from a file or from before is asked about after its next run`() {
+        val p = game().presses(Text.COSTS_NOTHING).presses(Text.RENAME).types("Continue the game").presses(Text.LATER)
+        // Nothing about it comes along, see DistrustTest.
+        p.tasks = p.tasks.map { t -> t.copy(steps = t.steps.map { it.copy(doubt = null) }) }
+        assertThat(p.pressed()).isFalse()
+        assertThat(p.heard).contains(question)
+        p.presses(Text.COSTS_NOTHING)
+        assertThat(p.pressed()).isTrue()
     }
 
     @Test

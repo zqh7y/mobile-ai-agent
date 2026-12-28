@@ -124,6 +124,8 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             // These steps aren't told, because everybody knows that the way back to the list is meant.
             between = s.between && kind == StepKind.BACK,
             person = s.person?.let(::text),
+            // Only the user of this phone can say that a button neither pays nor deletes. So he is asked once more.
+            doubt = null,
         )
     }
 

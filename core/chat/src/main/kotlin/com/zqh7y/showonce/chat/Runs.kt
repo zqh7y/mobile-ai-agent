@@ -232,6 +232,7 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     }
     // Somebody didn't get what he was meant to get.
     if (r.notes.any { it !is RunNote.Already }) mustBeSeen = true
+    askCosts(id)
     next()
 }
 

@@ -267,6 +267,11 @@ private val Text.id: Int get() = when (this) {
     Text.TODAY -> R.string.today
     Text.Q_DELETE -> R.string.q_delete
     Text.Q_DELETE_NAMELESS -> R.string.q_delete_nameless
+    Text.Q_COSTS -> R.string.q_costs
+    Text.Q_COSTS_MANY -> R.string.q_costs_many
+    Text.Q_COSTS_NAMELESS -> R.string.q_costs_nameless
+    Text.COSTS -> R.string.costs
+    Text.COSTS_NOTHING -> R.string.costs_nothing
     Text.APP_PRESSES -> R.string.app_presses
     Text.USER_PRESSES -> R.string.user_presses
     Text.MONEY -> R.string.money

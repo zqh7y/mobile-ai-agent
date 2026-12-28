@@ -4,6 +4,7 @@ import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Member
 import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
@@ -51,11 +52,40 @@ object Edits {
 
             Answer.TODAY -> if (s.kind == StepKind.PICK_DATE) t.having(s.copy(values = v.copy(date = null)), now) else null
 
-            Answer.APP_PRESSES -> if (canGiveBack(s)) t.having(s.copy(doer = Doer.APP, values = v.copy(yourTurn = null)), now) else null
+            // What only the page says about paying is asked about once more after the next run.
+            Answer.APP_PRESSES -> if (canGiveBack(s)) {
+                t.having(s.copy(doer = Doer.APP, values = v.copy(yourTurn = null), doubt = s.doubt?.copy(asked = false)), now)
+            } else {
+                null
+            }
 
             Answer.USER_PRESSES -> if (canLeaveToUser(s)) t.having(leftToUser(s), now) else null
+
+            Answer.COSTS -> doubted(t, stepId) { it.his().copy(doubt = it.doubt?.copy(asked = false)) }
+
+            Answer.COSTS_NOTHING -> doubted(t, stepId) { d ->
+                val known = d.doubt ?: Doubt()
+                val mine = if (canGiveBack(d)) d.copy(doer = Doer.APP, values = d.values.copy(yourTurn = null)) else d
+                mine.copy(doubt = Doubt(fine = known.fine + known.open))
+            }
         }
     }
+
+    /** One question is about all of them. The task still does the same, so nothing has to be tried again. */
+    private fun doubted(t: Task, stepId: String, how: (Step) -> Step): Task? {
+        val all = Questions.doubted(t).map { it.id }
+        if (stepId !in all) return null
+        return t.copy(steps = t.steps.map { if (it.id in all) how(it) else it })
+    }
+
+    private fun Step.his(): Step = if (doer == Doer.USER) this else leftToUser(this)
+
+    /**
+     * What may pay or delete is his until he says something else. An older question about it that nobody answered is over.
+     * @param ids of the steps he is asked about now
+     */
+    fun doubts(t: Task, ids: Set<String>, asked: Set<String>): Task =
+        t.copy(steps = t.steps.map { s -> (if (s.id in ids) s.his() else s).copy(doubt = s.doubt?.copy(asked = s.id in asked)) })
 
     /** Only what has a button can be the user's turn. Opening an app or going back can't be waited for. */
     fun canLeaveToUser(s: Step): Boolean = s.doer == Doer.APP && !s.sometimes && s.kind in withButton

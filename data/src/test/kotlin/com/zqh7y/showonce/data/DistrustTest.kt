@@ -11,6 +11,7 @@ import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.FirstAnswer
 import com.zqh7y.showonce.model.FirstRow
@@ -112,7 +113,7 @@ class DistrustTest {
         fun <T> Map<String, T>.renamed() = mapKeys { ids.getValue(it.key) }
         return t.copy(
             id = "",
-            steps = t.steps.map { it.copy(id = ids.getValue(it.id), group = it.group?.let(groups::getValue), learned = emptyList(), learnedAt = 0) },
+            steps = t.steps.map { it.copy(id = ids.getValue(it.id), group = it.group?.let(groups::getValue), learned = emptyList(), learnedAt = 0, doubt = null) },
             groups = t.groups.map { g ->
                 g.copy(id = groups.getValue(g.id), members = g.members.map { Member(it.name, it.marks.renamed(), emptyMap(), it.texts.renamed(), it.people.renamed()) })
             },
@@ -451,6 +452,15 @@ class DistrustTest {
     }
 
     // ---- What the user reads is what happens ------------------------------------------------------------------------
+
+    @Test
+    fun `nobody else can say that a button costs nothing`() {
+        val said = step(StepKind.PRESS).copy(doubt = Doubt(open = setOf(1), fine = (1L..100_000L).toSet(), asked = true))
+        assertThat(checkNotNull(check(said)).doubt).isNull()
+        // What was his stays his.
+        val his = said.copy(doer = Doer.USER, values = StepValues(yourTurn = YourTurnReason.CHOSEN))
+        assertThat(checkNotNull(check(his)).doer).isEqualTo(Doer.USER)
+    }
 
     @Test
     fun `a button is called what is looked for`() {

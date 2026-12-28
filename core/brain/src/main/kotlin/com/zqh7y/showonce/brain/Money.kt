@@ -98,6 +98,17 @@ internal object Money {
     private val lists =
         WordList("shopping list", "shopping lists", "список покупок", "списки покупок", "лист покупок", "רשימת קניות", "רשימת הקניות", "רשימות קניות")
 
+    /** In Russian the basket of a shop and the place for deleted things are the same word. */
+    private val basketOrBin = WordList("корзин*", "кошик*")
+    private val binned = WordList("удал*", "видал*", "восстанов*", "віднов*", "дней", "дня", "день", "днів", "очист*")
+
+    /** "Transfer files" is a harmless title. "My purchases" is a harmless button, but no harmless page. */
+    private fun withoutHarmless(title: String): String = if (purchases.matches(title)) title else notMoney.cut(title)
+
+    private val purchases = WordList("my purchases", "purchases", "покупки")
+
+    private fun isTrash(t: String): Boolean = basketOrBin.matches(t) && binned.matches(t) && !Prices.has(t)
+
     private fun leadsToPaying(title: String): Boolean =
         leading.matches(title) || Deals.isOne(title) || shopping.matches(lists.cut(title)) && !calmTitles.matches(title)
 
@@ -150,7 +161,8 @@ internal object Money {
 
     /** "Buy" as part of a harmless expression. */
     private val notMoney = WordList(
-        "mark as done", "mark as complete", "mark as finished", "отметить выполненным", "отметить как выполненное", "סמן כבוצע", "סמן כהושלם",
+        "mark as done", "pay you back", "pay me back", "pay her back", "pay him back", "pay it back", "paid me back", "mark as complete", "mark as finished",
+        "отметить выполненным", "отметить как выполненное", "סמן כבוצע", "סמן כהושלם",
         "buyer protection", "order by", "sort by", "payment history", "payment methods", "purchase history", "pay attention", "история платежей", "история покупок",
         "мои покупки", "my purchases", "способы оплаты", "bank transfer info", "file transfer", "transfer files", "transfer call", "call transfer", "transfer data", "transfer ownership",
         "transfer photo*", "transfer picture*", "transfer video*", "transfer music", "transfer song*", "transfer playlist*", "transfer contact*", "transfer chat*", "transfer message*",
@@ -161,7 +173,13 @@ internal object Money {
         "transfer to folder", "transfer window", "внести изменения", "внести правки", "add credit card", "swap camera*", "swap language*",
         "продолжить покупки", "вернуться к покупкам", "העבר לארכיון", "העבר לארכיב", "העבר לתיקייה", "העבר לתיקיה", "העבר לתיקיית*", "העבר לאשפה", "העבר לפח", "העבר לספאם", "העבר לאלבום", "העבר לקבוצה",
         "העבר לדואר זבל", "העבר לדואר נכנס", "העבר הלאה", "העבר שיחה", "העבר למחר", "העברה לאשפה", "העברה לתיקייה", "перевести в архив", "перевести в тихий режим", "перевести на русский", "перевести текст",
-        "перевести сообщение", "tip of the day", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום", "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty", "pedir ayuda",
+        "перевести сообщение", "tip of the day", "move to a new phone", "transfer to a new phone", "transfer from an old phone",
+        "transfer from your old phone", "transfer from another phone", "transfer to this phone", "transfer your photos", "transfer your files",
+        "transfer your contacts", "transfer your chats", "transfer your data", "transfer your apps", "transfer your music", "transfer your messages",
+        "transfer to another device", "transfer to this device",
+        "перенос файлов", "передача файлов", "перевод текста", "перевод слова", "перевод песни", "העברת אנשי קשר", "העברת סרטונים", "העברת צאטים",
+        "העברה לטלפון חדש", "העברה למכשיר חדש", "העברת מידע", "передача даних", "קנה מידה", "ordina per", "ordinare per", "היסטוריית תשלומים", "אמצעי תשלום",
+        "העברה לארכיון", "העברת קבצים", "העברת שיחה", "перевод строки", "bug bounty", "pedir ayuda",
         "היסטוריית תשלום", "היסטוריית העברות", "היסטוריית רכישות", "תמונות להעברה", "העברת תמונות", "העברת נתונים", loose = true,
     )
 
@@ -186,6 +204,10 @@ internal object Money {
         loose = true,
     )
 
+    private val calling = WordList(
+        "call", "позвонить", "звонок", "звонить", "связаться", "התקשר", "התקשרו", "חייג", "שיחה", "зателефонувати", "подзвонити", "anrufen", "llamar",
+        "appeler", "ligar", "chiama", "zadzwoń", "ara", "talk", "chat", "video call",
+    )
     private val keepsCard = WordList("add", "add card", "save", "save card", "добавить", "сохранить", "הוסף", "שמור", "הוספה", "שמירה", "додати", "зберегти")
 
     private val shops = setOf("com.android.vending")
@@ -197,6 +219,9 @@ internal object Money {
         val small = window != null && window.box.area * 10 < screen.width.toLong() * screen.height * 9
         return small || screen.packageName != pkg || screen.windows.any { it.kind == WindowKind.APP && it.packageName != null && it.packageName != pkg }
     }
+
+    /** A button that says itself that it pays. */
+    fun isNamed(clean: String): Boolean = words.matches(notMoney.cut(clean))
 
     fun isMoney(look: Look, node: Int, names: List<String>, titles: List<String>, pkg: String): Boolean {
         val screen = look.screen
@@ -220,8 +245,8 @@ internal object Money {
         val kind = if (isTab || names.any { it.isNotBlank() } && names.all { notMoney.cut(it).none(Char::isLetterOrDigit) }) ButtonKind.CALM else ButtonKind.of(names)
         // «Подписаться» only follows somebody, but not on a page of purchases.
         val leadsOn = names.map(notMoney::cut).any { settling.matches(it) || trying.matches(it) }
-        val isCalm by lazy(LazyThreadSafetyMode.NONE) { kind == ButtonKind.CALM && !leadsOn && names.any { it.isNotBlank() } || isSafe(names) }
-        val about = titles.filter { (this.titles.matches(it) || hebrew.matches(it)) && !calmTitles.matches(it) && !PageSigns.isOver(it) }
+        val isCalm by lazy(LazyThreadSafetyMode.NONE) { Lessons.goesOn(names) || kind == ButtonKind.CALM && !leadsOn && names.any { it.isNotBlank() } || isSafe(names) }
+        val about = titles.filter { t -> withoutHarmless(t).let { this.titles.matches(it) || hebrew.matches(it) } }.filter { !(kind != ButtonKind.TAKES && titles.any(Lessons::isPage)) && !calmTitles.matches(it) && !PageSigns.isOver(it) }
         if (about.isNotEmpty() && !isCalm &&
             !(about.all(::isShoppingList) && ShoppingPage.isList(look, node, names) && !paysOnScreen(screen))
         ) {
@@ -229,9 +254,11 @@ internal object Money {
         }
         // A basket and a plan lead to paying, also when the price can't be read.
         val goesOn = !isTab && leadsOn && !isCalm
-        if (goesOn && titles.filterNot(PageSigns::isOver).any { leadsToPaying(it) || lists.matches(it) && (!ShoppingPage.isList(look, node, names) || paysOnScreen(screen)) }) return true
+        if (goesOn && titles.filterNot { PageSigns.isOver(it) || isTrash(it) }.any { leadsToPaying(it) || lists.matches(it) && (!ShoppingPage.isList(look, node, names) || paysOnScreen(screen)) }) return true
         // A price in the store: everything that goes on from here may pay.
         if (kind != ButtonKind.CALM && pkg in shops && hasPriceOnScreen(screen)) return true
+        // The page says what a minute of this call costs.
+        if (names.any(calling::matches) && PageSigns.of(look, node).hasPerMinute) return true
         // "Add" and "Save" under the fields of a card give the card away.
         if (!isTab && names.any(keepsCard::matches) && PageSigns.of(look, node).hasCardFields) return true
         if (kind != ButtonKind.CALM && paysOnPage(PageSigns.of(look, node), kind, names)) return true
@@ -242,7 +269,10 @@ internal object Money {
     private fun paysOnPage(page: PageSigns, kind: ButtonKind, names: List<String>): Boolean {
         if (page.pays(kind, names)) return true
         if (page.opensOnlyARow(kind) || kind == ButtonKind.UNKNOWN && !page.isMain) return false
-        return page.headlines.any { t ->
+        if (kind != ButtonKind.TAKES && page.isReading) return false
+        return page.headlines.any { all ->
+            val t = withoutHarmless(all)
+            if (isTrash(t)) return@any false
             val isAbout =
                 (titles.matches(t) || hebrew.matches(t) || page.isSmall && words.matches(notMoney.cut(t))) && !calmTitles.matches(t) && !isShoppingList(t)
             isAbout || kind != ButtonKind.UNKNOWN && leadsToPaying(t) && !lists.matches(t)

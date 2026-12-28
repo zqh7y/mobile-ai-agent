@@ -164,6 +164,10 @@ FirstAnswer.day: Long
 FirstAnswer.name: String
 FirstRow.falls: Boolean?
 FirstRow.since: Long
+Step.doubt: Doubt?
+Doubt.open: [Long]
+Doubt.fine: [Long]
+Doubt.asked: Boolean
 Task.groups: [StepGroup]
 StepGroup.id: String
 StepGroup.members: [Member]

@@ -10,6 +10,7 @@ import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.TextMatch
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawScreen
@@ -30,7 +31,7 @@ class JourneyRepairsTest {
      * A front page with one button, then a form with AM and PM and "Save", then the front page again.
      * @param loses so many presses on the front button do nothing
      */
-    private class Clock(val front: String, var part: String = "AM", var loses: Int = 0, val title: String = "Alarm") : World() {
+    private class Clock(val front: String, var part: String = "AM", var loses: Int = 0, val title: String = "Alarm", val day: String = "Good day") : World() {
         val got = ArrayList<String>()
         private var isFront = false
         private var isOpen = false
@@ -47,7 +48,7 @@ class JourneyRepairsTest {
             }
 
             else -> screen("com.clock", title = "Clock") {
-                text("Good day", id = "day", box = Box(60, 120, 900, 200))
+                text(day, id = "day", box = Box(60, 120, 900, 200))
                 if (got.isNotEmpty()) text("Rings", id = "state", box = Box(60, 500, 900, 570))
                 button(front, id = "front", box = Box(60, 1000, 1000, 1140))
             }
@@ -170,6 +171,32 @@ class JourneyRepairsTest {
         assertThat(p.isQuiet).isTrue()
         assertThat(app.log.count { it == "New" }).isEqualTo(1)
         assertThat(app.got).containsExactly("AM")
+    }
+
+    @Test
+    fun `what may cost something is his turn until he says that it doesn't`() {
+        fun app(day: String) = Clock("Continue", day = day)
+        val shown = task(app("You have 40 coins"), "Continue", "Save")
+        val step = shown.steps.first { it.mark?.text == "Continue" }
+        assertThat(checkNotNull(step.doubt).open).isNotEmpty()
+
+        val first = app("You have 40 coins")
+        val asked = phone(shown, first)
+        assertThat(asked.turns).hasSize(1)
+        assertThat(first.log).doesNotContain("Continue")
+
+        val fine = shown.copy(steps = shown.steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.open) }) })
+        assertThat(phone(fine, app("You have 3 coins")).isQuiet).isTrue()
+
+        val changed = phone(fine, app("You have 3 coins. All your history will be deleted forever"))
+        assertThat(changed.turns).hasSize(1)
+        val now = checkNotNull(checkNotNull(changed.saved).steps.first { it.id == step.id }.doubt)
+        assertThat(now.fine).isEqualTo(step.doubt?.open)
+        assertThat(now.open).isNotEmpty()
+        assertThat(now.asked).isFalse()
+
+        // A task from before knows nothing about it.
+        assertThat(phone(shown.copy(steps = shown.steps.map { it.copy(doubt = null) }), app("You have 3 coins")).turns).hasSize(1)
     }
 
     @Test

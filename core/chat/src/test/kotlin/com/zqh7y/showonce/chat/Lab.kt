@@ -46,6 +46,10 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
     /** The user leaves a chat with the arrow that the app draws, and not with the gesture of the phone. */
     var arrow = false
 
+    /** What stands on the page of the game, over its button. */
+    var gameSays = "You have 40 coins"
+    var goesOn = 0
+
     /** Isn't installed any more. */
     var gone: String? = null
 
@@ -103,6 +107,11 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         } ?: screen("com.mail", title = "Inbox") {
             text("Inbox", id = "title")
             list(id = "mails") { for (m in mails) row(id = "mail") { text(m, id = "subject_line") } }
+        }
+
+        "com.game" -> screen("com.game", title = "Next round") {
+            text(gameSays, id = "says")
+            button("Continue", id = "go_on")
         }
 
         else -> screen(HOME) { for (a in apps) icon(a) }
@@ -172,6 +181,8 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
             app == HOME -> open("com." + checkNotNull(name).lowercase(), atStart = false)
 
             app == "com.taxi" && name in setOf("Go online", "Go offline") -> online = !online
+
+            app == "com.game" && name == "Continue" -> goesOn++
 
             app == "com.clock" -> alarm = !alarm
 
@@ -426,6 +437,7 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         it.mails = mails
         it.gone = gone
         it.noShift = noShift
+        it.gameSays = gameSays
         it.help = help
     }
 
@@ -442,7 +454,7 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         const val SALT = "lab"
         private const val HOME = "com.home"
         private const val PER_PAGE = 8
-        private val apps = listOf("Chat", "Taxi", "Clock", "Mail")
+        private val apps = listOf("Chat", "Taxi", "Clock", "Mail", "Game")
         private fun nameOf(packageName: String): String = packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
     }
 }

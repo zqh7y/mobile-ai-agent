@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Mark
@@ -314,8 +315,18 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             return
         }
         if ((rule == Rule.PASSWORD || rule == Rule.CODE) && isTypedAlready(l, node, fieldKey(l, node))) return
-        if (rule != null) forbidden(rule, at, l, node) else start(pressStep(at, l, node, MarkMaker.mark(l, node, hash, context.signer(pkg)), hold), at, l, node)
+        if (rule !=
+            null
+        ) {
+            forbidden(rule, at, l, node)
+        } else {
+            start(pressStep(at, l, node, MarkMaker.mark(l, node, hash, context.signer(pkg)), hold).copy(doubt = doubt(l, node)), at, l, node)
+        }
     }
+
+    /** Nothing forbids it, but the page speaks of money or of an end. He is asked about it after the show. */
+    private fun doubt(l: Look, node: Int, enter: Boolean = false): Doubt? =
+        Guard.perhaps(l, node, enter).takeIf { it.isNotEmpty() }?.let { signs -> Doubt(open = signs.mapTo(HashSet(), hash::of)) }
 
     /** On the home screen or in our own app. What is done there is no part of the task. */
     private fun isOutside(l: Look, node: Int?): Boolean {
@@ -573,7 +584,18 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         typedSincePress = false
         val step = Step(nextId(), StepKind.ENTER, field, wait = waited(at), once = once)
         val turn = node?.let { Guard.press(before, it, enter = true) }?.yourTurn
-        start(if (turn == null) step else step.copy(kind = StepKind.YOUR_TURN, values = StepValues(yourTurn = turn), doer = Doer.USER), at, before, node)
+        start(
+            if (turn ==
+                null
+            ) {
+                step.copy(doubt = node?.let { doubt(before, it, enter = true) })
+            } else {
+                step.copy(kind = StepKind.YOUR_TURN, values = StepValues(yourTurn = turn), doer = Doer.USER)
+            },
+            at,
+            before,
+            node,
+        )
     }
 
     /** Whatever the button is called: if the text went along with the press, it counts like "Send". */

@@ -172,7 +172,7 @@ data class Setup(
 data class Ask(val stepId: String, val about: About)
 
 @Serializable
-enum class About { DELETE, TEXT, ROW, DATE, SWITCH }
+enum class About { COSTS, DELETE, TEXT, ROW, DATE, SWITCH }
 
 @Serializable
 sealed interface Errand {

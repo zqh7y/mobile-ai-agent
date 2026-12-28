@@ -15,16 +15,38 @@ object Questions {
     /** For one task. */
     const val MOST = 3
 
+    /** So many buttons in one question can still be read. */
+    private const val MOST_NAMES = 3
+
     /** @property task already with the safest answer to every question, so it is right even if nobody ever answers. */
     class Open(val task: Task, val ask: List<Ask>)
 
     /** @param new ids of the steps that were just shown. */
     fun about(t: Task, new: Set<String>, today: LocalDate, now: Long): Open {
-        val all = t.steps.filter { it.id in new }.mapNotNull { s -> about(t, s, today)?.let { Ask(s.id, it) } }
+        val doubts = doubts(t, new)
+        val all = t.steps.filter { it.id in new && !isOpen(it) }.mapNotNull { s -> about(t, s, today)?.let { Ask(s.id, it) } } + doubts.ask
+        val order = t.steps.withIndex().associate { (i, s) -> s.id to i }
         val chosen = all.sortedBy { it.about.ordinal }.take(MOST).toSet()
-        val safe = all.filter { it.about == About.DELETE }.fold(t) { task, a -> Edits.answer(task, a.stepId, Answer.USER_PRESSES, now) ?: task }
-        return Open(safe, all.filter { it in chosen })
+        val safe = all.filter { it.about == About.DELETE }.fold(doubts.task) { task, a -> Edits.answer(task, a.stepId, Answer.USER_PRESSES, now) ?: task }
+        return Open(safe, all.sortedBy { order[it.stepId] }.filter { it in chosen })
     }
+
+    /** The page spoke of money or of an end, and he hasn't said anything about it yet. */
+    private fun isOpen(s: Step): Boolean = s.doer == Doer.APP && !s.sometimes && s.doubt?.let { it.open.isNotEmpty() && !it.asked } == true
+
+    /** One question for all of these steps, after a show and after a run. If there are too many, the last ones just stay his. */
+    fun doubts(t: Task, among: Set<String>): Open {
+        val all = t.steps.filter { it.id in among && isOpen(it) }
+        if (all.isEmpty()) return Open(t, emptyList())
+        // Nobody could answer for a button he isn't told about, so one without a name is only asked about when it is alone.
+        val names = all.mapNotNull { it.called }.distinct().take(MOST_NAMES)
+        val about = if (names.isEmpty()) all.take(1) else all.filter { it.called in names }
+        val asked = about.mapTo(LinkedHashSet()) { it.id }
+        return Open(Edits.doubts(t, all.mapTo(HashSet()) { it.id }, asked), listOf(Ask(asked.first(), About.COSTS)))
+    }
+
+    /** The steps that the question is about. */
+    internal fun doubted(t: Task): List<Step> = t.steps.filter { s -> s.doubt?.let { it.asked && it.open.isNotEmpty() } == true }
 
     private fun about(t: Task, s: Step, today: LocalDate): About? {
         if (s.doer != Doer.APP || s.sometimes) return null
@@ -80,6 +102,18 @@ object Questions {
             About.DATE -> {
                 val day = Arg.Day(s.values.date ?: return null)
                 Words(Text.Q_DATE, day, day) to listOf(choice(Text.ALWAYS_DAY, Answer.THIS_DATE, day), choice(Text.TODAY, Answer.TODAY))
+            }
+
+            About.COSTS -> {
+                val all = doubted(t)
+                if (s !in all) return null
+                val names = all.mapNotNull { it.called }.distinct()
+                val words = when (names.size) {
+                    0 -> Words(Text.Q_COSTS_NAMELESS)
+                    1 -> Words(Text.Q_COSTS, Arg.Name(names.single()))
+                    else -> Words(Text.Q_COSTS_MANY, Arg.Names(names))
+                }
+                words to listOf(choice(Text.COSTS, Answer.COSTS), choice(Text.COSTS_NOTHING, Answer.COSTS_NOTHING))
             }
 
             About.DELETE -> {

@@ -137,6 +137,11 @@
     <string name="q_delete_nameless">Одна кнопка что-то удаляет. Нажимать мне или вам?</string>
     <string name="app_presses">Нажимать за меня</string>
     <string name="user_presses">Буду нажимать я</string>
+    <string name="q_costs">«%1$s» что-то оплачивает или удаляет?</string>
+    <string name="q_costs_many">Что-то из этого оплачивает или удаляет: %1$s?</string>
+    <string name="q_costs_nameless">Одна из кнопок что-то оплачивает или удаляет?</string>
+    <string name="costs">Да, буду нажимать я</string>
+    <string name="costs_nothing">Нет, нажимать за меня</string>
     <string name="money">«%1$s» нажимаете вы. Я остановлюсь прямо перед этой кнопкой.</string>
     <string name="money_nameless">Кнопку оплаты нажимаете вы. Я остановлюсь прямо перед ней.</string>
     <string name="name_it">Пусть называется «%1$s».</string>

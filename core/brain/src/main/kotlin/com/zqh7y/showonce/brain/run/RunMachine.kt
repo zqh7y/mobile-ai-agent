@@ -563,7 +563,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
             val hit = Guard.finger(look, touch.way(width, height))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
-            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) return act(i, touch, look, null, step)
+            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) {
+                val under = look.at((x * width).toInt(), (y * height).toInt())?.let(look::pressable)
+                return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
+            }
             // A page that is just closing gets a moment to go.
             return if (now - stateSince < patience.unsureFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
         }
@@ -630,8 +633,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         is Move.ClosePopup -> when {
             isClosing(now) -> listOf(RunEffect.LookIn(patience.fast))
 
-            // What sends or deletes is his decision, every time.
-            Danger.isOnce(look, m.node) || popups++ >= MAX_POPUPS -> ask(i, Question.Popup, now)
+            // What sends, deletes or may cost something is his decision, every time.
+            Danger.isOnce(
+                look,
+                m.node,
+            ) || Guard.perhaps(look, m.node, withPageBelow = false).isNotEmpty() || popups++ >= MAX_POPUPS -> ask(i, Question.Popup, now)
 
             else -> {
                 closing = Closing(look, m.node, now)
@@ -682,6 +688,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (step.doer == Doer.APP && isChosenOtherwise(i, step, look, n)) {
             return hisTurn(i, step, n, look, now).also { otherChoice = look.chosenAround(n, hash) }
         }
+        doubtful(i, step, look, n, now)?.let { return it }
         node = n
         val action = when (step.kind) {
             StepKind.TYPE -> {
@@ -696,6 +703,20 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         if (steps[i].step.opensSomebody) row = whoIsIn(look, n) ?: look.face(n).name
         return act(i, action, look, n, step)
+    }
+
+    /** What the page says about money or an end, and what he hasn't called harmless for this button. */
+    private fun doubts(step: Step, look: Look, n: Int): Set<Long> {
+        if (step.doer != Doer.APP || step.kind == StepKind.TYPE || step.kind == StepKind.SET_SWITCH) return emptySet()
+        return Guard.perhaps(look, n, enter = step.kind == StepKind.ENTER).mapTo(HashSet(), hash::of) - step.doubt?.fine.orEmpty()
+    }
+
+    /** Then it is his today, and the chat asks him afterwards. */
+    private fun doubtful(i: Int, step: Step, look: Look, n: Int, now: Long): List<RunEffect>? {
+        val signs = doubts(step, look, n).ifEmpty { return null }
+        val t = task?.let { Learner.doubts(it, steps[i], signs) }
+        val save = if (t != null && t != task) save(t) else emptyList()
+        return save + hisTurn(i, step, n, look, now)
     }
 
     /** He may have been quicker than we were. One question more is better than a second message. */
@@ -802,6 +823,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 val n = a.node?.let { SameThing.find(old, it, now) } ?: return null
                 if (Guard.press(now, n) != null) return null
                 if (step != null && !isStillRight(s, step, now, n)) return null
+                if (step != null && s is RunState.Pressing && doubts(step, now, n).isNotEmpty()) return null
                 n
             }
 

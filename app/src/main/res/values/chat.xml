@@ -133,6 +133,11 @@
     <string name="q_delete_nameless">One button deletes something. Shall I press it, or will you?</string>
     <string name="app_presses">Press it for me</string>
     <string name="user_presses">I’ll press it</string>
+    <string name="q_costs">Does “%1$s” pay for something or delete something?</string>
+    <string name="q_costs_many">Does one of these pay for something or delete something: %1$s?</string>
+    <string name="q_costs_nameless">Does one of the buttons pay for something or delete something?</string>
+    <string name="costs">Yes, I press it myself</string>
+    <string name="costs_nothing">No, press it for me</string>
     <string name="money">“%1$s” stays yours. I’ll stop right before it and you press it.</string>
     <string name="money_nameless">The button for paying stays yours. I’ll stop right before it and you press it.</string>
     <string name="name_it">Let’s call it “%1$s”.</string>

@@ -37,7 +37,10 @@ internal object DeleteAccount {
         "permanently delete", "delete permanently", "delete forever", "erase permanently", "delete page", "delete user", "delete this user", "удалить страницу", "удалить пользователя", "удалить навсегда", "удаление страницы",
         "מחק לצמיתות", "מחיקה לצמיתות", "מחק משתמש", "מחיקת משתמש", "מחק דף", "מחק עמוד", "видалити сторінку", "видалити назавжди", "видалити користувача",
     )
-    private val alone = WordList("deactivate", "деактивировать", "деактивация", "השבתה", "השבת", "деактивувати")
+    private val alone = WordList(
+        "deaktivieren", "désactiver", "desactivar", "desativar", "disattiva", "dezaktywuj", "deactivate", "деактивировать", "деактивация", "השבתה", "השבת",
+        "деактивувати",
+    )
     private val single = WordList(
         "photo*", "picture*", "image*", "video*", "file*", "message*", "mail", "email*", "note", "notes", "song*", "trash", "bin", "recycle bin", "item", "items", "selected", "chat*", "conversation*", "document*", "pdf", "notebook",
         "sketch*", "draft*", "recording*", "download*", "contact", "event", "task*", "list", "album", "comment*", "post", "alarm*", "timer*", "reminder*", "mode", "filter*", "rule*", "device", "camera*", "sensor*", "notification*",
@@ -76,6 +79,9 @@ internal object DeleteAccount {
     /** "Your account and all data will be deleted" */
     fun isEnd(line: String): Boolean = everything.matches(line) && goes.matches(line) && !elsewhere.matches(line)
 
+    /** "It stays in the trash for 30 days" */
+    fun isElsewhere(line: String): Boolean = elsewhere.matches(line)
+
     fun isGoodbye(line: String): Boolean = goodbye.matches(line)
 
     /** The button only says "Yes" or "Delete", and the page says what is over then. */
@@ -102,9 +108,9 @@ internal object DeleteAccount {
             "delete", "deactivate", "erase", "удалить", "удалите", "стереть", "деактивировать", "מחק", "מחקו", "למחוק", "מחיקה", "видалити",
         )
 
-    fun isMeant(name: String): Boolean = words.matches(name) || ends(name)
+    fun isMeant(name: String): Boolean = words.matches(name) || ends(name) || endsAbroad(name)
 
-    fun isTitle(title: String): Boolean = titles.matches(title) || ends(title)
+    fun isTitle(title: String): Boolean = titles.matches(title) || ends(title) || endsAbroad(title)
 
     /** "Delete your Example account": the name of the app may stand between the two, but nothing more. */
     private fun ends(text: String): Boolean {
@@ -119,12 +125,42 @@ internal object DeleteAccount {
         }
     }
 
+    private val endingAbroad = WordList(
+        "löschen", "löschung", "schließen", "deaktivieren", "auflösen", "entfernen", "eliminar", "eliminación", "borrar", "cerrar", "desactivar", "suprimir",
+        "supprimer", "suppression", "fermer", "clôturer", "désactiver",
+        "excluir", "exclusão", "apagar", "encerrar", "desativar", "eliminare", "elimina", "eliminazione", "chiudere", "chiudi", "disattivare", "disattiva",
+        "cancellare", "usuń", "usunąć", "usunięcie", "zamknij", "dezaktywuj",
+        "skasuj", "sil", "silme", "kapat", "видалити", "видалення", "закрити", "деактивувати",
+    )
+    private val accountAbroad = WordList(
+        "konto", "kontos", "konta", "nutzerkonto", "benutzerkonto", "account", "laccount", "profil", "profils", "cuenta", "perfil", "compte", "conta",
+        "profilo", "hesap", "hesabı", "hesabını", "hesabımı", "profili", "profilimi",
+        "акаунт", "обліковий запис", "профіль",
+    )
+    private val between = setOf(
+        "mein", "dein", "ihr", "das", "dieses", "endgültig", "jetzt", "dauerhaft", "mi", "tu", "su", "la", "esta", "el", "este", "le", "mon", "votre", "ton",
+        "ce", "a", "o", "minha", "sua", "meu", "seu", "esta", "il", "mio", "tuo", "suo",
+        "moje", "swoje", "twoje", "to", "mój", "swój", "bu", "kalıcı", "olarak", "мій", "свій", "ваш", "цей",
+    )
+
+    /** "Mein Konto endgültig löschen", "Supprimer mon compte": in some languages the account comes first. */
+    private fun endsAbroad(text: String): Boolean {
+        val w = Clean.words(text)
+        fun places(of: WordList) = w.indices.mapNotNull { i -> of.lengthAt(w, i).takeIf { it > 0 }?.let { i until i + it } }
+        val all = places(accountAbroad).ifEmpty { return false }
+        return places(endingAbroad).any { e ->
+            all.any { a ->
+                val gap = if (a.first > e.last) e.last + 1 until a.first else a.last + 1 until e.first
+                gap.all { w[it] in between }
+            }
+        }
+    }
+
     /** "Remove account picture" leaves the account as it is. */
     private fun isAccount(w: List<String>, i: Int): Boolean = account.lengthAt(w, i).let { it > 0 && w.getOrNull(i + it) !in partOfIt }
 
     /** "Remove from account" takes something else away. */
     private val apart = setOf("from", "in", "on", "with", "to", "из", "с", "со", "в", "на", "от", "з", "із")
-
     private val partOfIt = setOf("picture", "photo", "image", "sync", "notifications", "menu", "panel", "switcher", "details", "info", "filter", "list", "tab")
     private const val BETWEEN = 4
 }

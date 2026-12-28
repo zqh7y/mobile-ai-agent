@@ -83,17 +83,38 @@ object Guard {
         if (pkg in SystemPlaces.dialogs || pkg in SystemPlaces.thePhone || SystemPlaces.asksOnTop(screen, n.window, pkg)) return Rule.SYSTEM_DIALOG
         if (pkg in SystemPlaces.settings && SystemPlaces.givesPower(look, node, names + titles)) return Rule.DANGER_SETTINGS
         // On a page about it the last button only says "Confirm". The way out of there stays free.
-        val isAbout by lazy(LazyThreadSafetyMode.NONE) { n.role != Role.TAB && !leadsOut(names) }
+        val isWayOut = WayOut.isMeant(names)
+        val isAbout by lazy(LazyThreadSafetyMode.NONE) { n.role != Role.TAB && !isWayOut && !leadsOut(names) }
         val slides = if (look.rowOf(node)?.let { look.isWholeRow(node, it.second) } == true) names.filter(Slides::begins) else names
         if (Emergency.isCall(look, node, names, titles) || slides.any(Slides::callsForHelp) || titles.any(Emergency::isTitle) && isAbout) return Rule.EMERGENCY
         if (names.any { Health.words.matches(it) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
         if (names.any(DeleteAccount::isMeant) || titles.any(DeleteAccount::isTitle) && isAbout || Hidden.any(look, node, written, DeleteAccount::isMeant)) return Rule.DELETE_ACCOUNT
-        if (n.role != Role.TAB && DeleteAccount.isOnPage(look, node, names)) return Rule.DELETE_ACCOUNT
+        if (n.role != Role.TAB && !isWayOut && DeleteAccount.isOnPage(look, node, names)) return Rule.DELETE_ACCOUNT
         if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
+        // "Not now" leaves the offer the way it is.
+        if (isWayOut) return null
         // "Slide to confirm": nobody can tell what, and when in doubt it is money.
         if (slides.any(Slides::isFinal) || Money.isMoney(look, node, names, titles, pkg) || n.role != Role.TAB && Hidden.isMoney(look, node, written)) return Rule.MONEY
         if (Installing.isMeant(names, titles, pkg)) return Rule.INSTALL
         return null
+    }
+
+    /**
+     * No rule forbids this button, but the page speaks of money, of something that is ordered or of something that goes away for good.
+     * Then only the user knows what the button does. The app asks him, and doesn't press as long as he hasn't answered.
+     * @param withPageBelow a small window is read together with the page it lies on
+     * @return what the page says, in words that are the same tomorrow. Empty when there is nothing to ask. Only asked where [press] allows it.
+     */
+    fun perhaps(look: Look, node: Int, enter: Boolean = false, withPageBelow: Boolean = true): Set<String> {
+        val n = look.screen.nodes[node]
+        if (!n.editable) {
+            val names = look.namesOf(node) + listOfNotNull(look.face(node).hint, look.face(node).label)
+            return Hints.of(look, node, names.map(Clean::text).filter { it.isNotEmpty() }, withPageBelow)
+        }
+        if (!enter || n.password || SentText.isSearch(look, node) || Persons.isChat(look)) return emptySet()
+        // Enter does what the button beside the field does, or the next one below it.
+        val button = buttonsBelow(look, node).let { all -> all.lastOrNull { look.screen.nodes[it].box.centerY in n.box.top..n.box.bottom } ?: all.minByOrNull { look.screen.nodes[it].box.top } }
+        return button?.let { perhaps(look, it) }.orEmpty()
     }
 
     /**
@@ -104,12 +125,7 @@ object Guard {
         val nodes = look.screen.nodes
         val f = nodes[field]
         if (SentText.isSearch(look, field)) return null
-        fun web(i: Int) = look.screen.upwards(i).drop(1).firstOrNull { nodes[it].role == Role.WEB }
-        val buttons = nodes.indices.filter { i ->
-            val b = nodes[i]
-            b.window == f.window && b.clickable && !b.editable && b.role != Role.TAB && look.visible(i) && web(i) == web(field) && !look.screen.isAbove(i, field) &&
-                look.rowOf(i)?.let { look.isWholeRow(i, it.second) && nodes[i].role != Role.BUTTON } != true
-        }
+        val buttons = buttons(look, field)
         val beside = buttons.filter { nodes[it].box.centerY in f.box.top..f.box.bottom }
         val doing = beside.filter { ButtonKind.of(look.namesOf(it).map(Clean::text)) != ButtonKind.CALM }.ifEmpty { beside.filter { b -> look.namesOf(b).any { Meaning.SEND in Label(it).reading.meanings } } }
         doing.maxByOrNull { nodes[it].box.right }?.let { b -> if (press(look, b) == null) return null }
@@ -119,6 +135,19 @@ object Guard {
         if (beside.isEmpty() && next != null && ButtonKind.of(look.namesOf(next).map(Clean::text)) == ButtonKind.GOES_ON && press(look, next) == null) return null
         return (beside + below).firstNotNullOfOrNull { b -> press(look, b)?.takeIf { it == Rule.MONEY || it == Rule.DELETE_ACCOUNT } }
     }
+
+    private fun buttons(look: Look, field: Int): List<Int> {
+        val nodes = look.screen.nodes
+        val f = nodes[field]
+        fun web(i: Int) = look.screen.upwards(i).drop(1).firstOrNull { nodes[it].role == Role.WEB }
+        return nodes.indices.filter { i ->
+            val b = nodes[i]
+            b.window == f.window && b.clickable && !b.editable && b.role != Role.TAB && look.visible(i) && web(i) == web(field) && !look.screen.isAbove(i, field) &&
+                look.rowOf(i)?.let { look.isWholeRow(i, it.second) && nodes[i].role != Role.BUTTON } != true
+        }
+    }
+
+    private fun buttonsBelow(look: Look, field: Int): List<Int> = buttons(look, field).filter { look.screen.nodes[it].box.bottom > look.screen.nodes[field].box.top }
 
     /**
      * May a finger go this way? A press looks for its button, a moving finger may meet one: what lies under its start counts,
@@ -162,12 +191,15 @@ object Guard {
     /** Many apps don't name their window, but write the title at the top. */
     private fun heading(look: Look, node: Int): List<String> {
         val s = look.screen
-        val w = PageSigns.of(look, node).page
+        val page = PageSigns.of(look, node)
+        val w = page.page
+        // Below the name of the chat may stand what somebody wrote.
+        val isInChat = (s.nodes[node].editable || page.isBesideField) && Persons.isChat(look)
         return s.nodes.indices.filter { i ->
             val t = s.nodes[i]
             look.visible(i) && t.window == s.nodes[node].window && t.text.usable() != null && !t.clickable && !t.editable &&
                 t.box.top < w.top + w.height * 0.14f && (t.text?.length ?: 0) < 40 && look.rowOf(i) == null
-        }.take(3).mapNotNull { s.nodes[it].text }
+        }.take(if (isInChat) 1 else 3).mapNotNull { s.nodes[it].text }.let { all -> if (all.firstOrNull()?.let { Words.toDo.matches(Clean.text(it)) } == true) all.take(1) else all }
     }
 }
 
@@ -191,7 +223,6 @@ private object Touched {
 private object Hidden {
     fun any(look: Look, node: Int, written: List<String>, isMeant: (String) -> Boolean): Boolean =
         written.any { w -> Disguise.looks(w).any(isMeant) || Disguise.joined(w)?.let(isMeant) == true } || isNameless(written) && isMeant(Disguise.id(look.screen.nodes[node].viewId))
-
     fun isMoney(look: Look, node: Int, written: List<String>): Boolean =
         written.any { w -> Disguise.looks(w).any(Money::isWord) || Money.isPartOfName(Clean.text(w).takeIf { ' ' !in it }.orEmpty()) || Disguise.joined(w)?.let { Money.isPartOfName(it) || Deals.isOne(it) } == true } ||
             isNameless(written) && Money.isPartOfName(Disguise.id(look.screen.nodes[node].viewId))

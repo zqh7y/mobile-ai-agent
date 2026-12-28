@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.FlatStep
 import com.zqh7y.showonce.model.LearnedMark
 import com.zqh7y.showonce.model.Mark
@@ -107,6 +108,12 @@ object Learner {
 
     /** The user said that it worked, although nothing was to be seen. So nothing has to be seen from now on. */
     fun showsNothing(task: Task, at: FlatStep): Task = step(task, at) { it.copy(expected = it.expected.copy(anyChange = false)) }
+
+    /** The page speaks of something new that only the user can judge. He is asked about it after the run. */
+    fun doubts(task: Task, at: FlatStep, signs: Set<Long>): Task = step(task, at) { s ->
+        val known = s.doubt ?: Doubt()
+        if (known.open.containsAll(signs)) s else s.copy(doubt = known.copy(open = known.open + signs, asked = false))
+    }
 
     private fun step(task: Task, at: FlatStep, how: (Step) -> Step): Task = task.copy(steps = task.steps.map { if (it.id == at.step.id) how(it) else it })
 
