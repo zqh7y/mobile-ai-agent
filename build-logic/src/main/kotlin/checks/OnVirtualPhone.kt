@@ -125,6 +125,14 @@ abstract class OnVirtualPhone : DefaultTask() {
     protected fun notes(file: String): List<Map<*, *>> = adb("exec-out", "cat", "$NOTES/$file", seconds = 60).lines()
         .filter { it.startsWith("{") }.map { JsonSlurper().parseText(it) as Map<*, *> }
 
+    /** How often the chat had to ask after a show whether a button costs something, and about which ones. */
+    protected fun doubts(all: List<Map<*, *>>): String {
+        val shows = all.filter { "show" in it && "doubt" in it }
+        val asked = shows.filter { (it["doubt"] as List<*>).isNotEmpty() }
+        val names = asked.joinToString("") { "  ${it["show"]}: ${(it["doubt"] as List<*>).joinToString()}\n" }
+        return "After ${asked.size} of ${shows.size} shows the app asked once if a button costs something. The answer was no.\n$names"
+    }
+
     protected fun forgetNotes(file: String) = adb("shell", "rm", "-f", "$NOTES/$file")
 
     protected fun fetchNotes(into: File) = adb("pull", NOTES, into.path, seconds = 600)

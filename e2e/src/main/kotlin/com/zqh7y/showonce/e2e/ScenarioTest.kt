@@ -80,6 +80,7 @@ class ScenarioTest {
         }
         val steps = task?.flat?.map { it.step }?.filter { it.kind != StepKind.OPEN_APP }.orEmpty()
         val right = task != null && steps.size == pressed.size && steps.zip(pressed).all { (step, id) -> (step.kind == StepKind.TYPE) == ('=' in id) }
+        if (task != null) line.put("doubt", JSONArray(OurApp.doubted))
         line.put("right", right).put("steps", task?.let { JSONArray(OurApp.words(it)) } ?: JSONArray())
         println(line)
         out.appendText("$line\n")

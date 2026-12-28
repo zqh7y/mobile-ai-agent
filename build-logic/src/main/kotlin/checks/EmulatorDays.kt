@@ -23,7 +23,7 @@ abstract class EmulatorDays : OnVirtualPhone() {
         val lines = liveThrough(problems)
         fetchNotes(File(home, "build/phone").apply { mkdirs() })
         val report = report("days-${days.get()}")
-        report.writeText("```text\n${table(lines)}```\n")
+        report.writeText("```text\n${table(lines)}${doubts(notes(FILE))}```\n")
         logger.lifecycle(report.readText())
 
         val wrong = lines.filter { it["outcome"] == "wrong" }

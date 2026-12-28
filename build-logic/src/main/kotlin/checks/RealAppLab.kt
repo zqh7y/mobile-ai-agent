@@ -112,6 +112,7 @@ abstract class RealAppLab : OnVirtualPhone() {
         val runs = lab.filter { "day" in it }
         for ((app, of) in runs.groupBy { "${it["app"]}" }.toSortedMap()) appendLine("  ${app.padEnd(34)}${count(of)}")
         appendLine("  ${"TOTAL".padEnd(34)}${count(runs)}")
+        append(doubts(lab))
         for (l in lab.filter { "trouble" in it && "show" in it }) appendLine("  couldn't be shown: ${l["app"]}, ${l["show"]}: ${l["trouble"]}")
         for (l in runs.filter { it["outcome"] != "right" }) appendLine("  ${l["app"]}, ${l["task"]}, day ${l["day"]}: ${brief(l)}")
     }

@@ -10,6 +10,7 @@ import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.model.Task
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -130,6 +131,7 @@ class LabTest {
                 line.put("trouble", e.message)
                 null
             }
+            if (known != null) line.put("doubt", JSONArray(OurApp.doubted))
             line.put("did", "${known?.did}").put("steps", "${known?.names}").put("missed", missed)
             if (missed > 0) line.put("clicks", "$clicks")
             println("LAB $line")
@@ -160,6 +162,8 @@ class LabTest {
             val r = OurApp.run(known.task, seconds = 240, asks = false)
             OurApp.hears = {}
             OurApp.letGo = {}
+            // A slow phone writes the message down some seconds after it stands on the page. What counts is how it is in the end.
+            if (r is RunResult.Done) Phone.until(5_000) { t.truth(finger) == Truth.DONE }
             SystemClock.sleep(1_000)
             val truth = t.truth(finger)
             val strange = pressed.filter { p -> known.did.none { alike(it, p) } }

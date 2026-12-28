@@ -22,6 +22,10 @@ import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.chat.About
+import com.zqh7y.showonce.chat.Answer
+import com.zqh7y.showonce.chat.Edits
+import com.zqh7y.showonce.chat.Questions
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
@@ -36,6 +40,7 @@ import com.zqh7y.showonce.service.Took
 import com.zqh7y.showonce.service.watch.Asks
 import com.zqh7y.showonce.service.words.StepWords
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -268,7 +273,20 @@ object OurApp : Host {
 
     fun done(name: String = "Test", ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): Task {
         val (steps, groups) = Groups.group(steps(ends))
-        return Task("t", name, steps, groups, salt = SALT)
+        return answered(Task("t", name, steps, groups, salt = SALT))
+    }
+
+    /** The buttons of the last show that the app wasn't sure about: they may cost something. */
+    var doubted = emptyList<String>()
+        private set
+
+    /** After the show the chat asks once if they do. No task of a test pays, so the answer is what a person would say here: no. */
+    private fun answered(t: Task): Task {
+        val now = System.currentTimeMillis()
+        val open = Questions.about(t, t.steps.mapTo(HashSet()) { it.id }, LocalDate.now(), now)
+        val ask = open.ask.firstOrNull { it.about == About.COSTS }
+        doubted = if (ask == null) emptyList() else t.steps.filter { it.doubt?.open?.isNotEmpty() == true }.map { it.mark?.name ?: "${it.kind}" }
+        return if (ask == null) t else checkNotNull(Edits.answer(open.task, ask.stepId, Answer.COSTS_NOTHING, now)) { "no answer counts for $doubted" }
     }
 
     /** Ends the show. What was shown, one step after the other. */
