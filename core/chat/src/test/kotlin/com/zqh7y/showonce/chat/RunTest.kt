@@ -117,6 +117,14 @@ class RunTest {
     }
 
     @Test
+    fun `who can't be written to is named at the end`() {
+        val p = tried().pressesTask("Morning")
+        p.quiet().runs(turn = { RunResult.Done(2, listOf(RunNote.Blocked("Anna"), RunNote.Blocked("Ben")), 130_000, emptySet()) })
+        assertThat(p.heard).contains("CANT_WRITE(Anna+Ben)")
+        assertThat(p.did).contains(Effect.ComeBack)
+    }
+
+    @Test
     fun `what was different today is said, but not everything`() {
         val p = tried().pressesTask("Morning")
         val step = p.task("Morning").steps[1]

@@ -115,6 +115,8 @@ class Seeker(
     private val title: String? = null,
     /** What an earlier try of the same step has seen. After a pause it goes on from there. */
     val seen: SeenNames = SeenNames(),
+    /** The list has to be looked through before anything is pressed. Null when nothing goes out to anybody, or he is known already. */
+    private val walk: Walk? = null,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -208,6 +210,7 @@ class Seeker(
             }
         }
 
+        if (answer !is Answer.Forbidden && answer !is Answer.InTheWay) walkOn(look, answer, now)?.let { return it }
         return when (answer) {
             is Answer.Forbidden -> Move.Forbidden(answer.rule, answer.node)
 
@@ -240,7 +243,9 @@ class Seeker(
 
     private fun found(look: Look, a: Answer.Found, now: Long): Move {
         val person = step.person
-        if (person != null && !Persons.isOpen(look, person)) {
+        // Nobody was chosen yet, so what stood above the first page was no person. While there is no network, something else stands there.
+        val isFirst = justOpened && !Persons.isChat(look) && Network.isShown(look)
+        if (person != null && !isFirst && !Persons.isOpen(look, person)) {
             if (wrongSince < 0) wrongSince = now
             return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
         }
@@ -262,6 +267,64 @@ class Seeker(
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
         return if (isInUse(look, a.node, step, mayReplace, ownTexts)) Move.FieldInUse(a.node) else Move.Press(a.node, a.learned)
+    }
+
+    private var walkedAt = -1L
+    private var walkedFrom = 0L
+    private var wayBack = 0
+
+    /**
+     * The right name is in view. Is there another one further down? A few pages are enough: whoever wrote today or yesterday stands near the
+     * top. Null when there is nothing to look for, or no more.
+     */
+    private fun walkOn(look: Look, answer: Answer, now: Long): Move? {
+        val w = walk ?: return null
+        val name = step.mark?.row?.name?.takeUnless { step.values.byPosition } ?: return null
+        // Both of them are in view. That is a question with two buttons.
+        if (answer is Answer.Unsure && answer.candidates.size > 1) return null
+        val mayRepeat = step.mark?.row.let { it?.exact == true && !it.isTwin }
+        if (w.isOver) {
+            if (answer !is Answer.Found && wayBack > 0 && walkedAt >= 0 && w.has(name)) return backUp(look, now)
+            wayBack = 0
+            return if (answer is Answer.Found && w.isTwice(name, mayRepeat)) Move.AskShow else null
+        }
+        if (walkedAt < 0 && answer !is Answer.Found) return null
+        val list = (answer as? Answer.Found)?.let { look.rowOf(it.node)?.first?.takeIf { l -> look.screen.nodes[l].scrollable } }
+            ?: scrollable(look)
+        if (list == null || walkedAt < 0 && !Walk.goesOn(look, list)) {
+            if (walkedAt < 0) return null
+            w.isOver = true
+            return wait(now)
+        }
+        val isStill = now - quietSince >= patience.quietToScroll || now - maxOf(started, walkedAt) >= patience.afterScroll * 4
+        if (!isStill || look.isLoading && now - quietSince < patience.beforeGoingBack) return wait(now)
+        val page = look.signatureOf(list)
+        if (walkedAt >= 0 && page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
+        w.see(look, list)
+        if (w.isTwice(name, mayRepeat)) return Move.AskShow
+        if (walkedAt >= 0 && page == walkedFrom || w.pages >= Walk.MOST_PAGES) {
+            w.isOver = true
+            started = now
+            return wait(now)
+        }
+        w.pages++
+        wayBack++
+        walkedAt = now
+        walkedFrom = page
+        return Move.Scroll(list, forward = true)
+    }
+
+    /** She stands on one of the pages above. */
+    private fun backUp(look: Look, now: Long): Move? {
+        val list = scrollable(look) ?: return null
+        val page = look.signatureOf(list)
+        if (now - quietSince < patience.quietToScroll && now - walkedAt < patience.afterScroll * 4) return wait(now)
+        if (page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
+        wayBack--
+        started = now
+        walkedAt = now
+        walkedFrom = page
+        return Move.Scroll(list, forward = false)
     }
 
     private var topped: Scrolling? = null
@@ -516,12 +579,20 @@ class Seeker(
     /** The rows of the list from the show. Stories and filters are lists as well, and say nothing about it. */
     private fun ourRows(look: Look): List<Row> {
         val id = listId(look)
-        return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { rowsOf(look, it) }
+        return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { l ->
+            // Without an id the little pictures of the stories would count as chats.
+            rowsOf(look, l).filter { id != null || isLikeShown(look, it.node) }
+        }
+    }
+
+    private fun isLikeShown(look: Look, row: Int): Boolean {
+        val mark = step.mark?.takeIf { it.row?.whole == true } ?: return true
+        return RowShape.fits(look, mark.place, row) || look.screen.below(row).any { look.screen.nodes[it].clickable && RowShape.fits(look, mark.place, it) }
     }
 
     private fun listId(look: Look): String? = step.mark?.takeIf { it.row?.listId != null }?.let { Ids.asOn(it, look, hash) }?.row?.listId
 
-    private fun hasAnybody(look: Look): Boolean = lists(look).any { rowsOf(look, it).isNotEmpty() }
+    private fun hasAnybody(look: Look): Boolean = lists(look).any { l -> rowsOf(look, l).any { listId(look) != null || isLikeShown(look, it.node) } }
 
     private fun lists(look: Look): List<Int> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
 
@@ -559,18 +630,21 @@ class Seeker(
         return when (step.kind) {
             // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
             // What does something is done anew: the page that says "You are checked in" may be the one of yesterday.
-            StepKind.PRESS -> (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && step.onlyOpens(hash) &&
+            StepKind.PRESS -> isLookedThrough && (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && step.onlyOpens(hash) &&
                 saysWhereItLeads(e.screen, look) && (isTabOpen(look) || sameAs(step.mark?.screen, look) < there - 0.3)
 
             // Somebody's chat is open. Only the right one counts.
             StepKind.PICK_IN_LIST -> {
                 val name = step.mark?.row?.name
-                !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name, surely = true)
+                isLookedThrough && !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name, surely = true)
             }
 
             else -> false
         }
     }
+
+    /** Otherwise it may be the chat of somebody else with this name. That is what the list is looked through for. */
+    private val isLookedThrough: Boolean get() = walk?.isOver != false
 
     /** Pages behind tabs share their bar, so they look more alike than others. But the open tab says which one it is. */
     private fun isTabOpen(look: Look): Boolean =
@@ -642,6 +716,11 @@ class Seeker(
 
     private fun turnPage(s: Scrolling, list: Int, look: Look, now: Long): Move {
         meet(s, look)
+        // Whoever is far down is looked for anyway, so this counts for the others as well.
+        if (s.forward && s.rows && walk?.isOver == false) {
+            walk.see(look, list)
+            walk.pages++
+        }
         s.below += if (s.forward) 1 else -1
         s.count++
         s.at = now

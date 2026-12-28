@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.run
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.Network
 import com.zqh7y.showonce.brain.Persons
 import com.zqh7y.showonce.brain.WordList
 import com.zqh7y.showonce.model.Role
@@ -17,6 +18,9 @@ internal enum class PostSign {
 
     /** "Sending…" */
     ON_ITS_WAY,
+
+    /** "Delivered", "Seen" */
+    OUT,
 }
 
 /** The lines and marks that are nothing but such a sign. "My mail says: not sent" is what somebody wrote. */
@@ -29,6 +33,7 @@ internal object PostSigns {
             isOnly(clean, waiting) -> PostSign.WAITING
             isOnly(clean, lost) -> PostSign.LOST
             isOnly(clean, onItsWay) -> PostSign.ON_ITS_WAY
+            clean in ticks || isOnly(clean, out) -> PostSign.OUT
             else -> null
         }
     }
@@ -39,13 +44,26 @@ internal object PostSigns {
     private const val LONGEST = 90
     private val marks = setOf("!", "!!", "⚠", "❗", "❕", "⛔")
 
+    private val ticks = setOf("✓", "✓✓", "✔", "✔✔")
+
+    private val out = WordList(
+        "sent", "delivered", "seen", "read", "opened", "received", "отправлено", "доставлено", "прочитано", "просмотрено", "открыто", "נשלח", "נשלחה",
+        "נמסר", "נמסרה",
+        "נקרא", "נקראה", "נצפה", "נפתח", "надіслано", "доставлено", "прочитано", "enviado", "entregado", "leído", "visto", "envoyé", "distribué", "lu",
+        "vu", "gesendet",
+        "zugestellt", "gelesen", "gesehen", "gönderildi", "iletildi", "görüldü", "okundu", "inviato", "consegnato", "letto", "wysłano", "dostarczono",
+        "wyświetlono",
+    )
+
     private val waiting = WordList(
-        "waiting for network", "waiting for connection", "waiting for internet", "waiting to send", "waiting to be sent", "will be sent when", "will send when",
+        "waiting for network", "waiting for connection", "waiting for internet", "waiting to send", "waiting to be sent", "will be sent when",
+        "will send when",
         "not sent yet", "queued", "pending", "scheduled to send",
         "ожидание сети", "ожидание соединения", "ожидание подключения", "ожидает отправки", "ждет отправки", "ждем сеть", "в очереди", "будет отправлено",
         "ממתין לרשת", "ממתינה לרשת", "ממתין לחיבור", "ממתין לשליחה", "ממתינה לשליחה", "בהמתנה", "בתור",
-        "очікування мережі", "очікує надсилання", "esperando la red", "esperando conexión", "en attente", "wartet auf", "warten auf netzwerk", "ağ bekleniyor",
-        "in attesa", "oczekiwanie na sieć",
+        "очікування мережі", "очікує надсилання", "esperando la red", "esperando conexión", "en attente", "wartet auf", "warten auf netzwerk",
+        "ağ bekleniyor",
+        "in attesa", "oczekiwanie na sieć", "en cola", "pendiente", "wartet", "in warteschlange", "sırada", "bekliyor", "in coda", "w kolejce", "oczekuje",
     )
 
     private val lost = WordList(
@@ -63,13 +81,15 @@ internal object PostSigns {
     )
 
     private val onItsWay = WordList(
-        "sending", "uploading", "отправка", "отправляется", "отправляем", "загрузка", "שולח", "שולחת", "נשלח כעת", "בשליחה", "надсилання", "enviando", "envoi",
+        "sending", "uploading", "отправка", "отправляется", "отправляем", "загрузка", "שולח", "שולחת", "נשלח כעת", "בשליחה", "надсилання", "enviando",
+        "envoi",
         "wird gesendet", "gönderiliyor", "invio", "wysyłanie",
     )
 
     /** These may stand around a sign. */
     private val around = setOf(
-        "message", "messages", "photo", "video", "sticker", "file", "tap", "touch", "click", "press", "hold", "here", "to", "again", "the", "this", "your", "a",
+        "message", "messages", "photo", "video", "sticker", "file", "tap", "touch", "click", "press", "hold", "here", "to", "again", "the", "this", "your",
+        "a",
         "it", "for", "details", "more", "please", "and", "send", "sending", "sent", "you", "are", "you're", "re", "back", "online", "now", "is", "network",
         "connection", "check", "delivery", "be", "when", "connected", "t",
         "сообщение", "сообщения", "сообщений", "фото", "видео", "стикер", "файл", "нажмите", "коснитесь", "чтобы", "еще", "раз", "снова",
@@ -77,7 +97,7 @@ internal object PostSigns {
         "отправка", "попытку", "доставка", "сеть", "сети", "когда", "появится", "для", "при", "проверьте",
         "הודעה", "ההודעה", "הודעות", "תמונה", "התמונה", "מדבקה", "לחץ", "לחצו", "לחצי", "הקש", "הקישו", "כדי", "לנסות", "לשלוח", "שוב", "שליחה",
         "השליחה", "רשת",
-        "повідомлення", "mensaje", "message", "nachricht", "mesaj", "messaggio", "wiadomość",
+        "повідомлення", "mensaje", "message", "versand", "nachricht", "mesaj", "messaggio", "wiadomość",
     )
 }
 
@@ -88,8 +108,20 @@ internal object PostSigns {
  */
 internal class Post {
     /** @property who as he is called in the task. */
-    private class Letter(val step: Int, val who: String, val names: Set<String>, val text: String?, val at: Long, val app: String?) {
+    private class Letter(val step: Int, val who: String, val names: Set<String>, val text: String?, var at: Long, val app: String?, val from: String?) {
         var sign: PostSign? = null
+
+        /** The app itself said so beside the message. */
+        var isBeside = false
+
+        /** Only the title of the page said that there is no network. */
+        var byTitle = false
+
+        /** The app said that it went out, or another page was seen after it, and there was a network. */
+        var wasOnline = false
+
+        /** He let the app try it once more. So what the page said until then is over as soon as it is gone. */
+        var isTriedAgain = false
     }
 
     private class Line(val sign: PostSign, val key: String, val row: String?, val names: List<String>, val isLast: Boolean)
@@ -109,7 +141,17 @@ internal class Post {
         for (p in people) {
             if (p.isNotEmpty()) {
                 letters +=
-                    Letter(i, p.first(), p, text?.let(Clean::text)?.take(ENOUGH)?.takeIf { it.isNotEmpty() }, now, look?.screen?.packageName)
+                    Letter(
+                        i,
+                        p.first(),
+                        p,
+                        text?.let(Clean::text)?.take(ENOUGH)?.takeIf {
+                            it.isNotEmpty()
+                        },
+                        now,
+                        look?.screen?.packageName,
+                        look?.let(Persons::heading),
+                    )
             }
         }
     }
@@ -119,22 +161,77 @@ internal class Post {
         letters.removeAll { it.step == i }
     }
 
+    /** He pressed "Try again" himself. Whether it goes out this time, only the page can tell. */
+    fun isTriedAgain(i: Int, now: Long) = letters.filter { it.step == i }.forEach {
+        it.sign = null
+        it.at = now
+        it.isTriedAgain = true
+    }
+
     fun hasSent(name: String, text: String): Boolean = Clean.text(text).take(ENOUGH).let { t -> letters.any { name in it.names && it.text == t } }
 
     /** @param here whose chat it may be, besides those who got something. */
-    fun look(look: Look, here: String?) {
+    fun look(look: Look, here: String?, now: Long) {
         if (letters.isEmpty() && here == null) return
         val open = (letters.flatMapTo(LinkedHashSet()) { it.names } + listOfNotNull(here)).firstOrNull { Persons.isChat(look) && Persons.isOpen(look, it) }
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
         // Only what the app says now counts, but "not sent" stays said.
         val seen = if (open != null) mine else mine.filter { l -> rowNames(look).any { n -> l.names.any { isHim(n, it) } } }
-        seen.forEach { l -> if (l.sign != PostSign.LOST) l.sign = null }
-        for ((key, all) in read(look).groupBy { "$open|${it.key}" }) {
+        val lines = read(look)
+        val isOffline = Network.isShown(look)
+        seen.forEach { l -> if (isOver(l, look, lines, isOffline, isChat = open != null, now)) l.sign = null }
+        val heading = Persons.heading(look)
+        if (open == null && !isOffline && heading != null) seen.forEach { l -> if (l.from != heading) l.wasOnline = true }
+        mine.forEach { l -> if (lines.any { isOut(look, it, l, open != null) }) l.wasOnline = true }
+        for ((key, all) in lines.filter { it.sign != PostSign.OUT }.groupBy { "$open|${it.key}" }) {
             val known = before[key] ?: 0
             val others = all.drop(known).count { !judge(it, mine, isChat = open != null) }
             before[key] = known + others
         }
+        // "Waiting for network…" above the page is about everything that nobody has seen going out.
+        if (isOffline) {
+            letters.filter { l -> l.app == look.screen.packageName && l.sign == null && !l.wasOnline }.forEach { l ->
+                l.sign = PostSign.WAITING
+                l.byTitle = true
+            }
+        }
     }
+
+    /**
+     * What the app said about a letter counts until it says something else. A row in the list of chats without a word about it says nothing: many
+     * apps show only there who wrote what.
+     */
+    private fun isOver(l: Letter, look: Look, lines: List<Line>, isOffline: Boolean, isChat: Boolean, now: Long): Boolean {
+        if (l.sign == PostSign.LOST) return l.isTriedAgain
+        if (lines.any { isOut(look, it, l, isChat) }) return true
+        if (l.sign == PostSign.ON_ITS_WAY && now - l.at >= MOST_MILLIS) l.sign = PostSign.WAITING
+        if (l.sign != PostSign.WAITING) return true
+        if (l.byTitle) return !isOffline && !isChat && Persons.heading(look) != null
+        // The very line that said "Pending" is there, and it doesn't say so any more.
+        return isChat && l.isBeside && lastRows(look).any { row -> l.text != null && l.text in row && lines.none { it.row == row } }
+    }
+
+    /** "Delivered", below the last message with these words or in his row. Yesterday's words may be the same, and those were delivered. */
+    private fun isOut(look: Look, line: Line, l: Letter, isChat: Boolean): Boolean = line.sign == PostSign.OUT && line.row != null &&
+        if (isChat) {
+            l.text != null && l.text in line.row && lastRows(look, ALL).lastOrNull {
+                l.text in it
+            } == line.row
+        } else {
+            line.names.any { n -> l.names.any { isHim(n, it) } }
+        }
+
+    private fun lastRows(look: Look, most: Int = LAST): List<String> {
+        val s = look.screen
+        val list = s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) }.maxByOrNull { s.nodes[it].box.area } ?: return emptyList()
+        return s.children(list).filter(look::visible).sortedBy { s.nodes[it].box.top }.takeLast(most).map { textOf(look, it) }
+    }
+
+    private fun wordsOf(look: Look, row: Int): List<String> = look.screen.let { s ->
+        (sequenceOf(row) + s.below(row)).flatMap { sequenceOf(s.nodes[it].text, s.nodes[it].description) }.filterNotNull().toList()
+    }
+
+    private fun textOf(look: Look, row: Int): String = wordsOf(look, row).joinToString(" ") { Clean.text(it) }
 
     private fun rowNames(look: Look): List<String> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
         .flatMap { l -> look.rows(l) }.mapNotNull { it.name }
@@ -147,7 +244,11 @@ internal class Post {
         } else {
             mine.lastOrNull { l -> line.names.any { n -> l.names.any { isHim(n, it) } } }
         } ?: return false
-        if (whose.sign != PostSign.LOST) whose.sign = line.sign
+        if (whose.sign != PostSign.LOST) {
+            whose.sign = line.sign
+            whose.isBeside = line.row != null
+            whose.byTitle = false
+        }
         return true
     }
 
@@ -170,9 +271,9 @@ internal class Post {
                 continue
             }
             val (list, row) = place
-            val words = (sequenceOf(row) + s.below(row)).flatMap { sequenceOf(s.nodes[it].text, s.nodes[it].description) }.filterNotNull().toList()
+            val words = wordsOf(look, row)
             val rows = s.children(list).filter(look::visible).sortedBy { s.nodes[it].box.top }
-            val text = words.joinToString(" ") { Clean.text(it) }
+            val text = textOf(look, row)
             out += Line(sign, text, text, words.flatMap { w -> listOf(w) + w.split(parts).take(1) }, isLast = rows.indexOf(row) >= rows.size - LAST)
         }
         return out
@@ -201,6 +302,7 @@ internal class Post {
 
         /** The message, and what the app writes below it. */
         private const val LAST = 2
+        private const val ALL = 50
 
         /** So long the last message of a task is watched. */
         const val LAST_MILLIS = 3_000L

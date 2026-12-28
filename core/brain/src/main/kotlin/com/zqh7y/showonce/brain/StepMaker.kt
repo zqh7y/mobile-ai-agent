@@ -806,7 +806,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
-            mark = (named ?: mark).copy(after = after),
+            mark = SameFriend.shown((named ?: mark).copy(after = after), before, o.node, now),
             expected = Expected(
                 newScreen = newScreen,
                 anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
@@ -962,6 +962,7 @@ object Danger {
     )
 
     fun isOnce(look: Look, node: Int): Boolean {
+        if (CalledToday.isSpokenChat(look, node)) return false
         val face = look.face(node)
         val names = look.namesOf(node) + listOfNotNull(face.label)
         if (names.any { Label(it).reading.meanings.any { m -> m in meanings } || words.matches(Clean.text(it)) }) return true

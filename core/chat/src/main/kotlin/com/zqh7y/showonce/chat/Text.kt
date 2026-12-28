@@ -231,6 +231,9 @@ enum class Text(vararg slots: Slot) {
     WRONG_CHAT(NAMES),
     OCCUPIED(NAMES),
 
+    /** There is no field in that chat today, for example because the person is blocked. */
+    CANT_WRITE(NAMES),
+
     /** The user sent them the same himself today. */
     HAS_IT(NAMES),
 

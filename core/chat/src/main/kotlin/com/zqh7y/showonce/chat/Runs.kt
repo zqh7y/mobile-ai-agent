@@ -343,6 +343,8 @@ private fun Talk.notes(t: Task, all: List<RunNote>) {
     if (wrong.isNotEmpty()) say(Text.WRONG_CHAT, Arg.Names(wrong))
     val occupied = all.filterIsInstance<RunNote.Occupied>().map { it.name }.distinct()
     if (occupied.isNotEmpty()) say(Text.OCCUPIED, Arg.Names(occupied))
+    val blocked = all.filterIsInstance<RunNote.Blocked>().map { it.name }.distinct()
+    if (blocked.isNotEmpty()) say(Text.CANT_WRITE, Arg.Names(blocked))
     val had = all.filterIsInstance<RunNote.HasIt>().map { it.name }.distinct()
     if (had.isNotEmpty()) say(Text.HAS_IT, Arg.Names(had))
     val lost = all.filterIsInstance<RunNote.NotSent>().map { it.name }.distinct()

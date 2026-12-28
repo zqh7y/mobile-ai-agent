@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSign
+import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -152,10 +154,13 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
 
     /** "Not sent", "No connection. Try again": new on the page, and no part of the message itself. */
     private fun saysItFailed(before: Look, now: Look): Boolean {
+        val isChat = Persons.isChat(now)
         val known = before.screen.nodes.mapTo(HashSet()) { Clean.text(it.text) }
         return now.screen.nodes.indices.any { i ->
             val words = Clean.text(now.screen.nodes[i].text)
-            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) && failed.matches(words)
+            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) && failed.matches(words) &&
+                // "Sorry, we couldn't answer, please try again later" is what a shop writes. What the app says about a message is nothing but that.
+                (!isChat || now.rowOf(i) == null || PostSigns.read(words) == PostSign.LOST)
         }
     }
 

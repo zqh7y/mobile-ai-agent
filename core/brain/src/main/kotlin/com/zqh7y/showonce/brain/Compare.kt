@@ -46,6 +46,9 @@ class Label(raw: CharSequence?) {
     internal val doses: List<String> by lazy(LazyThreadSafetyMode.NONE) { Compare.doses(clean) }
     internal val reading: Reading by lazy(LazyThreadSafetyMode.NONE) { Meaning.read(words) }
 
+    /** The card, the line or the number that is meant: "2" in "Send, SIM 2". */
+    internal val which: String? by lazy(LazyThreadSafetyMode.NONE) { Compare.which(clean) }
+
     override fun toString(): String = clean
 }
 
@@ -124,14 +127,27 @@ object Compare {
 
     /** Things that somebody sets to a part of all they can. */
     private val level = WordList(
-        "volume", "brightness", "light", "lamp", "heating", "fan", "speed", "blinds", "tip", "громкость", "яркость", "свет", "лампа", "вентилятор", "скорость",
+        "volume", "brightness", "light", "lamp", "heating", "fan", "speed", "blinds", "tip", "громкость", "яркость", "свет", "лампа", "вентилятор",
+        "скорость",
         "жалюзи", "чаевые", "עוצמה", "בהירות", "אור", "מנורה", "טיפ", "гучність", "яскравість", "volumen", "brillo", "luminosité", "lautstärke", "helligkeit",
         "licht", "ses", "parlaklık", "luminosità", "głośność", "jasność",
     )
 
+    /** A single digit right behind such a word never counts anything. "Line 2 of 5" does. */
+    private val numbered = Regex(
+        "(?<!\\p{L})(?:sim|sim card|sim karte|sim-karte|e?sim|carte sim|tarjeta sim|line|slot|number|сим|сим карта|сим-карта|" +
+            "сімка|сімкарта|линия|линии|линию|" +
+            "лінія|лінії|номер|номера|слот|סים|כרטיס סים|קו|מספר|línea|linea|número|numero|ligne|numéro|leitung|nummer|hat|numara|numer|linia)" +
+            "\\s*[:№#-]?\\s*(\\d)(?![\\d.,:/]*\\d)(?!\\s*(?:of|from|из|з|מתוך|מ-|de|di|von|/|z)(?!\\p{L}))",
+    )
+
+    internal fun which(clean: String): String? = if (clean.none(Char::isDigit)) null else numbered.find(clean)?.groupValues?.get(1)
+
     fun texts(a: Label, b: Label): TextMatch {
         if (a.isEmpty || b.isEmpty) return TextMatch.UNKNOWN
         if (a.clean == b.clean) return TextMatch.SAME
+        // "Send, SIM 1" and "Send, SIM 2" are two buttons.
+        if (a.which != null && b.which != null && a.which != b.which) return TextMatch.OTHER
         // "10 min" and "20 min" are two choices.
         if (Numbers.isAmount(a.clean) && Numbers.isAmount(b.clean)) return TextMatch.OTHER
         // So are "Add 250 ml" and "Add 500 ml".

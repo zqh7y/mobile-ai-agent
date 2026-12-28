@@ -302,6 +302,7 @@ private val Text.id: Int get() = when (this) {
     Text.SKIPPED_MANY -> R.string.skipped_many
     Text.WRONG_CHAT -> R.string.wrong_chat
     Text.OCCUPIED -> R.string.occupied
+    Text.CANT_WRITE -> R.string.cant_write
     Text.HAS_IT -> R.string.has_it
     Text.NOT_SENT -> R.string.not_sent
     Text.NOT_SENT_YET -> R.string.not_sent_yet

@@ -605,6 +605,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         hidden(scene, best.node)?.let { return if (saysTheSame(scene, it)) nothing(scene) else Answer.Unsure(listOf(best)) }
         val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
         if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
+        sameFriend(scene, scored)?.let { return press(scene, step, it) }
         val enough = when {
             isOnlyOneInCard(scene, scored) -> config.unsure
 
@@ -629,6 +630,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
         return press(scene, step, best)
+    }
+
+    /** One friend stands below two headlines. What the page says after the press proves that it is one. */
+    private fun sameFriend(scene: Scene, scored: List<Candidate>): Candidate? {
+        val name = scene.mark.row?.takeIf { (it.whole || scene.mark.role.hasState) && it.exact && !it.isTwin }?.name?.let(Clean::text) ?: return null
+        val (list, _) = scene.look.rowOf(scored[0].node) ?: return null
+        val rows = scene.look.rows(list).filter { !it.ad && Clean.text(it.name) == name }
+        if (rows.size < 2 || scene.s.cut || !SameFriend.isTwice(scene.look, scene.mark, rows, scene.hash)) return null
+        val mine = scene.look.rowOf(sameFriend(scene, rows).node)?.second
+        return scored.firstOrNull { scene.look.rowOf(it.node)?.second == mine }
     }
 
     /** "OK" says nothing by itself. What it says yes to stands around it, and today something else stands there. */
@@ -1195,6 +1206,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (look.firstRowIsStrange(list) && row.position == 0 && oneOfUs == null) {
                 return Answer.Unsure(look.rows(list).filter { it.real }.take(3).map { Candidate(pressableIn(look, it.node), 0.5, emptyList()) })
             }
+            if (!isListOf(scene, list) && look.rows(list).filter { it.real }.let { all -> all.isNotEmpty() && all.none { isLikeShown(scene, it.node) } }) {
+                return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
+            }
             val wanted = oneOfUs ?: look.rows(list).firstOrNull { it.real && it.position == row.position } ?: return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
             // A grey box where the row will be in a moment, or "No episodes yet".
             if (scene.mark.pressable && look.isEmptyRow(wanted.node) || row.name != null && wanted.name == null) return Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
@@ -1211,8 +1225,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         if (row.name == null) return Answer.Unsure(emptyList())
         val searched = if (list != null) listOf(list) else lists
-        // Without ids nobody says which list it is. The little pictures of the stories at the top are no chats.
-        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (searched.size == 1 || isAsWide(scene, it.node)) } }
+        // When no id says that this is the list, the little pictures of the stories at the top are no chats.
+        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (isListOf(scene, l) || isLikeShown(scene, it.node)) } }
         fun name(r: Row): String? = CalledToday.nameOf(r, row.name)
         val hits = all.filter { Compare.names(name(it), row.name) }.ifEmpty { all.filter { Compare.rows(name(it), row.name) } }
         // The exact name wins over the name with a changed counter.
@@ -1234,6 +1248,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // The right name with another number in front: bus 18 instead of bus 5 to the same place.
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
+        // One friend stands below two headlines, and in the show a press on one of them marked both. What the page says after the press proves it.
+        if (exact.size > 1 && !s.cut && SameFriend.isTwice(look, scene.mark, exact, scene.hash)) return press(scene, step, sameFriend(scene, exact))
         fun isUnsureName(now: String?) = if (streak.isEmpty()) {
             Compare.onlyByCounter(now, row.name)
         } else {
@@ -1283,12 +1299,21 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return first.takeIf { wasThere && it !== rows[0] && rows.drop(1).all { r -> idOf(r) == id } }
     }
 
-    /** About as wide as the one from the show, measured by the screen. */
-    private fun isAsWide(scene: Scene, i: Int): Boolean {
-        val was = scene.place.right - scene.place.left
-        val now = scene.look.place(i).let { it.right - it.left }
-        return was < now * 2 && now < was * 2
+    /** The one below the headline of the show, if it is there. */
+    @JvmName("sameFriendOf")
+    private fun sameFriend(scene: Scene, all: List<Row>): Candidate {
+        val (list, _) = checkNotNull(scene.look.rowOf(all[0].node))
+        val row =
+            all.firstOrNull { r -> scene.hash.line(SameFriend.partOf(scene.look, list, r.node)).let { it != null && it == scene.mark.row?.headline } } ?: all[0]
+        return Candidate(pressableIn(scene.look, row.node), 1.0, listOf(Reason("name", 1.0, 1.0)))
     }
+
+    /** The list from the show, by its id. */
+    private fun isListOf(scene: Scene, list: Int): Boolean = scene.mark.row?.listId.let { it != null && scene.s.nodes[list].viewId == it }
+
+    /** Built like the row that was pressed in the show, or what can be pressed in it is. */
+    private fun isLikeShown(scene: Scene, row: Int): Boolean =
+        RowShape.fits(scene.look, scene.place, row) || RowShape.fits(scene.look, scene.place, pressableIn(scene.look, row))
 
     /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */
     private fun buttonInRow(scene: Scene, step: Step, row: Int): Answer {
@@ -1304,7 +1329,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             look.visible(it) && samePackage(scene, it) && !scene.s.nodes[it].editable &&
                 Clean.text(scene.s.nodes[it].text) == Clean.text(name)
         }
-            .map { look.pressable(it) ?: it }.distinct()
+            .map { look.pressable(it) ?: it }.distinct().filter { RowShape.fits(look, scene.place, it) }
         // The same name as a heading means that we are already inside, not in the list.
         return if (hits.size == 1 &&
             scene.s.nodes[hits[0]].clickable

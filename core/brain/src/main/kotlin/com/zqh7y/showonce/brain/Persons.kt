@@ -48,7 +48,8 @@ object Persons {
 
     /** What is written at the top of the page. A day, a number or a greeting is another one tomorrow, on the same page. */
     fun heading(look: Look): String? = names(look, windows = false).firstOrNull()?.takeUnless { t ->
-        t.any(Char::isDigit) || Months.heading(t) != null || Clean.words(Clean.text(t)).any { it in changing }
+        // "Waiting for network…" stands there instead of the name for a while.
+        t.any(Char::isDigit) || Network.isMissing(t) || Months.heading(t) != null || Clean.words(Clean.text(t)).any { it in changing }
     }
 
     /** Nothing but a day or a greeting. "Good Vibes" is a chat, and Shani is called like a day in Hebrew. */
@@ -93,10 +94,20 @@ object Persons {
 
     /** Apps with several accounts write the one that is signed in on the picture at the top: "Signed in as anna@example.com". */
     fun account(look: Look): String? = look.screen.nodes.let { nodes ->
-        nodes.indices.filter { i ->
+        val atTop = nodes.indices.filter { i ->
             nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null
-        }.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
-    } ?: writtenAs(look)
+        }
+        atTop.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
+            ?: atTop.mapNotNull { Accounts.named(nodes[it].description ?: nodes[it].text) }.distinct().singleOrNull()
+    } ?: writtenAs(look) ?: cardBeside(look)
+
+    /** "SIM 2" on a button beside the field of a message. */
+    private fun cardBeside(look: Look): String? {
+        val nodes = look.screen.nodes
+        val field = nodes.indices.lastOrNull { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }?.let { nodes[it].box } ?: return null
+        return nodes.indices.filter { nodes[it].clickable && look.visible(it) && look.rowOf(it) == null && nodes[it].box.centerY in field.top..field.bottom }
+            .mapNotNull { Accounts.card(nodes[it].text ?: nodes[it].description) }.distinct().singleOrNull()
+    }
 
     /** "From me@home.org" where something is written. Nothing else may stand in that line: above a mail to read it is somebody else. */
     private fun writtenAs(look: Look): String? {

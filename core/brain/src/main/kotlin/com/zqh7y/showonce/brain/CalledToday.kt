@@ -49,7 +49,11 @@ internal object CalledToday {
     // ---- Rows that are only read aloud --------------------------------------------------------------------------------
 
     private val between = Regex("[,;]\\s+|\\n|\\.\\s+|\\s+[·•|]\\s+")
-    private val toWhom = setOf("chat", "with", "conversation", "message", "open", "чат", "с", "переписка", "צ'אט", "צאט", "עם", "שיחה")
+    private val toWhom = setOf(
+        "chat", "with", "conversation", "message", "open", "чат", "с", "со", "переписка", "разговор", "צ'אט", "צאט", "עם", "שיחה",
+        "із", "з", "розмова", "discussion", "avec", "conversación", "con", "unterhaltung", "mit", "conversa", "com", "conversazione", "sohbet", "rozmowa",
+        "czat",
+    )
     private val first = setOf("unread", "new", "online", "muted", "pinned", "непрочитано", "новое", "новые", "в сети", "закреплен", "חדש", "חדשות", "נעוץ")
 
     /** What could be the name at the front, the longest first: "Dr. Levi", "Dr". News may come before it. */
@@ -82,6 +86,19 @@ internal object CalledToday {
 
     /** Whose chat did this row open? The front part of it that also stands in the title there. */
     fun openedBy(row: Row, after: Look): String? = row.spoken?.let { s -> namesIn(s).firstOrNull { Persons.isOpen(after, it) } }
+
+    /** In Hebrew a call and a conversation are the same word. Only what comes behind it tells them apart. */
+    private val chatWith = Regex("^(?:שיחה עם |(?:chat|conversation|discussion|conversación|unterhaltung|чат|переписка|צ'אט|צאט)(?!\\p{L})).*")
+
+    /**
+     * A row that is only read aloud, and it says itself that it is a conversation: "Conversation with Anna. Call me when you can, 8:15". What
+     * somebody wrote in it is no name of a button.
+     */
+    fun isSpokenChat(look: Look, node: Int): Boolean {
+        val (list, row) = look.rowOf(node)?.takeIf { it.second == node } ?: return false
+        val spoken = look.rows(list).firstOrNull { it.node == row }?.spoken ?: return false
+        return chatWith.matches(Clean.text(spoken)) && between.containsMatchIn(spoken)
+    }
 
     private const val MOST_PARTS = 3
 }

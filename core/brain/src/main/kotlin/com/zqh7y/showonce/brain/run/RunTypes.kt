@@ -50,6 +50,9 @@ sealed interface RunNote {
     /** This person got the same today already, from the user himself. */
     data class HasIt(val name: String) : RunNote
 
+    /** Nobody can write in this chat today, because the person is blocked or only some may write there. */
+    data class Blocked(val name: String) : RunNote
+
     /** The app said afterwards that the message for this person didn't go out. */
     data class NotSent(val name: String) : RunNote
 

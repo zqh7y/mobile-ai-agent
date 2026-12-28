@@ -41,8 +41,16 @@ object Served {
             val once = all.filter { it.step.once }
             all.any { !it.step.once && it.key in sent && it.step.mayGoOut(hash) } ||
                 all[0].member != null && once.isNotEmpty() && once.all { it.key in sent }
-        }.flatMapTo(HashSet()) { all -> all.map { it.key } }
+        }.flatMapTo(HashSet()) { all -> all.map { it.key } } + ticked(steps, sent)
     }
+
+    /** Several were ticked, and one press sent it to all of them. After that press nobody is ticked again. */
+    private fun ticked(steps: List<FlatStep>, sent: Set<String>): List<String> = steps.indices.filter { i ->
+        val s = steps[i]
+        if (s.member == null && s.step.kind != StepKind.SET_SWITCH || s.step.once || s.step.person != null || s.step.mark?.row == null) return@filter false
+        val send = steps.drop(i + 1).takeWhile { it.step.kind != StepKind.OPEN_APP }.firstOrNull { it.step.once } ?: return@filter false
+        send.member == null && send.step.person != s.step.mark?.row?.name && send.key in sent
+    }.map { steps[it].key }
 
     /** Went something out to this person, but not everything, and nobody knows what it was? Then he should look there himself. */
     fun unsure(steps: List<FlatStep>, sent: Set<String>, hash: WordHash): Set<String> = people(steps).filter { all ->

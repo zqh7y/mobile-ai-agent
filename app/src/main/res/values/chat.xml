@@ -175,6 +175,7 @@
     <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>
     <string name="wrong_chat">I didn’t find the right chat for %1$s, so I sent nothing there.</string>
     <string name="occupied">Something was already written in the message field for %1$s, so I sent nothing there.</string>
+    <string name="cant_write">You can’t write in the chat with %1$s right now, so I sent nothing there.</string>
     <string name="has_it">You sent the same to %1$s yourself today, so I sent nothing there.</string>
     <string name="not_sent">The app says it wasn’t sent: %1$s. Please look there.</string>
     <string name="not_sent_yet">Not sent yet: %1$s. The app is waiting for the network and may send it later by itself.</string>

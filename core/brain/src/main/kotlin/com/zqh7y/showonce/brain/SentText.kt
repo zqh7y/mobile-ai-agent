@@ -125,6 +125,28 @@ internal object SentText {
         }
     }
 
+    /**
+     * Did he write exactly this into this chat himself, on any day? Then it is the chat from the show, and not the one of somebody else with
+     * the same name. What the other one wrote stands on the other side. When nothing says whose it is, it counts for nothing.
+     */
+    fun isHisOwn(l: Look, text: String): Boolean {
+        val wanted = Clean.text(text).ifEmpty { return false }
+        val s = l.screen
+        return s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            val before = if (s.rtl) s.width - n.box.right else n.box.left
+            val behind = if (s.rtl) n.box.left else s.width - n.box.right
+            // Only what stands among the messages counts, and no button there.
+            l.visible(i) && !n.editable && before > behind + s.width * CLEARLY && l.rowOf(i).let { it != null && (!n.clickable || it.second == i) } &&
+                listOfNotNull(n.text, n.description).map(Clean::text).any { it == wanted || wanted.length >= SURE_WORDS && wanted in it }
+        }
+    }
+
+    private const val CLEARLY = 0.02f
+
+    /** Some apps read the time and "You" aloud together with the words. Shorter words could be a part of others. */
+    private const val SURE_WORDS = 6
+
     /** What the other one wrote stands at the side where a line begins, and leaves so much room behind it. */
     private const val THEIRS = 0.4f
 
