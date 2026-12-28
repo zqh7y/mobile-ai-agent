@@ -345,6 +345,7 @@ internal class Try(val app: Made, task: Task, today: LocalDate? = null, stops: B
                 Question.Popup -> "Popup"
                 is Question.DidItWork -> "Did it work, ${name(q.step)}"
                 is Question.FieldInUse -> "Field in use"
+                is Question.SentToday -> "Sent today"
             }
             p.now += 2_000
             if (stops) stop(p) else answer(q, p)
@@ -416,7 +417,7 @@ internal class Try(val app: Made, task: Task, today: LocalDate? = null, stops: B
 
         is Question.DidItWork -> listOf(RunEvent.Answered(app.got.isNotEmpty() || app.log.any { it.startsWith("press ${name(q.step)}") }, p.now))
 
-        is Question.FieldInUse -> listOf(RunEvent.Answered(true, p.now))
+        is Question.FieldInUse, is Question.SentToday -> listOf(RunEvent.Answered(true, p.now))
     }
 }
 

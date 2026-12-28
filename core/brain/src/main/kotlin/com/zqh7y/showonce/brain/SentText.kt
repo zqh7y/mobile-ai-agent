@@ -105,6 +105,29 @@ internal object SentText {
         return new.messages.takeLast(2).any(message::isIn)
     }
 
+    private val todayWords = setOf("today", "сегодня", "היום", "сьогодні", "hoy", "heute", "aujourd'hui", "oggi", "bugün", "dzisiaj")
+
+    /**
+     * Do exactly these words stand in the chat below "Today", and not on the side of the other one? Without that line nobody can tell
+     * them from those of yesterday.
+     * @param above only what stands higher up is the chat. Below that are the stickers to choose from
+     */
+    fun isFromToday(l: Look, text: String, above: Int = Int.MAX_VALUE): Boolean {
+        val wanted = Clean.text(text).ifEmpty { return false }
+        val s = l.screen
+        fun lines(i: Int) = listOfNotNull(s.nodes[i].text, s.nodes[i].description)
+        val seen = s.nodes.indices.filter { l.visible(it) && !s.nodes[it].editable }
+        val day = seen.filter { i -> lines(i).any { Clean.text(it) in todayWords } }.minOfOrNull { s.nodes[it].box.bottom } ?: return false
+        return seen.any { i ->
+            val box = s.nodes[i].box
+            val gap = if (s.rtl) box.left else s.width - box.right
+            box.top >= day && box.bottom <= above && lines(i).any { Clean.text(it) == wanted } && gap < s.width * THEIRS
+        }
+    }
+
+    /** What the other one wrote stands at the side where a line begins, and leaves so much room behind it. */
+    private const val THEIRS = 0.4f
+
     private fun chat(l: Look, places: List<Int>): Chat? {
         val s = l.screen
         val newest = places.maxBy { s.nodes[it].box.bottom }

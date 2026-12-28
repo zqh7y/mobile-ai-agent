@@ -74,6 +74,8 @@ class ScenarioTest {
         } catch (e: IllegalStateException) {
             if (OurApp.isBusy) OurApp.stop()
             Phone.picture("no-show-${s.screen}-${s.kit}")
+            // Did the app hear the finger that the page never got?
+            File(Phone.results, "no-show-${s.screen}-${s.kit}.txt").writeText("${why(e)}\n${OurApp.signsInWords()}\n${OurApp.ordersSince(0)}\n${Gym.truth()}\n")
             line.put("trouble", why(e))
             println("NO SHOW ${s.show}: ${e.message?.take(MOST_WORDS)}")
             null

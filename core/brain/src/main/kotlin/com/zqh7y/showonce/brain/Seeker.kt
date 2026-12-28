@@ -111,6 +111,8 @@ class Seeker(
     private val isLed: Boolean = false,
     /** Only for the days of a calendar. */
     private val turner: PageTurner? = null,
+    /** What the page behind this row was called in the show, when it is somebody's. */
+    private val title: String? = null,
     /** What an earlier try of the same step has seen. After a pause it goes on from there. */
     val seen: SeenNames = SeenNames(),
 ) {
@@ -150,6 +152,8 @@ class Seeker(
     private var backs = 0
     private var reopened = false
     private var tabPressed = false
+    private var folderPressed = false
+    private var sawOtherNumber = false
 
     private class Scrolling(var forward: Boolean, val rows: Boolean) {
         val pages = HashSet<Long>()
@@ -189,7 +193,7 @@ class Seeker(
         if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
         wasLoading = look.isLoading
 
-        val said = finder.find(look, step, hash, turner?.today)
+        val said = finder.find(look, step, hash, turner?.today, title)
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
@@ -232,7 +236,7 @@ class Seeker(
     }
 
     /** Right before the press, on a fresh look: is it still this one? */
-    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today) as? Answer.Found)?.node == node
+    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today, title) as? Answer.Found)?.node == node
 
     private fun found(look: Look, a: Answer.Found, now: Long): Move {
         val person = step.person
@@ -241,6 +245,12 @@ class Seeker(
             return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
         }
         wrongSince = -1
+        // The page behind this tab is open already. Who pressed an open tab in the show wanted something else, like the top of the page.
+        if (step.kind == StepKind.PRESS && isTabOpen(look) && step.mark?.after?.selected == true && !step.once &&
+            step.expected.screen.let { it == null || sameAs(it, look) >= SURELY_THERE }
+        ) {
+            return Move.Skip
+        }
         toTop(look, a.node, now)?.let { return it }
         val n = look.screen.nodes[a.node]
         if (n.box != foundBox) {
@@ -251,13 +261,7 @@ class Seeker(
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
-        if (step.kind == StepKind.TYPE && (step.values.intoEmpty || step.person != null && !mayReplace && Persons.isChat(look)) && !n.password &&
-            !SentText.isSearch(look, a.node)
-        ) {
-            val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
-            if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
-        }
-        return Move.Press(a.node, a.learned)
+        return if (isInUse(look, a.node, step, mayReplace, ownTexts)) Move.FieldInUse(a.node) else Move.Press(a.node, a.learned)
     }
 
     private var topped: Scrolling? = null
@@ -387,7 +391,14 @@ class Seeker(
         return Move.AskShow
     }
 
+    /** He may be there with another number in his name. When he is out of view by now, the user shows him. */
+    private fun otherNumber(look: Look): Move? {
+        val here = finder.withOtherNumber(look, step)
+        return if (here.isNotEmpty()) Move.AskWhich(here) else Move.AskShow.takeIf { sawOtherNumber }
+    }
+
     private fun search(look: Look, reason: NotHere, now: Long): Move {
+        if (reason == NotHere.ROW_NOT_SEEN && !sawOtherNumber) sawOtherNumber = finder.withOtherNumber(look, step).isNotEmpty()
         val passed = now - started
         val quiet = now - quietSince
         systemDialog(look)?.let { return it }
@@ -410,6 +421,13 @@ class Seeker(
             // After an update the list may have another id. Then a long one is searched all the same.
             val isSearched = scrolledThrough || scrollable(look) == null || !hasAnybody(look)
             if (rows && ours.isEmpty() && scrolling == null && (isSearched || quiet < patience.beforeGoingBack)) return askWhenEmpty(look, now)
+            if (rows && !folderPressed && passed >= patience.quietToGoBack / 2 && isCalm) {
+                ourFolder(look)?.let {
+                    folderPressed = true
+                    again(now)
+                    return Move.Turn(it, byFinger = false)
+                }
+            }
             if (rows && (scrolledThrough && !searchedRows || scrolling?.rows == false)) {
                 scrolledThrough = false
                 scrolling = null
@@ -434,6 +452,7 @@ class Seeker(
                 if (rows) scrolledThrough = true
                 searchedRows = rows
             }
+            if (rows && scrolledThrough) otherNumber(look)?.let { return it }
             if (rows && scrolledThrough) return if (oneOfMany) leaveOut(look, ours, now) else Move.AskShow
             // This is the right page, so going back would only lead away from it.
             if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
@@ -569,6 +588,16 @@ class Seeker(
         }
     }
 
+    /** Another folder of chats is open than in the show. Whoever isn't in this one may well be in the other. */
+    private fun ourFolder(look: Look): Int? {
+        val folder = step.mark?.folder ?: return null
+        if (look.openFolder(hash).let { it == null || it == folder }) return null
+        return look.folders.singleOrNull { hash.line(look.face(it).name) == folder }?.takeIf { i ->
+            look.screen.nodes[i].enabled && look.coveredBy(i) == null && look.windowsAbove(i).isEmpty() && Guard.press(look, i) == null &&
+                !Danger.isOnce(look, i)
+        }
+    }
+
     /** "Living room" led to a page that says "Living room". The page of the bedroom has the same buttons. */
     private fun saysWhereItLeads(page: ScreenPrint?, look: Look): Boolean {
         val m = step.mark ?: return false
@@ -676,16 +705,25 @@ class Seeker(
     private fun wait(now: Long): Move =
         Move.Wait(if (now - started < patience.fastFor) patience.fast else patience.slow, isSlow(now))
 
-    private companion object {
-        const val KNOWN_SCREEN = 0.5
-        const val SURELY_THERE = 0.8
+    internal companion object {
+        /** Somebody has begun to write something else in this field, and it would be gone. */
+        fun isInUse(look: Look, node: Int, step: Step, mayReplace: Boolean, ownTexts: Set<String>): Boolean {
+            val n = look.screen.nodes[node]
+            if (step.kind != StepKind.TYPE || n.password || SentText.isSearch(look, node)) return false
+            if (!step.values.intoEmpty && (step.person == null || mayReplace || !Persons.isChat(look))) return false
+            val there = n.text?.takeIf { it.isNotBlank() && it != n.hint } ?: return false
+            return Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)
+        }
+
+        private const val KNOWN_SCREEN = 0.5
+        private const val SURELY_THERE = 0.8
 
         /** So much of a page is still there that it may be the same one. */
-        const val ALIKE = 0.2
-        const val EDGE = 2
-        const val MOST_NUDGES = 2
+        private const val ALIKE = 0.2
+        private const val EDGE = 2
+        private const val MOST_NUDGES = 2
 
         /** Fewer words than this could stand on many pages. */
-        const val FEW_WORDS = 4
+        private const val FEW_WORDS = 4
     }
 }

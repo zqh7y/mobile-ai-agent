@@ -9,11 +9,21 @@ import com.zqh7y.showonce.model.Task
 
 /** Makes a task better with every answer, and takes the last answer back if it was wrong. */
 object Learner {
+    /** Does any mark of this step know that there were two with this name? */
+    internal val Step.isTwin: Boolean get() = mark?.row?.isTwin == true || learned.any { it.mark.row?.isTwin == true }
+
     /** The user showed the right button for this step. */
     fun learn(task: Task, at: FlatStep, shown: Mark, now: Long): Task {
         val old = at.step.mark
         // What was noticed about the page belongs to the step, whichever button does it.
-        val same = shown.copy(filled = old?.filled, checks = old?.checks, chips = old?.chips, chosen = old?.chosen)
+        val same = shown.copy(
+            filled = old?.filled,
+            checks = old?.checks,
+            chips = old?.chips,
+            chosen = old?.chosen,
+            // That there are two of them belongs to the person, also on a day when only one is in view.
+            row = shown.row?.let { r -> r.copy(isTwin = r.isTwin || at.step.isTwin) },
+        )
         val isAnywhere = isUnderAnyName(at.step, shown)
         val mark = (if (saysNothing(old, shown)) same.copy(textVaries = true) else same).let { if (isAnywhere) it.copy(heading = null) else it }
             .let { if (isUnderAnyLines(at.step, shown)) it.copy(screen = it.screen.copy(texts = emptySet())) else it }
@@ -79,7 +89,11 @@ object Learner {
             if (list.all { it.worked == 0 }) return task
             return change(task, at) { l -> l.map { it.copy(worked = 0) } }
         }
-        val used = list[learned].copy(worked = list[learned].worked + 1, lastUsed = now)
+        val used = list[learned].let { l -> l.copy(mark = l.mark.copy(row = l.mark.row?.let { it.copy(isTwin = it.isTwin || at.step.isTwin) })) }.copy(
+            worked =
+            list[learned].worked + 1,
+            lastUsed = now,
+        )
         val old = at.step.mark
         if (used.worked < IN_A_ROW || old == null) {
             return change(task, at) { l -> l.mapIndexed { i, m -> if (i == learned) used else m.copy(worked = 0) } }

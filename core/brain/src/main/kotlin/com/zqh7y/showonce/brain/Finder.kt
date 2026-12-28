@@ -56,11 +56,17 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     fun find(screen: Screen, step: Step, hash: WordHash): Answer = find(Look(screen), step, hash)
 
-    /** @param today only calendars need it */
-    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null): Answer {
+    /**
+     * @param today only calendars need it
+     * @param title what the page behind this row was called in the show, when it is somebody's
+     */
+    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null, title: String? = null): Answer {
         Guard.screen(look.screen)?.let { return Answer.Forbidden(it) }
         val main = step.mark ?: return Answer.NotHereYet()
-        val answers = (listOf(main) + step.learned.map { it.mark }).mapIndexed { i, m -> i to findMark(look, step, m, hash, today) }
+        val isTwin = step.run { with(Learner) { isTwin } }
+        val isCounting = isCounting(step)
+        val answers = (listOf(main) + step.learned.map { it.mark }).map { m -> if (isTwin) m.copy(row = m.row?.copy(isTwin = true)) else m }
+            .mapIndexed { i, m -> i to findMark(look, step, m, hash, today, title, isCounting) }
         answers.firstOrNull { it.second is Answer.Forbidden }?.let { return it.second }
 
         val found = answers.mapNotNull { (i, a) -> (a as? Answer.Found)?.let { i to it } }
@@ -81,7 +87,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return answers.first().second
     }
 
-    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash, today: Today?): Answer {
+    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash, today: Today?, title: String?, isCounting: Boolean): Answer {
         val s = look.screen
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
@@ -90,7 +96,11 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
-        if (step.values.byPosition || step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null)) return pickInList(scene, step)
+        if (step.values.byPosition ||
+            step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null)
+        ) {
+            return pickInList(scene, step, title, isCounting)
+        }
         if (step.kind == StepKind.PICK_DATE && (step.values.date ?: step.values.dateLabel) != null) return pickDay(scene, step, today)
 
         val fits = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }
@@ -98,6 +108,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // A press on a switch that is right already would make it wrong.
         val holder = (answer as? Answer.Found)?.takeIf { step.kind == StepKind.SET_SWITCH }?.let { look.stateHolder(it.node) }
         return if (holder != null && s.nodes[holder].checked == step.values.switchOn) Answer.AlreadyDone else answer
+    }
+
+    /** On two days he said that "Anna 46" and "Anna 47" are Anna, who was "Anna 45" in the show. Then the number is none of her name. */
+    private fun isCounting(step: Step): Boolean {
+        val names = (listOfNotNull(step.mark) + step.learned.map { it.mark }).mapNotNull { m -> m.row?.takeIf { it.whole }?.name }.distinctBy { Clean.text(it) }
+        return names.size >= SURELY_COUNTING && names.all { CalledToday.isOnlyOtherNumber(it, names[0]) }
     }
 
     /**
@@ -424,7 +440,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         look.rowOf(i)?.let { (list, row) ->
             // A row without any words can't be told apart from the others.
             val now = look.rows(list).firstOrNull { it.node == row } ?: return false
-            return Compare.rows(now.name, name) && sameLead(scene, now)
+            return (Compare.rows(now.name, name) || CalledToday.isSameButStreak(now.name, name)) && sameLead(scene, now)
         }
         return Compare.rows(look.face(i).name, name) || look.belongsTo(i, scene.mark.away) { Compare.rows(it, name) }
     }
@@ -847,7 +863,22 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.row != null || mark.line != null || mark.textVaries) return false
         if (mark.viewId != null && scene.s.nodes[best.node].viewId == mark.viewId) return false
         val around = best.why.firstOrNull { it.sign == "neighbours" } ?: return false
-        return around.points <= around.of * HALF && farFrom(scene, best.node) > NEAR
+        return around.points <= around.of * HALF && farFrom(scene, best.node) > NEAR && !isInLineOfWriting(scene, best.node)
+    }
+
+    /**
+     * The only text field of the page, or a button beside it. The keyboard moves that line up and down, and above it there is another
+     * message every day.
+     */
+    private fun isInLineOfWriting(scene: Scene, i: Int): Boolean {
+        val nodes = scene.s.nodes
+        val field = nodes.indices.singleOrNull { nodes[it].editable }?.takeIf { scene.look.visible(it) } ?: return false
+        val now = scene.look.place(i)
+        val was = scene.mark.place
+        val keys = scene.s.keyboard?.box?.top ?: scene.s.height
+        return scene.isKnownPage && nodes[i].box.centerY in nodes[field].box.top..nodes[field].box.bottom &&
+            abs(was.left - now.left) <= SLACK && abs(was.right - now.right) <= SLACK &&
+            (keys - nodes[field].box.bottom).toFloat() / scene.s.height in -SLACK..NEAR_KEYS
     }
 
     private fun farFrom(scene: Scene, i: Int): Double {
@@ -856,8 +887,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     private fun weakButSure(scene: Scene, best: Candidate): Boolean =
-        (scene.sameScreen >= config.weakScreen || isOnlyField(scene, best.node)) && farFrom(scene, best.node) <= config.weakPlace &&
-            !isUntold(scene, best.node)
+        (
+            (scene.sameScreen >= config.weakScreen || isOnlyField(scene, best.node)) && farFrom(scene, best.node) <= config.weakPlace ||
+                scene.mark.viewId == null && scene.mark.role == Role.FIELD && isOnlyField(scene, best.node)
+            ) && !isUntold(scene, best.node)
 
     /**
      * An update gave everything new ids, but the page says the same as before, and there is one single text field on it, now and then.
@@ -873,8 +906,21 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         ) {
             return false
         }
-        return said.size >= TEXTS && scene.sameTexts >= config.weakScreen && scene.look.path(i) == mark.path &&
-            scene.s.nodes.indices.all { it == i || !scene.s.nodes[it].editable }
+        if (said.size < TEXTS || scene.s.nodes.indices.any { it != i && scene.s.nodes[it].editable }) return false
+        return scene.sameTexts >= config.weakScreen && scene.look.path(i) == mark.path || isMovedByKeyboard(scene, i)
+    }
+
+    /**
+     * The keyboard came or went, and the field of the chat moved with it. It is still the only one, it asks for the same, and it stands as far
+     * from the lower edge of the page as before.
+     */
+    private fun isMovedByKeyboard(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        val now = scene.look.place(i)
+        if (scene.hint.isEmpty || abs(mark.place.left - now.left) > SLACK || abs(mark.place.right - now.right) > SLACK) return false
+        val keys = scene.s.keyboard?.box?.top ?: scene.s.height
+        val gap = (keys - scene.s.nodes[i].box.bottom).toFloat() / scene.s.height
+        return gap in -SLACK..NEAR_KEYS
     }
 
     /**
@@ -1120,7 +1166,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     // ---- Lists -----------------------------------------------------------------------------------------
 
-    private fun pickInList(scene: Scene, step: Step): Answer {
+    private fun pickInList(scene: Scene, step: Step, title: String? = null, isCounting: Boolean = false): Answer {
         val look = scene.look
         val s = scene.s
         val row =
@@ -1167,9 +1213,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val searched = if (list != null) listOf(list) else lists
         // Without ids nobody says which list it is. The little pictures of the stories at the top are no chats.
         val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (searched.size == 1 || isAsWide(scene, it.node)) } }
-        val hits = all.filter { Compare.names(it.name, row.name) }.ifEmpty { all.filter { Compare.rows(it.name, row.name) } }
+        fun name(r: Row): String? = CalledToday.nameOf(r, row.name)
+        val hits = all.filter { Compare.names(name(it), row.name) }.ifEmpty { all.filter { Compare.rows(name(it), row.name) } }
         // The exact name wins over the name with a changed counter.
-        val named = hits.filter { Clean.text(it.name) == Clean.text(row.name) }.ifEmpty { if (row.exact) emptyList() else hits }
+        val same = hits.filter { Clean.text(name(it)) == Clean.text(row.name) }
+        val streak = if (same.isEmpty() && !row.exact) otherNumber(all.map { it to name(it) }, row.name, title, isCounting) else emptyList()
+        val named = same.ifEmpty { streak }.ifEmpty { if (row.exact) emptyList() else hits }
         val inCard = if (scene.mark.line == null) named else named.filter { inCard(scene, pressableIn(look, it.node)) }
         // Every room has a "Light". The one below the right headline is it.
         val exact = if (inCard.size < 2 || row.headline == null || row.isTwin) {
@@ -1185,7 +1234,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // The right name with another number in front: bus 18 instead of bus 5 to the same place.
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
-        if (exact.size == 1 && (Compare.onlyByCounter(exact[0].name, row.name) || isBelowOtherHeadline(scene, exact[0].node))) {
+        fun isUnsureName(now: String?) = if (streak.isEmpty()) {
+            Compare.onlyByCounter(now, row.name)
+        } else {
+            !isCounting &&
+                !CalledToday.isSameButNumber(now, row.name, title)
+        }
+        if (exact.size == 1 && (isUnsureName(name(exact[0])) || isBelowOtherHeadline(scene, exact[0].node))) {
             return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
         }
         val isWhole = searched.all { isWhole(scene, it) }
@@ -1195,6 +1250,27 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             lists.isEmpty() -> looseRow(scene, step, row.name.orEmpty())
             else -> popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.ROW_NOT_SEEN)
         }
+    }
+
+    /**
+     * "Anna 🔥45" is "Anna 🔥46" today. Everybody who would be called the same without that number: when it is more than one, or when the
+     * number is gone, he has to say who it is.
+     */
+    private fun otherNumber(all: List<Pair<Row, String?>>, was: String?, title: String?, isCounting: Boolean): List<Row> {
+        val bare = CalledToday.withoutStreak(was)
+        return all.filter { (_, now) ->
+            CalledToday.isSameButNumber(now, was, title) || isCounting && CalledToday.isOnlyOtherNumber(now, was) || bare != null && Clean.text(now) == bare
+        }.map { it.first }
+    }
+
+    /**
+     * "Anna 2" is nowhere in the list, but "Anna 3" is. That is somebody else, or Anna one day later. Only when the whole list was
+     * searched for "Anna 2" is it worth a question.
+     */
+    fun withOtherNumber(look: Look, step: Step): List<Int> {
+        val row = step.mark?.row?.takeIf { it.whole && !it.exact && step.kind == StepKind.PICK_IN_LIST && !step.values.byPosition } ?: return emptyList()
+        return look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }.flatMap(look::rows)
+            .filter { it.real && !it.ad && CalledToday.isOnlyOtherNumber(it.name, row.name) }.map { pressableIn(look, it.node) }.take(3)
     }
 
     /** "Archived" stood above the first chat in the show as well, with an id of its own. Then the first row like the one from the show is meant. */
@@ -1258,6 +1334,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** A quarter of the screen: further than a banner or a new line pushes a button. */
         const val NEAR = 0.25
+
+        const val SURELY_COUNTING = 3
+        const val SLACK = 0.03f
+
+        /** The line for writing stands right above the keyboard, or at the very bottom. */
+        const val NEAR_KEYS = 0.12f
 
         /** As good as no change at all. */
         const val SAME = 0.95

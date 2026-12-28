@@ -230,6 +230,15 @@ enum class Text(vararg slots: Slot) {
     SKIPPED_MANY(NAMES),
     WRONG_CHAT(NAMES),
     OCCUPIED(NAMES),
+
+    /** The user sent them the same himself today. */
+    HAS_IT(NAMES),
+
+    /** The app itself says that it didn't go out. */
+    NOT_SENT(NAMES),
+
+    /** The app waits for the network and may send it later by itself. */
+    NOT_SENT_YET(NAMES),
     STOPPED(NUMBER),
 
     /** Before the first step. */
@@ -246,6 +255,9 @@ enum class Text(vararg slots: Slot) {
     STOPPED_BANK(NUMBER),
     STOPPED_HIDDEN(NUMBER),
 
+    /** Every one of them was left out. */
+    NOBODY_GOT_IT,
+
     /** The app or the phone died in the middle of a run. Whatever had gone out by then is said behind it. */
     CUT_SHORT(NAME),
 
@@ -261,6 +273,10 @@ enum class Text(vararg slots: Slot) {
 
     /** The last run of today didn't come to its end, but there is nothing left to do. Shall everybody get it once more? */
     NOTHING_LEFT(NAME),
+
+    /** It went through today. Shall everybody get it once more? */
+    DONE_TODAY(NAME),
+    DO_AGAIN,
     GO_ON,
     FROM_START,
     TRY_AGAIN,

@@ -114,7 +114,7 @@ class FakePhone(private val world: World, private val machine: RunMachine = RunM
 
                 is RunEffect.Act -> {
                     now += e.ring
-                    if (e.step?.once == true) writeDown(ahead = true)
+                    if (machine.mayGoOut(e)) writeDown(ahead = true)
                     val how = outcome(e.action) ?: act(e).let { if (it == Outcome.DONE) says(e.action) ?: it else it }
                     moment()
                     during(e, this).forEach(::send)

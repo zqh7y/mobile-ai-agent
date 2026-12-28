@@ -803,8 +803,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val mark = o.step.mark ?: return
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
         val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now)
+        val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
         var s = o.step.copy(
-            mark = mark.copy(after = after),
+            kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
+            mark = (named ?: mark).copy(after = after),
             expected = Expected(
                 newScreen = newScreen,
                 anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
@@ -898,6 +900,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     companion object {
         /** What can bring another app to the front. */
+        private val rowKinds = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST)
         private val leading = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST, StepKind.HOLD, StepKind.ENTER, StepKind.PRESS_PLACE, StepKind.BACK)
         private const val APP_OPENS_MILLIS = 4_000L
         private const val SLOW_APP_MILLIS = 15_000L

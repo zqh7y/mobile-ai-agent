@@ -302,6 +302,9 @@ private val Text.id: Int get() = when (this) {
     Text.SKIPPED_MANY -> R.string.skipped_many
     Text.WRONG_CHAT -> R.string.wrong_chat
     Text.OCCUPIED -> R.string.occupied
+    Text.HAS_IT -> R.string.has_it
+    Text.NOT_SENT -> R.string.not_sent
+    Text.NOT_SENT_YET -> R.string.not_sent_yet
     Text.STOPPED -> R.string.stopped
     Text.STOPPED_EARLY -> R.string.stopped_early
     Text.STOPPED_SCREEN -> R.string.stopped_screen
@@ -315,6 +318,7 @@ private val Text.id: Int get() = when (this) {
     Text.STOPPED_DANGER -> R.string.stopped_danger
     Text.STOPPED_BANK -> R.string.stopped_bank
     Text.STOPPED_HIDDEN -> R.string.stopped_hidden
+    Text.NOBODY_GOT_IT -> R.string.nobody_got_it
     Text.CUT_SHORT -> R.string.cut_short
     Text.MAYBE_SENT -> R.string.maybe_sent
     Text.MAYBE_SENT_NAMELESS -> R.string.maybe_sent_nameless
@@ -323,6 +327,8 @@ private val Text.id: Int get() = when (this) {
     Text.GOT_TODAY -> R.string.got_today
     Text.UNFINISHED -> R.string.unfinished
     Text.NOTHING_LEFT -> R.string.nothing_left
+    Text.DONE_TODAY -> R.string.done_today
+    Text.DO_AGAIN -> R.string.do_again
     Text.GO_ON -> ServiceR.string.choice_go_on
     Text.FROM_START -> R.string.from_start
     Text.TRY_AGAIN -> R.string.try_again

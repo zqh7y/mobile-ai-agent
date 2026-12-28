@@ -183,12 +183,17 @@
     <string name="skipped_many">Сегодня в списке нет: %1$s. Пропускаю.</string>
     <string name="wrong_chat">%1$s: нужный чат не нашёлся, туда ничего не отправлено.</string>
     <string name="occupied">%1$s: в поле сообщения уже что-то было написано. Туда ничего не отправлено.</string>
+    <string name="has_it">%1$s: сегодня вы уже отправили то же самое сами. Туда ничего не отправлено.</string>
+    <string name="not_sent">Приложение пишет, что не отправлено: %1$s. Посмотрите, пожалуйста, там.</string>
+    <string name="not_sent_yet">Пока не отправлено: %1$s. Приложение ждёт сеть и, возможно, отправит позже само.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
     <string name="cut_short">Задача «%1$s» прервалась на середине.</string>
     <string name="maybe_sent">Неизвестно, дошло ли: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="maybe_sent_nameless">Неизвестно, сработал ли последний шаг. Посмотрите, пожалуйста, сами.</string>
     <string name="nothing_left">По задаче «%1$s» на сегодня всё сделано. Выполнить всё ещё раз?</string>
+    <string name="done_today">Задача «%1$s» сегодня уже выполнена. Выполнить ещё раз?</string>
+    <string name="do_again">Ещё раз</string>
     <string name="stopped_screen">Экран погас. Остановка на шаге %1$s.</string>
     <string name="stopped_call">Был звонок. Остановка на шаге %1$s.</string>
     <string name="stopped_no_press">На шаге %1$s был ваш ход, но нажатия не было. Остановка.</string>
@@ -200,6 +205,7 @@
     <string name="stopped_danger">На шаге %1$s кнопка, которую я никогда не нажимаю. Остановка прямо перед ней.</string>
     <string name="stopped_bank">На шаге %1$s открылось приложение, которого я не касаюсь. Остановка.</string>
     <string name="stopped_hidden">На шаге %1$s приложение скрывает от меня экран. Остановка.</string>
+    <string name="nobody_got_it">В этот раз никто ничего не получил.</string>
     <string name="sent_already">Уже отправлено: %1$s. Второй раз не уйдёт.</string>
     <string name="sent_part">Кое-что уже отправлено. Второй раз это не уйдёт.</string>
     <string name="got_today">Сегодня уже отправлено: %1$s.</string>

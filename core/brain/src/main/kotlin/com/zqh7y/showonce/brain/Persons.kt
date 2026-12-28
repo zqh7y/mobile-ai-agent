@@ -31,7 +31,7 @@ object Persons {
         // The list says "Anna", the chat says "My Annie". Then the title has to say the same next time.
         val page = mark.screen.texts + mark.windowTitle
         // If nothing on the page looks like a name, the list has the last word. Then the app asks, and that is better than to trust an arrow.
-        return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } } ?: name
+        return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } }?.let(::withoutStatus) ?: name
     }
 
     /**
@@ -151,7 +151,11 @@ object Persons {
         if ((listOfNotNull(s.title) + s.paneTitles + s.windows.filter { it.active }.mapNotNull { it.title }).any { holds(it, name) }) return true
         val lines = written(look).let { all -> all.filterNot { slidIn(look, it, all) } }
         // "Back" and "Chats" stand above it or next to it.
-        val title = lines.firstOrNull { i -> s.nodes[i].text.usable()?.let(::saysSomething) == true }?.let { s.nodes[it].box }
+        val title = lines.firstOrNull { i ->
+            // Some apps draw the bar with the name themselves, and it is only read aloud.
+            val isBar = s.nodes[i].text.usable() == null && s.nodes[i].box.width > s.width * WIDE && s.nodes[i].role != Role.IMAGE
+            (if (isBar) s.nodes[i].description.usable() else s.nodes[i].text.usable())?.let(::saysSomething) == true
+        }?.let { s.nodes[it].box }
         return lines.any { i ->
             if (isBelow(look, i, title) || isOnItsOwn(look, i, title)) return@any false
             val isTitle = title != null && s.nodes[i].box.let { it.centerY in title.top..title.bottom || title.centerY in it.top..it.bottom }
@@ -248,6 +252,8 @@ object Persons {
         val n = Label(name).name
         if (t.isEmpty() || n.isEmpty()) return false
         if (t == n) return true
+        // "Anna 🔥46" is Anna, and she was "Anna 🔥45" yesterday.
+        CalledToday.withoutStreak(title)?.let { bare -> return holds(bare, CalledToday.withoutStreak(name) ?: name) }
         val at = t.indexOf(n)
         if (at < 0) return false
         val before = t.substring(0, at)
@@ -338,10 +344,11 @@ object Persons {
     private val around = setOf(
         "chat", "with", "online", "offline", "conversation", "to", "from", "message", "last", "seen", "recently", "profile", "photo",
         "picture", "open",
-        "contact", "info", "active", "now", "today", "yesterday", "at", "ago", "min", "minutes", "hour", "hours", "am", "pm", "чат", "с", "в",
-        "сети", "был", "была", "недавно", "онлайн", "сообщение", "кому", "для", "профиль", "фото",
+        "contact", "info", "active", "typing", "recording", "available", "away", "busy", "now", "today", "yesterday", "at", "ago", "min", "minutes",
+        "hour", "hours", "am", "pm", "чат", "с", "в",
+        "сети", "печатает", "набирает", "пишет", "записывает", "был", "была", "а", "недавно", "онлайн", "сообщение", "кому", "для", "профиль", "фото",
         "сегодня", "вчера", "назад", "мин", "минут", "минуту", "минуты", "час", "часа", "часов", "только", "что", "היום", "אתמול", "לפני", "נראה",
         "נראתה", "לאחרונה",
-        "צ'אט", "צאט", "עם", "מחובר", "מחוברת", "שיחה", "אל", "פרופיל", "תמונת",
+        "צ'אט", "צאט", "עם", "מחובר", "מחוברת", "ת", "ה", "מקליד", "מקלידה", "מקליטה", "פעיל", "פעילה", "שיחה", "אל", "פרופיל", "תמונת",
     )
 }

@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Compare
+import com.zqh7y.showonce.brain.Served
+import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.FlatStep
@@ -17,7 +19,7 @@ internal object GoingOn {
     fun from(t: Task, u: Unfinished): Int {
         val steps = t.counted
         val sent = u.wish.sent
-        val served = served(steps, sent)
+        val served = Served.of(steps, sent, WordHash(t.salt))
 
         // Whoever got everything is left out by the run itself, so a group always begins with the first one. Somebody who
         // wasn't in the list gets a second chance like that.
@@ -56,15 +58,11 @@ internal object GoingOn {
     /** What a run that begins at [from] still does. */
     private fun left(t: Task, from: Int, sent: Set<String>): List<FlatStep> {
         val steps = t.counted
-        val served = served(steps, sent)
+        val served = Served.of(steps, sent, WordHash(t.salt))
         return steps.drop(from).filterNot { isLeftOut(it, sent, served) }
     }
 
-    /** Whoever got everything already is left out completely, as in the run itself. */
-    private fun served(steps: List<FlatStep>, sent: Set<String>): Set<Pair<String?, Int?>> =
-        steps.filter { it.member != null && it.step.once }.groupBy { it.step.group to it.member }.filterValues { all -> all.all { it.key in sent } }.keys
-
-    private fun isLeftOut(f: FlatStep, sent: Set<String>, served: Set<Pair<String?, Int?>>): Boolean = f.key in sent || (f.step.group to f.member) in served
+    private fun isLeftOut(f: FlatStep, sent: Set<String>, served: Set<String>): Boolean = f.key in sent || f.key in served
 
     /**
      * The task was changed in the meantime. Friends may have moved up in their group, and a task for one person may be one

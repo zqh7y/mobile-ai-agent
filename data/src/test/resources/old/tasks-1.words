@@ -99,6 +99,7 @@ AfterPress.wentElsewhere: [Long]
 Mark.rtl: Boolean
 Mark.windowsAbove: Int
 Mark.tab: Long?
+Mark.folder: Long?
 Mark.question: [Long]
 Mark.textVaries: Boolean
 Mark.heading: Long?

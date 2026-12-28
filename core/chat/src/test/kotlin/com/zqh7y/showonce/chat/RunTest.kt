@@ -80,6 +80,7 @@ class RunTest {
             FailReason.HIDDEN to "STOPPED_HIDDEN(2) [*TRY_AGAIN]",
             FailReason.NOT_OPENED to "NOT_OPENED(Go online) [*TRY_AGAIN]",
             FailReason.CANT_START to "BUSY [*TRY_AGAIN]",
+            FailReason.NOBODY to "NOBODY_GOT_IT [*TRY_AGAIN]",
         )
         assertThat(said.keys).containsExactlyElementsIn(FailReason.entries)
         for ((why, line) in said) {

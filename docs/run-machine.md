@@ -19,7 +19,9 @@ The service only carries out what the machine says and tells it what it sees.
 | FIND i | button there and still | PRESS i | ring, then press |
 | FIND i | already done | FIND i+1 | remembers it for the end. That the next page is open already only counts for a step that does nothing but open it |
 | FIND i | another tab is open than in the show | FIND i | presses the tab from the show, once. No step, not counted, not learned |
+| FIND i | another folder of chats is open than in the show, and the person isn't in it | FIND i | presses the folder from the show, once. No step, not counted, not learned |
 | FIND i | about to send, and "Edit message" or the like with a cross stands right above the field, or about to send or save, and more fields are filled than in the show | YOUR_TURN i | ring |
+| FIND i | about to write or send, and he sent the same words to this person today | ASK i | "Send it again?" The first button is "Don't send". Yesterday's words don't count |
 | FIND i | this person isn't in the list | FIND first step of the next person | remembers it for the end |
 | FIND i | the open chat belongs to somebody else | back to the row of this person, once. Then the next person, or FAILED | nothing is typed or sent, also not with a place that has no button |
 | FIND i | not sure, or not found at all | ASK i | numbers, or "press the right one yourself" |
@@ -49,6 +51,8 @@ The service only carries out what the machine says and tells it what it sees.
 | VERIFY i | nothing changed for 2.5 s, nothing is loading, and a second press can do no harm: a tab, a row or a button that is called like the page it opens, or a row with a chat behind it | PRESS i the other way, once | the only case with a second press. Not while a text stands in a field: whatever the button is called, it could send it |
 | VERIFY i | nothing changed yet, any other button | VERIFY i | waits 12 s, or 45 s while the page says that it is loading |
 | VERIFY i | nothing changed at all | ASK i | "Did it work?" Never a second press |
+| VERIFY i, last step | something went out to somebody | VERIFY i, then DONE | looks for a sign that it didn't go out, for 3 seconds, or up to 7 while the page says "Sending…". Who didn't get it is said at the end |
+| VERIFY i, FIND i | that was the last one, and nobody of all the people was in the list | FAILED | never "Done" |
 | VERIFY i | the page says that it failed | ASK i | "Did it work?" |
 | ASK i | "Yes, it worked" | FIND i+1, or DONE | from now on nothing has to be seen after this step |
 | ASK i | "No" | YOUR_TURN i | the user does it, and from the next time on a finger does it |

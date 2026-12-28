@@ -40,6 +40,7 @@ object MarkMaker {
             // In the card of Anna "12 comments" may be "15 comments" tomorrow.
             exact = card == null && (row?.name == null || row.whole) && look.isOneOfMany(node),
             tab = look.openTab(hash).takeIf { n.role != Role.TAB },
+            folder = look.openFolder(hash).takeIf { node !in look.folders },
             question = look.question(n.window).mapNotNull(hash::line),
             away = row?.name?.let { name -> look.near(node).indexOfFirst { Compare.names(it, name) } }?.coerceAtLeast(0) ?: 0,
             label = face.label.takeUnless { face.hasName || labelWords.isEmpty() },
@@ -84,6 +85,26 @@ object MarkMaker {
             // "Light" below "Kitchen" and "Light" below "Bedroom" are told apart by their headlines.
             isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) && isSameSection(look, list, it.node, row) },
             headline = hash.line(look.headline(list, row) ?: look.shelf(list)),
+        )
+    }
+
+    /**
+     * The row was only read aloud, so nobody knew where the name ends. The page behind it says so.
+     * @return the mark with the name. Null when there is nothing to add
+     */
+    fun named(mark: Mark, look: Look, node: Int, after: Look): Mark? {
+        val old = mark.row?.takeIf { it.whole } ?: return null
+        val (list, row) = look.rowOf(node) ?: return null
+        val rows = look.rows(list)
+        val me = rows.firstOrNull { it.node == row } ?: return null
+        val name = CalledToday.openedBy(me, after)?.takeIf { it != old.name } ?: return null
+        val others = rows.filter { it !== me }.mapNotNull { CalledToday.nameOf(it, name) }
+        return mark.copy(
+            row = old.copy(
+                name = name,
+                exact = others.any { Compare.names(it, name) },
+                isTwin = others.any { Clean.text(it) == Clean.text(name) },
+            ),
         )
     }
 

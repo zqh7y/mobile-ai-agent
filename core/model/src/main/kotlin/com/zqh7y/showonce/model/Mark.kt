@@ -121,6 +121,8 @@ data class Mark(
     val windowsAbove: Int = 0,
     /** The tab that was open, as a hash. "Add" on the page of alarms isn't "Add" on the page of cities. */
     val tab: Long? = null,
+    /** The same for a line of filters above a list: "All", "Work", "Friends". Who isn't in one folder may be in the other. */
+    val folder: Long? = null,
     /** What a dialog asked, line by line, as hashes. Empty for whole pages. "OK" means something else under every question. */
     val question: List<Long> = emptyList(),
     /** Learned: the same button carries another text each time, so its text says nothing. */

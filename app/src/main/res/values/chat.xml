@@ -175,12 +175,17 @@
     <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>
     <string name="wrong_chat">I didn’t find the right chat for %1$s, so I sent nothing there.</string>
     <string name="occupied">Something was already written in the message field for %1$s, so I sent nothing there.</string>
+    <string name="has_it">You sent the same to %1$s yourself today, so I sent nothing there.</string>
+    <string name="not_sent">The app says it wasn’t sent: %1$s. Please look there.</string>
+    <string name="not_sent_yet">Not sent yet: %1$s. The app is waiting for the network and may send it later by itself.</string>
     <string name="stopped">Stopped at step %1$s.</string>
     <string name="stopped_early">Stopped before the first step.</string>
     <string name="cut_short">“%1$s” broke off in the middle.</string>
     <string name="maybe_sent">I don’t know whether it reached %1$s. Please look there yourself.</string>
     <string name="maybe_sent_nameless">I don’t know whether the last step went through. Please look there yourself.</string>
     <string name="nothing_left">Nothing is left to do for “%1$s” today. Send everything once more?</string>
+    <string name="done_today">You already did “%1$s” today. Do it again?</string>
+    <string name="do_again">Do it again</string>
     <string name="stopped_screen">The screen went off, so I stopped at step %1$s.</string>
     <string name="stopped_call">A call came in, so I stopped at step %1$s.</string>
     <string name="stopped_no_press">Step %1$s was your turn, but nothing was pressed. So I stopped.</string>
@@ -192,6 +197,7 @@
     <string name="stopped_danger">Step %1$s has a button I never press. I stopped right before it.</string>
     <string name="stopped_bank">At step %1$s there was an app I don’t touch, so I stopped.</string>
     <string name="stopped_hidden">At step %1$s the app hid its screen from me, so I stopped.</string>
+    <string name="nobody_got_it">Nobody got anything this time.</string>
     <string name="sent_already">Already sent to %1$s. That won’t go out twice.</string>
     <string name="sent_part">Something went out already. It won’t go out twice.</string>
     <string name="got_today">Already got it today: %1$s.</string>

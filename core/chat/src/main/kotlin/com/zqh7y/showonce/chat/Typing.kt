@@ -119,7 +119,7 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
         Command.Again -> if (!presses(question, setOf(if (question?.text == Text.NOTHING_SEEN) Text.YES else Text.TRY_AGAIN))) {
             // What ran by the clock may not even be seen in here.
             val last = runs.firstOrNull { task(it.taskId) != null }?.taskId?.takeIf { task(here) == null && it == memory.topic }
-            forTask(last?.let { Which.One(it) } ?: Which.Unsaid) { Act.Run(it) }
+            forTask(last?.let { Which.One(it) } ?: Which.Unsaid) { onceMore(it) }
         }
 
         Command.Tasks -> allTasks()
@@ -217,6 +217,10 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
 
 /** He has read what was said. In the chat of a task that is all. */
 private fun Talk.thanks() = if (task(here) == null) home() else say(Text.OK)
+
+/** Everybody got it today, and he says "again". Then he knows it. */
+private fun Talk.onceMore(id: String): Act =
+    if (unfinished(id) == null && task(id)?.let(::isDoneToday) == true) Act.StartOver(id) else Act.Run(id)
 
 private fun Talk.lastRun(): String? = runs.firstOrNull { task(it.taskId) != null }?.taskId
 
@@ -395,6 +399,8 @@ private fun Talk.presses(question: Message?, words: Set<Text>, mayAct: Boolean =
         // "Send everything once more?"
         Text.NOTHING_LEFT -> Text.FROM_START
 
+        Text.DONE_TODAY -> Text.DO_AGAIN
+
         Text.REMOVE_TIME_Q, Text.SKIP_DAY -> Text.REMOVE_TIME
 
         Text.EVERY_OTHER_DAY -> Text.PICK_DAYS
@@ -512,7 +518,8 @@ internal val questions = setOf(
     Text.END_LOST,
     Text.Q_TEXT, Text.Q_LIST, Text.Q_SWITCH_ON, Text.Q_SWITCH_OFF, Text.Q_DATE, Text.Q_DELETE, Text.Q_DELETE_NAMELESS, Text.Q_COSTS,
     Text.Q_COSTS_MANY, Text.Q_COSTS_NAMELESS, Text.NAME_IT, Text.RENAME_Q, Text.TRY,
-    Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.NOTHING_LEFT, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN, Text.IT_COUNTS,
+    Text.TRY_FREE, Text.TRY_SENDS, Text.OK_Q, Text.UNFINISHED, Text.NOTHING_LEFT, Text.DONE_TODAY, Text.FROM_FILE, Text.GO_THERE, Text.ONLY_OPEN,
+    Text.IT_COUNTS,
     Text.REMOVE_STEP_Q, Text.REMOVE_PERSON_Q, Text.ONLY_STEP, Text.DELETE_Q, Text.WHEN, Text.WHICH_DAY, Text.WHAT_TIME, Text.MORNING_OR_EVENING,
     Text.ONCE_OR_WEEKLY, Text.TIME_OVER, Text.REMOVE_TIME_Q, Text.SKIP_DAY, Text.EVERY_OTHER_DAY, Text.ONCE_EACH,
 )

@@ -14,7 +14,7 @@ enum class StartProblem { SERVICE_OFF, LOCKED, IN_CALL, SPLIT_SCREEN, NO_TOKENS,
 
 enum class StopReason { USER, SCREEN_OFF, CALL, SERVICE_GONE, NO_PRESS, NO_ANSWER }
 
-enum class FailReason { NOT_FOUND, NOT_OPENED, WRONG_CHAT, DANGER, OFF_LIMITS, HIDDEN, CANT_START }
+enum class FailReason { NOT_FOUND, NOT_OPENED, WRONG_CHAT, DANGER, OFF_LIMITS, HIDDEN, CANT_START, NOBODY }
 
 /** Everything a run needs to know before it begins. */
 class RunRequest(
@@ -29,6 +29,8 @@ class RunRequest(
     val sent: Set<String> = emptySet(),
     /** Counted down already, for example because its time had come. */
     val counted: Boolean = false,
+    /** He knows that it went out today already, and wants it once more. */
+    val again: Boolean = false,
 )
 
 /** Things to tell the user at the end. */
@@ -44,6 +46,15 @@ sealed interface RunNote {
 
     /** There was already something written in the field for this person. */
     data class Occupied(val name: String) : RunNote
+
+    /** This person got the same today already, from the user himself. */
+    data class HasIt(val name: String) : RunNote
+
+    /** The app said afterwards that the message for this person didn't go out. */
+    data class NotSent(val name: String) : RunNote
+
+    /** The message for this person waits for the network, or the app never said that it is out. It may still go out by itself. */
+    data class Waiting(val name: String) : RunNote
 }
 
 sealed interface RunResult {
@@ -90,6 +101,9 @@ sealed interface Question {
 
     /** There is already text in this field. */
     data class FieldInUse(val step: Step, val node: Int) : Question
+
+    /** The same words from today stand in this chat already. Send them once more? */
+    data class SentToday(val step: Step, val node: Int) : Question
 }
 
 sealed interface RunState {
@@ -120,6 +134,8 @@ sealed interface RunEvent {
         val noTouch: Set<String> = emptySet(),
         /** The day where the phone is. One run, one day: it stays the same when midnight comes in between. */
         val today: LocalDate? = null,
+        /** He said that everything shall go out once more, so nobody asks him that in each chat. */
+        val again: Boolean = false,
     ) : RunEvent
     data class Checked(val problem: StartProblem?) : RunEvent
 

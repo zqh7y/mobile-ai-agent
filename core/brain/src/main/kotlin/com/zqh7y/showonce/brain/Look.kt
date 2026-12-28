@@ -27,7 +27,16 @@ class Face(val text: String?, val description: String?, val hint: String?, val l
 }
 
 /** One row of a list, as a person sees it. */
-class Row(val node: Int, val name: String?, val lead: String?, val position: Int, val real: Boolean, val ad: Boolean)
+class Row(
+    val node: Int,
+    val name: String?,
+    val lead: String?,
+    val position: Int,
+    val real: Boolean,
+    val ad: Boolean,
+    /** The whole line, when nothing is written in the row and it is only read aloud. */
+    val spoken: String? = null,
+)
 
 /**
  * One look at a screen. Works out once what several parts of the brain need: which things can be pressed, what they are
@@ -591,6 +600,7 @@ class Look(private val raw: Screen) {
                 if (real) absoluteOr(absolute, here, list) else -1,
                 real,
                 ad,
+                spoken = if (name != null && nodes[name].text.usable() != null) null else spoken(c),
             )
         }
     }
@@ -708,6 +718,9 @@ class Look(private val raw: Screen) {
                 true
         }
     }
+
+    private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }
+        ?.firstNotNullOfOrNull { nodes[it].description.usable() }
 
     /** In the other rows this line stands next to a name. So the name of this row is missing, and this isn't it. */
     private fun isOtherLine(text: Int, row: Int): Boolean {
@@ -900,14 +913,14 @@ class Look(private val raw: Screen) {
      * What is chosen on the page around a button that ends it: "PM", "Also on my story", "View once". Left out are the open tab, the bar at
      * the bottom, the days of a calendar and the rows of long lists. All of those are other ones every day.
      */
-    fun chosenAround(i: Int, hash: WordHash): Set<Long> {
+    fun chosenAround(i: Int, hash: WordHash, isOurs: (String) -> Boolean = { false }): Set<Long> {
         val days = CalendarPage.days(this).mapTo(HashSet()) { it.node }
         val out = nodes.indices.filter { c ->
             val n = nodes[c]
             visible(c) && n.window == nodes[i].window && c != i && !screen.isAbove(c, i) && !screen.isAbove(i, c) && n.role != Role.TAB && !n.editable &&
                 (if (n.checkable) n.checked else n.selected && !isInBar(c)) && c !in days && !isInLongList(c)
         }.mapNotNullTo(HashSet()) { c ->
-            choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) }?.let { MarkMaker.choiceHash(steadyChoice(it), hash) }
+            choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) || isOurs(it) }?.let { MarkMaker.choiceHash(steadyChoice(it), hash) }
         }
         // "Send tomorrow at 8:00" above "Send": then that one doesn't send now.
         if (nodes.indices.any { it != i && visible(it) && nodes[it].clickable && rowOf(it) == null && isSentLater(it) }) out += hash.of("sent later")
@@ -1057,6 +1070,27 @@ class Look(private val raw: Screen) {
         // "December" is open today and "January" next month. It is the same page.
         return open?.takeIf { Months.heading(it) == null }?.let(hash::line)
     }
+
+    /** The filters side by side above a list: "All", "Work", "Friends". One of them is chosen, and the list shows only what belongs to it. */
+    val folders: List<Int> by lazy(LazyThreadSafetyMode.NONE) {
+        val lists = nodes.indices.filter { nodes[it].role.holdsRows && visible(it) }
+        nodes.indices.asSequence().filter { visible(it) && nodes[it].selected && isFolder(it) }.map { open ->
+            val box = nodes[open].box
+            nodes.indices.filter { i ->
+                visible(
+                    i,
+                ) && isFolder(i) && nodes[i].role == nodes[open].role && nodes[i].viewId == nodes[open].viewId && nodes[i].window == nodes[open].window &&
+                    abs(nodes[i].box.centerY - box.centerY) * 4 < box.height
+            }.takeIf { all ->
+                lists.any { l -> nodes[l].box.let { it.top >= box.top && it.height > box.height * 3 } && all.none { screen.isAbove(l, it) } }
+            }.orEmpty()
+        }.singleOrNull { it.size > 1 }?.takeIf { all -> all.count { nodes[it].selected } == 1 }.orEmpty()
+    }
+
+    private fun isFolder(i: Int): Boolean = nodes[i].let { it.clickable && !it.checkable && !it.editable && it.role != Role.TAB } && face(i).hasName
+
+    /** The name of the chosen one of [folders]. */
+    fun openFolder(hash: WordHash): Long? = folders.firstOrNull { nodes[it].selected }?.let { hash.line(face(it).name) }
 
     /** Something else lies on top of the middle of this node. Returns that thing, or its window. */
     fun coveredBy(i: Int): Cover? {
