@@ -318,9 +318,9 @@ class EditsTest {
             open("Chat")
             tap("Anna")
         }
-        // The app walked into the chat, so the show itself can't know whose it is.
+        // The app walked into the chat, so nobody was picked in this show. It takes the name from the title.
         val new = lab.show(fromHome = false) { send("one more") }.steps
-        assertThat(new.mapNotNull { it.person }).isEmpty()
+        assertThat(new.mapNotNull { it.person }).containsExactly("Anna", "Anna")
         val t = checkNotNull(Edits.insert(streaks("Anna"), null, new, walked = 4, now = 5))
         assertThat(sent(t)).containsExactly("Anna: hi", "Anna: one more").inOrder()
         assertThat(t.steps.takeLast(2).map { it.person }).containsExactly("Anna", "Anna")

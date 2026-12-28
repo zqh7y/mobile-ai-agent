@@ -117,7 +117,7 @@ internal fun Talk.arrived(e: Errand.Change, r: RunResult) {
         is RunResult.Done -> {
             if (!canAct) return needsSwitch()
             begin(e.copy(showing = true))
-            effect(Effect.Show(ShowRequest(t.salt, fromHome = false)))
+            effect(Effect.Show(ShowRequest(t.salt, fromHome = false, inMiddle = true)))
         }
 
         is RunResult.Stopped -> {
@@ -182,7 +182,7 @@ internal fun Talk.changedByShow(e: Errand.Change, s: Shown) {
 }
 
 private fun Talk.nothingNew(t: Task, s: Shown, choices: List<Choice>) {
-    val whom = s.steps.lastOrNull { it.kind == StepKind.PICK_IN_LIST }?.mark?.row?.name
+    val whom = s.steps.lastOrNull { it.opensRow }?.mark?.row?.name
     val known = t.people.firstOrNull { Compare.names(it, whom) }
     if (known == null) say(Text.NOTHING_NEW, choices = choices) else say(Text.ALREADY_IN, Arg.Name(known))
 }

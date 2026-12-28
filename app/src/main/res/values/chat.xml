@@ -27,7 +27,7 @@
 
     <!-- Switching on and off -->
     <string name="wait_for_switch">Find %1$s in the list and switch it on. I’ll wait here.</string>
-    <string name="still_off">It’s still off. Try again?</string>
+    <string name="still_off">It’s still off. Choose me in the list, press the switch, then “Allow”. Android warns you there, because I press buttons for you. Try again?</string>
     <string name="it_wont_turn_on">It won’t turn on</string>
     <string name="wont_turn_on_help">I can’t see what is stopping it. Restart the phone, then try the switch again.</string>
     <string name="on_first">I’m on. Show me the first real one?</string>
@@ -38,7 +38,7 @@
     <string name="declined">OK. Here we can only practice. You can turn me on any time.</string>
     <string name="turn_on">Turn on</string>
     <string name="practise">Practice</string>
-    <string name="restricted">Android blocks this switch for apps that came as a file. Open the app info, press the three dots at the top and choose “Allow restricted settings”. Then try the switch again.</string>
+    <string name="restricted">Is the switch grey? Press it once anyway, Android then says no. After that open the app info, press the three dots at the top and choose “Allow restricted settings”. Then try the switch again.</string>
     <string name="open_app_info">Open app info</string>
     <string name="protected_phone">Advanced Protection is on, and it blocks apps like me. While it’s on, I can’t work here.</string>
     <string name="work_phone">The rules of your company don’t allow apps like me on this phone. I can’t change that.</string>
@@ -89,6 +89,7 @@
     <string name="which_task">Which one do you mean?</string>
     <string name="did_you_mean">Do you mean “%1$s”?</string>
     <string name="no_such_task">I don’t know a task called “%1$s”.</string>
+    <string name="once_each">I do it once each time. Run it?</string>
     <string name="gone">This task isn’t there any more.</string>
     <string name="outdated">That was a while ago. Things have changed since.</string>
 
@@ -132,6 +133,11 @@
     <string name="q_delete_nameless">One button deletes something. Shall I press it, or will you?</string>
     <string name="app_presses">Press it for me</string>
     <string name="user_presses">I’ll press it</string>
+    <string name="q_costs">Does “%1$s” pay for something or delete something?</string>
+    <string name="q_costs_many">Does one of these pay for something or delete something: %1$s?</string>
+    <string name="q_costs_nameless">Does one of the buttons pay for something or delete something?</string>
+    <string name="costs">Yes, I press it myself</string>
+    <string name="costs_nothing">No, press it for me</string>
     <string name="money">“%1$s” stays yours. I’ll stop right before it and you press it.</string>
     <string name="money_nameless">The button for paying stays yours. I’ll stop right before it and you press it.</string>
     <string name="name_it">Let’s call it “%1$s”.</string>
@@ -151,6 +157,8 @@
     <!-- A run and how it ended -->
     <string name="ask_text">What should I type in “%1$s”?</string>
     <string name="ask_text_nameless">What should I type?</string>
+    <string name="write_or_cancel">Write “%1$s”, or cancel?</string>
+    <string name="write_it">Write it</string>
     <plurals name="finished">
         <item quantity="one">Done. %1$s second.</item>
         <item quantity="other">Done. %1$s seconds.</item>
@@ -167,12 +175,18 @@
     <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>
     <string name="wrong_chat">I didn’t find the right chat for %1$s, so I sent nothing there.</string>
     <string name="occupied">Something was already written in the message field for %1$s, so I sent nothing there.</string>
+    <string name="cant_write">You can’t write in the chat with %1$s right now, so I sent nothing there.</string>
+    <string name="has_it">You sent the same to %1$s yourself today, so I sent nothing there.</string>
+    <string name="not_sent">The app says it wasn’t sent: %1$s. Please look there.</string>
+    <string name="not_sent_yet">Not sent yet: %1$s. The app is waiting for the network and may send it later by itself.</string>
     <string name="stopped">Stopped at step %1$s.</string>
     <string name="stopped_early">Stopped before the first step.</string>
     <string name="cut_short">“%1$s” broke off in the middle.</string>
     <string name="maybe_sent">I don’t know whether it reached %1$s. Please look there yourself.</string>
     <string name="maybe_sent_nameless">I don’t know whether the last step went through. Please look there yourself.</string>
     <string name="nothing_left">Nothing is left to do for “%1$s” today. Send everything once more?</string>
+    <string name="done_today">You already did “%1$s” today. Do it again?</string>
+    <string name="do_again">Do it again</string>
     <string name="stopped_screen">The screen went off, so I stopped at step %1$s.</string>
     <string name="stopped_call">A call came in, so I stopped at step %1$s.</string>
     <string name="stopped_no_press">Step %1$s was your turn, but nothing was pressed. So I stopped.</string>
@@ -184,6 +198,7 @@
     <string name="stopped_danger">Step %1$s has a button I never press. I stopped right before it.</string>
     <string name="stopped_bank">At step %1$s there was an app I don’t touch, so I stopped.</string>
     <string name="stopped_hidden">At step %1$s the app hid its screen from me, so I stopped.</string>
+    <string name="nobody_got_it">Nobody got anything this time.</string>
     <string name="sent_already">Already sent to %1$s. That won’t go out twice.</string>
     <string name="sent_part">Something went out already. It won’t go out twice.</string>
     <string name="got_today">Already got it today: %1$s.</string>
@@ -237,6 +252,8 @@
     <string name="delete_q">Delete “%1$s”?</string>
     <string name="deleted">“%1$s” is gone.</string>
     <string name="deleted_nameless">Deleted.</string>
+    <string name="brought_back">“%1$s” is back.</string>
+    <string name="nothing_back">I can only bring something back right after it was deleted.</string>
 
     <!-- Time -->
     <string name="when_q">When?</string>
@@ -261,6 +278,9 @@
     <string name="time_removed">“%1$s” doesn’t run by itself any more.</string>
     <string name="no_time">“%1$s” has no time.</string>
     <string name="remove_time">Remove the time</string>
+    <string name="remove_time_q">Remove the time of “%1$s”?</string>
+    <string name="skip_day">I can’t skip a single day. Remove the time of “%1$s”?</string>
+    <string name="every_other_day">I can do it every day, or on the same weekdays each week. Pick days?</string>
     <string name="missed_time">“%1$s” was planned for %2$s, but the phone was locked or off.</string>
     <string name="missed_day">“%1$s” was planned for %2$s, %3$s, but the phone was locked or off.</string>
     <string name="missed">“%1$s” didn’t run at its time.</string>

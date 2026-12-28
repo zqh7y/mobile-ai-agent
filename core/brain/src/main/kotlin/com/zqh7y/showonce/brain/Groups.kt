@@ -52,6 +52,8 @@ object Groups {
     private fun repeatsAt(steps: List<Step>, start: Int, size: Int): Found? {
         val rows = (0 until size).filter { steps[start + it].kind == StepKind.PICK_IN_LIST }
         if (rows.isEmpty()) return null
+        // The show began in an open chat. A group from there on would mix what is done for one with the row of the next one.
+        if (steps.take(start).none { it.kind == StepKind.PICK_IN_LIST } && (0 until rows[0]).any { steps[start + it].person != null }) return null
         // Sound, and on its page "Do not disturb": one lies inside the other. For several people the list has to come back.
         val part = steps.subList(start, start + size)
         if (part.none {
@@ -117,25 +119,52 @@ object Groups {
         val first = steps.subList(f.start, f.start + f.size)
         val shared = first.mapIndexed { k, s ->
             val same = (k until f.covered step f.size).map { steps[f.start + it] }
-            s.copy(mark = s.mark?.let { withoutChangingLabel(it, same) }, group = id, between = f.tail > 0 && k >= f.tail)
+            s.copy(mark = s.mark?.let { ofAll(withoutChangingLabel(it, same), same) }, group = id, between = f.tail > 0 && k >= f.tail)
         }
         val people = f.times + if (f.tail > 0) 1 else 0
-        val members = (0 until people).map { t ->
+        val parts = (0 until people).map { t ->
             val from = f.start + f.size * t
-            member(shared, steps.subList(from, minOf(from + f.size, f.end)))
+            steps.subList(from, minOf(from + f.size, f.end))
         }
-        return shared to StepGroup(id, members)
+        val who = whose(parts)
+        return shared to StepGroup(id, parts.map { member(shared, it, who) })
+    }
+
+    /** What the page was called and who stood on it is only kept if it was the same for everybody. */
+    private fun ofAll(mark: Mark, same: List<Step>): Mark {
+        val chips = same.map { it.mark?.chips }
+        return mark.copy(
+            heading = mark.heading.takeIf { same.mapNotNull { it.mark?.heading }.distinct().size < 2 },
+            chosen = mark.chosen.takeIf { same.map { it.mark?.chosen }.distinct().size < 2 },
+            chips = if (chips.any { it == null }) null else chips.filterNotNull().reduce { a, b -> a intersect b },
+        )
+    }
+
+    /** Which of the rows is the person? A sticker out of a grid is a row as well, but it is pressed in somebody's chat. */
+    private fun whose(parts: List<List<Step>>): Int {
+        val rows = parts[0].indices.filter { parts[0][it].kind == StepKind.PICK_IN_LIST }
+        val open = rows.filter { k -> parts.none { it.getOrNull(k)?.person != null } }.ifEmpty { rows }
+        fun namesAt(k: Int) = parts.map { Clean.text(it.getOrNull(k)?.mark?.row?.name) }
+        return open.lastOrNull { namesAt(it).distinct().size == parts.size } ?: open.last()
+    }
+
+    /** The step of a group that opens the person. */
+    fun whoIn(g: StepGroup, shared: List<Step>): Step? {
+        val rows = shared.filter { it.kind == StepKind.PICK_IN_LIST }
+        val open = rows.filter { s -> g.members.none { s.id in it.people } }.ifEmpty { rows }
+        return open.lastOrNull { s -> g.members.all { it.marks[s.id]?.row?.name == it.name } } ?: open.lastOrNull()
     }
 
     /** "Seen at 9:41" stood above the field of Anna and "Hi" above the one of Ben. So neither is what the field is called. */
     private fun withoutChangingLabel(mark: Mark, same: List<Step>): Mark =
         if (same.map { Label(it.mark?.label).clean }.distinct().size < 2) mark else mark.copy(label = null, labelWords = emptyList())
 
-    private fun member(shared: List<Step>, own: List<Step>): Member {
+    /** @param who the how-manieth step opens the person */
+    private fun member(shared: List<Step>, own: List<Step>, who: Int): Member {
         val pairs = shared.zip(own)
         val rows = pairs.filter { (s, _) -> s.kind == StepKind.PICK_IN_LIST }
         return Member(
-            name = rows.mapNotNull { (_, o) -> o.mark?.row?.name }.lastOrNull().orEmpty(),
+            name = own.getOrNull(who)?.mark?.row?.name.orEmpty(),
             marks = rows.mapNotNull { (s, o) -> o.mark?.let { s.id to it } }.toMap(),
             texts = pairs.mapNotNull { (s, o) -> o.values.text?.takeIf { it != s.values.text }?.let { s.id to it } }.toMap(),
             people = pairs.mapNotNull { (s, o) -> o.person?.let { s.id to it } }.toMap(),
@@ -154,7 +183,7 @@ object Groups {
             val open = shared.dropWhile { it.kind == StepKind.OPEN_APP }
             val core = open.dropLastWhile { it.onlyLeaves }
             if (core.size != own.size || !core.zip(own).all { (s, o) -> alike(s, o) }) continue
-            val m = member(core, own)
+            val m = member(core, own, core.indexOf(whoIn(g, core)))
             if (m.name.isEmpty() || g.members.any { Compare.names(it.name, m.name) }) continue
             return task.copy(groups = task.groups.map { if (it.id == g.id) it.copy(members = it.members + m) else it })
         }

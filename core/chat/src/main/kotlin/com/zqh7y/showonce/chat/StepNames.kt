@@ -9,6 +9,7 @@ internal val Step.called: String? get() {
     val name = when (kind) {
         StepKind.OPEN_APP -> values.appName
         StepKind.PICK_IN_LIST -> if (values.byPosition) null else mark?.row?.name ?: mark?.name
+        StepKind.PRESS -> mark?.name.takeUnless { values.byPosition && mark?.row?.whole == true }
         else -> mark?.name
     }
     return name?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() }?.let { Sentences.short(it, LONGEST) }

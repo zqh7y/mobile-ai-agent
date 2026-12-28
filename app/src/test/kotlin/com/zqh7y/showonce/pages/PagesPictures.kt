@@ -116,7 +116,7 @@ class PagesPictures(private val seen: Seen) : Pictures(seen) {
 
     @Test
     fun reading() {
-        val text = "# Privacy policy of Rerun\n\nVersion 1.0\n\n**In short**\n\n- Everything you show stays on your phone.\n- No ads, no tracking, no account.\n\n" +
+        val text = "# Privacy policy of Do It For Me\n\nVersion 1.0\n\n**In short**\n\n- Everything you show stays on your phone.\n- No ads, no tracking, no account.\n\n" +
             "**1. Who is responsible**\n\nThe developer of the app.\n\n**2. What it uses**\n\n*While you show a task,* it sees which app is open and reads the text on the screen."
         picture("read") { ReadPage(text, {}) }
     }

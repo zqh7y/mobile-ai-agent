@@ -20,7 +20,7 @@ sealed interface Move {
 
     data class Scroll(val node: Int, val forward: Boolean) : Move
 
-    /** The arrow of a calendar. It is no step of the task, and nobody learns or counts it. */
+    /** The arrow of a calendar, or the tab of the step when another one was open last. It is no step of the task, and nobody learns or counts it. */
     data class Turn(val arrow: Int, val byFinger: Boolean) : Move
 
     data object HideKeyboard : Move
@@ -79,6 +79,9 @@ data class Patience(
     val quietToScroll: Long = 350,
     val quietToGoBack: Long = 1_500,
     val beforeGoingBack: Long = 4_000,
+
+    /** A page of the app without one word on it. Slow phones show an app like that while it starts. */
+    val silentFor: Long = 12_000,
     val afterScroll: Long = 900,
     val maxPages: Int = 15,
     val maxBacks: Int = 3,
@@ -96,12 +99,24 @@ class Seeker(
     private val patience: Patience = Patience(),
     /** Texts the app wrote itself in this run. Nobody loses anything when they go. */
     private val ownTexts: Set<String> = emptySet(),
+    /** He said that his text may go. */
+    private val mayReplace: Boolean = false,
     /** One of several people: a missing one is skipped, not asked about. */
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
     private val justOpened: Boolean = false,
+    /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
+    private val mayReopen: Boolean = true,
+    /** He is on his way to the button himself. Then nobody goes back or opens the app anew under his finger. */
+    private val isLed: Boolean = false,
     /** Only for the days of a calendar. */
     private val turner: PageTurner? = null,
+    /** What the page behind this row was called in the show, when it is somebody's. */
+    private val title: String? = null,
+    /** What an earlier try of the same step has seen. After a pause it goes on from there. */
+    val seen: SeenNames = SeenNames(),
+    /** The list has to be looked through before anything is pressed. Null when nothing goes out to anybody, or he is known already. */
+    private val walk: Walk? = null,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -138,6 +153,9 @@ class Seeker(
     private var nudged = 0
     private var backs = 0
     private var reopened = false
+    private var tabPressed = false
+    private var folderPressed = false
+    private var sawOtherNumber = false
 
     private class Scrolling(var forward: Boolean, val rows: Boolean) {
         val pages = HashSet<Long>()
@@ -146,10 +164,20 @@ class Seeker(
         var at = 0L
         var turned = false
 
-        /** So many rows with the right name came into view on the way down. Only the last one can still be the one in view. */
+        /** On the way back up this part of the list was seen before. */
+        val isKnown: Boolean get() = turned && below >= 0
+
+        /** So many pages below the place where it started. */
+        var below = 0
+    }
+
+    /** So many rows or cards with the right name came into view. Only the last one can still be the one in view. */
+    class SeenNames {
         var met = 0
         var inView = false
     }
+
+    private var toppedUp = false
 
     fun next(look: Look, now: Long): Move {
         if (started < 0) {
@@ -167,7 +195,7 @@ class Seeker(
         if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
         wasLoading = look.isLoading
 
-        val said = finder.find(look, step, hash, turner?.today)
+        val said = finder.find(look, step, hash, turner?.today, title)
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
@@ -182,6 +210,7 @@ class Seeker(
             }
         }
 
+        if (answer !is Answer.Forbidden && answer !is Answer.InTheWay) walkOn(look, answer, now)?.let { return it }
         return when (answer) {
             is Answer.Forbidden -> Move.Forbidden(answer.rule, answer.node)
 
@@ -210,15 +239,24 @@ class Seeker(
     }
 
     /** Right before the press, on a fresh look: is it still this one? */
-    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today) as? Answer.Found)?.node == node
+    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today, title) as? Answer.Found)?.node == node
 
     private fun found(look: Look, a: Answer.Found, now: Long): Move {
         val person = step.person
-        if (person != null && !Persons.isOpen(look, person)) {
+        // Nobody was chosen yet, so what stood above the first page was no person. While there is no network, something else stands there.
+        val isFirst = justOpened && !Persons.isChat(look) && Network.isShown(look)
+        if (person != null && !isFirst && !Persons.isOpen(look, person)) {
             if (wrongSince < 0) wrongSince = now
             return if (now - wrongSince >= patience.wrongPersonFor) Move.WrongPerson(person) else wait(now)
         }
         wrongSince = -1
+        // The page behind this tab is open already. Who pressed an open tab in the show wanted something else, like the top of the page.
+        if (step.kind == StepKind.PRESS && isTabOpen(look) && step.mark?.after?.selected == true && !step.once &&
+            step.expected.screen.let { it == null || sameAs(it, look) >= SURELY_THERE }
+        ) {
+            return Move.Skip
+        }
+        toTop(look, a.node, now)?.let { return it }
         val n = look.screen.nodes[a.node]
         if (n.box != foundBox) {
             foundBox = n.box
@@ -228,11 +266,92 @@ class Seeker(
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
         if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
-        if (step.kind == StepKind.TYPE && step.values.intoEmpty && !n.password) {
-            val there = n.text?.takeIf { it.isNotBlank() && it != n.hint }
-            if (there != null && Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)) return Move.FieldInUse(a.node)
+        return if (isInUse(look, a.node, step, mayReplace, ownTexts)) Move.FieldInUse(a.node) else Move.Press(a.node, a.learned)
+    }
+
+    private var walkedAt = -1L
+    private var walkedFrom = 0L
+    private var wayBack = 0
+
+    /**
+     * The right name is in view. Is there another one further down? A few pages are enough: whoever wrote today or yesterday stands near the
+     * top. Null when there is nothing to look for, or no more.
+     */
+    private fun walkOn(look: Look, answer: Answer, now: Long): Move? {
+        val w = walk ?: return null
+        val name = step.mark?.row?.name?.takeUnless { step.values.byPosition } ?: return null
+        // Both of them are in view. That is a question with two buttons.
+        if (answer is Answer.Unsure && answer.candidates.size > 1) return null
+        val mayRepeat = step.mark?.row.let { it?.exact == true && !it.isTwin }
+        if (w.isOver) {
+            if (answer !is Answer.Found && wayBack > 0 && walkedAt >= 0 && w.has(name)) return backUp(look, now)
+            wayBack = 0
+            return if (answer is Answer.Found && w.isTwice(name, mayRepeat)) Move.AskShow else null
         }
-        return Move.Press(a.node, a.learned)
+        if (walkedAt < 0 && answer !is Answer.Found) return null
+        val list = (answer as? Answer.Found)?.let { look.rowOf(it.node)?.first?.takeIf { l -> look.screen.nodes[l].scrollable } }
+            ?: scrollable(look)
+        if (list == null || walkedAt < 0 && !Walk.goesOn(look, list)) {
+            if (walkedAt < 0) return null
+            w.isOver = true
+            return wait(now)
+        }
+        val isStill = now - quietSince >= patience.quietToScroll || now - maxOf(started, walkedAt) >= patience.afterScroll * 4
+        if (!isStill || look.isLoading && now - quietSince < patience.beforeGoingBack) return wait(now)
+        val page = look.signatureOf(list)
+        if (walkedAt >= 0 && page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
+        w.see(look, list)
+        if (w.isTwice(name, mayRepeat)) return Move.AskShow
+        if (walkedAt >= 0 && page == walkedFrom || w.pages >= Walk.MOST_PAGES) {
+            w.isOver = true
+            started = now
+            return wait(now)
+        }
+        w.pages++
+        wayBack++
+        walkedAt = now
+        walkedFrom = page
+        return Move.Scroll(list, forward = true)
+    }
+
+    /** She stands on one of the pages above. */
+    private fun backUp(look: Look, now: Long): Move? {
+        val list = scrollable(look) ?: return null
+        val page = look.signatureOf(list)
+        if (now - quietSince < patience.quietToScroll && now - walkedAt < patience.afterScroll * 4) return wait(now)
+        if (page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
+        wayBack--
+        started = now
+        walkedAt = now
+        walkedFrom = page
+        return Move.Scroll(list, forward = false)
+    }
+
+    private var topped: Scrolling? = null
+
+    /**
+     * "The first one in the list" is only the first one in view when the list stands at its start. Many apps come back where they were
+     * left, and most don't say which row this is.
+     */
+    private fun toTop(look: Look, node: Int, now: Long): Move? {
+        if (toppedUp || !step.values.byPosition) return null
+        val (list, row) = look.rowOf(node) ?: return null
+        val s = look.screen
+        if (s.nodes[row].row != null || !s.nodes[list].scrollable) return null
+        val t = topped ?: Scrolling(forward = false, rows = true).also { topped = it }
+        val page = look.signatureOf(list)
+        if (t.count > 0) {
+            if (now - t.at < patience.afterScroll && page == t.before || page != t.before && now - quietSince < patience.quietToScroll) return wait(now)
+            if (page == t.before || t.count >= patience.maxPages) {
+                toppedUp = true
+                topped = null
+                return null
+            }
+        }
+        t.count++
+        t.at = now
+        t.before = page
+        return Move.Scroll(list, forward = false)
     }
 
     private fun unsure(look: Look, a: Answer.Unsure, now: Long): Move {
@@ -247,11 +366,13 @@ class Seeker(
     /** The edge of its list cuts it off, so its words can't be read. Before anybody is asked, it is brought into view. */
     private fun intoView(look: Look, n: Int): Move? {
         val s = look.screen
-        val list = s.upwards(n).firstOrNull { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER } ?: return null
-        val all = s.nodes[list].box
         val box = s.nodes[n].box
-        val below = box.bottom >= all.bottom - EDGE
-        if (below == (box.top <= all.top + EDGE) || nudged >= MOST_NUDGES) return null
+        fun isBelow(list: Int): Boolean = box.bottom >= s.nodes[list].box.bottom - EDGE
+        fun isAbove(list: Int): Boolean = box.top <= s.nodes[list].box.top + EDGE
+        // A shelf of books in a list of shelves is cut off as well, and it only goes sideways. So the outer one of those comes first.
+        val list = s.upwards(n).filter { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER }.lastOrNull { isBelow(it) != isAbove(it) }
+        if (list == null || nudged >= MOST_NUDGES) return null
+        val below = isBelow(list)
         nudged++
         unsureSince = -1
         return Move.Scroll(list, forward = below)
@@ -284,10 +405,14 @@ class Seeker(
         if (popupSince < 0) popupSince = now
         // "Loading…" windows go away by themselves.
         val loading = p.window != null && look.screen.nodes.any { it.window == p.window && it.role == Role.PROGRESS && it.visible }
-        val patient = if (isMessage(look, p)) patience.messageFor else patience.popupFor
+        val patient = if (isMessage(look, p) || isKnownBelowMessage(look)) patience.messageFor else patience.popupFor
         if (now - popupSince < patient || loading && now - started < patience.longest) return wait(now)
         return Move.AskPopup(p)
     }
+
+    /** The learned button is there, and a message lies on it. */
+    private fun isKnownBelowMessage(look: Look): Boolean =
+        sometimes.any { s -> (finder.find(look, s, hash) as? Answer.InTheWay)?.let { isMessage(look, it.popup) } == true }
 
     /** Only a low bar inside the page itself. */
     private fun isMessage(look: Look, p: PopupInfo): Boolean {
@@ -329,7 +454,14 @@ class Seeker(
         return Move.AskShow
     }
 
+    /** He may be there with another number in his name. When he is out of view by now, the user shows him. */
+    private fun otherNumber(look: Look): Move? {
+        val here = finder.withOtherNumber(look, step)
+        return if (here.isNotEmpty()) Move.AskWhich(here) else Move.AskShow.takeIf { sawOtherNumber }
+    }
+
     private fun search(look: Look, reason: NotHere, now: Long): Move {
+        if (reason == NotHere.ROW_NOT_SEEN && !sawOtherNumber) sawOtherNumber = finder.withOtherNumber(look, step).isNotEmpty()
         val passed = now - started
         val quiet = now - quietSince
         systemDialog(look)?.let { return it }
@@ -352,11 +484,25 @@ class Seeker(
             // After an update the list may have another id. Then a long one is searched all the same.
             val isSearched = scrolledThrough || scrollable(look) == null || !hasAnybody(look)
             if (rows && ours.isEmpty() && scrolling == null && (isSearched || quiet < patience.beforeGoingBack)) return askWhenEmpty(look, now)
+            if (rows && !folderPressed && passed >= patience.quietToGoBack / 2 && isCalm) {
+                ourFolder(look)?.let {
+                    folderPressed = true
+                    again(now)
+                    return Move.Turn(it, byFinger = false)
+                }
+            }
             if (rows && (scrolledThrough && !searchedRows || scrolling?.rows == false)) {
                 scrolledThrough = false
                 scrolling = null
             }
             if (!rows && passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && alreadyThere(look)) return Move.Skip
+            if (!rows && !tabPressed && passed >= patience.quietToGoBack && isCalm) {
+                ourTab(look)?.let {
+                    tabPressed = true
+                    again(now)
+                    return Move.Turn(it, byFinger = false)
+                }
+            }
             // More on top can push away most of what was there in the show. Looking further down costs less than going back.
             val isAlike = known >= ALIKE && (scrolling != null || passed >= patience.beforeGoingBack / 2)
             // The right page, but not in view: scroll through it once.
@@ -369,6 +515,7 @@ class Seeker(
                 if (rows) scrolledThrough = true
                 searchedRows = rows
             }
+            if (rows && scrolledThrough) otherNumber(look)?.let { return it }
             if (rows && scrolledThrough) return if (oneOfMany) leaveOut(look, ours, now) else Move.AskShow
             // This is the right page, so going back would only lead away from it.
             if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
@@ -378,15 +525,23 @@ class Seeker(
         val app = step.mark?.packageName ?: step.values.appPackage
         // Going back led out of the app, so there is nothing to wait for out here.
         // But somebody may have been writing there. Then the user is asked, like everywhere else.
-        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll && !look.writtenText(ownTexts)) {
+        if (reason == NotHere.OTHER_APP && backs > 0 && mayReopen && !reopened && app != null && quiet >= patience.quietToScroll &&
+            !look.writtenText(ownTexts)
+        ) {
             return reopen(app, now)
         }
+        // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
+        // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
+        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
         val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
-        val wait = if (look.isLoading) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
+        // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
+        val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
+        val wait = if (look.isLoading && !turnsForGood) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
+        if (isLed) return Move.AskShow
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
         if (app != null && !reopened && !look.writtenText(ownTexts)) {
-            if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return reopen(app, now)
+            if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return if (mayReopen) reopen(app, now) else Move.AskShow
             backs++
             again(now)
             return Move.Back
@@ -396,11 +551,13 @@ class Seeker(
 
     /** Many apps open where they were left, for example in the last chat. The list is one page back, and waiting here won't bring it. */
     private fun isBehindOurList(look: Look): Boolean =
-        step.kind == StepKind.PICK_IN_LIST && !look.isLoading && ourRows(look).isEmpty() && !isOpen(look) &&
+        step.kind == StepKind.PICK_IN_LIST && !look.isLoading && !isOpen(look) &&
+            // The page behind the row may be a list as well, built of the same rows: "Top stories" and the news in it.
+            (ourRows(look).isEmpty() || justOpened && !step.values.byPosition && ourRows(look).none { Compare.rows(it.name, step.mark?.row?.name) }) &&
             sameAs(step.expected.screen, look).let { it >= KNOWN_SCREEN && sameAs(step.mark?.screen, look) < it - 0.3 }
 
     /** The chat that is open belongs to the very person this step is about. */
-    private fun isOpen(look: Look): Boolean = step.mark?.row?.name?.let { Persons.isOpen(look, it) } == true
+    private fun isOpen(look: Look): Boolean = step.mark?.row?.name?.let { Persons.isOpen(look, it, surely = true) } == true
 
     /** Nobody is in the list so far. It is still coming, so every change gives it new time. Nobody is left out because of it. */
     private fun askWhenEmpty(look: Look, now: Long): Move =
@@ -421,11 +578,21 @@ class Seeker(
 
     /** The rows of the list from the show. Stories and filters are lists as well, and say nothing about it. */
     private fun ourRows(look: Look): List<Row> {
-        val id = step.mark?.row?.listId
-        return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { rowsOf(look, it) }
+        val id = listId(look)
+        return lists(look).filter { id == null || look.screen.nodes[it].viewId == id }.flatMap { l ->
+            // Without an id the little pictures of the stories would count as chats.
+            rowsOf(look, l).filter { id != null || isLikeShown(look, it.node) }
+        }
     }
 
-    private fun hasAnybody(look: Look): Boolean = lists(look).any { rowsOf(look, it).isNotEmpty() }
+    private fun isLikeShown(look: Look, row: Int): Boolean {
+        val mark = step.mark?.takeIf { it.row?.whole == true } ?: return true
+        return RowShape.fits(look, mark.place, row) || look.screen.below(row).any { look.screen.nodes[it].clickable && RowShape.fits(look, mark.place, it) }
+    }
+
+    private fun listId(look: Look): String? = step.mark?.takeIf { it.row?.listId != null }?.let { Ids.asOn(it, look, hash) }?.row?.listId
+
+    private fun hasAnybody(look: Look): Boolean = lists(look).any { l -> rowsOf(look, l).any { listId(look) != null || isLikeShown(look, it.node) } }
 
     private fun lists(look: Look): List<Int> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
 
@@ -444,26 +611,72 @@ class Seeker(
     private fun again(now: Long) {
         started = now
         quietSince = now
+        // However long it took on the page before, this one has to get the time to show its list.
+        began = maxOf(began, now - patience.longest + patience.shortest * 2)
         scrolledThrough = false
         scrolling = null
+        toppedUp = false
+        seen.met = 0
+        seen.inView = false
     }
 
     /** This press only leads to another page, and that page is already open. */
     private fun alreadyThere(look: Look): Boolean {
         val e = step.expected
-        if (!e.newScreen || step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        if (step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        // The pages behind two tabs can look so alike that the show didn't count it as a new one.
+        if (!e.newScreen) return step.kind == StepKind.PRESS && isTabOpen(look)
         val there = sameAs(e.screen, look)
         return when (step.kind) {
-            StepKind.PRESS -> there >= SURELY_THERE && sameAs(step.mark?.screen, look) < there - 0.3
+            // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
+            // What does something is done anew: the page that says "You are checked in" may be the one of yesterday.
+            StepKind.PRESS -> isLookedThrough && (step.mark?.row?.name == null || isOpen(look)) && there >= SURELY_THERE && step.onlyOpens(hash) &&
+                saysWhereItLeads(e.screen, look) && (isTabOpen(look) || sameAs(step.mark?.screen, look) < there - 0.3)
 
             // Somebody's chat is open. Only the right one counts.
             StepKind.PICK_IN_LIST -> {
                 val name = step.mark?.row?.name
-                !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name)
+                isLookedThrough && !step.values.byPosition && name != null && there >= KNOWN_SCREEN && Persons.isOpen(look, name, surely = true)
             }
 
             else -> false
         }
+    }
+
+    /** Otherwise it may be the chat of somebody else with this name. That is what the list is looked through for. */
+    private val isLookedThrough: Boolean get() = walk?.isOver != false
+
+    /** Pages behind tabs share their bar, so they look more alike than others. But the open tab says which one it is. */
+    private fun isTabOpen(look: Look): Boolean =
+        step.mark?.let { it.role == Role.TAB && hash.line(it.name) != null && hash.line(it.name) == look.openTab(hash) } == true
+
+    /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
+    private fun ourTab(look: Look): Int? {
+        val tab = step.mark?.tab ?: return null
+        if (look.openTab(hash).let { it == null || it == tab } || look.writtenText(ownTexts)) return null
+        val nodes = look.screen.nodes
+        val all = nodes.indices.filter { nodes[it].role == Role.TAB && look.visible(it) && hash.line(look.face(it).name) == tab }
+        return all.singleOrNull()?.takeIf { i ->
+            nodes[i].clickable && nodes[i].enabled && look.coveredBy(i) == null && look.windowsAbove(i).isEmpty() && Guard.press(look, i) == null &&
+                !Danger.isOnce(look, i)
+        }
+    }
+
+    /** Another folder of chats is open than in the show. Whoever isn't in this one may well be in the other. */
+    private fun ourFolder(look: Look): Int? {
+        val folder = step.mark?.folder ?: return null
+        if (look.openFolder(hash).let { it == null || it == folder }) return null
+        return look.folders.singleOrNull { hash.line(look.face(it).name) == folder }?.takeIf { i ->
+            look.screen.nodes[i].enabled && look.coveredBy(i) == null && look.windowsAbove(i).isEmpty() && Guard.press(look, i) == null &&
+                !Danger.isOnce(look, i)
+        }
+    }
+
+    /** "Living room" led to a page that says "Living room". The page of the bedroom has the same buttons. */
+    private fun saysWhereItLeads(page: ScreenPrint?, look: Look): Boolean {
+        val m = step.mark ?: return false
+        val name = hash.line(m.title ?: m.text ?: m.description ?: m.label) ?: return true
+        return page == null || name !in page.texts || name in look.print(hash).texts
     }
 
     /** How much of a page is still there, 0 to 1. */
@@ -502,34 +715,43 @@ class Seeker(
     }
 
     private fun turnPage(s: Scrolling, list: Int, look: Look, now: Long): Move {
+        meet(s, look)
+        // Whoever is far down is looked for anyway, so this counts for the others as well.
+        if (s.forward && s.rows && walk?.isOver == false) {
+            walk.see(look, list)
+            walk.pages++
+        }
+        s.below += if (s.forward) 1 else -1
         s.count++
         s.at = now
         s.before = look.signatureOf(list)
-        meet(s, look)
         return Move.Scroll(list, s.forward)
     }
 
     /** The same name on two shelves: the first one went by without its button in view, so the button of the second one may be the wrong one. */
-    private fun isSecond(look: Look): Boolean {
-        val s = scrolling ?: return false
-        return s.met + (if (!s.turned && !s.inView && isNamed(look)) 1 else 0) > 1
-    }
+    private fun isSecond(look: Look): Boolean =
+        seen.met + (if (scrolling?.isKnown != true && !seen.inView && seen.met > 0 && isNamed(look)) 1 else 0) > 1
 
     private fun meet(s: Scrolling, look: Look) {
         val named = isNamed(look)
-        if (named && !s.inView && !s.turned) s.met++
-        s.inView = named
+        if (named && !seen.inView && !s.isKnown) seen.met++
+        seen.inView = named
     }
 
     private fun isNamed(look: Look): Boolean {
-        val row = step.mark?.row?.takeIf { !it.whole } ?: return false
-        return row.name != null && ourRows(look).any { Compare.rows(it.name, row.name) }
+        val mark = step.mark ?: return false
+        val row = mark.row
+        if (row?.name != null) return !row.whole && ourRows(look).any { Compare.rows(it.name, row.name) }
+        val line = mark.line ?: return false
+        return look.screen.nodes.indices.any { i -> look.visible(i) && look.screen.nodes[i].text?.let { MarkMaker.nameHash(it, hash) } == line }
     }
 
     /** The bottom is reached. What we look for may also be above the place where we started. */
     private fun turnAround(s: Scrolling, list: Int, look: Look, now: Long): Move? {
         if (s.turned) return end()
         meet(s, look)
+        // The last try didn't move anything.
+        if (look.signatureOf(list) == s.before) s.below--
         s.turned = true
         s.forward = false
         s.pages.clear()
@@ -551,7 +773,7 @@ class Seeker(
             val n = s.nodes[i]
             n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6
         }
-        val id = step.mark?.row?.listId
+        val id = listId(look)
         return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: all.maxByOrNull { s.nodes[it].box.area }
     }
 
@@ -562,16 +784,25 @@ class Seeker(
     private fun wait(now: Long): Move =
         Move.Wait(if (now - started < patience.fastFor) patience.fast else patience.slow, isSlow(now))
 
-    private companion object {
-        const val KNOWN_SCREEN = 0.5
-        const val SURELY_THERE = 0.8
+    internal companion object {
+        /** Somebody has begun to write something else in this field, and it would be gone. */
+        fun isInUse(look: Look, node: Int, step: Step, mayReplace: Boolean, ownTexts: Set<String>): Boolean {
+            val n = look.screen.nodes[node]
+            if (step.kind != StepKind.TYPE || n.password || SentText.isSearch(look, node)) return false
+            if (!step.values.intoEmpty && (step.person == null || mayReplace || !Persons.isChat(look))) return false
+            val there = n.text?.takeIf { it.isNotBlank() && it != n.hint } ?: return false
+            return Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)
+        }
+
+        private const val KNOWN_SCREEN = 0.5
+        private const val SURELY_THERE = 0.8
 
         /** So much of a page is still there that it may be the same one. */
-        const val ALIKE = 0.2
-        const val EDGE = 2
-        const val MOST_NUDGES = 2
+        private const val ALIKE = 0.2
+        private const val EDGE = 2
+        private const val MOST_NUDGES = 2
 
         /** Fewer words than this could stand on many pages. */
-        const val FEW_WORDS = 4
+        private const val FEW_WORDS = 4
     }
 }

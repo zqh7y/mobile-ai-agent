@@ -30,6 +30,8 @@ data class RowMark(
     val exact: Boolean = false,
     /** Another row had exactly the same name. Then the name alone never says which one it is. */
     val isTwin: Boolean = false,
+    /** The headline above the row, as a hash. "Vibrate" below "Calls" isn't "Vibrate" below "Messages". */
+    val headline: Long? = null,
 )
 
 /** A place relative to the window, 0 to 1, plus the edges it sticks to. */
@@ -41,7 +43,21 @@ data class Place(val left: Float, val top: Float, val right: Float, val bottom: 
 
 /** What the button said after the press: "Go online" became "Go offline". */
 @Serializable
-data class AfterPress(val text: String? = null, val description: String? = null, val state: String? = null, val checked: Boolean? = null)
+data class AfterPress(
+    val text: String? = null,
+    val description: String? = null,
+    val state: String? = null,
+    val checked: Boolean? = null,
+    val selected: Boolean? = null,
+    /** Short words and pictures in it that came with the press, as hashes: "On" below "Desk lamp", or a tick. */
+    val came: Set<Long> = emptySet(),
+    /** Those that went away with it, like the "Off" from before. */
+    val went: Set<Long> = emptySet(),
+    /** Lines on the rest of the page that came with the press, as hashes: "On air" at the bottom, when a station was chosen. */
+    val cameElsewhere: Set<Long> = emptySet(),
+    /** Those that went away with it, like "Paused". */
+    val wentElsewhere: Set<Long> = emptySet(),
+)
 
 /** The fixed texts and ids of a screen, as hashes. Enough to say "I know this screen", useless to read. */
 @Serializable
@@ -105,10 +121,30 @@ data class Mark(
     val windowsAbove: Int = 0,
     /** The tab that was open, as a hash. "Add" on the page of alarms isn't "Add" on the page of cities. */
     val tab: Long? = null,
+    /** The same for a line of filters above a list: "All", "Work", "Friends". Who isn't in one folder may be in the other. */
+    val folder: Long? = null,
     /** What a dialog asked, line by line, as hashes. Empty for whole pages. "OK" means something else under every question. */
     val question: List<Long> = emptyList(),
     /** Learned: the same button carries another text each time, so its text says nothing. */
     val textVaries: Boolean = false,
+    /**
+     * What the page was called, as a hash, when the app itself had chosen that page: the room, the chat or the account it was left in.
+     * Under another name the same button does something else.
+     */
+    val heading: Long? = null,
+    /** For what sends: how many text fields were filled, and not by the show. One more is something the user began to write. */
+    val filled: Int? = null,
+    /** For what sends, after something was checked: everything with a check mark, as hashes. */
+    val checks: Set<Long>? = null,
+    /** For what sends: the names around the fields at the top, as hashes. One more is somebody who is still in "To" from the last time. */
+    val chips: Set<Long>? = null,
+    /** The account that was signed in, when the page said so, as a hash. */
+    val account: Long? = null,
+    /**
+     * For "OK", "Save", "Send" and the like: what else was chosen on the page, like "AM", as hashes. The first one is from the show.
+     * The others are what he said yes to in a run, once for every time.
+     */
+    val chosen: List<Set<Long>>? = null,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

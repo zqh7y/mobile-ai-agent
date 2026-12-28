@@ -22,7 +22,7 @@ class CollectTest {
         if (Phone.args.getString("collect") != "yes") return
         val steps = Phone.args.getString("steps", "60").toInt()
         val chance = Random(Phone.args.getString("seed", "1").toInt())
-        val service = Rerun.service
+        val service = OurApp.service
         val reader = ScreenReader(service, SystemClock::elapsedRealtime) { service.serviceInfo = service.serviceInfo }
         for (app in Phone.args.getString("apps", "").split(",")) {
             val known = HashSet<String>()

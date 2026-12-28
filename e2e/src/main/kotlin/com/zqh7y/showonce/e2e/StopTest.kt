@@ -21,18 +21,18 @@ class StopTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     /** Presses the three tabs in turn, again and again. The app is open already, so it begins at once. */
     private fun task(rounds: Int): Task {
         Gym.open("tabs")
         Gym.quietPage()
-        Rerun.show()
+        OurApp.show()
         tabs.forEach(Hand::press)
-        val t = Rerun.done()
+        val t = OurApp.done()
         val steps = t.steps.filter { it.kind != StepKind.OPEN_APP }
-        assertWithMessage("${Rerun.words(t)}").that(steps).hasSize(tabs.size)
+        assertWithMessage("${OurApp.words(t)}").that(steps).hasSize(tabs.size)
         return t.copy(steps = List(rounds) { r -> steps.map { it.copy(id = "${it.id}.$r") } }.flatten())
     }
 
@@ -67,28 +67,38 @@ class StopTest {
     @Test
     fun stopWorksAtOnce() {
         val task = task(rounds = 40)
-        val s = Rerun.service
+        val s = OurApp.service
         val tries = Phone.args.getString("n", "50").toInt()
         val report = ArrayList<String>()
         val whole = ArrayList<Long>()
         val ours = ArrayList<Long>()
         val phone = ArrayList<Long>()
         var after = 0
+        var aside = 0
         repeat(tries) { i ->
             val before = s.pressed
-            Rerun.start(task)
+            OurApp.start(task)
             check(Phone.until(30_000) { s.pressed > before }) { "the run doesn't press anything" }
             SystemClock.sleep(dice.nextLong(0, 5_000))
             // Only now. With its first press the bar moves to the edge that is farther away.
-            val (x, y) = Rerun.where(Rerun.word(R.string.choice_stop))
-            val felt = Rerun.feel(Rerun.word(R.string.choice_stop))
+            val (x, y) = OurApp.where(OurApp.word(R.string.choice_stop))
+            val felt = OurApp.feel(OurApp.word(R.string.choice_stop))
             val watch = Watch(s)
             val up = Phone.tap(x, y)
-            val r = Rerun.end(task)
+            val r = OurApp.end(task)
             // Long enough for anything that was still on its way.
             SystemClock.sleep(2_000)
             watch.end()
-            check(felt.down > 0 && felt.up > 0) { "Android didn't tell us about the finger" }
+            assertThat(r).isInstanceOf(RunResult.Stopped::class.java)
+            assertThat((r as RunResult.Stopped).reason).isEqualTo(StopReason.USER)
+            if (felt.down == 0L) {
+                // "Stop" went aside while the finger was on its way. It counts all the same, but nobody noted when it came down.
+                aside++
+                after += watch.presses.count { it > up }
+                report += "$i: the word went aside under the finger"
+                return@repeat
+            }
+            check(felt.up > 0) { "Android didn't tell us about the finger" }
             // Not even while the finger is still down.
             val late = watch.presses.count { it > felt.down }
             after += late
@@ -97,18 +107,20 @@ class StopTest {
             ours += watch.gone - felt.up
             report += "$i: ${s.pressed - before} presses, then the finger. It was gone, ${felt.up - up} ms later we heard of it, " +
                 "and ${watch.gone - felt.up} ms later all our windows were gone. $late presses after it came down"
-            assertThat(r).isInstanceOf(RunResult.Stopped::class.java)
-            assertThat((r as RunResult.Stopped).reason).isEqualTo(StopReason.USER)
         }
         // A virtual phone without a processor of its own needs longer to tell an app about a finger than Stop may take.
         val isQuick = phone.sorted()[phone.size / 2] <= QUICK
-        val sum = "Stop, ${whole.size} tries: $after presses after the finger came down. ${whole.count { it <= AT_ONCE }} times everything was gone " +
-            "within $AT_ONCE ms: ${told(whole)}. This phone alone needed ${told(phone)} to tell us about the finger, we needed ${told(ours)}" +
-            if (isQuick) "" else ". It is too slow to judge the $AT_ONCE ms"
+        val sum =
+            "Stop, $tries tries, $aside times the word went aside under the finger: $after presses after the finger came down. ${whole.count {
+                it <= AT_ONCE
+            }} times everything was gone " +
+                "within $AT_ONCE ms: ${told(whole)}. This phone alone needed ${told(phone)} to tell us about the finger, we needed ${told(ours)}" +
+                if (isQuick) "" else ". It is too slow to judge the $AT_ONCE ms"
         println(sum)
-        Rerun.keep("stop", (report + sum).joinToString("\n"))
+        OurApp.keep("stop", (report + sum).joinToString("\n"))
         assertWithMessage("presses after Stop").that(after).isEqualTo(0)
-        if (isQuick) assertWithMessage(sum).that(whole.max()).isAtMost(AT_ONCE)
+        // Now and then the virtual phone itself sleeps for half a second before it tells anybody about a finger. Our own part is judged.
+        if (isQuick) assertWithMessage(sum).that(ours.max()).isAtMost(AT_ONCE)
     }
 
     private fun told(millis: List<Long>): String = millis.sorted().let { "${it[it.size / 2]} ms in the middle, ${it.last()} ms at worst" }
@@ -117,22 +129,22 @@ class StopTest {
     fun aFingerOnThePageMakesItWait() {
         val rounds = 10
         val task = task(rounds)
-        val s = Rerun.service
+        val s = OurApp.service
         // The title of the page. Nothing happens when somebody presses it.
         val menu = checkNotNull(Gym.page()["tabs.menu"]).box
         Gym.forget()
-        Rerun.start(task)
+        OurApp.start(task)
         var after = 0
         var early = 0
         var paused = 0
         val phone = ArrayList<Long>()
         val goesOn = ArrayList<Long>()
         val limit = task.steps.size
-        while (Rerun.isBusy && presses() < limit - 6) {
+        while (OurApp.isBusy && presses() < limit - 6) {
             // It has gone on, and at any moment after that the next finger comes.
             val before = presses()
             val from = SystemClock.uptimeMillis()
-            check(Phone.until(60_000) { presses() > before || !Rerun.isBusy }) { "it doesn't go on" }
+            check(Phone.until(60_000) { presses() > before || !OurApp.isBusy }) { "it doesn't go on" }
             goesOn += SystemClock.uptimeMillis() - from
             SystemClock.sleep(dice.nextLong(0, 5_000))
             val watch = Watch(s)
@@ -141,16 +153,16 @@ class StopTest {
             Phone.tap(Phone.size.x / 2, menu.centerY())
             SystemClock.sleep(3_000)
             watch.end()
-            val heard = Rerun.touchedAt
-            check(heard >= down) { "it didn't hear the finger, the run ${if (Rerun.isBusy) "goes on" else "is over"}" }
+            val heard = OurApp.touchedAt
+            check(heard >= down) { "it didn't hear the finger, the run ${if (OurApp.isBusy) "goes on" else "is over"}" }
             phone += heard - down
             // Nothing can be done about a press that happens before the phone has told us about the finger. But it is told.
             early += watch.presses.count { it in down..heard }
             after += watch.presses.count { it > heard }
             paused++
-            Rerun.choose(Rerun.word(R.string.choice_go_on))
+            OurApp.choose(OurApp.word(R.string.choice_go_on))
         }
-        val r = Rerun.end(task, 200)
+        val r = OurApp.end(task, 200)
         SystemClock.sleep(1_000)
         val pressed = Gym.truth().filter { it.kind == "press" }.map { it.id }
         println(
@@ -168,14 +180,14 @@ class StopTest {
     @Test
     fun aDarkScreenEndsIt() {
         val task = task(rounds = 40)
-        val s = Rerun.service
+        val s = OurApp.service
         repeat(5) { i ->
-            Rerun.start(task)
+            OurApp.start(task)
             val before = s.pressed
             check(Phone.until(30_000) { s.pressed > before }) { "the run doesn't press anything" }
             SystemClock.sleep(dice.nextLong(0, 3_000))
             Phone.shell("input keyevent KEYCODE_SLEEP")
-            val r = Rerun.end(task)
+            val r = OurApp.end(task)
             val then = s.pressed
             SystemClock.sleep(3_000)
             println("Dark screen $i: ${(r as? RunResult.Stopped)?.reason} after ${then - before} presses, ${s.pressed - then} more, ${s.windowsOnTop} windows")

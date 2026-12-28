@@ -34,6 +34,7 @@ class StepWords(val context: Context) {
             Say.PRESS_AT -> say(R.string.step_press_at, at(l.corner))
             Say.PRESS_NEXT_TO -> say(R.string.step_press_next, x)
             Say.PRESS_IN_ROW -> context.getString(R.string.step_press_row, x.orEmpty(), l.row.orEmpty())
+            Say.PRESS_IN_FIRST -> say(R.string.step_press_first, x)
             Say.HOLD -> say(R.string.step_hold, x)
             Say.HOLD_AT -> say(R.string.step_hold_at, at(l.corner))
             Say.TURN_ON -> named(x, R.string.step_on, R.string.step_on_at, l.corner)

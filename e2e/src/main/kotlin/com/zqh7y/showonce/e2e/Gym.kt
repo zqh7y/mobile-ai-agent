@@ -55,7 +55,7 @@ object Gym {
     /** @param alone our own app has to work by itself, without the tests listening to its service. */
     fun open(screen: String, kit: String = "views", changes: String = "", seed: Int = 1, lang: String = "en", delay: Long? = null, alone: Boolean = false) {
         // First the service: when it is switched on, our own app comes to the front.
-        if (!alone) Rerun.service
+        if (!alone) OurApp.service
         listen()
         forget()
         val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.GymActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

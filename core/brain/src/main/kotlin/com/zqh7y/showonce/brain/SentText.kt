@@ -1,6 +1,9 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.ScreenPrint
+import kotlin.math.abs
 
 /**
  * No app tells what became of a text: whether the Enter key of the keyboard sent it, or a button that is called "OK", "→" or
@@ -53,6 +56,16 @@ internal object SentText {
         n.editable && !n.password && !isEmpty(n) && l.visible(i) && !isSearch(l, i)
     }.map { Typed(l.screen.nodes[it].text.orEmpty(), l.screen.nodes[it]) }
 
+    /** Fields with something that isn't one of [ours]: a draft, or what the app filled in itself. Apps set phone numbers apart and add a sign. */
+    fun strange(l: Look, ours: Collection<String>): Int {
+        val known = ours.map(::bare)
+        return typed(l).count { t -> bare(t.text).let { x -> known.none { it == x || it.length >= SURE && it in x && x.length <= it.length + SURE } } }
+    }
+
+    private fun bare(text: String): String = Clean.text(text).filter(Char::isLetterOrDigit).ifEmpty { Clean.text(text) }
+
+    private const val SURE = 4
+
     private fun isEmpty(field: Node): Boolean = field.text.isNullOrBlank() || field.text == field.hint
 
     /**
@@ -92,6 +105,51 @@ internal object SentText {
         return new.messages.takeLast(2).any(message::isIn)
     }
 
+    private val todayWords = setOf("today", "сегодня", "היום", "сьогодні", "hoy", "heute", "aujourd'hui", "oggi", "bugün", "dzisiaj")
+
+    /**
+     * Do exactly these words stand in the chat below "Today", and not on the side of the other one? Without that line nobody can tell
+     * them from those of yesterday.
+     * @param above only what stands higher up is the chat. Below that are the stickers to choose from
+     */
+    fun isFromToday(l: Look, text: String, above: Int = Int.MAX_VALUE): Boolean {
+        val wanted = Clean.text(text).ifEmpty { return false }
+        val s = l.screen
+        fun lines(i: Int) = listOfNotNull(s.nodes[i].text, s.nodes[i].description)
+        val seen = s.nodes.indices.filter { l.visible(it) && !s.nodes[it].editable }
+        val day = seen.filter { i -> lines(i).any { Clean.text(it) in todayWords } }.minOfOrNull { s.nodes[it].box.bottom } ?: return false
+        return seen.any { i ->
+            val box = s.nodes[i].box
+            val gap = if (s.rtl) box.left else s.width - box.right
+            box.top >= day && box.bottom <= above && lines(i).any { Clean.text(it) == wanted } && gap < s.width * THEIRS
+        }
+    }
+
+    /**
+     * Did he write exactly this into this chat himself, on any day? Then it is the chat from the show, and not the one of somebody else with
+     * the same name. What the other one wrote stands on the other side. When nothing says whose it is, it counts for nothing.
+     */
+    fun isHisOwn(l: Look, text: String): Boolean {
+        val wanted = Clean.text(text).ifEmpty { return false }
+        val s = l.screen
+        return s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            val before = if (s.rtl) s.width - n.box.right else n.box.left
+            val behind = if (s.rtl) n.box.left else s.width - n.box.right
+            // Only what stands among the messages counts, and no button there.
+            l.visible(i) && !n.editable && before > behind + s.width * CLEARLY && l.rowOf(i).let { it != null && (!n.clickable || it.second == i) } &&
+                listOfNotNull(n.text, n.description).map(Clean::text).any { it == wanted || wanted.length >= SURE_WORDS && wanted in it }
+        }
+    }
+
+    private const val CLEARLY = 0.02f
+
+    /** Some apps read the time and "You" aloud together with the words. Shorter words could be a part of others. */
+    private const val SURE_WORDS = 6
+
+    /** What the other one wrote stands at the side where a line begins, and leaves so much room behind it. */
+    private const val THEIRS = 0.4f
+
     private fun chat(l: Look, places: List<Int>): Chat? {
         val s = l.screen
         val newest = places.maxBy { s.nodes[it].box.bottom }
@@ -105,6 +163,35 @@ internal object SentText {
         return Chat(all, height)
     }
 
+    /**
+     * "Edit message" or "Reply to Anna" stands right above the field, with a cross to get out of it, and in the show it didn't. "Send" would
+     * change an old message then. "Anna is typing" stands there too, but nobody can close it.
+     * @param button what sends
+     * @param known the page of the show, right before it was pressed
+     */
+    fun isInOtherMode(l: Look, button: Int, known: ScreenPrint, hash: WordHash): Boolean {
+        val nodes = l.screen.nodes
+        val field = nodes.indices.filter { nodes[it].editable && !nodes[it].password && l.visible(it) && !isSearch(l, it) }
+            .minByOrNull { abs(nodes[it].box.centerY - nodes[button].box.centerY) } ?: return false
+        val bar = nodes[field].box
+        fun isAboveIt(i: Int) = l.visible(i) && !nodes[i].editable && nodes[i].window == nodes[field].window && l.rowOf(i) == null &&
+            nodes[i].box.let { it.bottom <= bar.top + EDGE && it.bottom >= bar.top - bar.height * 2 && it.height <= bar.height * 2 }
+        val above = nodes.indices.filter(::isAboveIt)
+        val crosses = above.filter { i -> nodes[i].clickable && isCross(l, i) }
+        return crosses.isNotEmpty() && above.any { t ->
+            val says = nodes[t].text
+            says?.any(Char::isLetterOrDigit) == true && l.pressable(t).let { it == null || it !in crosses } &&
+                crosses.any { abs(nodes[it].box.centerY - nodes[t].box.centerY) <= bar.height } && hash.line(says)?.let { it !in known.texts } == true
+        }
+    }
+
+    private fun isCross(l: Look, i: Int): Boolean = l.face(i).let { f ->
+        !f.hasName || Label(f.name).reading.let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all { m -> m in closing } }
+    }
+
+    private val closing = setOf(Meaning.CLOSE, Meaning.CANCEL, Meaning.REMOVE, Meaning.DELETE, Meaning.BACK)
+    private const val EDGE = 10
+
     /** A search field only looks something up. */
     fun isSearch(l: Look, field: Int): Boolean {
         val face = l.face(field)
@@ -112,9 +199,14 @@ internal object SentText {
         if (names.any { Meaning.SEARCH in Label(it).reading.meanings }) return true
         // Without a name of its own only a label counts. What somebody wrote above it doesn't.
         if (names.isEmpty() && face.labelLabel.reading.let { Meaning.SEARCH in it.meanings && it.rest.isEmpty() }) return true
-        val id = l.screen.nodes[field].viewId?.substringAfterLast('/') ?: return false
-        return searchId.containsMatchIn(id.replace(capital, "_").lowercase())
+        return isSearch(l.screen.nodes[field].viewId)
     }
+
+    /** The same for a field that is only known from a task. */
+    fun isSearch(m: Mark): Boolean = listOfNotNull(m.hint, m.description).any { Meaning.SEARCH in Label(it).reading.meanings } || isSearch(m.viewId)
+
+    private fun isSearch(viewId: String?): Boolean =
+        viewId != null && searchId.containsMatchIn(viewId.substringAfterLast('/').replace(capital, "_").lowercase())
 
     /** "anna@example.com" in the line of "To" waits there for the rest of the form. */
     fun staysInLine(now: Look, field: Node, text: String): Boolean = Message(text).placesOn(now).all { isInLine(now.screen.nodes[it], field) }
@@ -126,6 +218,12 @@ internal object SentText {
         val fields = l.screen.nodes.indices.filter { l.screen.nodes[it].editable }
         fun hasItsId(i: Int) = was.viewId != null && l.screen.nodes[i].viewId == was.viewId
         fun isInItsPlace(i: Int) = l.screen.nodes[i].box == was.box
+
+        // When the keyboard goes, some pages move by a hair.
+        fun isBesideIt(i: Int) = l.screen.nodes[i].let { n ->
+            n.hint == was.hint && n.box.left == was.box.left && n.box.right == was.box.right && abs(n.box.top - was.box.top) * 8 <= was.box.height
+        }
         return fields.firstOrNull { hasItsId(it) && isInItsPlace(it) } ?: fields.firstOrNull(::hasItsId) ?: fields.firstOrNull(::isInItsPlace)
+            ?: fields.firstOrNull(::isBesideIt)
     }
 }

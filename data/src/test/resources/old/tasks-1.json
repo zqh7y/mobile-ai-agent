@@ -22,7 +22,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": "signed by com.example.chat"
                     },
                     "wait": {
                         "shownMillis": 0
@@ -40,7 +41,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s2",
@@ -59,10 +62,10 @@
                                 9204126407246960137
                             ],
                             "texts": [
-                                8826006534457538093,
                                 1265841521026956954,
                                 7236647942807376630,
-                                -120344057872784499
+                                -120344057872784499,
+                                2341371801336659200
                             ]
                         },
                         "role": "IMAGE",
@@ -102,7 +105,7 @@
                             {
                                 "direction": "ABOVE",
                                 "words": [
-                                    8826006534457538093
+                                    2341371801336659200
                                 ]
                             },
                             {
@@ -136,8 +139,15 @@
                         "rtl": true,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -153,7 +163,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4384
@@ -184,10 +195,127 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s3",
+                    "kind": "PRESS",
+                    "mark": {
+                        "packageName": "com.example.weather",
+                        "signer": "signed by com.example.weather",
+                        "windowTitle": 48139443383837385,
+                        "screen": {
+                            "ids": [
+                                4043875692515453546
+                            ],
+                            "texts": [
+                                -604085412645763125,
+                                48139443383837385
+                            ]
+                        },
+                        "role": "BUTTON",
+                        "pressable": true,
+                        "viewId": null,
+                        "idIsUnique": false,
+                        "text": "Not now",
+                        "description": null,
+                        "hint": null,
+                        "title": null,
+                        "scopes": [],
+                        "line": null,
+                        "lineAway": 0,
+                        "doubles": 0,
+                        "doublesFit": 0.0,
+                        "numberIsName": false,
+                        "exact": false,
+                        "beside": null,
+                        "away": 0,
+                        "label": null,
+                        "labelWords": [],
+                        "neighbours": [
+                            {
+                                "direction": "ABOVE",
+                                "words": [
+                                    6457988461429573475,
+                                    5033893261614328209
+                                ]
+                            }
+                        ],
+                        "path": [
+                            {
+                                "role": "BUTTON",
+                                "number": 0
+                            },
+                            {
+                                "role": "GROUP",
+                                "number": 0
+                            }
+                        ],
+                        "row": null,
+                        "place": {
+                            "left": 0.037037037,
+                            "top": 0.07333333,
+                            "right": 0.32962963,
+                            "bottom": 0.12833333,
+                            "sticksTo": [
+                                "LEFT"
+                            ]
+                        },
+                        "after": null,
+                        "rtl": false,
+                        "windowsAbove": 0,
+                        "tab": null,
+                        "folder": null,
+                        "question": [],
+                        "textVaries": false,
+                        "heading": 48139443383837385,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
+                    },
+                    "learned": [],
+                    "values": {
+                        "appPackage": null,
+                        "appName": null,
+                        "text": null,
+                        "askText": false,
+                        "intoEmpty": false,
+                        "switchOn": null,
+                        "byPosition": false,
+                        "date": null,
+                        "dateLabel": null,
+                        "swipe": null,
+                        "x": null,
+                        "y": null,
+                        "yourTurn": null,
+                        "signer": null
+                    },
+                    "wait": {
+                        "shownMillis": 0
+                    },
+                    "expected": {
+                        "newScreen": false,
+                        "anyChange": false,
+                        "screen": null,
+                        "title": null
+                    },
+                    "doer": "APP",
+                    "byFinger": false,
+                    "sometimes": true,
+                    "once": false,
+                    "group": null,
+                    "between": false,
+                    "person": null,
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
+                },
+                {
+                    "id": "s4",
                     "kind": "HOLD",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -273,8 +401,17 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": 0,
+                        "checks": null,
+                        "chips": [],
+                        "account": null,
+                        "chosen": [
+                            []
+                        ]
                     },
                     "learned": [],
                     "values": {
@@ -290,7 +427,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 3025
@@ -315,11 +453,13 @@
                     "once": true,
                     "group": null,
                     "between": false,
-                    "person": null,
-                    "learnedAt": 0
+                    "person": "Open Погода",
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s4",
+                    "id": "s5",
                     "kind": "SET_SWITCH",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -379,8 +519,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -396,7 +543,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4085
@@ -422,10 +570,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s5",
+                    "id": "s6",
                     "kind": "TYPE",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -496,15 +646,22 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
                         "appPackage": null,
                         "appName": null,
-                        "text": null,
-                        "askText": true,
+                        "text": "הגדרות הבא Photos Water the flowers Погода",
+                        "askText": false,
                         "intoEmpty": true,
                         "switchOn": null,
                         "byPosition": false,
@@ -513,7 +670,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 550
@@ -531,10 +689,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s6",
+                    "id": "s7",
                     "kind": "PICK_IN_LIST",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -592,7 +752,8 @@
                             "whole": true,
                             "lead": null,
                             "exact": false,
-                            "isTwin": false
+                            "isTwin": false,
+                            "headline": null
                         },
                         "place": {
                             "left": 0.0,
@@ -604,17 +765,19 @@
                                 "RIGHT"
                             ]
                         },
-                        "after": {
-                            "text": "Ben 1",
-                            "description": null,
-                            "state": null,
-                            "checked": null
-                        },
+                        "after": null,
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -624,13 +787,14 @@
                         "askText": false,
                         "intoEmpty": false,
                         "switchOn": null,
-                        "byPosition": false,
+                        "byPosition": true,
                         "date": null,
                         "dateLabel": null,
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4257
@@ -648,10 +812,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s7",
+                    "id": "s8",
                     "kind": "PRESS",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -726,7 +892,8 @@
                             "whole": false,
                             "lead": null,
                             "exact": false,
-                            "isTwin": false
+                            "isTwin": false,
+                            "headline": null
                         },
                         "place": {
                             "left": 0.27407408,
@@ -739,8 +906,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -756,7 +930,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": "CHOSEN"
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 650
@@ -772,17 +947,19 @@
                         },
                         "title": 7264181317964172297
                     },
-                    "doer": "USER",
+                    "doer": "APP",
                     "byFinger": false,
                     "sometimes": false,
                     "once": false,
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s8",
+                    "id": "s9",
                     "kind": "PICK_DATE",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -838,8 +1015,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -855,7 +1039,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4181
@@ -887,10 +1072,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s9",
+                    "id": "s10",
                     "kind": "TYPE",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -928,9 +1115,11 @@
                         "exact": false,
                         "beside": null,
                         "away": 0,
-                        "label": "Share",
+                        "label": "Share Photos Next",
                         "labelWords": [
-                            8337441199015345255
+                            8337441199015345255,
+                            8002486189340987795,
+                            1316662220877224002
                         ],
                         "neighbours": [
                             {
@@ -986,8 +1175,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1003,7 +1199,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 550
@@ -1021,10 +1218,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s10",
+                    "id": "s11",
                     "kind": "ENTER",
                     "mark": {
                         "packageName": "com.example.chat",
@@ -1062,9 +1261,11 @@
                         "exact": false,
                         "beside": null,
                         "away": 0,
-                        "label": "Share",
+                        "label": "Share Photos Next",
                         "labelWords": [
-                            8337441199015345255
+                            8337441199015345255,
+                            8002486189340987795,
+                            1316662220877224002
                         ],
                         "neighbours": [
                             {
@@ -1120,8 +1321,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1137,10 +1345,11 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
-                        "shownMillis": 1200
+                        "shownMillis": 700
                     },
                     "expected": {
                         "newScreen": true,
@@ -1158,112 +1367,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
-                },
-                {
-                    "id": "s11",
-                    "kind": "PRESS",
-                    "mark": {
-                        "packageName": "com.example.weather",
-                        "signer": "signed by com.example.weather",
-                        "windowTitle": 48139443383837385,
-                        "screen": {
-                            "ids": [
-                                4043875692515453546
-                            ],
-                            "texts": [
-                                -604085412645763125,
-                                48139443383837385
-                            ]
-                        },
-                        "role": "BUTTON",
-                        "pressable": true,
-                        "viewId": null,
-                        "idIsUnique": false,
-                        "text": "Not now",
-                        "description": null,
-                        "hint": null,
-                        "title": null,
-                        "scopes": [],
-                        "line": null,
-                        "lineAway": 0,
-                        "doubles": 0,
-                        "doublesFit": 0.0,
-                        "numberIsName": false,
-                        "exact": false,
-                        "beside": null,
-                        "away": 0,
-                        "label": null,
-                        "labelWords": [],
-                        "neighbours": [
-                            {
-                                "direction": "ABOVE",
-                                "words": [
-                                    6457988461429573475,
-                                    5033893261614328209
-                                ]
-                            }
-                        ],
-                        "path": [
-                            {
-                                "role": "BUTTON",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            }
-                        ],
-                        "row": null,
-                        "place": {
-                            "left": 0.037037037,
-                            "top": 0.07333333,
-                            "right": 0.32962963,
-                            "bottom": 0.12833333,
-                            "sticksTo": [
-                                "LEFT"
-                            ]
-                        },
-                        "after": null,
-                        "rtl": false,
-                        "windowsAbove": 0,
-                        "tab": null,
-                        "question": [],
-                        "textVaries": false
-                    },
-                    "learned": [],
-                    "values": {
-                        "appPackage": null,
-                        "appName": null,
-                        "text": null,
-                        "askText": false,
-                        "intoEmpty": false,
-                        "switchOn": null,
-                        "byPosition": false,
-                        "date": null,
-                        "dateLabel": null,
-                        "swipe": null,
-                        "x": null,
-                        "y": null,
-                        "yourTurn": null
-                    },
-                    "wait": {
-                        "shownMillis": 0
-                    },
-                    "expected": {
-                        "newScreen": false,
-                        "anyChange": false,
-                        "screen": null,
-                        "title": null
-                    },
-                    "doer": "APP",
-                    "byFinger": false,
-                    "sometimes": true,
-                    "once": false,
-                    "group": null,
-                    "between": false,
-                    "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s12",
@@ -1283,7 +1389,8 @@
                         "swipe": null,
                         "x": 0.7407407,
                         "y": 0.030833334,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 3694
@@ -1301,7 +1408,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s13",
@@ -1321,7 +1430,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 3020
@@ -1339,7 +1449,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s14",
@@ -1359,7 +1471,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": "signed by com.example.weather"
                     },
                     "wait": {
                         "shownMillis": 3146
@@ -1377,7 +1490,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s15",
@@ -1454,8 +1569,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": -6004418772610620256,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1471,7 +1593,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": "MONEY"
+                        "yourTurn": "MONEY",
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 2212
@@ -1497,7 +1620,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s16",
@@ -1569,8 +1694,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1586,7 +1718,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": "PASSWORD"
+                        "yourTurn": "PASSWORD",
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 1765
@@ -1613,7 +1746,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s17",
@@ -1674,7 +1809,8 @@
                             "whole": true,
                             "lead": null,
                             "exact": false,
-                            "isTwin": false
+                            "isTwin": false,
+                            "headline": null
                         },
                         "place": {
                             "left": 0.0,
@@ -1690,8 +1826,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1701,13 +1844,14 @@
                         "askText": false,
                         "intoEmpty": false,
                         "switchOn": null,
-                        "byPosition": true,
+                        "byPosition": false,
                         "date": null,
                         "dateLabel": null,
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 3696
@@ -1731,11 +1875,13 @@
                     "doer": "APP",
                     "byFinger": false,
                     "sometimes": false,
-                    "once": true,
-                    "group": null,
+                    "once": false,
+                    "group": "g1",
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s18",
@@ -1811,8 +1957,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -1828,7 +1981,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 550
@@ -1846,7 +2000,9 @@
                     "group": "g1",
                     "between": false,
                     "person": "José 0",
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s19",
@@ -1921,8 +2077,17 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": 0,
+                        "checks": null,
+                        "chips": [],
+                        "account": null,
+                        "chosen": [
+                            []
+                        ]
                     },
                     "learned": [],
                     "values": {
@@ -1938,7 +2103,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 3096
@@ -1956,7 +2122,9 @@
                     "group": "g1",
                     "between": false,
                     "person": "José 0",
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s20",
@@ -1976,7 +2144,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4579
@@ -1994,393 +2163,12 @@
                     "group": "g1",
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s21",
-                    "kind": "PICK_IN_LIST",
-                    "mark": {
-                        "packageName": "com.example.weather",
-                        "signer": "signed by com.example.weather",
-                        "windowTitle": -6719572097637998078,
-                        "screen": {
-                            "ids": [
-                                608516555376332310,
-                                -1700565422352553218,
-                                7846792658763711605,
-                                -3977792844346166549,
-                                -6467682722427458478
-                            ],
-                            "texts": []
-                        },
-                        "role": "GROUP",
-                        "pressable": true,
-                        "viewId": "com.example.weather:id/row",
-                        "idIsUnique": false,
-                        "text": "Family 👨‍👩‍👧 1",
-                        "description": null,
-                        "hint": null,
-                        "title": "Family 👨‍👩‍👧 1",
-                        "scopes": [],
-                        "line": null,
-                        "lineAway": 0,
-                        "doubles": 0,
-                        "doublesFit": 0.0,
-                        "numberIsName": false,
-                        "exact": false,
-                        "beside": null,
-                        "away": 0,
-                        "label": null,
-                        "labelWords": [],
-                        "neighbours": [],
-                        "path": [
-                            {
-                                "role": "GROUP",
-                                "number": 1
-                            },
-                            {
-                                "role": "LIST",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            }
-                        ],
-                        "row": {
-                            "name": "Family 👨‍👩‍👧 1",
-                            "position": 1,
-                            "count": 4,
-                            "listId": "com.example.weather:id/list",
-                            "whole": true,
-                            "lead": null,
-                            "exact": false,
-                            "isTwin": false
-                        },
-                        "place": {
-                            "left": 0.0,
-                            "top": 0.12,
-                            "right": 1.0,
-                            "bottom": 0.18833333,
-                            "sticksTo": [
-                                "LEFT",
-                                "RIGHT"
-                            ]
-                        },
-                        "after": null,
-                        "rtl": false,
-                        "windowsAbove": 0,
-                        "tab": null,
-                        "question": [],
-                        "textVaries": false
-                    },
-                    "learned": [],
-                    "values": {
-                        "appPackage": null,
-                        "appName": null,
-                        "text": null,
-                        "askText": false,
-                        "intoEmpty": false,
-                        "switchOn": null,
-                        "byPosition": false,
-                        "date": null,
-                        "dateLabel": null,
-                        "swipe": null,
-                        "x": null,
-                        "y": null,
-                        "yourTurn": null
-                    },
-                    "wait": {
-                        "shownMillis": 2424
-                    },
-                    "expected": {
-                        "newScreen": true,
-                        "anyChange": true,
-                        "screen": {
-                            "ids": [
-                                -7306267225599243674,
-                                -7116294806512355993,
-                                8437274377582316830
-                            ],
-                            "texts": [
-                                -8934637721880923378,
-                                -7704401931758458649
-                            ]
-                        },
-                        "title": -8934637721880923378
-                    },
-                    "doer": "APP",
-                    "byFinger": false,
-                    "sometimes": false,
-                    "once": false,
-                    "group": "g1",
-                    "between": false,
-                    "person": null,
-                    "learnedAt": 0
-                },
-                {
-                    "id": "s22",
-                    "kind": "TYPE",
-                    "mark": {
-                        "packageName": "com.example.weather",
-                        "signer": "signed by com.example.weather",
-                        "windowTitle": 4791468635904735480,
-                        "screen": {
-                            "ids": [
-                                -7306267225599243674,
-                                -7116294806512355993,
-                                8437274377582316830
-                            ],
-                            "texts": [
-                                -7704401931758458649,
-                                4791468635904735480
-                            ]
-                        },
-                        "role": "FIELD",
-                        "pressable": true,
-                        "viewId": "com.example.weather:id/entry",
-                        "idIsUnique": true,
-                        "text": null,
-                        "description": null,
-                        "hint": "Message",
-                        "title": null,
-                        "scopes": [],
-                        "line": null,
-                        "lineAway": 0,
-                        "doubles": 0,
-                        "doublesFit": 0.0,
-                        "numberIsName": false,
-                        "exact": false,
-                        "beside": null,
-                        "away": 0,
-                        "label": "Мария 2",
-                        "labelWords": [
-                            4791468635904735480
-                        ],
-                        "neighbours": [
-                            {
-                                "direction": "LEFT",
-                                "words": [
-                                    4791468635904735480
-                                ]
-                            }
-                        ],
-                        "path": [
-                            {
-                                "role": "FIELD",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            }
-                        ],
-                        "row": null,
-                        "place": {
-                            "left": 0.037037037,
-                            "top": 0.08,
-                            "right": 0.962963,
-                            "bottom": 0.13833334,
-                            "sticksTo": [
-                                "LEFT",
-                                "RIGHT"
-                            ]
-                        },
-                        "after": null,
-                        "rtl": false,
-                        "windowsAbove": 0,
-                        "tab": null,
-                        "question": [],
-                        "textVaries": false
-                    },
-                    "learned": [],
-                    "values": {
-                        "appPackage": null,
-                        "appName": null,
-                        "text": "Playlist Übersicht Photos",
-                        "askText": false,
-                        "intoEmpty": true,
-                        "switchOn": null,
-                        "byPosition": false,
-                        "date": null,
-                        "dateLabel": null,
-                        "swipe": null,
-                        "x": null,
-                        "y": null,
-                        "yourTurn": null
-                    },
-                    "wait": {
-                        "shownMillis": 550
-                    },
-                    "expected": {
-                        "newScreen": false,
-                        "anyChange": false,
-                        "screen": null,
-                        "title": null
-                    },
-                    "doer": "APP",
-                    "byFinger": false,
-                    "sometimes": false,
-                    "once": false,
-                    "group": null,
-                    "between": false,
-                    "person": "Мария 2",
-                    "learnedAt": 0
-                },
-                {
-                    "id": "s23",
-                    "kind": "PRESS",
-                    "mark": {
-                        "packageName": "com.example.weather",
-                        "signer": "signed by com.example.weather",
-                        "windowTitle": 4791468635904735480,
-                        "screen": {
-                            "ids": [
-                                -7306267225599243674,
-                                -7116294806512355993,
-                                8437274377582316830
-                            ],
-                            "texts": [
-                                -7704401931758458649,
-                                4791468635904735480
-                            ]
-                        },
-                        "role": "IMAGE",
-                        "pressable": true,
-                        "viewId": "com.example.weather:id/send",
-                        "idIsUnique": true,
-                        "text": null,
-                        "description": "Send",
-                        "hint": null,
-                        "title": null,
-                        "scopes": [],
-                        "line": null,
-                        "lineAway": 0,
-                        "doubles": 0,
-                        "doublesFit": 0.0,
-                        "numberIsName": false,
-                        "exact": false,
-                        "beside": null,
-                        "away": 0,
-                        "label": null,
-                        "labelWords": [],
-                        "neighbours": [
-                            {
-                                "direction": "LEFT",
-                                "words": [
-                                    4791468635904735480
-                                ]
-                            }
-                        ],
-                        "path": [
-                            {
-                                "role": "IMAGE",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            },
-                            {
-                                "role": "GROUP",
-                                "number": 0
-                            }
-                        ],
-                        "row": null,
-                        "place": {
-                            "left": 0.8703704,
-                            "top": 0.083333336,
-                            "right": 0.9814815,
-                            "bottom": 0.13333334,
-                            "sticksTo": [
-                                "RIGHT"
-                            ]
-                        },
-                        "after": null,
-                        "rtl": false,
-                        "windowsAbove": 0,
-                        "tab": null,
-                        "question": [],
-                        "textVaries": false
-                    },
-                    "learned": [],
-                    "values": {
-                        "appPackage": null,
-                        "appName": null,
-                        "text": null,
-                        "askText": false,
-                        "intoEmpty": false,
-                        "switchOn": null,
-                        "byPosition": false,
-                        "date": null,
-                        "dateLabel": null,
-                        "swipe": null,
-                        "x": null,
-                        "y": null,
-                        "yourTurn": null
-                    },
-                    "wait": {
-                        "shownMillis": 2740
-                    },
-                    "expected": {
-                        "newScreen": false,
-                        "anyChange": true,
-                        "screen": null,
-                        "title": null
-                    },
-                    "doer": "APP",
-                    "byFinger": false,
-                    "sometimes": false,
-                    "once": true,
-                    "group": null,
-                    "between": false,
-                    "person": "Мария 2",
-                    "learnedAt": 0
-                },
-                {
-                    "id": "s24",
-                    "kind": "BACK",
-                    "mark": null,
-                    "learned": [],
-                    "values": {
-                        "appPackage": null,
-                        "appName": null,
-                        "text": null,
-                        "askText": false,
-                        "intoEmpty": false,
-                        "switchOn": null,
-                        "byPosition": false,
-                        "date": null,
-                        "dateLabel": null,
-                        "swipe": null,
-                        "x": null,
-                        "y": null,
-                        "yourTurn": null
-                    },
-                    "wait": {
-                        "shownMillis": 4268
-                    },
-                    "expected": {
-                        "newScreen": false,
-                        "anyChange": false,
-                        "screen": null,
-                        "title": null
-                    },
-                    "doer": "APP",
-                    "byFinger": false,
-                    "sometimes": false,
-                    "once": false,
-                    "group": null,
-                    "between": false,
-                    "person": null,
-                    "learnedAt": 0
-                },
-                {
-                    "id": "s25",
                     "kind": "PRESS",
                     "mark": {
                         "packageName": "com.example.weather",
@@ -2401,7 +2189,7 @@
                                 5280063295316193617,
                                 4791468635904735480,
                                 -4041198008593933599,
-                                6315446958785306616,
+                                1630004007291602399,
                                 -4895771997381724613,
                                 6832052961585787210,
                                 8337441199015345255,
@@ -2485,8 +2273,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -2502,7 +2297,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": "CHOSEN",
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 2322
@@ -2522,17 +2318,19 @@
                         },
                         "title": -6719572097637998078
                     },
-                    "doer": "APP",
+                    "doer": "USER",
                     "byFinger": false,
                     "sometimes": false,
                     "once": false,
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s26",
+                    "id": "s22",
                     "kind": "PICK_IN_LIST",
                     "mark": {
                         "packageName": "com.example.weather",
@@ -2590,7 +2388,8 @@
                             "whole": true,
                             "lead": null,
                             "exact": true,
-                            "isTwin": true
+                            "isTwin": true,
+                            "headline": null
                         },
                         "place": {
                             "left": 0.0,
@@ -2606,8 +2405,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -2623,7 +2429,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 875
@@ -2639,8 +2446,8 @@
                             ],
                             "texts": [
                                 -7357898604525865948,
-                                8826006534457538093,
-                                5395429561040936369
+                                5395429561040936369,
+                                2341371801336659200
                             ]
                         },
                         "title": 5395429561040936369
@@ -2652,10 +2459,12 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
-                    "id": "s27",
+                    "id": "s23",
                     "kind": "PRESS",
                     "mark": {
                         "packageName": "com.example.weather",
@@ -2669,8 +2478,8 @@
                             ],
                             "texts": [
                                 -7357898604525865948,
-                                8826006534457538093,
-                                5395429561040936369
+                                5395429561040936369,
+                                2341371801336659200
                             ]
                         },
                         "role": "IMAGE",
@@ -2732,8 +2541,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": null,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -2749,7 +2565,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": "CHOSEN"
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 2070
@@ -2767,14 +2584,16 @@
                         },
                         "title": null
                     },
-                    "doer": "USER",
+                    "doer": "APP",
                     "byFinger": false,
                     "sometimes": false,
                     "once": false,
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 }
             ],
             "groups": [
@@ -2782,9 +2601,103 @@
                     "id": "g1",
                     "members": [
                         {
+                            "name": "José 0",
+                            "marks": {
+                                "s17": {
+                                    "packageName": "com.example.weather",
+                                    "signer": "signed by com.example.weather",
+                                    "windowTitle": -6719572097637998078,
+                                    "screen": {
+                                        "ids": [
+                                            608516555376332310,
+                                            -1700565422352553218,
+                                            7846792658763711605,
+                                            -3977792844346166549,
+                                            -6467682722427458478
+                                        ],
+                                        "texts": []
+                                    },
+                                    "role": "GROUP",
+                                    "pressable": true,
+                                    "viewId": "com.example.weather:id/row",
+                                    "idIsUnique": false,
+                                    "text": "José 0",
+                                    "description": null,
+                                    "hint": null,
+                                    "title": "José 0",
+                                    "scopes": [],
+                                    "line": null,
+                                    "lineAway": 0,
+                                    "doubles": 0,
+                                    "doublesFit": 0.0,
+                                    "numberIsName": false,
+                                    "exact": false,
+                                    "beside": null,
+                                    "away": 0,
+                                    "label": null,
+                                    "labelWords": [],
+                                    "neighbours": [],
+                                    "path": [
+                                        {
+                                            "role": "GROUP",
+                                            "number": 0
+                                        },
+                                        {
+                                            "role": "LIST",
+                                            "number": 0
+                                        },
+                                        {
+                                            "role": "GROUP",
+                                            "number": 0
+                                        }
+                                    ],
+                                    "row": {
+                                        "name": "José 0",
+                                        "position": 0,
+                                        "count": 4,
+                                        "listId": "com.example.weather:id/list",
+                                        "whole": true,
+                                        "lead": null,
+                                        "exact": false,
+                                        "isTwin": false,
+                                        "headline": null
+                                    },
+                                    "place": {
+                                        "left": 0.0,
+                                        "top": 0.048333332,
+                                        "right": 1.0,
+                                        "bottom": 0.11666667,
+                                        "sticksTo": [
+                                            "LEFT",
+                                            "RIGHT"
+                                        ]
+                                    },
+                                    "after": null,
+                                    "rtl": false,
+                                    "windowsAbove": 0,
+                                    "tab": null,
+                                    "folder": null,
+                                    "question": [],
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null,
+                                    "chips": null,
+                                    "account": null,
+                                    "chosen": null
+                                }
+                            },
+                            "learned": {},
+                            "texts": {},
+                            "people": {
+                                "s18": "José 0",
+                                "s19": "José 0"
+                            }
+                        },
+                        {
                             "name": "Family 👨‍👩‍👧 1",
                             "marks": {
-                                "s21": {
+                                "s17": {
                                     "packageName": "com.example.weather",
                                     "signer": "signed by com.example.weather",
                                     "windowTitle": -6719572097637998078,
@@ -2840,7 +2753,8 @@
                                         "whole": true,
                                         "lead": null,
                                         "exact": false,
-                                        "isTwin": false
+                                        "isTwin": false,
+                                        "headline": null
                                     },
                                     "place": {
                                         "left": 0.0,
@@ -2856,21 +2770,30 @@
                                     "rtl": false,
                                     "windowsAbove": 0,
                                     "tab": null,
+                                    "folder": null,
                                     "question": [],
-                                    "textVaries": false
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null,
+                                    "chips": null,
+                                    "account": null,
+                                    "chosen": null
                                 }
                             },
                             "learned": {},
-                            "texts": {},
+                            "texts": {
+                                "s18": "مرحبا +"
+                            },
                             "people": {
-                                "s18": "José 0",
-                                "s19": "José 0"
+                                "s18": "Family 👨‍👩‍👧 1",
+                                "s19": "Family 👨‍👩‍👧 1"
                             }
                         },
                         {
                             "name": "Мария 2",
                             "marks": {
-                                "s21": {
+                                "s17": {
                                     "packageName": "com.example.weather",
                                     "signer": "signed by com.example.weather",
                                     "windowTitle": -6719572097637998078,
@@ -2926,7 +2849,8 @@
                                         "whole": true,
                                         "lead": null,
                                         "exact": false,
-                                        "isTwin": false
+                                        "isTwin": false,
+                                        "headline": null
                                     },
                                     "place": {
                                         "left": 0.0,
@@ -2942,17 +2866,24 @@
                                     "rtl": false,
                                     "windowsAbove": 0,
                                     "tab": null,
+                                    "folder": null,
                                     "question": [],
-                                    "textVaries": false
+                                    "textVaries": false,
+                                    "heading": null,
+                                    "filled": null,
+                                    "checks": null,
+                                    "chips": null,
+                                    "account": null,
+                                    "chosen": null
                                 }
                             },
                             "learned": {},
                             "texts": {
-                                "s18": "مرحبا +"
+                                "s18": "Playlist Übersicht Photos"
                             },
                             "people": {
-                                "s18": "Family 👨‍👩‍👧 1",
-                                "s19": "Family 👨‍👩‍👧 1"
+                                "s18": "Мария 2",
+                                "s19": "Мария 2"
                             }
                         }
                     ]
@@ -2987,7 +2918,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": "signed by org.example.notes"
                     },
                     "wait": {
                         "shownMillis": 0
@@ -3005,7 +2937,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s2",
@@ -3077,8 +3011,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": 4279820601457864871,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -3094,7 +3035,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 550
@@ -3112,7 +3054,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s3",
@@ -3184,8 +3128,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": 4279820601457864871,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -3201,10 +3152,11 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": null
                     },
                     "wait": {
-                        "shownMillis": 1200
+                        "shownMillis": 700
                     },
                     "expected": {
                         "newScreen": true,
@@ -3228,7 +3180,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 }
             ],
             "groups": [],
@@ -3261,7 +3215,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": null
+                        "yourTurn": null,
+                        "signer": "signed by net.example.music"
                     },
                     "wait": {
                         "shownMillis": 0
@@ -3279,7 +3234,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 },
                 {
                     "id": "s2",
@@ -3296,10 +3253,10 @@
                             ],
                             "texts": [
                                 8071149838657692165,
-                                -3776924017854372691,
                                 8290686591832494816,
                                 5339298109720229608,
-                                -7683974419501560061
+                                -7683974419501560061,
+                                117487192344951684
                             ]
                         },
                         "role": "BUTTON",
@@ -3381,8 +3338,15 @@
                         "rtl": false,
                         "windowsAbove": 0,
                         "tab": null,
+                        "folder": null,
                         "question": [],
-                        "textVaries": false
+                        "textVaries": false,
+                        "heading": -7683974419501560061,
+                        "filled": null,
+                        "checks": null,
+                        "chips": null,
+                        "account": null,
+                        "chosen": null
                     },
                     "learned": [],
                     "values": {
@@ -3398,7 +3362,8 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
-                        "yourTurn": "MONEY"
+                        "yourTurn": "MONEY",
+                        "signer": null
                     },
                     "wait": {
                         "shownMillis": 4844
@@ -3412,7 +3377,7 @@
                                 -7555168462980213513
                             ],
                             "texts": [
-                                2674249898016198064,
+                                -4016090586538757519,
                                 1587769566242293554,
                                 8396134986279439261,
                                 4754601851280311771
@@ -3427,7 +3392,9 @@
                     "group": null,
                     "between": false,
                     "person": null,
-                    "learnedAt": 0
+                    "learnedAt": 0,
+                    "first": null,
+                    "doubt": null
                 }
             ],
             "groups": [],

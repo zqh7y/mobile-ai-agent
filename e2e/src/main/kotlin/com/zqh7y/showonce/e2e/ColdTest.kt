@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.brain.watch.ShowEnd
 import org.junit.After
 import org.junit.Test
 
@@ -11,7 +12,7 @@ import org.junit.Test
 class ColdTest {
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -22,17 +23,23 @@ class ColdTest {
                 // First home, then the end: whoever ends the app in front makes Android bring the home screen by itself.
                 Phone.home()
                 Phone.shell("am force-stop com.zqh7y.showonce.gym")
-                Rerun.show(fromHome = true)
+                OurApp.show(fromHome = true)
                 Gym.open("go_online", kit, seed = 7)
                 val t = checkNotNull(Gym.quietPage()["shift.go"])
                 SystemClock.sleep(pause)
                 Phone.tap(t.box.centerX(), t.box.centerY())
                 Phone.until(10_000) { Gym.truth().any { it.id == "shift.go" } }
-                Rerun.seenAfter(SystemClock.elapsedRealtime())
-                val task = Rerun.done()
+                OurApp.seenAfter(SystemClock.elapsedRealtime())
+                val task = runCatching { OurApp.done(ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST)) }.getOrElse {
+                    if (OurApp.ASKS !in it.message.orEmpty()) throw it
+                    println("$kit after $pause ms: ${it.message}")
+                    // Without an answer no other show can start.
+                    runCatching { OurApp.answerOther() }
+                    null
+                } ?: continue
                 val names = task.steps.map { Sentences.of(it).x }
-                val told = Rerun.ordered { it is Order.Missed || it is Order.Which }
-                println("$kit after $pause ms: ${Rerun.words(task)}, asked for it: $told")
+                val told = OurApp.ordered { it is Order.Missed || it is Order.Which }
+                println("$kit after $pause ms: ${OurApp.words(task)}, asked for it: $told")
                 // A press that was missed is only fine when the user hears of it.
                 if (names != listOf("Gym", "Go online") && !(told && names == listOf("Gym"))) failed += "$kit after $pause ms: $names"
             }

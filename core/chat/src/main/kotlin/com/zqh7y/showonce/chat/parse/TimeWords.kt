@@ -56,9 +56,16 @@ internal object TimeWords {
     val to = set("to before")
     val minus = set("без")
 
+    val fromHere = set("from")
+    val now = set("now")
+    val later = set("later")
+
     val at = set("at to for by around @ в во к на около")
     val oClock = set("oclock h час часа часов ч")
     val noon = set("noon midday полдень")
+
+    /** Only in «в обед». */
+    val lunch = set("обед")
     val midnight = set("midnight полночь")
     val inThe = set("in at the")
     val am = set("am")
@@ -102,11 +109,39 @@ internal object TimeWords {
         "первого", "второго", "третьего", "четвертого", "пятого", "шестого", "седьмого", "восьмого", "девятого", "десятого", "одиннадцатого", "двенадцатого",
     )
 
+    /** «Первого января», from 1. */
+    val datesInWords = ordinals + listOf(
+        "тринадцатого",
+        "четырнадцатого",
+        "пятнадцатого",
+        "шестнадцатого",
+        "семнадцатого",
+        "восемнадцатого",
+        "девятнадцатого",
+        "двадцатого",
+    )
+
+    /** What can't be planned, word by word: every other day, every 3 days, «через день», «раз в два дня». */
+    val everyOther: List<List<Set<String>>> by lazy {
+        val some = numbers.filterKeys { it > 1 }.flatMap { (n, words) -> words + "$n" }.toSet()
+        val second = set("other second third второй вторую второе третий третью третье")
+        val days = day + week + weekdays.flatten()
+        listOf(
+            listOf(every, second, days),
+            listOf(every, some, day + week),
+            listOf(set("раз"), set("в"), some, day + week),
+            listOf(set("через"), set("день")),
+        )
+    }
+
+    /** With one of these in front only the time is new, and the days stay. */
+    val move = set("change move shift reschedule перенеси перенести измени изменить поменяй поменять сдвинь сдвинуть передвинь передвинуть")
+
     /** They belong to a sentence about a time and say nothing by themselves. */
     val small = set(
         "run start do launch play repeat set put schedule plan make change move it to at on in time for the a please my me now of - and from " +
             "запускай запускать запусти запустить запускается включай включать включи делай делать сделай сделать выполняй повторяй поставь ставь поставить " +
-            "назначь запланируй планируй перенеси измени поменяй в во на к по и время пожалуйста мне это",
+            "назначь запланируй планируй перенеси измени поменяй перенести сдвинь передвинь shift reschedule в во на к по и время пожалуйста мне это",
     )
 
     /** Names of tasks nobody knows don't have these in them: "morning every" is a sentence that wasn't understood. */
@@ -119,7 +154,7 @@ internal object TimeWords {
             weekdays + months + numbers.values +
                 listOf(
                     every, daily, day, week, working, weekday, weekend, except, next, today, tonight, tomorrow, dayAfter, minutes, hours, halfHour, halfOf,
-                    oneAndHalf, quarter, noon, midnight, morning, afternoon, evening, night, alone, once, small, ordinals.toSet(),
+                    oneAndHalf, quarter, noon, lunch, midnight, morning, afternoon, evening, night, alone, once, small, datesInWords.toSet(),
                 )
             ).flatten().toSet()
     }

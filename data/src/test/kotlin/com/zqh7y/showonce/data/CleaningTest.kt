@@ -58,7 +58,8 @@ class CleaningTest {
             keep(TimePlan("t1", Repeat.DAILY, minute = 1))
             add(any.run("t1", start = 1))
             put(StoredMessage("m", 1, "hello"))
-            settings { any.settings() }
+            // By chance this list can be empty, and then there is no row to delete.
+            settings { any.settings().copy(noTouch = setOf("com.example.chess")) }
             tokens { any.tokens() }
             memory("asked for the terms")
         }

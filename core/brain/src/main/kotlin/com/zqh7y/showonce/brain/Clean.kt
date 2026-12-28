@@ -11,8 +11,8 @@ object Clean {
     /** Korean letters that are only a gap. Java calls them letters. */
     private val fillers = setOf('\u115F', '\u1160', '\u3164', '\uFFA0')
 
-    /** More signs that nobody sees, too far away for one Char. */
-    private val farAway = Regex("[\\x{E0000}-\\x{E0FFF}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}]")
+    /** More signs that nobody sees, too far away for one Char. Behind a black flag they say whose flag it is: England or Scotland. */
+    private val farAway = Regex("(\\x{1F3F4}[\\x{E0020}-\\x{E007F}]+)|[\\x{E0000}-\\x{E0FFF}\\x{1BCA0}-\\x{1BCA3}\\x{1D173}-\\x{1D17A}]")
 
     /** So much of the beginning is kept of a long text, and as much of its end. No button and no name is longer. */
     private const val HALF = 400
@@ -37,7 +37,7 @@ object Clean {
         val cut = short(raw.toString())
         val ascii = cut.all { it.code in 32..126 }
         val normal = if (ascii) cut else Normalizer.normalize(cut, Normalizer.Form.NFKC)
-        val lower = (if (ascii) normal else farAway.replace(normal, "")).lowercase(Locale.ROOT)
+        val lower = (if (ascii) normal else farAway.replace(normal) { it.groups[1]?.value.orEmpty() }).lowercase(Locale.ROOT)
         val out = StringBuilder(lower.length)
         for (c in lower) {
             when {
@@ -176,7 +176,45 @@ object Numbers {
         "x|sec(?:onds?)?|s|min(?:s|utes?)?|m|h|hrs?|hours?|d|days?|weeks?|months?|years?|km|mi|kg|g|lbs?|kb|mb|gb|tb|px|p|%|fps|hz|" +
             "с|сек(?:унд[аы]?)?|мин(?:ут[аы]?)?|ч|час(?:а|ов)?|дн|день|дня|дней|нед(?:ел[яьи])?|мес(?:яц(?:а|ев)?)?|год|года|лет|км|кг|г|м|гб|мб|" +
             "שניות|שנייה|שנ|מ|מטר|מטרים|דק|דקות|דקה|שע|שעה|שעות|יום|ימים|שבוע|שבועות|חודש|חודשים|שנה|שנים|ק\"מ|ק\"ג|хв|год|sek|std|stunden?|heures?|jours?|horas?|días?|dk|saat"
-    private val amount = Regex("^[+-]?\\d[\\d.,:/]*\\s*(?:$UNITS)[.'׳]?$")
+
+    /** These never say how long ago something was. */
+    private const val MORE_UNITS = "ml|cl|dl|l|oz|°c?|°f|times|kcal|cal|мл|л|раза?|ккал|градус(?:а|ов)?|מ\"ל|מל|ליטר|פעמים|מעלות|veces|fois"
+    private val amount = Regex("^[+-]?\\d[\\d.,:/]*\\s*(?:$UNITS|$MORE_UNITS)[.'׳]?$")
+
+    /** A clock time, or a number with what it counts. Not when it says how much is left or how long ago it was. */
+    private val dose = Regex(
+        "(?<![\\d\\p{L}.,:])(?:\\d{1,2}[:.]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$UNITS|$MORE_UNITS))(?![\\d\\p{L}:%])" +
+            "(?!\\.?\\s+(?:left|ago|remaining|to go|осталось|назад|тому|נותרו|נותר))",
+    )
+    private val loneNumber = Regex("^\\D*?(?<![\\p{L}(\\[])(\\d+)$")
+
+    private val percent = Regex("(?<![\\d\\p{L}.,:])\\d+(?:[.,]\\d+)?\\s*%")
+
+    /** Behind these a number says how things are right now: "Car, 24 min", "Next train in 5 min". */
+    private val news = Regex("[,•·|(\\[]|(?<!\\p{L})(?:in|через|за|בעוד|dans|en|tra|za)\\s*$")
+
+    /** Nothing gets more or less of these by itself. */
+    private val cup = Regex("(?:ml|cl|dl|oz|мл|מ\"ל|מל)$")
+
+    /** Tomorrow it is the next one: "Start lesson 13", "Начать день 13". */
+    private val inOrder = Regex(
+        "(?<!\\p{L})(?:lesson|day|chapter|level|episode|week|unit|part|step|stage|session|exercise|workout|module|урок|день|глав[ау]|уровень|серию|неделю|" +
+            "часть|шаг|этап|тренировку|упражнение|שיעור|יום|פרק|רמה|שלב|שבוע|אימון|день|розділ|рівень|тиждень|lección|día|capítulo|nivel|leçon|jour|chapitre|" +
+            "niveau|lektion|tag|kapitel|stufe|ders|gün|bölüm|lezione|giorno|lekcj[aęi]|dzień)\\s+\\d+$",
+    )
+
+    /**
+     * How much a button does when it says so: "250 ml", "20°". Nothing of that changes by itself, as the 3 in "Inbox (3)" does.
+     * @param acts it begins with a word for doing something. Then "7:00" counts as well, and the 2 in "Add 2", but only alone at the end
+     * @param sets "Volume 20%". "Download 45%" is only how far it is
+     */
+    internal fun doses(clean: String, acts: Boolean, sets: Boolean): List<String> {
+        fun isSo(m: MatchResult) = acts || cup.containsMatchIn(m.value) ||
+            m.value.any { it.isLetter() || it == '°' } && !news.containsMatchIn(clean.take(m.range.first))
+        val all = (dose.findAll(clean).filter(::isSo) + (if (acts || sets) percent.findAll(clean) else emptySequence()))
+            .map { it.value.filterNot { c -> c == ' ' || c == '.' && it.value.none { x -> x.isLetter() } }.trimStart('0') }.toList()
+        return all.ifEmpty { listOfNotNull(loneNumber.find(clean)?.groupValues?.get(1)?.takeIf { acts && !inOrder.containsMatchIn(clean) }) }
+    }
 
     /** "10 min", "1.5x", "720p": the number is the name of the button, not a counter on it. */
     fun isAmount(clean: String): Boolean = clean.length <= 16 && amount.matches(clean)
@@ -221,6 +259,36 @@ object Numbers {
         if (clean.none { it.isDigit() }) return clean
         return tidy(any.replace(withoutChanging(clean), " "))
     }
+
+    /**
+     * The name of a choice without what is surely news about it: "Car, 24 min", "Headphones, 65%", "Inbox (5)", "Express, arrives 17:35". Any
+     * other number says which one it is: "Visa, 1234", "SIM 2, 0501234567", "Room, 12", "Reminder, 7:00", "Water, 250 ml".
+     */
+    fun withoutNews(clean: String): String {
+        if (clean.none { it.isDigit() }) return clean
+        val parts = clean.replace(fewBehind, "").split(Regex("[,;]\\s+|\\s+[·•|–-]\\s+"))
+        return (parts.take(1) + parts.drop(1).filterNot { p -> newsOfChoice.any { it.matches(p) } }).joinToString(", ")
+    }
+
+    /** "Inbox (5)", "News (99+)", "Mail (1,204)". Four figures in a row are the end of a card. */
+    private val fewBehind = Regex("\\s*[(\\[]\\s*\\d{1,3}(?:[.,]\\d{3})*\\+?\\s*[)\\]]$")
+    private const val HOW_FAR =
+        "s|sec|min(?:s|utes?)?|m|h|hrs?|hours?|days?|km|mi|miles?|%|°[cf]?|с|сек|мин(?:ут[аы]?)?|ч|час(?:а|ов)?|дн|день|дня|дней|км|м|דק|דקות|דקה|שעה|" +
+            "שעות|ק\"מ|מ|хв|год|std|stunden?|heures?|horas?|dk|saat"
+    private const val COUNTED =
+        "tasks?|items?|messages?|photos?|songs?|tracks?|files?|notes?|e?mails?|episodes?|members?|people|devices?|videos?|new|unread|open|задач[аи]?|" +
+            "сообщени[ейяй]+|фото|песен|песн[яи]|файл(?:а|ов)?|замет(?:ок|ка|ки)|пис(?:ем|ьмо|ьма)|участник(?:а|ов)?|устройств[ао]?|нов(?:ых|ое|ая)|" +
+            "משימות|הודעות|תמונות|שירים|קבצים|חדשות|חדשים"
+    private const val HOUR_OR_LONG = "\\d{1,2}[:.]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)"
+    private val newsOfChoice = listOf(
+        Regex("(?:in |через |за |בעוד )?(?:\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)\\.?\\s*){1,2}(?:away|left|ago|remaining|осталось|назад|charged|battery)?"),
+        Regex("\\d{1,3}(?:[.,]\\d{3})*\\+? (?:new |unread |нов(?:ых|ое|ая) )?(?:$COUNTED)"),
+        Regex(
+            "(?:arrives?|arriving|arrival|until|till|leaves|left|eta|ready|updated|battery|прибытие|прибудет|приедет|до|осталось|обновлено|заряд|עד|" +
+                "מגיע|נותרו)" +
+                "(?: (?:at|in|by|в|через|ב))?:? (?:$HOUR_OR_LONG)",
+        ),
+    )
 
     fun hasPrice(clean: String): Boolean = clean.any { it.isDigit() } && price.containsMatchIn(clean)
 

@@ -14,6 +14,7 @@ import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenBuilder
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.screen
 import com.zqh7y.showonce.service.TestClock
 import com.zqh7y.showonce.service.TestService
@@ -234,6 +235,24 @@ class PressTest {
     }
 
     @Test
+    fun `a finger never lands on a notification`() {
+        var row = 0
+        fun page(right: Int) = Page {
+            row = group(clickable = true, box = Box(0, 100, 1_080, 300)) { text("Anna", box = Box(40, 120, 300, 180)) }
+            window(WindowKind.SYSTEM, "com.android.systemui", null, Box(20, 60, right, 340))
+        }
+        val whole = page(1_070)
+        assertThat(press.press(Target.Place(whole.look, 540f, 200f), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        assertThat(press.press(Target.Fingers(listOf(Track(listOf(540f to 900f, 540f to 200f), 0, 300)), whole.look), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        assertThat(press.press(Target.Thing(whole.snapshot, whole.look, row, byFinger = true), Reason.RUN)).isEqualTo(Outcome.REFUSED)
+        assertThat(fingers).isEmpty()
+        // Beside it the row is free.
+        val part = page(700)
+        press.press(Target.Thing(part.snapshot, part.look, row, byFinger = true), Reason.RUN)
+        assertThat(fingers.single()[0]).isAtLeast(700)
+    }
+
+    @Test
     fun `a finger that scrolls goes around what must not be pressed`() {
         var list = 0
         fun shop(from: Int, until: Int) = Page {
@@ -349,9 +368,20 @@ class PressTest {
     @Config(sdk = [26])
     fun `without an echo the next touch is the user`() {
         shift.press(go)
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
         clock.now += 1_900
         shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
         assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
+    }
+
+    /** A show that begins right after a run has a listener of its own, which never heard that press. Its first press got lost. */
+    @Test
+    fun `whoever begins to listen later hears the user`() {
+        shift.press(go)
+        clock.now += 50
+        press.listens("show")
+        clock.now += 1_000
+        assertThat(press.isOwnTouch(clock.now, finger = false, by = "show")).isFalse()
     }
 
     /** On Android 17 it took a second. The echo of an answer paused the run that had just gone on. */

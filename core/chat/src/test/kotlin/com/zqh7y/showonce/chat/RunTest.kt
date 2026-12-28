@@ -80,6 +80,7 @@ class RunTest {
             FailReason.HIDDEN to "STOPPED_HIDDEN(2) [*TRY_AGAIN]",
             FailReason.NOT_OPENED to "NOT_OPENED(Go online) [*TRY_AGAIN]",
             FailReason.CANT_START to "BUSY [*TRY_AGAIN]",
+            FailReason.NOBODY to "NOBODY_GOT_IT [*TRY_AGAIN]",
         )
         assertThat(said.keys).containsExactlyElementsIn(FailReason.entries)
         for ((why, line) in said) {
@@ -113,6 +114,14 @@ class RunTest {
             // Only what will be like that tomorrow, too, belongs into a report.
             assertThat(p.runs.first().how == RunEnd.FAILED).isEqualTo(why == StartProblem.NOT_INSTALLED || why == StartProblem.CHANGED_APP)
         }
+    }
+
+    @Test
+    fun `who can't be written to is named at the end`() {
+        val p = tried().pressesTask("Morning")
+        p.quiet().runs(turn = { RunResult.Done(2, listOf(RunNote.Blocked("Anna"), RunNote.Blocked("Ben")), 130_000, emptySet()) })
+        assertThat(p.heard).contains("CANT_WRITE(Anna+Ben)")
+        assertThat(p.did).contains(Effect.ComeBack)
     }
 
     @Test

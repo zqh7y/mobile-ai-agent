@@ -135,8 +135,9 @@ internal val Memory.empty: Set<String> get() = names.keys + open + listOfNotNull
  * deleted. Whatever isn't in this list counts as the name of a task, because a name that stays readable would be worse.
  */
 internal val ofOthers: Set<Text> = setOf(
-    Text.NOT_INSTALLED, Text.NOT_OPENED, Text.ASK_TEXT, Text.Q_TEXT, Text.Q_DELETE, Text.MONEY, Text.STOPPED_AT, Text.STOPPED_WRONG_CHAT,
-    Text.UNLEARNED, Text.THAT_WAS_WRONG, Text.SKIPPED, Text.ADDED_PERSON, Text.ALREADY_IN, Text.REMOVE_PERSON_Q, Text.REMOVE_NAME,
+    Text.NOT_INSTALLED, Text.NOT_OPENED, Text.ASK_TEXT, Text.WRITE_OR_CANCEL, Text.Q_TEXT, Text.Q_DELETE, Text.Q_COSTS, Text.Q_COSTS_MANY, Text.MONEY,
+    Text.STOPPED_AT, Text.STOPPED_WRONG_CHAT, Text.UNLEARNED, Text.THAT_WAS_WRONG, Text.SKIPPED, Text.ADDED_PERSON, Text.ALREADY_IN, Text.REMOVE_PERSON_Q,
+    Text.REMOVE_NAME,
 )
 
 /** Somebody can have read it. */
@@ -209,7 +210,7 @@ internal fun Talk.takeAway(chat: String) {
 }
 
 /** Everything is as it was. What was said and done in the meantime stays, too. */
-internal fun Talk.tookBack(b: Back) {
+internal fun Talk.tookBack(b: Back, typed: Boolean) {
     if (memory.deleted?.chat != b.chat || task(b.chat) != null) return
     bring(b)
     val m = memory
@@ -232,7 +233,8 @@ internal fun Talk.tookBack(b: Back) {
     )
     // "... is gone" isn't true any more.
     unsayDeleted(b)
-    if (old.open == b.chat) go(b.chat)
+    if (old.open == b.chat || typed) go(b.chat)
+    if (typed) b.name?.let { say(Text.BROUGHT_BACK, Arg.Name(it)) } ?: say(Text.OK)
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSign
+import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
@@ -100,8 +102,15 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         if (after != null && target != null) {
             val twin = twin(now, target) ?: return changed
             val face = now.face(twin)
-            val saysNew = after.text != null && Compare.texts(face.textLabel, Label(after.text)) <= TextMatch.COUNTER ||
-                after.description != null && Compare.texts(face.descriptionLabel, Label(after.description)) <= TextMatch.COUNTER ||
+            val was = before.face(target.at)
+
+            // What it said all the time is no news.
+            fun isNew(old: Label, now: Label, wanted: String?): Boolean = wanted != null && Label(wanted).let {
+                Compare.texts(now, it) <= TextMatch.COUNTER && Compare.texts(old, it) > TextMatch.COUNTER
+            }
+            val saysNew = isNew(was.textLabel, face.textLabel, after.text) || isNew(was.descriptionLabel, face.descriptionLabel, after.description) ||
+                after.selected != null && now.screen.nodes[twin].selected == after.selected ||
+                after.came.isNotEmpty() && now.signs(twin, hash).let { s -> s.containsAll(after.came) && after.went.none { it in s } } ||
                 after.checked != null && now.stateHolder(twin)?.let { now.screen.nodes[it].checked } == after.checked
             return saysNew || changed && since >= SHORT * 2
         }
@@ -145,10 +154,13 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
 
     /** "Not sent", "No connection. Try again": new on the page, and no part of the message itself. */
     private fun saysItFailed(before: Look, now: Look): Boolean {
+        val isChat = Persons.isChat(now)
         val known = before.screen.nodes.mapTo(HashSet()) { Clean.text(it.text) }
         return now.screen.nodes.indices.any { i ->
             val words = Clean.text(now.screen.nodes[i].text)
-            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) && failed.matches(words)
+            words.isNotEmpty() && words.length <= SHORT_TEXT && words !in known && now.visible(i) && failed.matches(words) &&
+                // "Sorry, we couldn't answer, please try again later" is what a shop writes. What the app says about a message is nothing but that.
+                (!isChat || now.rowOf(i) == null || PostSigns.read(words) == PostSign.LOST)
         }
     }
 

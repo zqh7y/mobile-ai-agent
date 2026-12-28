@@ -10,7 +10,7 @@ import org.junit.Test
 class FingerTest {
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -18,7 +18,8 @@ class FingerTest {
         Gym.open("go_online")
         val page = Gym.quietPage()
         val box = checkNotNull(page["shift.go"]).box
-        Rerun.show()
+        OurApp.show()
+        println("our windows were drawn after ${drawn()} ms")
         val began = SystemClock.elapsedRealtime()
         val n = Phone.args.getString("n", "12").toInt()
         val report = StringBuilder()
@@ -26,12 +27,26 @@ class FingerTest {
         repeat(n) { i ->
             val at = SystemClock.elapsedRealtime()
             Phone.tap(box.centerX(), box.centerY())
-            val ok = Phone.until(4_000) { synchronized(Rerun.signs) { Rerun.signs.any { it is Sign.Down && it.at >= at - 50 } } }
+            val ok = Phone.until(4_000) { synchronized(OurApp.signs) { OurApp.signs.any { it is Sign.Down && it.at >= at - 50 } } }
             if (ok) heard++
             report.append("$i after ${at - began} ms: ${if (ok) "heard" else "missed"}\n")
             SystemClock.sleep(700)
         }
         println(report)
-        assertWithMessage("$report${Rerun.signsInWords()}").that(heard).isEqualTo(n)
+        assertWithMessage("$report${OurApp.signsInWords()}").that(heard).isEqualTo(n)
+    }
+
+    /**
+     * Without a graphics chip the first drawing takes seconds, and Android ends an app that keeps a finger waiting for five. That says
+     * nothing about hearing fingers, so it is measured by itself.
+     */
+    private fun drawn(): Long {
+        val from = SystemClock.elapsedRealtime()
+        Phone.until(60_000) {
+            val asked = SystemClock.elapsedRealtime()
+            OurApp.onMain { }
+            SystemClock.elapsedRealtime() - asked < 100
+        }
+        return SystemClock.elapsedRealtime() - from
     }
 }

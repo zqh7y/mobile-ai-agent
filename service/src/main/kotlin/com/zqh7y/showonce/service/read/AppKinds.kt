@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.service.read
 
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import java.io.File
 import java.io.IOException
@@ -11,6 +12,19 @@ import java.util.zip.ZipFile
  */
 class AppKinds(private val packages: PackageManager) {
     private val known = HashMap<String, Boolean>()
+    private val games = HashMap<String, Boolean>()
+
+    /** True for apps that call themselves a game. Most of those sell something. */
+    @Synchronized
+    fun isGame(packageName: String): Boolean = games.getOrPut(packageName) {
+        val info = try {
+            packages.getApplicationInfo(packageName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return@getOrPut false
+        }
+        @Suppress("DEPRECATION") // Older apps only say it in this way.
+        info.category == ApplicationInfo.CATEGORY_GAME || info.flags and ApplicationInfo.FLAG_IS_GAME != 0
+    }
 
     /** True for apps that usually hide their presses. Looked up once per app. */
     @Synchronized

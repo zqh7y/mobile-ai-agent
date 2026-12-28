@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.RawTouch
@@ -624,6 +625,25 @@ class WatchMindTest {
         g.see(list)
         g.tap(list, newNote)
         assertThat(orders.filterIsInstance<Order.Pressed>().single().node).isEqualTo(newNote)
+    }
+
+    /** "You are offline" lay on "Maybe later". The finger went through, and the message was learned as the button. */
+    @Test
+    fun `a message lets the finger through to the button below it`() {
+        var later = -1
+        val page = screen(APP, title = "Note") {
+            text("Shopping")
+            later = button("Maybe later", id = "no", box = Box(42, 2095, 529, 2221))
+            group(id = "bar", box = Box(42, 2000, 1038, 2232)) { text("You are offline", id = "message", box = Box(84, 2063, 836, 2169)) }
+        }
+        val m = mind(onlyOne = true, hiding = setOf(APP))
+        m.see(page)
+        now += 700
+        m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.TAP, 285, 2158, 285, 2158, 70)))
+        assertThat(orders.filterIsInstance<Order.Pressed>()).isEmpty()
+        m.tell(Sign.Covered(now + 20, on = false))
+        m.tell(Sign.Clicked(now + 90, APP, later))
+        assertThat(orders.filterIsInstance<Order.Pressed>().single().node).isEqualTo(later)
     }
 
     @Test
@@ -1321,6 +1341,19 @@ class WatchMindTest {
     }
 
     @Test
+    fun `Pay that says Paid was Pay, and nobody has to be asked which it was`() {
+        fun bill(said: String) = screen(APP, title = "Bill") {
+            text("Total 43.99 $")
+            cards = listOf(button(said, id = "go"))
+        }
+        val old = bill("Pay")
+        val m = mind()
+        m.answers(old, cards[0], bill("Paid"), listOf("Paid"))
+        assertThat(isAsked()).isFalse()
+        assertThat(m.finish().last().doer).isEqualTo(Doer.USER)
+    }
+
+    @Test
     fun `whatever isn't sure about such a button is asked`() {
         val one = listOf("Send", "Sent", "Send", "Send")
         val others = listOf("My photo", "Bens place", "My number", "My file")
@@ -1820,7 +1853,7 @@ class WatchMindTest {
             save = button("Save", id = "save")
             button("Delete", id = "delete")
         }
-        val ours = screen("com.own", title = "Rerun") { repeat(40) { button("Choice $it", id = "c$it") } }
+        val ours = screen("com.own", title = "Do It For Me") { repeat(40) { button("Choice $it", id = "c$it") } }
         fun after(sign: (Long) -> Sign): WatchMind {
             orders.clear()
             val m = mind()
@@ -1920,7 +1953,7 @@ class WatchMindTest {
             button("Monday", id = "day", box = Box(0, 300, 1_080, 440))
             button("Tuesday", id = "day", box = Box(0, 440, 1_080, 580))
         }
-        val ours = screen("com.own", title = "Rerun") { button("Choice", id = "c", box = Box(0, 300, 1_080, 440)) }
+        val ours = screen("com.own", title = "Do It For Me") { button("Choice", id = "c", box = Box(0, 300, 1_080, 440)) }
         fun shown(inFront: Long, between: Boolean = false): WatchMind {
             orders.clear()
             val m = mind()

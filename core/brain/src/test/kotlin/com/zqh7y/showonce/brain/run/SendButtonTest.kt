@@ -325,7 +325,7 @@ class SendButtonTest {
         assertThat(line(shown(page(null, hi), page(good, hi), SEND, listOf(Then(400, page(good, hi))), tells = false, second = YES to sent)))
             .isEqualTo("open pick(Anna) type(Good morning) press(B) press(Send)!Anna")
         for (told in listOf(40L, 900L, null)) {
-            assertWithMessage("$told").that(typedOn(b, told)).isEqualTo("open type(Good) press(B) type(Good morning) enter(Message)!null")
+            assertWithMessage("$told").that(typedOn(b, told)).isEqualTo("open type(Good) press(B) type(Good morning) enter(Message)!Anna")
         }
     }
 
@@ -534,7 +534,7 @@ class SendButtonTest {
         val b = Button("→")
         for (touch in listOf(RawTouch(4_000, TouchKind.MOVE, 500, 900, 500, 700), RawTouch(4_000, TouchKind.OUTSIDE), RawTouch(4_000, TouchKind.PINCH, 500, 900))) {
             for (then in listOf(chat(b, null, hi + good), chat(b, null, hi))) {
-                assertWithMessage("${touch.kind}").that(emptiedLater(b, touch, 5_200, then)).isEqualTo("open type(Good morning) press(→)!null")
+                assertWithMessage("${touch.kind}").that(emptiedLater(b, touch, 5_200, then)).isEqualTo("open type(Good morning) press(→)!Anna")
             }
         }
     }

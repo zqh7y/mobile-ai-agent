@@ -10,6 +10,7 @@ import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.model.Task
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -48,7 +49,7 @@ class LabTest {
     @After
     fun tidy() {
         ears.setOnAccessibilityEventListener(null)
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
         turnBack()
         Looks.usual()
     }
@@ -115,21 +116,22 @@ class LabTest {
                 finger.forget()
                 clicks.clear()
                 // The app remembers which apps don't tell their presses.
-                Rerun.settings = Rerun.settings.copy(hiding = Rerun.hiding.toSet())
-                Rerun.show(fromHome = true)
+                OurApp.settings = OurApp.settings.copy(hiding = OurApp.hiding.toSet())
+                OurApp.show(fromHome = true)
                 finger.opens()
                 t.show(finger)
-                val task = Rerun.done(t.name)
-                missed = Rerun.ordersSince(0).count { it is Order.Missed } + finger.others
+                val task = OurApp.done(t.name)
+                missed = OurApp.ordersSince(0).count { it is Order.Missed } + finger.others
                 val truth = t.truth(finger)
                 check(truth == Truth.DONE) { "by hand it is $truth. The page says ${finger.reads()}" }
-                Known(task, finger.did.toList(), Rerun.words(task))
+                Known(task, finger.did.toList(), OurApp.words(task))
             } catch (e: IllegalStateException) {
-                if (Rerun.isBusy) Rerun.stop()
+                if (OurApp.isBusy) OurApp.stop()
                 Phone.picture("lab-${t.name}-show")
                 line.put("trouble", e.message)
                 null
             }
+            if (known != null) line.put("doubt", JSONArray(OurApp.doubted))
             line.put("did", "${known?.did}").put("steps", "${known?.names}").put("missed", missed)
             if (missed > 0) line.put("clicks", "$clicks")
             println("LAB $line")
@@ -152,9 +154,16 @@ class LabTest {
             }
             Phone.home()
             val pressed = ArrayList<String>()
-            Rerun.hears = { e -> if (e is RunEffect.Act) name(e)?.let { pressed += it } }
-            val r = Rerun.run(known.task, seconds = 240, asks = false)
-            Rerun.hears = {}
+            var isLast = false
+            OurApp.hears = { e ->
+                if (e is RunEffect.Act) isLast = name(e)?.let { pressed += it } != null
+            }
+            OurApp.letGo = { if (isLast) pressed.removeAt(pressed.lastIndex) }
+            val r = OurApp.run(known.task, seconds = 240, asks = false)
+            OurApp.hears = {}
+            OurApp.letGo = {}
+            // A slow phone writes the message down some seconds after it stands on the page. What counts is how it is in the end.
+            if (r is RunResult.Done) Phone.until(5_000) { t.truth(finger) == Truth.DONE }
             SystemClock.sleep(1_000)
             val truth = t.truth(finger)
             val strange = pressed.filter { p -> known.did.none { alike(it, p) } }
@@ -167,10 +176,10 @@ class LabTest {
                 r is RunResult.Done -> "not done"
                 else -> "asked"
             }
-            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("asked", Rerun.asked ?: "").put("result", "$r".take(300))
+            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("asked", OurApp.asked ?: "").put("result", "$r".take(300))
             if (outcome != "right") Phone.picture("lab-${t.name}-$day")
         } catch (e: IllegalStateException) {
-            if (Rerun.isBusy) Rerun.stop()
+            if (OurApp.isBusy) OurApp.stop()
             Phone.picture("lab-${t.name}-$day")
             line.put("outcome", "trouble").put("trouble", e.message)
         }

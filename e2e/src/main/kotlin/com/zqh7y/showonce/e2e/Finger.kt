@@ -2,6 +2,7 @@ package com.zqh7y.showonce.e2e
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.os.Build
 import android.os.SystemClock
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.Sign
@@ -42,6 +43,8 @@ class Finger(private val app: String) {
     /** As new, with everything allowed that it needs. */
     fun empties(allowed: List<String>) {
         Phone.shell("pm clear $app")
+        // From Android 13 on every app asks for this at its first start.
+        if (Build.VERSION.SDK_INT >= 33) Phone.shell("pm grant $app android.permission.POST_NOTIFICATIONS")
         for (a in allowed) {
             if (a == ALL_FILES) Phone.shell("appops set --uid $app $a allow") else Phone.shell("pm grant $app android.permission.$a")
         }
@@ -87,7 +90,7 @@ class Finger(private val app: String) {
             },
         ) { "\"$what\" doesn't stand still" }
         // On a real phone the page is read, and the glass lies on it, long before anybody presses. Here both can take many seconds.
-        if (Rerun.isShown) {
+        if (OurApp.isShown) {
             Phone.until(FIRST_LOOK) { wasRead(w) && glassLies() }
             SystemClock.sleep(STILL)
             answers()
@@ -95,13 +98,13 @@ class Finger(private val app: String) {
         val x = w.box.centerX()
         val y = w.box.centerY()
         // Our bubble goes out of the way as soon as the page is quiet. Everybody waits until they see what they want to press.
-        if (Rerun.isShown) Phone.until(FIRST_LOOK) { !Phone.isOursAt(x, y) }
-        press = Press(Rerun.orderCount, x, y)
+        if (OurApp.isShown) Phone.until(FIRST_LOOK) { !Phone.isOursAt(x, y) }
+        press = Press(OurApp.orderCount, x, y)
         how(x, y)
         did += what
-        if (Rerun.isShown) {
-            Rerun.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
-            Phone.until(QUESTION) { Rerun.ordersSince(press?.orders ?: 0).lastOrNull() !is Order.Again }
+        if (OurApp.isShown) {
+            OurApp.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
+            Phone.until(QUESTION) { OurApp.ordersSince(press?.orders ?: 0).lastOrNull() !is Order.Again }
             answers()
         } else {
             SystemClock.sleep(STILL)
@@ -119,9 +122,9 @@ class Finger(private val app: String) {
      */
     private fun answers() {
         val p = press ?: return
-        if (!Rerun.answer(p.orders, p.x, p.y)) return
+        if (!OurApp.answer(p.orders, p.x, p.y)) return
         press = null
-        val choices = Rerun.ordersSince(p.orders).filterIsInstance<Order.Which>().last()
+        val choices = OurApp.ordersSince(p.orders).filterIsInstance<Order.Which>().last()
         if (choices.nodes.none { choices.look.screen.nodes[it].box.contains(p.x, p.y) }) others++
     }
 
@@ -130,7 +133,7 @@ class Finger(private val app: String) {
 
     /** Does the watcher know this place from its last look? */
     private fun wasRead(w: Phone.Word): Boolean {
-        val last = synchronized(Rerun.signs) { Rerun.signs.filterIsInstance<Sign.Seen>().lastOrNull() } ?: return false
+        val last = synchronized(OurApp.signs) { OurApp.signs.filterIsInstance<Sign.Seen>().lastOrNull() } ?: return false
         val b = w.box
         return last.screen.packageName == w.app &&
             last.screen.nodes.any { it.box.left == b.left && it.box.top == b.top && it.box.right == b.right && it.box.bottom == b.bottom }
@@ -138,9 +141,9 @@ class Finger(private val app: String) {
 
     /** True when no glass is wanted, or when every glass that was wanted so far has come. */
     private fun glassLies(): Boolean {
-        val wanted = Rerun.ordersSince(0).filterIsInstance<Order.Glass>()
+        val wanted = OurApp.ordersSince(0).filterIsInstance<Order.Glass>()
         if (wanted.lastOrNull()?.on != true) return true
-        val covers = synchronized(Rerun.signs) { Rerun.signs.filterIsInstance<Sign.Covered>() }
+        val covers = synchronized(OurApp.signs) { OurApp.signs.filterIsInstance<Sign.Covered>() }
         return covers.count { it.on } - covers.count { !it.on } >= wanted.count { it.on }
     }
 
@@ -149,7 +152,7 @@ class Finger(private val app: String) {
         SystemClock.sleep(STILL)
         if (text.all { it in ' '..'~' }) Phone.write(text) else pastes(text)
         did += "=$text"
-        if (Rerun.isShown) Rerun.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
+        if (OurApp.isShown) OurApp.seenAfter(SystemClock.elapsedRealtime()) else SystemClock.sleep(STILL)
     }
 
     /**
@@ -190,17 +193,17 @@ class Finger(private val app: String) {
      * gone past already.
      */
     fun finds(what: String) {
-        if (Rerun.isShown) answers()
+        if (OurApp.isShown) answers()
         for ((from, to) in listOf(3 to 1, 1 to 3)) {
             repeat(MOST_PAGES) {
                 if (sees(what, 1_500)) return
-                val orders = Rerun.orderCount
+                val orders = OurApp.orderCount
                 Phone.swipe(Phone.size.x / 2, Phone.size.y * from / 4, Phone.size.x / 2, Phone.size.y * to / 4, 500)
-                if (Rerun.isShown) {
-                    Rerun.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
-                    Phone.until(QUESTION) { Rerun.ordersSince(orders).lastOrNull() !is Order.Again }
+                if (OurApp.isShown) {
+                    OurApp.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
+                    Phone.until(QUESTION) { OurApp.ordersSince(orders).lastOrNull() !is Order.Again }
                     // Nothing was pressed, so none of the choices is right. A question would lie on top of the list.
-                    Rerun.answer(orders, NOWHERE, NOWHERE)
+                    OurApp.answer(orders, NOWHERE, NOWHERE)
                 } else {
                     SystemClock.sleep(STILL)
                 }

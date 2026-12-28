@@ -27,7 +27,7 @@
 
     <!-- Switching on and off -->
     <string name="wait_for_switch">Найдите %1$s в списке и включите. Я жду здесь.</string>
-    <string name="still_off">Пока выключено. Попробовать ещё раз?</string>
+    <string name="still_off">Пока выключено. Выберите меня в списке, нажмите переключатель, потом «Разрешить». Android предупредит вас, потому что я нажимаю кнопки за вас. Попробовать ещё раз?</string>
     <string name="it_wont_turn_on">Не включается</string>
     <string name="wont_turn_on_help">Не видно, что мешает. Перезагрузите телефон и попробуйте включить ещё раз.</string>
     <string name="on_first">Всё включено. Покажете первую настоящую задачу?</string>
@@ -38,7 +38,7 @@
     <string name="declined">Хорошо. Пока можно только тренироваться. Включить можно в любой момент.</string>
     <string name="turn_on">Включить</string>
     <string name="practise">Тренировка</string>
-    <string name="restricted">Android не даёт включить это приложениям, установленным из файла. Откройте сведения о приложении, нажмите три точки вверху и выберите «Разрешить доступ к настройкам». Потом попробуйте снова.</string>
+    <string name="restricted">Переключатель серый? Всё равно нажмите на него один раз, Android откажет. Потом откройте сведения о приложении, нажмите три точки вверху и выберите «Разрешить доступ к настройкам». После этого попробуйте включить снова.</string>
     <string name="open_app_info">Открыть сведения</string>
     <string name="protected_phone">Включена «Дополнительная защита» Android, и она блокирует такие приложения. Пока она включена, я здесь не работаю.</string>
     <string name="work_phone">Правила вашей компании не разрешают такие приложения на этом телефоне. Изменить это я не могу.</string>
@@ -91,6 +91,7 @@
     <string name="which_task">Какую задачу?</string>
     <string name="did_you_mean">Вы имеете в виду «%1$s»?</string>
     <string name="no_such_task">Задачи «%1$s» у меня нет.</string>
+    <string name="once_each">За один раз я делаю это один раз. Запустить?</string>
     <string name="gone">Этой задачи больше нет.</string>
     <string name="outdated">Это уже неактуально: с тех пор кое-что изменилось.</string>
 
@@ -136,6 +137,11 @@
     <string name="q_delete_nameless">Одна кнопка что-то удаляет. Нажимать мне или вам?</string>
     <string name="app_presses">Нажимать за меня</string>
     <string name="user_presses">Буду нажимать я</string>
+    <string name="q_costs">«%1$s» что-то оплачивает или удаляет?</string>
+    <string name="q_costs_many">Что-то из этого оплачивает или удаляет: %1$s?</string>
+    <string name="q_costs_nameless">Одна из кнопок что-то оплачивает или удаляет?</string>
+    <string name="costs">Да, буду нажимать я</string>
+    <string name="costs_nothing">Нет, нажимать за меня</string>
     <string name="money">«%1$s» нажимаете вы. Я остановлюсь прямо перед этой кнопкой.</string>
     <string name="money_nameless">Кнопку оплаты нажимаете вы. Я остановлюсь прямо перед ней.</string>
     <string name="name_it">Пусть называется «%1$s».</string>
@@ -155,6 +161,8 @@
     <!-- A run and how it ended -->
     <string name="ask_text">Что написать в поле «%1$s»?</string>
     <string name="ask_text_nameless">Что написать?</string>
+    <string name="write_or_cancel">Написать «%1$s» или отменить?</string>
+    <string name="write_it">Написать</string>
     <plurals name="finished">
         <item quantity="one">Готово. %1$s секунда.</item>
         <item quantity="few">Готово. %1$s секунды.</item>
@@ -175,12 +183,18 @@
     <string name="skipped_many">Сегодня в списке нет: %1$s. Пропускаю.</string>
     <string name="wrong_chat">%1$s: нужный чат не нашёлся, туда ничего не отправлено.</string>
     <string name="occupied">%1$s: в поле сообщения уже что-то было написано. Туда ничего не отправлено.</string>
+    <string name="cant_write">%1$s: в этот чат сейчас нельзя написать. Туда ничего не отправлено.</string>
+    <string name="has_it">%1$s: сегодня вы уже отправили то же самое сами. Туда ничего не отправлено.</string>
+    <string name="not_sent">Приложение пишет, что не отправлено: %1$s. Посмотрите, пожалуйста, там.</string>
+    <string name="not_sent_yet">Пока не отправлено: %1$s. Приложение ждёт сеть и, возможно, отправит позже само.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
     <string name="cut_short">Задача «%1$s» прервалась на середине.</string>
     <string name="maybe_sent">Неизвестно, дошло ли: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="maybe_sent_nameless">Неизвестно, сработал ли последний шаг. Посмотрите, пожалуйста, сами.</string>
     <string name="nothing_left">По задаче «%1$s» на сегодня всё сделано. Выполнить всё ещё раз?</string>
+    <string name="done_today">Задача «%1$s» сегодня уже выполнена. Выполнить ещё раз?</string>
+    <string name="do_again">Ещё раз</string>
     <string name="stopped_screen">Экран погас. Остановка на шаге %1$s.</string>
     <string name="stopped_call">Был звонок. Остановка на шаге %1$s.</string>
     <string name="stopped_no_press">На шаге %1$s был ваш ход, но нажатия не было. Остановка.</string>
@@ -192,6 +206,7 @@
     <string name="stopped_danger">На шаге %1$s кнопка, которую я никогда не нажимаю. Остановка прямо перед ней.</string>
     <string name="stopped_bank">На шаге %1$s открылось приложение, которого я не касаюсь. Остановка.</string>
     <string name="stopped_hidden">На шаге %1$s приложение скрывает от меня экран. Остановка.</string>
+    <string name="nobody_got_it">В этот раз никто ничего не получил.</string>
     <string name="sent_already">Уже отправлено: %1$s. Второй раз не уйдёт.</string>
     <string name="sent_part">Кое-что уже отправлено. Второй раз это не уйдёт.</string>
     <string name="got_today">Сегодня уже отправлено: %1$s.</string>
@@ -245,6 +260,8 @@
     <string name="delete_q">Удалить «%1$s»?</string>
     <string name="deleted">Задача «%1$s» удалена.</string>
     <string name="deleted_nameless">Удалено.</string>
+    <string name="brought_back">«%1$s» снова здесь.</string>
+    <string name="nothing_back">Вернуть можно только сразу после удаления.</string>
 
     <!-- Time -->
     <string name="when_q">Когда?</string>
@@ -269,6 +286,9 @@
     <string name="time_removed">«%1$s» больше не запускается по времени.</string>
     <string name="no_time">Для «%1$s» время не задано.</string>
     <string name="remove_time">Убрать время</string>
+    <string name="remove_time_q">Убрать время у «%1$s»?</string>
+    <string name="skip_day">Один день пропустить не получится. Убрать время у «%1$s»?</string>
+    <string name="every_other_day">Могу каждый день или каждую неделю в одни и те же дни. Выбрать дни?</string>
     <string name="missed_time">«%1$s»: было назначено на %2$s, но телефон был заблокирован или выключен.</string>
     <string name="missed_day">«%1$s»: было назначено на %2$s, %3$s, но телефон был заблокирован или выключен.</string>
     <string name="missed">«%1$s»: в назначенное время запуска не было.</string>

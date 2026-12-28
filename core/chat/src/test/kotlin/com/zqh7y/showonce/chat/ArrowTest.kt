@@ -94,7 +94,7 @@ class ArrowTest {
     fun `something new behind the last message leaves the chat with the same arrow`() {
         val t = streaks("Anna", "Ben", leavesLast = false).t
         val last = t.steps.last { it.once }.id
-        val new = lab().show {
+        val new = lab().show(t.salt) {
             open("Chat")
             tap("Dana")
             send("bye")

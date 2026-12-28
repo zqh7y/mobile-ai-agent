@@ -41,7 +41,13 @@ class Label(raw: CharSequence?) {
     val steady: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.withoutChanging(clean) }
     val bare: String by lazy(LazyThreadSafetyMode.NONE) { Numbers.without(clean) }
     val words: List<String> by lazy(LazyThreadSafetyMode.NONE) { Clean.words(steady.ifEmpty { clean }) }
+
+    /** The amounts in "Add 250 ml", "Bottle 120 ml" or "Set 7:00". They belong to the name. */
+    internal val doses: List<String> by lazy(LazyThreadSafetyMode.NONE) { Compare.doses(clean) }
     internal val reading: Reading by lazy(LazyThreadSafetyMode.NONE) { Meaning.read(words) }
+
+    /** The card, the line or the number that is meant: "2" in "Send, SIM 2". */
+    internal val which: String? by lazy(LazyThreadSafetyMode.NONE) { Compare.which(clean) }
 
     override fun toString(): String = clean
 }
@@ -71,11 +77,81 @@ object Compare {
         "die", "das", "jetzt", "ahora", "maintenant",
     )
 
+    /**
+     * In front of a number these say what is done with it. "Reply 12", "Continue, 5 min left" and "Download 45%" aren't here: their numbers
+     * change by themselves.
+     */
+    private val doing = WordList(
+        *Meaning.ADD.words, *Meaning.START.words, *Meaning.ON.words, *Meaning.OFF.words, *Meaning.MUTE.words,
+        "set", "snooze", "heat", "cool", "warm", "dim", "repeat", "wake", "take", "skip", "book", "remind", "wait", "sleep", "record", "drink", "log",
+        "fill", "pour", "increase", "decrease", "raise", "lower", "boil", "brew", "cook", "bake", "walk", "focus", "rest", "eat",
+        "поставить", "поставь", "установи*", "задать", "отложи*", "нагре*", "подогре*", "охлади*", "пробежать", "повтори*", "разбуди*", "принять",
+        "прими", "выпи*", "записать", "напомни*", "забронировать", "взять", "налить", "увеличить", "уменьшить", "пропустить", "добавь", "начни",
+        "הגדר", "קבע", "נודניק", "חמם", "קרר", "חזור על", "העיר", "קח", "שתה", "הזכר", "דלג", "רוץ", "מלא",
+        "встанови*", "відкла*", "нагрі*", "повтори*", "розбуди*", "випи*", "нагада*",
+        "poner", "repetir", "calentar", "tomar", "régler", "répéter", "chauffer", "stellen", "wiederholen", "heizen", "ayarla", "imposta", "ustaw",
+    )
+
+    /** "Add a cup", "Save", "Check in": something is done, whatever page comes after it. */
+    internal fun begins(clean: String): Boolean {
+        val words = Clean.words(clean)
+        return doing.lengthAt(words, 0) > 0 || Meaning.read(words).let { r -> r.meanings.any { it !in leading } && r.rest.size + r.meanings.size <= 5 }
+    }
+
+    /** Nothing but the name of a place in the app, like "My orders" or "Open settings". */
+    internal fun onlyLeads(clean: String): Boolean = Meaning.read(Clean.words(clean)).let {
+        it.rest.isEmpty() && it.meanings.isNotEmpty() &&
+            it.meanings.all { m -> m in leading }
+    }
+
+    private val leading = setOf(
+        Meaning.OPEN, Meaning.SHOW, Meaning.SEARCH, Meaning.SETTINGS, Meaning.HOME, Meaning.PROFILE, Meaning.MESSAGES, Meaning.HELP, Meaning.MENU,
+        Meaning.OPTIONS, Meaning.PHOTOS, Meaning.MUSIC, Meaning.FILES, Meaning.FOLDER, Meaning.MAP, Meaning.CALENDAR, Meaning.CLOCK, Meaning.ALARM,
+        Meaning.TIMER, Meaning.STOPWATCH, Meaning.WEATHER, Meaning.NOTES, Meaning.REMINDER, Meaning.TASKS, Meaning.CONTACTS, Meaning.FRIENDS,
+        Meaning.FAMILY, Meaning.GROUP, Meaning.CHANNEL, Meaning.CHAT, Meaning.CHATS, Meaning.MAIL, Meaning.NEWS, Meaning.SPORT, Meaning.STATISTICS,
+        Meaning.INFO, Meaning.ABOUT, Meaning.LANGUAGE, Meaning.SOUND, Meaning.NOTIFICATIONS, Meaning.DISPLAY, Meaning.BATTERY, Meaning.STORAGE,
+        Meaning.SECURITY, Meaning.PRIVACY, Meaning.ACCOUNT, Meaning.THEME, Meaning.HISTORY, Meaning.RECENT, Meaning.LIBRARY, Meaning.EARNINGS,
+        Meaning.ORDERS, Meaning.CART,
+    )
+
+    internal fun doses(clean: String): List<String> {
+        if (clean.none(Char::isDigit) || !clean.first().isLetter()) return emptyList()
+        val words = Clean.words(clean)
+        val acts = doing.lengthAt(words, 0) > 0
+        // "Play 12 min" and "Continue 5 km": what comes there today is as long as it is.
+        if (!acts && Meaning.read(words.take(1)).meanings.any { it in content }) return emptyList()
+        return Numbers.doses(clean, acts, sets = level.lengthAt(words, 0) > 0)
+    }
+
+    private val content = setOf(Meaning.PLAY, Meaning.NEXT, Meaning.RESUME, Meaning.OPEN, Meaning.SHOW, Meaning.DOWNLOAD)
+
+    /** Things that somebody sets to a part of all they can. */
+    private val level = WordList(
+        "volume", "brightness", "light", "lamp", "heating", "fan", "speed", "blinds", "tip", "громкость", "яркость", "свет", "лампа", "вентилятор",
+        "скорость",
+        "жалюзи", "чаевые", "עוצמה", "בהירות", "אור", "מנורה", "טיפ", "гучність", "яскравість", "volumen", "brillo", "luminosité", "lautstärke", "helligkeit",
+        "licht", "ses", "parlaklık", "luminosità", "głośność", "jasność",
+    )
+
+    /** A single digit right behind such a word never counts anything. "Line 2 of 5" does. */
+    private val numbered = Regex(
+        "(?<!\\p{L})(?:sim|sim card|sim karte|sim-karte|e?sim|carte sim|tarjeta sim|line|slot|number|сим|сим карта|сим-карта|" +
+            "сімка|сімкарта|линия|линии|линию|" +
+            "лінія|лінії|номер|номера|слот|סים|כרטיס סים|קו|מספר|línea|linea|número|numero|ligne|numéro|leitung|nummer|hat|numara|numer|linia)" +
+            "\\s*[:№#-]?\\s*(\\d)(?![\\d.,:/]*\\d)(?!\\s*(?:of|from|из|з|מתוך|מ-|de|di|von|/|z)(?!\\p{L}))",
+    )
+
+    internal fun which(clean: String): String? = if (clean.none(Char::isDigit)) null else numbered.find(clean)?.groupValues?.get(1)
+
     fun texts(a: Label, b: Label): TextMatch {
         if (a.isEmpty || b.isEmpty) return TextMatch.UNKNOWN
         if (a.clean == b.clean) return TextMatch.SAME
+        // "Send, SIM 1" and "Send, SIM 2" are two buttons.
+        if (a.which != null && b.which != null && a.which != b.which) return TextMatch.OTHER
         // "10 min" and "20 min" are two choices.
         if (Numbers.isAmount(a.clean) && Numbers.isAmount(b.clean)) return TextMatch.OTHER
+        // So are "Add 250 ml" and "Add 500 ml".
+        if (a.doses.isNotEmpty() && b.doses.isNotEmpty() && a.doses != b.doses) return TextMatch.OTHER
         // A text that is only a number, like a key of a calculator, is its number.
         if (a.bare.isEmpty() || b.bare.isEmpty()) {
             return if (a.steady.isEmpty() && b.steady.isEmpty()) TextMatch.COUNTER else TextMatch.OTHER
@@ -114,6 +190,12 @@ object Compare {
         if (x.isEmpty || y.isEmpty) return false
         return x.name == y.name || Numbers.withoutCounter(x.name).let { it.isNotEmpty() && it == Numbers.withoutCounter(y.name) }
     }
+
+    /**
+     * The same name, but only without its counter. "Family (3)" may be "Family" with three new messages, and "Anna (2)" is the second
+     * Anna. Nobody can tell from the name alone.
+     */
+    fun onlyByCounter(a: String?, b: String?): Boolean = names(a, b) && Label(a).name != Label(b).name
 
     /** The same row of a menu in other words or another language. Never enough for a person, see [names]. */
     fun rows(a: String?, b: String?): Boolean = names(a, b) || texts(a, b) == TextMatch.MEANING

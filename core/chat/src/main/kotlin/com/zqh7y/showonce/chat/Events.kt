@@ -47,8 +47,8 @@ sealed interface Event {
     /** With its task, if it has one. Nobody is asked, because it can be brought back. */
     data class DeletedChat(val chat: String) : Event
 
-    /** Undo. */
-    class TookBack(val back: Back) : Event
+    /** Undo. @property typed not with a press on the word, so the chat has to say that it is there again. */
+    class TookBack(val back: Back, val typed: Boolean = false) : Event
 
     /** Nobody can bring it back any more. After a new start of the app, too, if [Memory.deleted] says that something was open. */
     data object DeletedForGood : Event
@@ -137,6 +137,9 @@ sealed interface Effect {
 
     /** Undo [Forget]. */
     data class Bring(val taskId: String) : Effect
+
+    /** Somebody typed "undo". Only the app has the [Back]. Tell [Event.TookBack] right away, before anything else. */
+    data object TakeBack : Effect
 
     /** A task has at most one time, so this replaces an older one. */
     data class SetTime(val plan: TimePlan) : Effect

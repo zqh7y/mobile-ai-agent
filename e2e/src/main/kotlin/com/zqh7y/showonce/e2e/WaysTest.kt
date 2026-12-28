@@ -30,7 +30,7 @@ class WaysTest {
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -47,7 +47,7 @@ class WaysTest {
         val random = Random(seed * 1_000 + screen.hashCode())
         Gym.open(screen, kit, seed = seed)
         Gym.quietPage()
-        Rerun.show(way)
+        OurApp.show(way)
         val fingers = ArrayList<Finger>()
         var last = ""
         repeat(n) {
@@ -60,7 +60,7 @@ class WaysTest {
             val t = possible.randomOrNull(random) ?: return@repeat
             last = t.id
             Gym.forget()
-            val orders = Rerun.orderCount
+            val orders = OurApp.orderCount
             val at = SystemClock.uptimeMillis()
             val began = SystemClock.elapsedRealtime()
             // Nobody hits the middle every time.
@@ -72,12 +72,12 @@ class WaysTest {
             val area = t.box.width().toFloat() * t.box.height() / (width.toFloat() * height)
             fingers +=
                 Finger(t.id, x.toFloat() / width, y.toFloat() / height, area, arrived && first?.id == t.id, (first?.at ?: at) - at)
-            Rerun.seenAfter(began + 150)
-            fingers.last().asked = Rerun.answer(orders, x, y)
-            fingers.last().told = Rerun.ordersSince(orders).any { it == Order.Missed }
+            OurApp.seenAfter(began + 150)
+            fingers.last().asked = OurApp.answer(orders, x, y)
+            fingers.last().told = OurApp.ordersSince(orders).any { it == Order.Missed }
         }
         // Opening the app has no place. A press in a drawing has nothing but its place.
-        val steps = Rerun.done().flat.map { it.step }.filter { it.mark != null || it.kind == StepKind.PRESS_PLACE }
+        val steps = OurApp.done().flat.map { it.step }.filter { it.mark != null || it.kind == StepKind.PRESS_PLACE }
         report(kit, way, screen, fingers, steps)
     }
 
@@ -124,7 +124,7 @@ class WaysTest {
         }
         val line = JSONObject()
             .put("kit", kit).put("way", way.name).put("screen", screen).put("fingers", fingers.size).put("arrived", arrived.size)
-            .put("right", right).put("wrong", wrong.size).put("glass", Rerun.ordered { it is Order.Glass && it.on })
+            .put("right", right).put("wrong", wrong.size).put("glass", OurApp.ordered { it is Order.Glass && it.on })
             .put("asked", arrived.count { it.asked }).put("told", told.joinToString(" ") { it.id }).put("back", back.joinToString(" ") { it.id })
             .put("lost", lost.joinToString(" ") { it.id })
             .put("notArrived", fingers.filterNot { it.arrived }.joinToString(" ") { it.id })

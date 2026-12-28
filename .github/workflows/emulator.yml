@@ -16,7 +16,7 @@ on:
       api:
         description: Android version (API level). 37.2 is the newest finished one
         type: choice
-        options: ["36", "37.2", "37.0", "33", "30", "26"]
+        options: ["36", "37.2", "37.0", "33", "30", "28", "27", "26"]
         default: "36"
       profile:
         description: Which phone. medium_tablet is a tablet
@@ -53,6 +53,11 @@ on:
         type: choice
         options: ["usual", "off"]
         default: usual
+      airplane:
+        description: No network at all. From Android 11 on
+        type: choice
+        options: ["usual", "on"]
+        default: usual
 
 permissions:
   contents: read
@@ -75,6 +80,7 @@ jobs:
       DRESS_LANGUAGE: ${{ inputs.language != 'usual' && inputs.language || '' }}
       DRESS_LETTERS: ${{ inputs.letters != 'usual' && inputs.letters || '' }}
       DRESS_ANIMATIONS: ${{ inputs.animations != 'usual' && inputs.animations || '' }}
+      DRESS_AIRPLANE: ${{ inputs.airplane != 'usual' && inputs.airplane || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,7 +117,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           # Every line is a program of its own. When one fails, the ones after it aren't started.
           script: |
-            python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS"
+            python3 tools/dress-phone.py --size "$DRESS_SIZE" --navigation "$DRESS_NAVIGATION" --language "$DRESS_LANGUAGE" --letters "$DRESS_LETTERS" --animations "$DRESS_ANIMATIONS" --airplane "$DRESS_AIRPLANE"
             case "$WHAT" in killed|away) python3 "tools/$WHAT-test.py" --install --patience 1 $TESTS;; finished) python3 tools/finished-test.py;; *) ./gradlew "$WHAT" ${TESTS:+--tests "$TESTS"} --console=plain;; esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

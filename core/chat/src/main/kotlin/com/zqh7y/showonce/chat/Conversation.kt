@@ -74,7 +74,7 @@ private fun Talk.hear(e: Event) {
 
         is Event.DeletedChat -> deletedChat(e.chat)
 
-        is Event.TookBack -> tookBack(e.back)
+        is Event.TookBack -> tookBack(e.back, e.typed)
 
         Event.DeletedForGood -> reallyGone()
 
@@ -202,6 +202,7 @@ internal fun Talk.press(m: Message, i: Int, typed: Boolean = false) {
     }
     if (c.act == Act.Open(Page.PRACTICE)) memory = memory.copy(practice = m.id)
     if (c.act == Act.Nothing) return declined(waiting, typed)
+    if (c.act is Act.WriteIt && waiting != null) return writeIt(waiting)
     act(c.act, isAnswer = isNewest)
 }
 
@@ -319,6 +320,12 @@ internal fun Talk.act(a: Act, isAnswer: Boolean = false) {
         is Act.SetTime -> setTime(a.taskId, a.wish)
 
         is Act.RemoveTime -> noTime(a.taskId, inChat = true)
+
+        is Act.AskNoTime -> askNoTime(a.taskId)
+
+        is Act.Cant -> cant(a)
+
+        is Act.WriteIt -> outdated()
 
         is Act.Buy -> if (world.offers != null) effect(Effect.Buy(a.tier))
 

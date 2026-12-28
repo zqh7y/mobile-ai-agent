@@ -303,6 +303,7 @@ class ShowOnceService : AccessibilityService() {
 
     /** A finger on the screen makes the run pause. So the run begins only when fingers are noticed. */
     private fun feel(b: Body, r: Runner) {
+        press.listens(r)
         val s = Sensor(this, ready = { if (r === runner) r.start() }) { time, finger ->
             clock.ofEvent(time).let { if (!press.isOwnTouch(it, finger, by = r)) r.touched(it) }
         }

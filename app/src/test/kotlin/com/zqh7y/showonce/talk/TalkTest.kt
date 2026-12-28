@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.MemorySafe
 import com.zqh7y.showonce.chat.Body
 import com.zqh7y.showonce.chat.Chat
@@ -273,6 +274,20 @@ class TalkTest {
         assertThat(life.store.tasks.value.map { it.name }).containsExactly("Morning", "Evening").inOrder()
         assertThat(life.store.plans.value.single().taskId).isEqualTo("t1")
         assertThat(texts("t1")).contains(Text.STEPS_OF)
+    }
+
+    @Test
+    fun `typing it is as good as pressing undo`() = runBlocking<Unit> {
+        for (typed in listOf("undo", "верни")) {
+            lives()
+            delete()
+            life.talk.told(Event.Typed(typed))
+            assertWithMessage(typed).that(life.store.tasks.value.map { it.name }).containsExactly("Morning", "Evening").inOrder()
+            assertThat(life.store.plans.value.single().taskId).isEqualTo("t1")
+            assertThat(life.talk.undo.value).isNull()
+            assertThat(texts("t1").last()).isEqualTo(Text.BROUGHT_BACK)
+            startAgain()
+        }
     }
 
     @Test

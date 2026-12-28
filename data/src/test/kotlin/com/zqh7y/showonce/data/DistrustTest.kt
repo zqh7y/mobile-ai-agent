@@ -11,7 +11,10 @@ import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.FirstAnswer
+import com.zqh7y.showonce.model.FirstRow
 import com.zqh7y.showonce.model.LearnedMark
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Member
@@ -110,7 +113,7 @@ class DistrustTest {
         fun <T> Map<String, T>.renamed() = mapKeys { ids.getValue(it.key) }
         return t.copy(
             id = "",
-            steps = t.steps.map { it.copy(id = ids.getValue(it.id), group = it.group?.let(groups::getValue), learned = emptyList(), learnedAt = 0) },
+            steps = t.steps.map { it.copy(id = ids.getValue(it.id), group = it.group?.let(groups::getValue), learned = emptyList(), learnedAt = 0, doubt = null) },
             groups = t.groups.map { g ->
                 g.copy(id = groups.getValue(g.id), members = g.members.map { Member(it.name, it.marks.renamed(), emptyMap(), it.texts.renamed(), it.people.renamed()) })
             },
@@ -390,6 +393,17 @@ class DistrustTest {
             assertThat(check(step(StepKind.PRESS).copy(expected = Expected(screen = print)))).isNotNull()
             assertThat(check(step(StepKind.PRESS).copy(expected = Expected(screen = more)))).isNull()
         }
+        val sets = listOf<(Mark, Set<Long>) -> Mark>(
+            { m, h -> m.copy(checks = h) },
+            { m, h -> m.copy(chips = h) },
+            { m, h -> m.copy(chosen = listOf(h)) },
+            { m, h -> m.copy(after = AfterPress(came = h)) },
+            { m, h -> m.copy(after = AfterPress(went = h)) },
+        )
+        for ((i, write) in sets.withIndex()) {
+            assertWithMessage("$i").that(check(step(StepKind.PRESS, write(mark("Next"), hashes)))).isNotNull()
+            assertWithMessage("$i").that(check(step(StepKind.PRESS, write(mark("Next"), hashes + 0L)))).isNull()
+        }
         val many = List(101) { it.toLong() }
         val lists = listOf(
             mark("Next").copy(scopes = many.map { "$it" }),
@@ -430,7 +444,23 @@ class DistrustTest {
         for (f in listOf(-0.1f, 1.1f, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) assertWithMessage("$f").that(fits(mark("Next").copy(doublesFit = f))).isFalse()
     }
 
+    @Test
+    fun `nobody else can say yes to another choice`() {
+        val m = mark("OK").copy(chosen = listOf(setOf(1L), setOf(2L), setOf(3L)))
+        assertThat(check(step(StepKind.PRESS, m))?.mark?.chosen).isEqualTo(listOf(setOf(1L)))
+        assertThat(check(step(StepKind.PRESS, m.copy(chosen = null)))?.mark?.chosen).isNull()
+    }
+
     // ---- What the user reads is what happens ------------------------------------------------------------------------
+
+    @Test
+    fun `nobody else can say that a button costs nothing`() {
+        val said = step(StepKind.PRESS).copy(doubt = Doubt(open = setOf(1), fine = (1L..100_000L).toSet(), asked = true))
+        assertThat(checkNotNull(check(said)).doubt).isNull()
+        // What was his stays his.
+        val his = said.copy(doer = Doer.USER, values = StepValues(yourTurn = YourTurnReason.CHOSEN))
+        assertThat(checkNotNull(check(his)).doer).isEqualTo(Doer.USER)
+    }
 
     @Test
     fun `a button is called what is looked for`() {
@@ -473,6 +503,13 @@ class DistrustTest {
         assertThat(kind(row("Anna"))).isEqualTo(StepKind.PICK_IN_LIST to false)
         assertThat(kind(row("Anna"), byPosition = true)).isEqualTo(StepKind.PICK_IN_LIST to true)
         assertThat(kind(row(null), byPosition = true)).isEqualTo(StepKind.PICK_IN_LIST to true)
+        // Learned from somebody's answers. Here nobody has answered yet.
+        val learned = FirstRow(listOf(FirstAnswer(20_448, "Dec 26"), FirstAnswer(20_449, "Dec 27")), falls = true, since = 5)
+        for (kind in listOf(StepKind.PICK_IN_LIST, StepKind.PRESS)) {
+            val own = check(step(kind, row("Dec 25")).copy(values = StepValues(byPosition = true), first = learned))
+            assertThat(own?.values?.byPosition).isFalse()
+            assertThat(own?.first).isNull()
+        }
         // The button next to her is told as a button.
         assertThat(kind(row("Anna", whole = false).copy(text = "Mute"))).isEqualTo(StepKind.PRESS to false)
         assertThat(kind(row("Anna", whole = false).copy(text = "Mute"), byPosition = true)).isEqualTo(StepKind.PRESS to false)

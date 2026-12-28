@@ -150,7 +150,13 @@ class Talk(
         if (reply.effects.any { it is Effect.Bring } && old != null) runs = (runs + old.runs).sortedByDescending { it.start }
         reply.back?.let { b -> undoable(b, removed.first { it.id == b.chat }) }
         if (reply.chat.memory.deleted == null) _undo.value = null
-        for (e in reply.effects) if (!e.isData) does(e, event)
+        for (e in reply.effects) {
+            if (e == Effect.TakeBack) {
+                old?.let { handle(Event.TookBack(it.back, typed = true)) }
+            } else if (!e.isData) {
+                does(e, event)
+            }
+        }
         // What couldn't be saved goes into the file with the next answer, see [Store.change]. This may already be the next one.
         if (!saved && event != Event.NotSaved) handle(Event.NotSaved)
     }

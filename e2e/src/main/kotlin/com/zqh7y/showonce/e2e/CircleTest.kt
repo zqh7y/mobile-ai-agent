@@ -11,7 +11,7 @@ import org.junit.Test
 class CircleTest {
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -19,19 +19,19 @@ class CircleTest {
         for (kit in Phone.args.getString("kits", "views").split(",")) {
             Gym.open("go_online", kit)
             Gym.quietPage()
-            Rerun.show()
+            OurApp.show()
             Hand.press("shift.go")
-            val task = Rerun.done()
-            println("$kit: ${Rerun.words(task)}")
-            assertWithMessage(Rerun.signsInWords()).that(task.steps.map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
+            val task = OurApp.done()
+            println("$kit: ${OurApp.words(task)}")
+            assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
 
             // Another day: the same page, a little different.
             Gym.open("go_online", kit, changes = "moved,counters_changed", seed = 2)
             Phone.home()
             Gym.forget()
-            val r = Rerun.run(task)
+            val r = OurApp.run(task)
             println("$kit: $r")
-            assertWithMessage(Rerun.log.joinToString("\n")).that(r).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(OurApp.log.joinToString("\n")).that(r).isInstanceOf(RunResult.Done::class.java)
             assertThat(Gym.truth().map { it.id }).containsExactly("shift.go")
         }
     }

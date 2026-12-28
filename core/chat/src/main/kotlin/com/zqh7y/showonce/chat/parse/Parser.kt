@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat.parse
 
 import com.zqh7y.showonce.chat.DayPart
+import com.zqh7y.showonce.chat.Limit
 import com.zqh7y.showonce.chat.TaskName
 import com.zqh7y.showonce.chat.TimeWish
 import java.time.ZonedDateTime
@@ -27,8 +28,47 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
         if (typed.size > MOST_WORDS) return null
         typed.singleOrNull()?.takeIf { it.isNumber && it.word.length <= 2 }?.let { return Command.Number(it.word.toInt()) }
         val ways = listOf(typed) + withoutBeginnings(typed)
+        ways.firstNotNullOfOrNull { everyOther(line, it) }?.let { return it }
         val guesses = ways.flatMap { commands(line, it) + listOfNotNull(time(line, it)) } + listOfNotNull(onlyName(ways.last()))
-        return best(guesses)
+        val best = best(guesses)
+        return named(ways, best) ?: best?.command
+    }
+
+    /**
+     * What sounds like a command can be the name of a task: «выключи чайник» runs «Выключить чайник» and takes no time away
+     * from it. And the opposite of a name never does anything without a question, see [Opposites].
+     */
+    private fun named(ways: List<List<Token>>, best: Guess?): Command? {
+        val c = best?.command
+        val word = ways.last().singleOrNull()
+        // "Lights" is a word of "Lights off", and only something like "light".
+        if (word != null) return if (best == null || best.cost > 0 && c?.task == null && word.word in tasks.words) onlyName(ways.last())?.command else null
+        val all = ways + ways.map { w -> w.filter { it.word !in Phrases.fillers } }
+        val same = all.map(tasks::same).firstOrNull { it.isNotEmpty() }
+        val other = (c as? Command.Delete)?.task as? Which.One
+        if (same != null) return Command.Run(which(same, sure = true)).takeIf { other == null || !other.sure || other.id in same }
+        if (c != null && c !is Command.Run && c !is Command.RemoveTime && c !is Command.More || (c?.task as? Which.One)?.sure == true) return null
+        val near = all.map(tasks::tail).firstOrNull { it.isNotEmpty() } ?: all.map(tasks::opposite).firstOrNull { it.isNotEmpty() }
+        return near?.let { Command.Run(which(it, sure = false)) }
+    }
+
+    private fun which(ids: List<String>, sure: Boolean): Which = if (ids.size == 1) Which.One(ids.single(), sure) else Which.Several(ids)
+
+    /** The task a command is about, or null when it isn't about any. */
+    private val Command.task: Which? get() = when (this) {
+        is Command.Run -> task
+        is Command.Steps -> task
+        is Command.More -> task
+        is Command.Add -> task
+        is Command.Rename -> task
+        is Command.Delete -> task
+        is Command.SetTime -> task
+        is Command.RemoveTime -> task
+        is Command.Cant -> task
+        is Command.AskWhen -> task
+        is Command.Broken -> task
+        is Command.Why -> task
+        else -> null
     }
 
     /** Only "yes", "no" or "later", spelled right and with nothing else, whatever a task is called. */
@@ -37,6 +77,18 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
         if (typed.isEmpty() || typed.size > MOST_WORDS) return null
         return Phrases.all.mapNotNull { it.match(text.trim(), typed, near, tasks) }
             .firstOrNull { it.typos == 0 && (it.command == Command.Yes || it.command == Command.No || it.command == Command.Cancel) }?.command
+    }
+
+    /** "Keep it", "wait", «не удаляй»: a no in other words. Only for whoever was asked something, because else they mean many things. */
+    fun refuses(text: String): Boolean {
+        val typed = Token.read(text.trim()).filterNot(::isPolite)
+        return typed.size in 1..MOST_WORDS && Phrases.refusals.any { it.match(text.trim(), typed, near, tasks)?.typos == 0 }
+    }
+
+    /** Every letter of the command is right. */
+    fun isExact(text: String, c: Command): Boolean {
+        val typed = Token.read(text.trim()).filterNot(::isPolite)
+        return typed.size in 1..MOST_WORDS && Phrases.all.any { p -> p.match(text.trim(), typed, near, tasks).let { it?.typos == 0 && it.command == c } }
     }
 
     /**
@@ -74,20 +126,23 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
     }
 
     private fun commands(line: String, typed: List<Token>): List<Guess> =
-        Phrases.all.mapNotNull { it.match(line, typed, near, tasks) }.filter { it.typos <= MOST_TYPOS }.map { Guess(it.command, it.cost, it.weight) }
+        Phrases.all.mapNotNull { it.match(line, typed, near, tasks) }
+            // «Верни» is no typo of «верно». Something may be deleted because of a yes, so it has to be right.
+            .filter { it.typos <= MOST_TYPOS && (it.command != Command.Yes || it.typos == 0) }.map { Guess(it.command, it.cost, it.weight) }
 
     /** "Morning every day at 8": the name may stand anywhere, and it may have a time in it itself. */
     private fun time(line: String, typed: List<Token>): Guess? {
         val out = ArrayList<Guess>()
+        val moves = typed.first().word in TimeWords.move
         for (from in typed.indices) {
             for (to in from + 1..typed.size) {
                 val hit = tasks.find(typed.subList(from, to))?.takeIf { it.isExact && it.which !is Which.Number } ?: continue
                 val r = times.read(typed.subList(0, from) + typed.subList(to, typed.size)) ?: continue
-                if (r.rest.isEmpty()) out += Guess(Command.SetTime(hit.which, r.wish), hit.cost + r.cost, to - from)
+                if (r.rest.isEmpty()) out += Guess(Command.SetTime(hit.which, r.wish, moves && from > 0), hit.cost + r.cost, to - from)
             }
         }
         times.read(typed)?.let { r ->
-            val hit = tasks.find(r.rest)
+            val hit = tasks.find(r.rest) ?: writeTo(r.rest)
             val which = when {
                 r.rest.isEmpty() -> Which.Unsaid
                 hit != null && hit.which !is Which.Number -> hit.which
@@ -104,10 +159,41 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
             val isClear = r.cost < Closeness.TYPO || typed.size > 1 && r.cost <= MOST_TYPOS
             // Only "in the evening", without a task or a day, says too little.
             val isSomething = which !is Which.Unsaid || r.wish.copy(part = null) != TimeWish()
-            if (which != null && isClear && isSomething) out += Guess(Command.SetTime(which, r.wish), r.cost + more, 0)
+            if (which != null && isClear && isSomething) out += Guess(Command.SetTime(which, r.wish, moves), r.cost + more, 0)
         }
         return out.minWithOrNull(compareBy<Guess> { it.cost }.thenByDescending { it.weight })
     }
+
+    /** "Message Anna in 5 minutes" */
+    private fun writeTo(rest: List<Token>): Names.Hit? {
+        if (rest.size < 2 || rest.first().word !in Phrases.write) return null
+        val hit = tasks.find(rest.drop(1).dropWhile { it.word == "to" }) ?: return null
+        return Names.Hit(hit.which.asked(), hit.cost)
+    }
+
+    /** "Every other day", «через день», «раз в 3 дня». Nothing here can do that, and "tomorrow" would be wrong. */
+    private fun everyOther(line: String, typed: List<Token>): Command? {
+        for (from in typed.indices) {
+            for (way in TimeWords.everyOther) {
+                val found = typed.drop(from).take(way.size)
+                if (found.size < way.size || !found.zip(way).all { (t, words) -> t.word in words }) continue
+                val rest = typed.take(from) + typed.drop(from + way.size)
+                // The name goes first, because "morning" is a time as well.
+                val known = spans(rest).firstNotNullOfOrNull { (from, to) ->
+                    tasks.find(rest.subList(from, to))?.takeIf { it.isExact && it.which !is Which.Number }?.let { it.which to rest.take(from) + rest.drop(to) }
+                }
+                val r = times.read(known?.second ?: rest, alone = true)
+                val name = (r?.rest ?: rest).filterNot { it.word in Phrases.fillers }
+                val which = known?.first ?: if (name.isEmpty()) Which.Unsaid else tasks.find(name)?.which ?: Pattern.unknown(line, name) ?: return null
+                return Command.Cant(which, Limit.EVERY_OTHER_DAY, r?.wish?.minute)
+            }
+        }
+        return null
+    }
+
+    /** Every piece of a line, the longest first. */
+    private fun spans(t: List<Token>): List<Pair<Int, Int>> =
+        t.indices.flatMap { from -> (from + 1..t.size).map { from to it } }.sortedByDescending { (from, to) -> to - from }
 
     /** Only a name, but with a typo or only a part of it. */
     private fun onlyName(typed: List<Token>): Guess? {
@@ -115,11 +201,11 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
         return if (hit.which is Which.Number) null else Guess(Command.Run(hit.which), hit.cost + NO_VERB, 0)
     }
 
-    private fun best(guesses: List<Guess>): Command? {
+    private fun best(guesses: List<Guess>): Guess? {
         val cost = guesses.minOfOrNull { it.cost } ?: return null
         val cheapest = guesses.filter { it.cost == cost }
         val weight = cheapest.maxOf { it.weight }
-        return cheapest.filter { it.weight == weight }.map { it.command }.distinct().singleOrNull()
+        return cheapest.filter { it.weight == weight }.distinctBy { it.command }.singleOrNull()
     }
 
     internal companion object {

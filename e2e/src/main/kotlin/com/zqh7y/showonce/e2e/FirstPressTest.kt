@@ -14,7 +14,7 @@ import org.junit.Test
 class FirstPressTest {
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     @Test
@@ -23,30 +23,30 @@ class FirstPressTest {
         val lost = ArrayList<String>()
         repeat(n) { i ->
             Phone.shell("am force-stop $GYM")
-            Rerun.show()
+            OurApp.show()
             Gym.open("go_online", alone = true)
             val page = Gym.quietPage()
             val box = checkNotNull(page[checkNotNull(page.target)]).box
-            check(Phone.until(LONG) { counted(1) }) { "$i: opening the app isn't counted\n${Rerun.signsInWords()}" }
-            val before = Rerun.ordersSince(0).size
+            check(Phone.until(LONG) { counted(1) }) { "$i: opening the app isn't counted\n${OurApp.signsInWords()}" }
+            val before = OurApp.ordersSince(0).size
             val up = Phone.tap(box.centerX(), box.centerY())
             val isCounted = Phone.until(LONG) { counted(2) }
             if (!isCounted) {
                 // Asking about it or saying so is not nice, but nothing is lost in silence.
-                val said = Rerun.ordersSince(before)
-                val signs = "$i: the press at $up isn't counted. Said: $said\nThe gym: ${Gym.truth()}\n${Rerun.signsInWords()}\n${Rerun.signsAsText()}"
-                Rerun.keep("first-press", signs)
+                val said = OurApp.ordersSince(before)
+                val signs = "$i: the press at $up isn't counted. Said: $said\nThe gym: ${Gym.truth()}\n${OurApp.signsInWords()}\n${OurApp.signsAsText()}"
+                OurApp.keep("first-press", signs)
                 lost += signs.take(MOST)
             }
             println("PRESS $i ${if (isCounted) "counted" else "LOST"}")
-            Rerun.stop()
-            check(Phone.until(LONG) { !Rerun.isBusy && Link.service.value != null }) { "$i: the show doesn't end" }
+            OurApp.stop()
+            check(Phone.until(LONG) { !OurApp.isBusy && Link.service.value != null }) { "$i: the show doesn't end" }
             SystemClock.sleep(SHORT)
         }
         assertWithMessage("${lost.size} of $n:\n${lost.joinToString("\n\n")}\n").that(lost).isEmpty()
     }
 
-    private fun counted(steps: Int) = Rerun.ordered { it is Order.Count && it.steps >= steps }
+    private fun counted(steps: Int) = OurApp.ordered { it is Order.Count && it.steps >= steps }
 
     private companion object {
         const val GYM = "com.zqh7y.showonce.gym"

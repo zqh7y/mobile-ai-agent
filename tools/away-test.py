@@ -192,7 +192,17 @@ class Phone(killed.Phone):
                 raise Trouble("the log lost our line, and the practice app wrote something before that")
             print("our line got lost while the phone started", flush=True)
             self.listen()
-        self.follow()
+        # It may lose this one, too, as long as it isn't done with its start.
+        for _ in range(5):
+            self.follow()
+            heard = self.lines()
+            if self.first in heard:
+                return
+            if any(line.startswith("{") for line in heard):
+                raise Trouble("the log lost our line, and the practice app wrote something before that")
+            print("our line got lost once more", flush=True)
+            self.listen()
+        raise Trouble("the log of the phone keeps losing our line")
 
     def follow(self):
         """It also throws its log away a while after the start. So everything is written down here as it comes."""

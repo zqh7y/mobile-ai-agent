@@ -30,7 +30,7 @@ ij_kotlin_allow_trailing_comma = true
 ij_kotlin_allow_trailing_comma_on_call_site = true
 
 # Tables of words and made-up pages are easier to read and to check when a row stays a row.
-[{**/Meanings.kt,**/Guard.kt,**/OffLimits.kt,**/Danger*.kt,**/evil/**.kt,**/bench/pages/**.kt}]
+[{**/Meanings.kt,**/Guard.kt,**/{ButtonKind,Deals,DeleteAccount,Disguise,Harm,Harmless,Money,PageSigns,Prices,Slides,SystemPlaces,WayOut,WordList,Words}.kt,**/OffLimits.kt,**/Danger*.kt,**/evil/**.kt,**/bench/pages/**.kt}]
 max_line_length = off
 
 [**/src/{test,acceptance,testFixtures}/**.kt]

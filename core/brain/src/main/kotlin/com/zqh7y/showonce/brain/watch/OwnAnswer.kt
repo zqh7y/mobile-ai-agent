@@ -58,13 +58,15 @@ internal object OwnAnswer {
         }
         // "You are offline" says something else, too, as soon as "Go online" was pressed. In a list it could be somebody else's row.
         if (isFresh && told.other != null && row == null && others.all { before.rowOf(it) == null }) {
-            return i.takeIf { Guard.press(before, i) == Guard.press(now, i) }
+            return i.takeUnless { turnedRisky(before, now, i) }
         }
         // A clock may go on meanwhile. But next to a button that says something else a number could be the name.
         if (others.any { !isTicking(before, now, it) } || others.isNotEmpty() && !sameWords && row == null) return null
-        // "Next" that became "Pay" has to be asked about.
-        return i.takeIf { Guard.press(before, i) == Guard.press(now, i) }
+        return i.takeUnless { turnedRisky(before, now, i) }
     }
+
+    /** "Next" that became "Pay" has to be asked about. "Send" that became "Sent" has not: what counts is what he pressed. */
+    private fun turnedRisky(before: Look, now: Look, i: Int): Boolean = Guard.press(now, i).let { it != null && it != Guard.press(before, i) }
 
     /**
      * A switch tells its new word, "on", while our look still says "off". On a page with a clock that is never the same page again. But

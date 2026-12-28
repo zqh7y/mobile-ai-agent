@@ -121,7 +121,7 @@ internal class Runner(
         body.worker.now {
             val s = body.settings
             val today = body.clock.here().toLocalDate()
-            give(RunEvent.Start(task, now(), s.speed, request.from, request.until, request.sent, s.noTouch, today))
+            give(RunEvent.Start(task, now(), s.speed, request.from, request.until, request.sent, s.noTouch, today, request.again, body.kinds::isGame))
             isBegun = true
             early?.let { give(RunEvent.Touched(now(), onPage = it)) }
         }
@@ -345,7 +345,7 @@ internal class Runner(
     }
 
     private fun perform(e: RunEffect.Act) {
-        if (e.step?.once == true && mayPress) writeDown(ahead = true)
+        if (machine.mayGoOut(e) && mayPress) writeDown(ahead = true)
         val isCall = (e.action as? Action.Press)?.let { a -> e.look?.let { OwnCall.begins(it, a.node) } } == true
         val how = doIt(e)
         if (isCall && how != Outcome.CHANGED) calledAt = now()
@@ -457,6 +457,11 @@ internal class Runner(
                     body.overlays.ask(words.getString(R.string.field_in_use), answers, ::stopped, near = listOfNotNull(box))
                     box?.let { body.overlays.ring(it, 0) }
                 }
+            }
+
+            is Question.SentToday -> {
+                val answers = listOf(yesNo(R.string.choice_do_not_send, false), yesNo(R.string.choice_send_again, true))
+                main { body.overlays.ask(words.getString(R.string.sent_today), answers, ::stopped) }
             }
         }
         body.main.post { keyboard(false) }

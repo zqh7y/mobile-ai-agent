@@ -57,6 +57,7 @@
     <string name="missed_did_it_work">Я не вижу это нажатие. Получилось нажать «%1$s»?</string>
     <string name="missed_did_it_work_nameless">Я не вижу это нажатие. Всё получилось?</string>
     <string name="field_in_use">В этом поле уже есть текст. Заменить его? Если нет, здесь я ничего не напишу и не отправлю.</string>
+    <string name="sent_today">Такое же сообщение здесь сегодня уже есть. Отправить ещё раз?</string>
     <string name="your_turn">Ваш ход: нажмите «%1$s». Потом я продолжу.</string>
     <string name="your_turn_nameless">Ваш ход: нажмите следующую кнопку сами. Потом я продолжу.</string>
     <string name="your_password">Ваш ход: введите пароль.</string>
@@ -70,6 +71,8 @@
     <string name="choice_no">Нет</string>
     <string name="choice_replace">Заменить</string>
     <string name="choice_leave">Оставить</string>
+    <string name="choice_send_again">Отправить</string>
+    <string name="choice_do_not_send">Не отправлять</string>
     <string name="choice_now">Сейчас</string>
     <string name="choice_not_today">Не сегодня</string>
     <string name="choice_run">Запустить</string>
@@ -82,6 +85,7 @@
     <string name="step_press_at">Нажать кнопку %1$s</string>
     <string name="step_press_next">Нажать кнопку рядом с «%1$s»</string>
     <string name="step_press_row">Нажать «%1$s» в строке «%2$s»</string>
+    <string name="step_press_first">Нажать «%1$s» у первого в списке</string>
     <string name="step_hold">Удерживать «%1$s»</string>
     <string name="step_hold_at">Удерживать кнопку %1$s</string>
     <string name="step_on">Включить «%1$s»</string>

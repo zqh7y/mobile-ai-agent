@@ -1,5 +1,8 @@
 package com.zqh7y.showonce.chat
 
+import com.zqh7y.showonce.brain.Served
+import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.reachesSomebody
 import com.zqh7y.showonce.brain.run.FailReason
 import com.zqh7y.showonce.brain.run.RunNote
 import com.zqh7y.showonce.brain.run.RunRequest
@@ -41,11 +44,26 @@ internal fun Talk.want(wish: RunWish) {
         return say(Text.UNFINISHED, Arg.Name(t.name), choices = listOf(choice(Text.GO_ON, Act.GoOn(t.id)), choice(Text.FROM_START, Act.StartOver(t.id))))
     }
     if (isRefused(t, wish)) return
+    if (askOncePerDay(t, wish)) return
     val open = asked(t, wish) ?: return start(t, wish)
     if (wish.counted && wish.texts.isEmpty()) say(Text.ITS_TIME_TEXTS, Arg.Name(t.name))
     val field = open.called
     waitFor(Waiting.RunTexts(wish), if (field == null) Words(Text.ASK_TEXT_NAMELESS) else Words(Text.ASK_TEXT, Arg.Name(field)))
 }
+
+/**
+ * Today everybody got it already. Whoever presses it a second time may have forgotten that, so he has to say so.
+ * At a planned time nobody is asked: the timetable leaves out what was done today.
+ */
+private fun Talk.askOncePerDay(t: Task, wish: RunWish): Boolean {
+    if (wish.again || wish.counted || wish.sent.isNotEmpty() || !t.reachesSomebody || !isDoneToday(t)) return false
+    // Whoever said yes to that once today knows what he wants.
+    if (messages.any { m -> dayOf(m.at) == today && m.chosen?.let(m.choices::getOrNull)?.act == Act.StartOver(t.id) }) return false
+    say(Text.DONE_TODAY, Arg.Name(t.name), choices = listOf(choice(Text.CANCEL, Act.Nothing), choice(Text.DO_AGAIN, Act.StartOver(t.id))))
+    return true
+}
+
+internal fun Talk.isDoneToday(t: Task): Boolean = runs.any { it.taskId == t.id && it.how == RunEnd.DONE && dayOf(it.start) == today }
 
 /** The next text that is asked each time and that nobody has typed yet. All of them come before the run, not in the middle. */
 internal fun asked(t: Task, wish: RunWish): Step? = t.counted.drop(wish.from).map { it.step }
@@ -104,7 +122,7 @@ private fun Talk.start(t: Task, wish: RunWish) {
     // The next note is about this run, even if it says the same as the last one.
     memory = memory.copy(noted = memory.noted?.takeIf { it.far.taskId != t.id })
     begin(Errand.Run(wish, first = !t.hasRun))
-    effect(Effect.Run(RunRequest(task(t.id) ?: t, wish.texts, wish.from, sent = wish.sent, counted = wish.counted)))
+    effect(Effect.Run(RunRequest(task(t.id) ?: t, wish.texts, wish.from, sent = wish.sent, counted = wish.counted, again = wish.again)))
 }
 
 /** Questions about the run before this one. */
@@ -204,7 +222,9 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     val again = hasWorked(t)
     val last = if (r is RunResult.Done) null else t.counted.getOrNull(r.at)
     memory = memory.copy(ended = last?.let { Ended(id, it.step.id, now, t.whom(it)) })
-    val unsure = if (wish.again) emptySet() else unfinished(id)?.unsure.orEmpty().filterTo(LinkedHashSet()) { it in r.sent }
+    val unsure = (if (wish.again) emptySet() else unfinished(id)?.unsure.orEmpty()).filterTo(LinkedHashSet()) { it in r.sent }
+    // Whether the last press sent the sticker or only opened them all can't be told. So nobody says that it was sent.
+    if (r !is RunResult.Done) unsure += Served.unsure(t.counted, r.sent, WordHash(t.salt))
     keepBooks(t, wish, r, past, unsure)
     if (!isNamedAbove(t, wish.counted)) stripes(listOf(t))
     when (r) {
@@ -232,6 +252,7 @@ internal fun Talk.ran(request: RunRequest, r: RunResult) {
     }
     // Somebody didn't get what he was meant to get.
     if (r.notes.any { it !is RunNote.Already }) mustBeSeen = true
+    askCosts(id)
     next()
 }
 
@@ -322,6 +343,14 @@ private fun Talk.notes(t: Task, all: List<RunNote>) {
     if (wrong.isNotEmpty()) say(Text.WRONG_CHAT, Arg.Names(wrong))
     val occupied = all.filterIsInstance<RunNote.Occupied>().map { it.name }.distinct()
     if (occupied.isNotEmpty()) say(Text.OCCUPIED, Arg.Names(occupied))
+    val blocked = all.filterIsInstance<RunNote.Blocked>().map { it.name }.distinct()
+    if (blocked.isNotEmpty()) say(Text.CANT_WRITE, Arg.Names(blocked))
+    val had = all.filterIsInstance<RunNote.HasIt>().map { it.name }.distinct()
+    if (had.isNotEmpty()) say(Text.HAS_IT, Arg.Names(had))
+    val lost = all.filterIsInstance<RunNote.NotSent>().map { it.name }.distinct()
+    if (lost.isNotEmpty()) say(Text.NOT_SENT, Arg.Names(lost))
+    val waiting = all.filterIsInstance<RunNote.Waiting>().map { it.name }.distinct() - lost.toSet()
+    if (waiting.isNotEmpty()) say(Text.NOT_SENT_YET, Arg.Names(waiting))
 }
 
 private fun Talk.already(t: Task, s: Step) {
@@ -367,6 +396,7 @@ private fun Talk.failed(t: Task, wish: RunWish, r: RunResult.Failed, unsure: Set
         FailReason.DANGER -> Words(Text.STOPPED_DANGER, n)
         FailReason.OFF_LIMITS -> Words(Text.STOPPED_BANK, n)
         FailReason.HIDDEN -> Words(Text.STOPPED_HIDDEN, n)
+        FailReason.NOBODY -> Words(Text.NOBODY_GOT_IT)
         FailReason.NOT_FOUND, FailReason.CANT_START -> name?.let { Words(Text.STOPPED_AT, n, Arg.Name(it)) }
     } ?: Words(Text.STOPPED_AT_NAMELESS, n)
     // It ended there because of that, and once is enough.

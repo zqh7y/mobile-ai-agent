@@ -164,6 +164,39 @@ internal fun Talk.noTime(taskId: String, inChat: Boolean) {
     if (inChat) say(if (had) Text.TIME_REMOVED else Text.NO_TIME, Arg.Name(t.name))
 }
 
+/** Nobody said that the time should go, so a plan is never lost because of that. */
+internal fun Talk.askNoTime(taskId: String) {
+    val t = task(taskId) ?: return gone()
+    if (plan(t.id)?.on == true) askNoTime(t, Text.REMOVE_TIME_Q) else noTime(t.id, inChat = true)
+}
+
+private fun Talk.askNoTime(t: Task, words: Text) {
+    talkAbout(t)
+    say(words, Arg.Name(t.name), choices = listOf(choice(Text.REMOVE_TIME, Act.RemoveTime(t.id)), choice(Text.CANCEL, Act.Nothing)))
+}
+
+/** An honest no, and what is nearest to it. */
+internal fun Talk.cant(a: Act.Cant) {
+    val t = task(a.taskId) ?: return gone()
+    talkAbout(t)
+    val cancel = choice(Text.CANCEL, Act.Nothing)
+    when (a.what) {
+        Limit.EVERY_OTHER_DAY ->
+            say(Text.EVERY_OTHER_DAY, choices = listOf(choice(Text.PICK_DAYS, Act.SetTime(t.id, TimeWish(Repeat.DAYS, minute = a.minute))), cancel))
+
+        // What is planned only once is over without its time.
+        Limit.ONE_DAY -> if (plan(t.id)?.takeIf { it.on && it.repeat != Repeat.ONCE } == null) askNoTime(t.id) else askNoTime(t, Text.SKIP_DAY)
+
+        Limit.SEVERAL_TIMES -> say(Text.ONCE_EACH, choices = listOf(Choice(Words(Text.RUN), Act.Run(t.id), acts = true), cancel))
+    }
+}
+
+/** "Change morning to 9" says nothing about the days, so they stay. */
+internal fun Talk.moved(taskId: String, w: TimeWish): TimeWish {
+    val p = plan(taskId)?.takeIf { it.on } ?: return w
+    return if (w.minute == null || w != TimeWish(minute = w.minute, halfOpen = w.halfOpen)) w else w.copy(repeat = p.repeat, days = p.days, date = p.date)
+}
+
 /** The answer to a question about a time. False when it isn't one. */
 internal fun Talk.isTime(w: Waiting.Time, typed: String, parser: Parser): Boolean {
     val said = parser.time(typed, w.wish.part) ?: return false

@@ -4,7 +4,7 @@
 
 ## Title (30)
 
-{app}: show it once
+{app}: Phone Autopilot
 
 ## Short text (80)
 
@@ -12,7 +12,7 @@ Do it once. Next time your phone does it. No internet, no ads.
 
 ## Long text (4000)
 
-Show {app} a small task once. After that your phone repeats it.
+Show your phone a small task once. After that it repeats it.
 
 You know these things: the same app, the same buttons, every single day. Do it one more time while {app} watches. From then on one press is enough.
 

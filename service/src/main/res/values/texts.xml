@@ -55,6 +55,7 @@
     <string name="missed_did_it_work">I couldn’t see what you pressed. Is “%1$s” done already?</string>
     <string name="missed_did_it_work_nameless">I couldn’t see what you pressed. Is it done already?</string>
     <string name="field_in_use">There is already text in this field. Replace it? If not, I’ll write and send nothing here.</string>
+    <string name="sent_today">The same message from today is already here. Send it once more?</string>
     <string name="your_turn">Your turn: press “%1$s”. Then I’ll go on.</string>
     <string name="your_turn_nameless">Your turn: press the next button yourself. Then I’ll go on.</string>
     <string name="your_password">Your turn: type the password.</string>
@@ -68,6 +69,8 @@
     <string name="choice_no">No</string>
     <string name="choice_replace">Replace</string>
     <string name="choice_leave">Leave it</string>
+    <string name="choice_send_again">Send again</string>
+    <string name="choice_do_not_send">Don’t send</string>
     <string name="choice_now">Now</string>
     <string name="choice_not_today">Not today</string>
     <string name="choice_run">Run it</string>
@@ -81,6 +84,7 @@
     <string name="step_press_at">Press the button %1$s</string>
     <string name="step_press_next">Press the button next to “%1$s”</string>
     <string name="step_press_row">Press “%1$s” in the row “%2$s”</string>
+    <string name="step_press_first">Press “%1$s” on the first one in the list</string>
     <string name="step_hold">Hold “%1$s”</string>
     <string name="step_hold_at">Hold the button %1$s</string>
     <string name="step_on">Turn on “%1$s”</string>

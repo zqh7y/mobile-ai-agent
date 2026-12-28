@@ -227,6 +227,11 @@ private val Text.id: Int get() = when (this) {
     Text.JUST_NAME -> R.string.just_name
     Text.WHICH_TASK -> R.string.which_task
     Text.DID_YOU_MEAN -> R.string.did_you_mean
+    Text.ONCE_EACH -> R.string.once_each
+    Text.WRITE_OR_CANCEL -> R.string.write_or_cancel
+    Text.WRITE_IT -> R.string.write_it
+    Text.BROUGHT_BACK -> R.string.brought_back
+    Text.NOTHING_BACK -> R.string.nothing_back
     Text.NO_SUCH_TASK -> R.string.no_such_task
     Text.GONE -> R.string.gone
     Text.OUTDATED -> R.string.outdated
@@ -262,6 +267,11 @@ private val Text.id: Int get() = when (this) {
     Text.TODAY -> R.string.today
     Text.Q_DELETE -> R.string.q_delete
     Text.Q_DELETE_NAMELESS -> R.string.q_delete_nameless
+    Text.Q_COSTS -> R.string.q_costs
+    Text.Q_COSTS_MANY -> R.string.q_costs_many
+    Text.Q_COSTS_NAMELESS -> R.string.q_costs_nameless
+    Text.COSTS -> R.string.costs
+    Text.COSTS_NOTHING -> R.string.costs_nothing
     Text.APP_PRESSES -> R.string.app_presses
     Text.USER_PRESSES -> R.string.user_presses
     Text.MONEY -> R.string.money
@@ -292,6 +302,10 @@ private val Text.id: Int get() = when (this) {
     Text.SKIPPED_MANY -> R.string.skipped_many
     Text.WRONG_CHAT -> R.string.wrong_chat
     Text.OCCUPIED -> R.string.occupied
+    Text.CANT_WRITE -> R.string.cant_write
+    Text.HAS_IT -> R.string.has_it
+    Text.NOT_SENT -> R.string.not_sent
+    Text.NOT_SENT_YET -> R.string.not_sent_yet
     Text.STOPPED -> R.string.stopped
     Text.STOPPED_EARLY -> R.string.stopped_early
     Text.STOPPED_SCREEN -> R.string.stopped_screen
@@ -305,6 +319,7 @@ private val Text.id: Int get() = when (this) {
     Text.STOPPED_DANGER -> R.string.stopped_danger
     Text.STOPPED_BANK -> R.string.stopped_bank
     Text.STOPPED_HIDDEN -> R.string.stopped_hidden
+    Text.NOBODY_GOT_IT -> R.string.nobody_got_it
     Text.CUT_SHORT -> R.string.cut_short
     Text.MAYBE_SENT -> R.string.maybe_sent
     Text.MAYBE_SENT_NAMELESS -> R.string.maybe_sent_nameless
@@ -313,6 +328,8 @@ private val Text.id: Int get() = when (this) {
     Text.GOT_TODAY -> R.string.got_today
     Text.UNFINISHED -> R.string.unfinished
     Text.NOTHING_LEFT -> R.string.nothing_left
+    Text.DONE_TODAY -> R.string.done_today
+    Text.DO_AGAIN -> R.string.do_again
     Text.GO_ON -> ServiceR.string.choice_go_on
     Text.FROM_START -> R.string.from_start
     Text.TRY_AGAIN -> R.string.try_again
@@ -381,6 +398,9 @@ private val Text.id: Int get() = when (this) {
     Text.TIME_REMOVED -> R.string.time_removed
     Text.NO_TIME -> R.string.no_time
     Text.REMOVE_TIME -> R.string.remove_time
+    Text.REMOVE_TIME_Q -> R.string.remove_time_q
+    Text.SKIP_DAY -> R.string.skip_day
+    Text.EVERY_OTHER_DAY -> R.string.every_other_day
     Text.MISSED_TIME -> R.string.missed_time
     Text.MISSED_DAY -> R.string.missed_day
     Text.MISSED -> R.string.missed

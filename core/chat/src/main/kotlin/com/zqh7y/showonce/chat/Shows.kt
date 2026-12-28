@@ -140,9 +140,25 @@ internal fun Talk.askAbout(t: Task, new: Set<String>, isNew: Boolean) {
     val open = Questions.about(t, new, today, now)
     keep(open.task)
     talkAbout(t)
+    if (open.ask.any { it.about == About.COSTS }) costsBefore(t.id)
     for (w in Questions.money(open.task.steps.filter { it.id in new })) say(w)
     memory = memory.copy(setup = Setup(t.id, open.ask, isNew))
     askNext()
+}
+
+/** What was asked before was about other buttons. */
+private fun Talk.costsBefore(taskId: String) =
+    close { m -> m.choices.any { c -> (c.act as? Act.Settle)?.let { it.taskId == taskId && it.answer == Answer.COSTS } == true } }
+
+/** During the run the page said something new about paying or deleting. Until he answers, these buttons are his. */
+internal fun Talk.askCosts(taskId: String) {
+    val t = task(taskId) ?: return
+    val open = Questions.doubts(t, t.steps.mapTo(HashSet()) { it.id })
+    val question = open.ask.firstOrNull()?.let { Questions.ask(open.task, it) } ?: return
+    keep(open.task)
+    costsBefore(t.id)
+    say(question.first, question.second)
+    mustBeSeen = true
 }
 
 /** The one that stands there stays without an answer. */
@@ -192,7 +208,9 @@ internal fun Talk.settle(a: Act.Settle, inChat: Boolean) {
     val open = memory.setup?.takeIf { it.taskId == t.id }
     if (open?.ask?.firstOrNull()?.stepId == a.stepId) return skipQuestion()
     // Something else was shown in between. His answer counts, and he has to see that.
-    if (open == null && inChat) isKnown(changed)
+    if (open != null || !inChat) return
+    // That question also comes after a run.
+    if (runs.any { it.taskId == t.id } && (a.answer == Answer.COSTS || a.answer == Answer.COSTS_NOTHING)) say(Text.CHANGED) else isKnown(changed)
 }
 
 // ---- The name -------------------------------------------------------------------------------------------------------

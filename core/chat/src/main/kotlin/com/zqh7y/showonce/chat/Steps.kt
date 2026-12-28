@@ -11,11 +11,14 @@ import com.zqh7y.showonce.model.YourTurnReason
 // Small questions about steps that more than one part of the chat asks.
 
 /** Afterwards another page is open, or another app. */
-internal val Step.leadsAway: Boolean get() = isMoving || kind == StepKind.PICK_IN_LIST && expected.newScreen
+internal val Step.leadsAway: Boolean get() = isMoving || opensRow && expected.newScreen
+
+/** A sticker out of a grid is a row as well, but it is pressed in the chat with somebody. */
+internal val Step.opensRow: Boolean get() = kind == StepKind.PICK_IN_LIST && person == null
 
 /** Does this step open somebody, so that the next ones are for that person? */
 internal fun List<Step>.opensSomebody(i: Int): Boolean =
-    this[i].kind == StepKind.PICK_IN_LIST && drop(i + 1).takeWhile { !it.leadsAway }.any { it.person != null }
+    this[i].opensRow && drop(i + 1).takeWhile { !it.leadsAway }.any { it.person != null }
 
 /** The steps as a run counts them: "3 of 6". What only pops up sometimes has no number. */
 internal val Task.counted: List<FlatStep> get() = flat.filterNot { it.step.sometimes }

@@ -12,4 +12,6 @@ class ShowRequest(
     val salt: String,
     /** Go to the home screen first. Not when something is added in the middle of a task. */
     val fromHome: Boolean = true,
+    /** One step is shown again or added in the middle of a task, which has just run up to there. */
+    val inMiddle: Boolean = false,
 )

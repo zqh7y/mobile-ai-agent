@@ -35,7 +35,7 @@ class AppKindsTest {
         }
     }.path
 
-    private fun install(app: String, apk: String?, splits: List<String> = emptyList(), libraries: String? = null) = shadowOf(packages).installPackage(
+    private fun install(app: String, apk: String?, splits: List<String> = emptyList(), libraries: String? = null, how: ApplicationInfo.() -> Unit = {}) = shadowOf(packages).installPackage(
         PackageInfo().apply {
             packageName = app
             applicationInfo = ApplicationInfo().apply {
@@ -43,6 +43,7 @@ class AppKindsTest {
                 sourceDir = apk
                 splitSourceDirs = splits.toTypedArray()
                 nativeLibraryDir = libraries
+                how()
             }
         },
     )
@@ -72,6 +73,17 @@ class AppKindsTest {
         val libraries = folder.newFolder("lib").also { File(it, "libflutter.so").writeText("x") }
         install("com.unpacked", plain, libraries = libraries.path)
         assertThat(kinds.hides("com.unpacked")).isTrue()
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `a game says so itself, in the new way or in the old one`() {
+        install("com.puzzle", apk("puzzle.apk")) { category = ApplicationInfo.CATEGORY_GAME }
+        install("com.chess", apk("chess.apk")) { flags = ApplicationInfo.FLAG_IS_GAME }
+        install("com.notes", apk("notes.apk")) { category = ApplicationInfo.CATEGORY_PRODUCTIVITY }
+        for ((app, isGame) in listOf("com.puzzle" to true, "com.chess" to true, "com.notes" to false, "com.gone" to false)) {
+            assertWithMessage(app).that(kinds.isGame(app)).isEqualTo(isGame)
+        }
     }
 
     @Test

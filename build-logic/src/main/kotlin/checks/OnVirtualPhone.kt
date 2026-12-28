@@ -75,6 +75,7 @@ abstract class OnVirtualPhone : DefaultTask() {
         lock.writeText("gradle $name\n")
         try {
             openUp()
+            comeToRest()
             listOf(app, gym, tests).forEach { install(it.get().asFile) }
             // The keyboard of the phone also comes when the computer has one.
             adb("shell", "settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
@@ -97,6 +98,24 @@ abstract class OnVirtualPhone : DefaultTask() {
         }
     }
 
+    /**
+     * In its first minutes a virtual phone starts so many programs that everything stands still for seconds, also drawing the
+     * smallest window. Nobody uses a phone like that. So the tests wait until there is less to do than it has processors.
+     */
+    private fun comeToRest() {
+        val processors = adb("shell", "nproc").trim().toDoubleOrNull() ?: return
+        val began = System.nanoTime()
+        fun busy() = adb("shell", "cat", "/proc/loadavg").substringBefore(' ').toDoubleOrNull() ?: 0.0
+        val first = busy()
+        var last = first
+        while (last > processors && System.nanoTime() - began < TimeUnit.MINUTES.toNanos(REST)) {
+            Thread.sleep(5_000)
+            last = busy()
+        }
+        val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - began)
+        logger.lifecycle("The phone has $processors processors and was busy with $first, now with $last, after $seconds seconds.")
+    }
+
     private fun sdkOfThisComputer(): String? {
         val file = File(home, "local.properties").takeIf(File::exists) ?: return null
         return Properties().apply { file.inputStream().use(::load) }.getProperty("sdk.dir")
@@ -105,6 +124,14 @@ abstract class OnVirtualPhone : DefaultTask() {
     /** What the tests wrote down on the phone, one line for each thing they tried. */
     protected fun notes(file: String): List<Map<*, *>> = adb("exec-out", "cat", "$NOTES/$file", seconds = 60).lines()
         .filter { it.startsWith("{") }.map { JsonSlurper().parseText(it) as Map<*, *> }
+
+    /** How often the chat had to ask after a show whether a button costs something, and about which ones. */
+    protected fun doubts(all: List<Map<*, *>>): String {
+        val shows = all.filter { "show" in it && "doubt" in it }
+        val asked = shows.filter { (it["doubt"] as List<*>).isNotEmpty() }
+        val names = asked.joinToString("") { "  ${it["show"]}: ${(it["doubt"] as List<*>).joinToString()}\n" }
+        return "After ${asked.size} of ${shows.size} shows the app asked once if a button costs something. The answer was no.\n$names"
+    }
 
     protected fun forgetNotes(file: String) = adb("shell", "rm", "-f", "$NOTES/$file")
 
@@ -199,6 +226,9 @@ abstract class OnVirtualPhone : DefaultTask() {
         const val FIRST = "emulator-5554"
         const val SERVICES = "enabled_accessibility_services"
         const val ROOT = "uid=0(root)"
+
+        /** Minutes. */
+        const val REST = 6L
         const val NOTES = "/sdcard/Android/data/$APP/files/e2e"
         val ENDS = listOf("\nOK (", "FAILURES!!!", "Process crashed", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ABORTED")
     }

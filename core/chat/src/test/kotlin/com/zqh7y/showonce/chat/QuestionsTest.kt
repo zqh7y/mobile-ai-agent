@@ -3,6 +3,7 @@ package com.zqh7y.showonce.chat
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Doer
+import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Place
 import com.zqh7y.showonce.model.Role
@@ -58,6 +59,30 @@ class QuestionsTest {
         assertThat(lines(press("s1", "Send", once = true))).isEmpty()
         // It only opens the question "Delete?", so there is nothing to ask yet.
         assertThat(lines(press("s1", "Delete"))).isEmpty()
+    }
+
+    private fun doubtful(id: String, name: String?) = press(id, name).copy(doubt = Doubt(open = setOf(id.hashCode().toLong())))
+
+    @Test
+    fun `what may cost something is one question about all of them`() {
+        assertThat(lines(doubtful("s1", "Next"))).containsExactly("Q_COSTS(Next) [COSTS] [COSTS_NOTHING]")
+        assertThat(lines(doubtful("s1", "Next"), press("s2", "Skip"), doubtful("s3", "OK"), doubtful("s4", "Next")))
+            .containsExactly("Q_COSTS_MANY(Next+OK) [COSTS] [COSTS_NOTHING]")
+        assertThat(lines(doubtful("s1", null))).containsExactly("Q_COSTS_NAMELESS [COSTS] [COSTS_NOTHING]")
+        // It comes before "Shall I press it?" about the same button, and takes its place.
+        assertThat(lines(doubtful("s1", "Delete").copy(once = true))).containsExactly("Q_COSTS(Delete) [COSTS] [COSTS_NOTHING]")
+    }
+
+    @Test
+    fun `a no only counts for the buttons in the question`() {
+        val o = open(doubtful("s1", "A"), doubtful("s2", "B"), doubtful("s3", "C"), doubtful("s4", "D"), doubtful("s5", null))
+        assertThat(o.task.steps.map { it.doer }.toSet()).containsExactly(Doer.USER)
+        val no = checkNotNull(Edits.answer(o.task, o.ask.single().stepId, Answer.COSTS_NOTHING, 2))
+        assertThat(no.steps.map { it.doer }).containsExactly(Doer.APP, Doer.APP, Doer.APP, Doer.USER, Doer.USER).inOrder()
+        val yes = checkNotNull(Edits.answer(o.task, o.ask.single().stepId, Answer.COSTS, 2))
+        assertThat(yes.steps.map { it.doer }.toSet()).containsExactly(Doer.USER)
+        // It was answered, so the old question can't change it any more.
+        assertThat(Edits.answer(yes, o.ask.single().stepId, Answer.COSTS_NOTHING, 3)).isNull()
     }
 
     @Test

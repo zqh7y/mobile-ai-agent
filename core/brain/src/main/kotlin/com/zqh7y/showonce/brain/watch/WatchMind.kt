@@ -549,6 +549,8 @@ open class WatchMind(
             out += Order.Missed
         } else if (onlyOne) {
             val t = s.touch
+            // The app is about to say which of the two it was. Otherwise the message is learned instead of the button below it.
+            if (l != null && l.isUnsureAt(t.x, t.y)) return
             if (l != null && (t.kind == TouchKind.TAP || t.kind == TouchKind.HOLD)) l.pressedAt(t.x, t.y)?.let { out += Order.Pressed(l, it) }
         } else if (l != null && !knows(l, s.touch)) {
             missed(l)

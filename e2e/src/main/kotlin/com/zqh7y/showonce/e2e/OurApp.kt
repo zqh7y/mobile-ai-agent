@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.Sentences
+import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunEvent
 import com.zqh7y.showonce.brain.run.RunRequest
@@ -21,6 +22,10 @@ import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.chat.About
+import com.zqh7y.showonce.chat.Answer
+import com.zqh7y.showonce.chat.Edits
+import com.zqh7y.showonce.chat.Questions
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
@@ -35,11 +40,12 @@ import com.zqh7y.showonce.service.Took
 import com.zqh7y.showonce.service.watch.Asks
 import com.zqh7y.showonce.service.words.StepWords
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** Our own app, as the tests see it: the real service, and a host that only remembers what it is told. */
-object Rerun : Host {
+object OurApp : Host {
     const val ASKS = "the show asks what was pressed"
     const val ENDED = "the show ended with "
     var settings = ServiceSettings(speed = Speed.FAST, vibrate = false)
@@ -73,6 +79,9 @@ object Rerun : Host {
     /** Hears everything the last run decided to do. */
     @Volatile
     var hears: (RunEffect) -> Unit = {}
+
+    /** Nothing was pressed after all, because the page had changed in the last moment. */
+    var letGo: () -> Unit = {}
     override fun shown(r: Shown) {
         shown += r
     }
@@ -262,28 +271,43 @@ object Rerun : Host {
     /** Did the watcher ask for this? */
     fun ordered(what: (Order) -> Boolean): Boolean = synchronized(orders) { orders.any(what) }
 
-    fun done(name: String = "Test"): Task {
-        val (steps, groups) = Groups.group(steps())
-        return Task("t", name, steps, groups, salt = SALT)
+    fun done(name: String = "Test", ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): Task {
+        val (steps, groups) = Groups.group(steps(ends))
+        return answered(Task("t", name, steps, groups, salt = SALT))
+    }
+
+    /** The buttons of the last show that the app wasn't sure about: they may cost something. */
+    var doubted = emptyList<String>()
+        private set
+
+    /** After the show the chat asks once if they do. No task of a test pays, so the answer is what a person would say here: no. */
+    private fun answered(t: Task): Task {
+        val now = System.currentTimeMillis()
+        val open = Questions.about(t, t.steps.mapTo(HashSet()) { it.id }, LocalDate.now(), now)
+        val ask = open.ask.firstOrNull { it.about == About.COSTS }
+        doubted = if (ask == null) emptyList() else t.steps.filter { it.doubt?.open?.isNotEmpty() == true }.map { it.mark?.name ?: "${it.kind}" }
+        return if (ask == null) t else checkNotNull(Edits.answer(open.task, ask.stepId, Answer.COSTS_NOTHING, now)) { "no answer counts for $doubted" }
     }
 
     /** Ends the show. What was shown, one step after the other. */
-    fun steps(): List<Step> {
+    fun steps(ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): List<Step> {
         onMain { service.finishShow() }
-        return shownByHand()
+        return shownByHand(ends)
     }
 
     /** "Done" waits for an answer. It was something else, and then the show has to end. */
-    fun answerOther(): List<Step> {
+    fun answerOther(ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): List<Step> {
         asks = null
         choose(Phone.context.getString(com.zqh7y.showonce.service.R.string.choice_other))
-        return shownByHand()
+        return shownByHand(ends)
     }
 
     /** Ends a show in which fingers only pressed around. It may say that its end is missing. */
     fun endAnyhow() {
         onMain { service.finishShow() }
-        shownByHand(setOf(ShowEnd.DONE, ShowEnd.END_LOST))
+        val ends = setOf(ShowEnd.DONE, ShowEnd.END_LOST)
+        // It may also ask what the last finger hit. That was something else.
+        if (Phone.until(30_000) { shown.isNotEmpty() || asks != null } && shown.isEmpty()) answerOther(ends) else shownByHand(ends)
     }
 
     /** The same, when somebody pressed "Done" himself. */
@@ -328,6 +352,7 @@ object Rerun : Host {
             if (x is RunEvent.Looked) see(x.look.screen)
             if (x is RunEvent.Touched) touchedAt = SystemClock.uptimeMillis()
             if (x is RunEffect) hears(x)
+            if (x is RunEvent.Acted && x.how == Outcome.CHANGED) letGo()
             val q = (x as? RunEffect.Ask)?.question?.let { it::class.simpleName } ?: "YourTurn".takeIf { x is RunEffect.YourTurn }
             if (q != null) asked = q
             if (q != null && !asks) Handler(Looper.getMainLooper()).postDelayed({ if (isBusy) s.stop() }, 500)

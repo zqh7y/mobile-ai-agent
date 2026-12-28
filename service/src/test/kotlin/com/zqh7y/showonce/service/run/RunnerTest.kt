@@ -156,7 +156,8 @@ class RunnerTest {
             if (name == null) {
                 put(this)
             } else {
-                list(id = "people") {
+                // That is all of them, so nobody has to look further down for somebody else with this name.
+                list(id = "people", rows = 1) {
                     row(id = "row") {
                         text(name, id = "name")
                         put(this)

@@ -124,7 +124,10 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         body.main.post {
             val p = body.overlays.window(1, 1, LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or LayoutParams.FLAG_NOT_TOUCH_MODAL)
             p.gravity = Gravity.TOP or Gravity.START
-            if (!ended) body.overlays.add(sensor, p)
+            if (!ended) {
+                body.press.listens(this)
+                body.overlays.add(sensor, p)
+            }
         }
         body.worker.now(::look)
     }

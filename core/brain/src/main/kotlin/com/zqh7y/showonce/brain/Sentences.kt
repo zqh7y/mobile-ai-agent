@@ -18,6 +18,7 @@ enum class Say {
     PRESS_AT,
     PRESS_NEXT_TO,
     PRESS_IN_ROW,
+    PRESS_IN_FIRST,
     HOLD,
     HOLD_AT,
     TURN_ON,
@@ -131,6 +132,7 @@ object Sentences {
                 // A picture without a name is known by what stands next to it.
                 val beside = m?.let(::besideOf)
                 when {
+                    s.values.byPosition -> if (m?.row?.whole == true) StepLine(Say.PICK_FIRST) else StepLine(Say.PRESS_IN_FIRST, m?.name)
                     beside != null -> StepLine(Say.PRESS_NEXT_TO, beside)
                     m?.row?.name != null && !m.row!!.whole && m.name != null -> StepLine(Say.PRESS_IN_ROW, m.name, row = m.row!!.name)
                     else -> press(m, Say.PRESS, Say.PRESS_AT)

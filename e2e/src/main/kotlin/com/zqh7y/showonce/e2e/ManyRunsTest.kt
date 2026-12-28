@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.e2e
 
+import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
 import com.google.common.truth.Truth.assertWithMessage
@@ -23,12 +24,15 @@ class ManyRunsTest {
 
     /** Writes down who holds which piece of memory (`native=1`, only through phoneTest). */
     private val tracks = Phone.args.getString("native") == "1"
+
+    /** Saves everything on the heap early and at the end (`heap=1`), to see what is still held after a run. */
+    private val dumps = Phone.args.getString("heap") == "1"
     private val out = File(Phone.results, "many-runs.jsonl")
     private val began = System.currentTimeMillis()
 
     @After
     fun tidy() {
-        if (Rerun.isBusy) Rerun.stop()
+        if (OurApp.isBusy) OurApp.stop()
     }
 
     /** A task, and what the practice app wrote down when it was shown by hand. */
@@ -75,9 +79,9 @@ class ManyRunsTest {
         Gym.open(screen)
         Gym.quietPage()
         Gym.forget()
-        Rerun.show()
+        OurApp.show()
         way.forEach(Hand::press)
-        val task = Rerun.done(screen)
+        val task = OurApp.done(screen)
         val did = did()
         check(did.isNotEmpty()) { "nothing was pressed by hand" }
         return Known(screen, task, did)
@@ -90,7 +94,7 @@ class ManyRunsTest {
     private fun play(t: Known): String? {
         Gym.forget()
         val r = try {
-            Rerun.run(t.task, seconds = 180, asks = false)
+            OurApp.run(t.task, seconds = 180, asks = false)
         } catch (e: IllegalStateException) {
             return "trouble: ${e.message?.take(300)}, pressed ${did()}"
         }
@@ -99,11 +103,14 @@ class ManyRunsTest {
         SystemClock.sleep(500)
         val did = did()
         return when {
-            did == t.did && r is RunResult.Done -> null
+            r is RunResult.Done && (did == t.did || openedOnce(did) == t.did) -> null
             did.size != did.distinct().size -> "pressed twice: $did, $r".take(500)
-            else -> "$did instead of ${t.did}, asked ${Rerun.asked}, $r".take(500)
+            else -> "$did instead of ${t.did}, asked ${OurApp.asked}, $r".take(500)
         }
     }
+
+    /** It may go back from the chat, look for a second person with this name and open the same chat again. */
+    private fun openedOnce(did: List<String>) = did.filterIndexed { i, it -> !it.startsWith("press people.row.") || i == 0 || did[i - 1] != it }
 
     private fun count(run: Int): Count {
         // The bar is taken down on the main thread after the run has ended.
@@ -113,6 +120,7 @@ class ManyRunsTest {
             .mapNotNull { f -> runCatching { Files.readSymbolicLink(f.toPath()).toString().replace(Regex("\\d+"), "#") }.getOrNull() }
         val memory = Phone.memory()
         val c = Count(run, memory, threads, files, Phone.oursOnTop(), if (tracks) driverKb(run) else 0)
+        if (dumps && (run == EARLY || run == times)) Debug.dumpHprofData(File(Phone.results, "heap-$run.hprof").path)
         say(
             JSONObject().put("after", run).put("pssKb", c.memory.all).put("javaKb", c.memory.java).put("nativeKb", c.memory.native)
                 .put("ourWindows", c.onTop.size).put("viewRoots", c.memory.windows).put("threads", threads.size)
@@ -153,7 +161,8 @@ class ManyRunsTest {
         fun grew(what: (Count) -> Int) = middle(late.map(what)) - middle(early.map(what))
         val driver = grew { it.driver }
         val memory = grew { it.memory.all - it.driver }
-        val threads = grew { it.threads.size }
+        val threads = grew { c -> c.threads.count { !it.startsWith(BINDER) } }
+        val answering = late.maxOf { c -> c.threads.count { it.startsWith(BINDER) } }
         val files = grew { it.files.size }
         val roots = grew { it.memory.windows }
         val crashes = Phone.crashes(began)
@@ -172,6 +181,7 @@ class ManyRunsTest {
         assertWithMessage("our windows between the runs").that(left).isEmpty()
         assertWithMessage("KB of memory more at the end. $sum").that(memory).isAtMost(MOST_KB)
         assertWithMessage("threads more at the end. $sum").that(threads).isAtMost(MOST_THREADS)
+        assertWithMessage("threads that answer other apps. $sum").that(answering).isAtMost(MOST_ANSWERING)
         assertWithMessage("open files more at the end. $sum").that(files).isAtMost(MOST_FILES)
         assertWithMessage("windows in our process more at the end. $sum").that(roots).isAtMost(0)
     }
@@ -199,12 +209,17 @@ class ManyRunsTest {
 
         /** So many runs warm it up. */
         const val WARM = 20
+        const val EARLY = 40
 
         /** The number swings by itself. 25 KB more with every run would already be too much after two hundred. */
         const val MOST_KB = 5_000
 
         /** Android's own helpers come and go. One lost with every tenth run would be found. */
         const val MOST_THREADS = 4
+
+        /** Android starts these when several calls come at once, keeps them, and never has more than about sixteen. */
+        const val BINDER = "binder:"
+        const val MOST_ANSWERING = 20
         const val MOST_FILES = 8
     }
 }

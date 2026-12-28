@@ -119,7 +119,9 @@ object LabTasks {
     }
 
     /** Every file of the editor: its name and what is in it. */
-    private fun notebook(): List<String> = Sms.script("cd $NOTEBOOK && for f in *; do echo \"${'$'}f $(cat \"${'$'}f\" | tr '\\n' ' ')\"; done").lines()
+    private fun notebook(): List<String> = Sms.script(
+        "cd $NOTEBOOK && for f in *; do [ -e \"${'$'}f\" ] && echo \"${'$'}f $(cat \"${'$'}f\" | tr '\\n' ' ')\"; done",
+    ).lines()
         .map(String::trim).filter { it.isNotEmpty() && "No such file" !in it }
 
     private fun Finger.event(title: String) {
@@ -156,7 +158,8 @@ object LabTasks {
     private fun folder(name: String) = Phone.shell("ls -d $HOME/$name").trim().lines().filter { it == "$HOME/$name" }.map { name }
 
     private fun Finger.writesTo(person: String, text: String) {
-        waitsFor("Ida Ivers")
+        // Where many others wrote since, the last one of the ten is further down.
+        if (!sees("Ida Ivers", 30_000)) waitsFor("@conversations_fab")
         finds(person)
         press(person)
         press("@thread_type_message")
