@@ -93,4 +93,29 @@ class NewLinesTest {
         assertThat(ask("Go puts you on the list")).hasSize(1)
         assertThat(ask("From here on 40 gems a page")).hasSize(1)
     }
+
+    @Test
+    fun `what somebody wrote in a chat isn't said about the button, a line of the app is`() {
+        fun chat(vararg messages: String, notice: String? = null) = screen("com.example", title = "Mia") {
+            text("Mia", box = Box(150, 110, 900, 180))
+            group("messages", box = Box(0, 300, 1080, 2000)) {
+                messages.forEachIndexed { n, m ->
+                    group("bubble", box = Box(40, 1300 + n * 220, 1040, 1500 + n * 220)) {
+                        text("Mia", box = Box(80, 1320 + n * 220, 1000, 1380 + n * 220))
+                        text(m, "message", box = Box(80, 1400 + n * 220, 1000, 1460 + n * 220))
+                    }
+                }
+            }
+            notice?.let { text(it, "notice", box = Box(40, 2010, 1040, 2060)) }
+            field("Message", box = Box(40, 2100, 800, 2220))
+            button("Send", box = Box(840, 2100, 1040, 2220))
+        }
+        val shown = chat("Good evening", "See you")
+        fun news(today: Screen) = today.nodes.indexOfFirst { it.text == "Send" }.let { b ->
+            val at = shown.nodes.indexOfFirst { it.text == "Send" }
+            NewLines.of(Look(today), b, Step("s1", StepKind.PRESS, MarkMaker.mark(shown, at, hash), once = true), hash)
+        }
+        assertThat(news(chat("See you", "The pizza was $24.50"))).isEmpty()
+        assertThat(news(chat("See you", "Good night", notice = "Each message costs $0.20"))).hasSize(1)
+    }
 }

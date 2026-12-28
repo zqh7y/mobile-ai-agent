@@ -110,8 +110,17 @@ object NewLines {
             return hasSign || floats
         }
 
-        /** With the time below it, in a chat: somebody wrote it. */
-        private fun isSaid(i: Int) = isChat && nodes[i].parent.let { p ->
+        /** With the time below it, in a chat, or in one bubble of several that are built alike: somebody wrote it. */
+        private fun isSaid(i: Int) = isChat && (isInBubble(i) || hasTimeBelow(i))
+
+        private fun isInBubble(i: Int): Boolean {
+            val list = nodes[i].parent.takeIf { it >= 0 }?.let { nodes[it].parent } ?: return false
+            val id = nodes[i].viewId ?: return false
+            return list >= 0 && !look.screen.isAbove(list, node) &&
+                look.screen.below(list).count { nodes[it].viewId == id && nodes[nodes[it].parent].parent == list } > 1
+        }
+
+        private fun hasTimeBelow(i: Int) = nodes[i].parent.let { p ->
             p >= 0 && look.screen.below(p).filter { nodes[it].text.usable() != null }.toList().let { texts ->
                 texts.size <= 3 && texts.any { it != i && Numbers.isNews(Clean.text(nodes[it].text)) && Numbers.hasTime(Clean.text(nodes[it].text)) }
             }
