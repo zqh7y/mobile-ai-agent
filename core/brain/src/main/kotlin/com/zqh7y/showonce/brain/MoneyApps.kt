@@ -24,14 +24,19 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
     private val known = HashMap<String, Kind>()
     private var last = 0L
 
+    /** What the app is for, when nobody speaks of money. */
+    val purpose = Purpose()
+
     private enum class Kind { NOTHING, PRICE, MAYBE, NUMBER, COINS, PLACE, ROOM, WRITING, WORK, LESSON }
 
     fun takes(app: String): Boolean = app in taking || app in priced && app !in writing || isGame(app)
 
     fun seen(look: Look) {
         val app = look.screen.packageName
-        if (app in taking || look.signature == last) return
+        if (look.signature == last) return
         last = look.signature
+        purpose.seen(look)
+        if (app in taking) return
         val s = look.screen
         // What friends write to each other is about anything. What the app itself counts there still stands above it.
         val isChat = Persons.isChat(look)
@@ -165,6 +170,9 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
         /** The signs as they are kept with a step, like "price" for a page. */
         const val TAKES = "app takes money"
         const val LOOKED = "looked at during the show"
+        const val UNKNOWN = "not known to be harmless"
+
+        fun isForWriting(clean: String): Boolean = Clean.words(clean).joinToString(" ") in writes
 
         /** Signs of a page that tell of money for sure. */
         val signs = setOf("price", "coins", "card", "wallet", "paying")
@@ -279,6 +287,20 @@ internal object LastPress {
         val offered: Set<String>,
         /** Stands among the messages of a chat, or sends one. */
         val inChat: Boolean,
+        /** The page has a field for a message. */
+        val onChat: Boolean,
+        /** Where "Lock" stood, "Unlock" stands now. */
+        val isTurned: Boolean = false,
+        /** The page speaks of something that is brought, booked or lent. */
+        val offersHere: Boolean,
+        /** The page speaks of something that goes away. */
+        val endsHere: Boolean,
+        /** A sum stands on the page. */
+        val pricesHere: Boolean,
+        /** A number of something stands there that may be paid with. */
+        val countsHere: Boolean,
+        /** Somebody is to choose or to write how much. */
+        val asksHere: Boolean,
         /** Only chooses what is shown, like "Apply" on a page of filters. */
         val onFilters: Boolean,
         /** A price stood on the page. */
@@ -326,14 +348,14 @@ internal object LastPress {
         return proof == null || next.mark?.name !in proof.offered
     }
 
-    private fun namesOf(s: Step): List<String> = s.mark?.let { m ->
+    fun namesOf(s: Step): List<String> = s.mark?.let { m ->
         listOfNotNull(m.text, m.description, m.title, m.label)
     }.orEmpty().map(Clean::text).filter { it.isNotEmpty() }
 
     /** "Claim 20 coins" gives him something. */
     fun isGift(name: String): Boolean = gets.matches(name) && !Prices.has(name) && (Words.given.matches(name) || Words.counted(name))
 
-    private fun isHarmless(s: Step, proof: Proof?): Boolean {
+    fun isHarmless(s: Step, proof: Proof?): Boolean {
         val m = s.mark ?: return s.kind != StepKind.PRESS_PLACE
         if (s.kind == StepKind.ENTER) return proof?.inChat == true || s.person != null || SentText.isSearch(m)
         if (isDear(s)) return false
@@ -365,8 +387,30 @@ internal object LastPress {
     fun after(known: Proof, before: Look, node: Int, now: Look): Proof {
         if (known.isPaid || now.screen.packageName != before.screen.packageName || now.signature == before.signature) return known
         val told = Told(before, node, now)
-        return known.copy(isTold = known.isTold || told.isDone, isPaid = told.isPaid)
+        return known.copy(isTold = known.isTold || told.isDone, isPaid = told.isPaid, isTurned = known.isTurned || turned(before, node, now))
     }
+
+    /** A button with the opposite name came, so a press takes it back. */
+    private fun turned(before: Look, node: Int, now: Look): Boolean {
+        val back = before.namesOf(node).flatMap { n ->
+            Label(n).reading.let { r -> if (r.rest.isEmpty()) r.meanings else emptySet() }
+        }.mapNotNull(opposites::get)
+        fun has(l: Look) = l.screen.nodes.indices.any { i ->
+            l.screen.nodes[i].clickable && l.visible(i) &&
+                l.namesOf(i).any { n -> Label(n).reading.let { r -> r.rest.isEmpty() && r.meanings.any(back::contains) } }
+        }
+        return back.isNotEmpty() && has(now) && !has(before)
+    }
+
+    private val opposites = listOf(
+        Meaning.LOCK to Meaning.UNLOCK, Meaning.ON to Meaning.OFF, Meaning.ONLINE to Meaning.OFFLINE, Meaning.START to Meaning.STOP,
+        Meaning.PLAY to Meaning.PAUSE,
+        Meaning.MUTE to Meaning.UNMUTE, Meaning.LIKE to Meaning.UNLIKE, Meaning.FOLLOW to Meaning.UNFOLLOW, Meaning.PIN to Meaning.UNPIN,
+        Meaning.ARCHIVE to Meaning.UNARCHIVE,
+        Meaning.CONNECT to Meaning.DISCONNECT, Meaning.CHECK_IN to Meaning.CHECK_OUT, Meaning.BLOCK to Meaning.UNBLOCK, Meaning.PAUSE to Meaning.RESUME,
+        Meaning.OPEN to Meaning.CLOSE,
+        Meaning.SHOW to Meaning.HIDE,
+    ).flatMap { (a, b) -> listOf(a to b, b to a) }.toMap()
 
     fun proof(before: Look, node: Int): Proof = Proof(
         isTold = false,
@@ -375,6 +419,12 @@ internal object LastPress {
             before.screen.nodes[i].let { it.clickable && it.enabled } && before.visible(i)
         }.mapNotNullTo(HashSet()) { before.face(it).name },
         inChat = Persons.isChat(before) && isTalk(before, node),
+        onChat = Persons.isChat(before),
+        offersHere = Purpose.offersOn(before),
+        endsHere = Purpose.endsOn(before, node),
+        pricesHere = Purpose.pricesOn(before),
+        countsHere = Purpose.countsOn(before),
+        asksHere = Purpose.asksOn(before),
         onFilters = lines(before).any { l -> Label(l).reading.let { it.rest.isEmpty() && (Meaning.FILTER in it.meanings || Meaning.SORT in it.meanings) } } ||
             filters.containsMatchIn(before.namesOf(node).joinToString(" ")) || lines(before).any { upTo.containsMatchIn(it) && Prices.has(it) },
         hadPrice = !Persons.isChat(before) && before.screen.nodes.indices.any { i ->

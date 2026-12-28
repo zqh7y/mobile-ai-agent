@@ -55,6 +55,9 @@ internal object WayOut {
         return w.size <= at + LONGEST && (!paid.matches(name) || free.matches(name))
     }
 
+    /** It says nothing else: "Keep it", and not "Keep it all day". */
+    fun isWhole(name: String): Boolean = Clean.words(name).filter { it !in behind }.let { w -> w.isNotEmpty() && ways.lengthAt(w, 0) == w.size } || ways.lengthAt(Clean.words(name), 0) == Clean.words(name).size
+
     /** Every name of this button says so. */
     fun isMeant(names: List<String>): Boolean = names.filter { it.isNotBlank() }.let { all -> all.isNotEmpty() && all.all(::isOne) }
 

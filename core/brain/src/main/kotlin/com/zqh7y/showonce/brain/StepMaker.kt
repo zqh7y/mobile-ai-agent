@@ -198,14 +198,16 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      */
     private fun weigh() {
         val last = LastPress.among(done, proofs)
+        val unknown = Harmless.unknown(done, proofs, money)
         done.replaceAll { s ->
             val app = s.mark?.packageName ?: s.values.appPackage
             if (s.doer != Doer.APP || app == null || s.id !in last && !LastPress.isPress(s)) return@replaceAll s
             val known = s.doubt ?: Doubt()
-            val asks = s.id in last && money.takes(app)
+            val takes = s.id in last && money.takes(app)
+            val asks = takes || s.id in unknown
             val hidden = outOfView[s.id].orEmpty().map(hash::of)
             // He is asked about the button, so his answer is about the whole page.
-            val open = known.open + (if (asks) setOf(hash.of(MoneyApps.TAKES)) else emptySet())
+            val open = known.open + (if (asks) setOf(hash.of(if (takes) MoneyApps.TAKES else MoneyApps.UNKNOWN)) else emptySet())
             s.copy(
                 doubt = if (open.isEmpty()) {
                     known.copy(fine = known.fine + hidden + hash.of(MoneyApps.LOOKED))
