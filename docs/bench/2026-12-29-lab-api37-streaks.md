@@ -1,11 +1,11 @@
 ```text
-REAL APPS   2026-12-29   commit 9e27d0e   Android 17 (API 37)
+REAL APPS   2026-12-29   commit 8f0e936   Android 17 (API 37)
 
 Streaks: five friends, ten different days, then a sixth friend
   org.fossify.messages       12 times  100.0% right  0 wrong
   gym views                  12 times   75.0% right  0 wrong
-  gym views, Anna is called Anna Levi: asked. nobody wrote to: [people.row.anna, people.row.ben]
   gym views, two called Anna: asked. asked: Which, nobody wrote to: [people.row.anna, people.row.ben, people.row.mia, people.row.david, people.row.olga]
+  gym views, Hanna instead of Anna: asked. nobody wrote to: [people.row.anna, people.row.ben]
   gym views, a pop-up in between: asked. asked: Popup, nobody wrote to: [people.row.anna, people.row.ben, people.row.mia, people.row.david, people.row.olga]
 
 Everyday tasks, each one shown once and repeated on five days

@@ -471,7 +471,7 @@ internal object Harmless {
     /** "5 more minutes" of a clock of his own. */
     private val more = Regex("^(?:add |\\+ ?|another |ещё |еще |добавить |עוד |הוסף |ще |noch |añadir |otros |encore |ajouter |altri |mais |jeszcze )?\\d{1,3} ?(?:more )?(?:min(?:utes?|uten|utos|uti|ut)?|sec(?:onds?)?|мин(?:ут[ыу]?)?|сек(?:унд)?|דקות|דק|שניות|хв(?:илин)?|dakika)(?: more)?$")
 
-    private fun onlySaves(name: String): Boolean = Label(name).reading.let { r -> r.rest.isEmpty() && r.meanings == setOf(Meaning.SAVE) }
+    fun onlySaves(name: String): Boolean = Label(name).reading.let { r -> r.rest.isEmpty() && r.meanings == setOf(Meaning.SAVE) }
 
     /** "Start training" */
     private fun beginsOwn(name: String): Boolean = begins.lengthAt(Clean.words(name), 0) > 0 && Against.beginsOwn(begins.cut(name))

@@ -14,6 +14,7 @@ import com.zqh7y.showonce.brain.Danger
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.FirstRows
 import com.zqh7y.showonce.brain.Guard
+import com.zqh7y.showonce.brain.Harmless
 import com.zqh7y.showonce.brain.Hit
 import com.zqh7y.showonce.brain.Kinds
 import com.zqh7y.showonce.brain.Label
@@ -1728,7 +1729,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val wasTyped = text != null && Persons.isChat(old) && SentText.typed(old).any { Clean.text(it.text) == Clean.text(text) }
         if (wasTyped && SentText.looksTheSame(old, text.orEmpty())) return null
         val stood = wasTyped && hash.of(SentText.STANDS) in step.mark?.came.orEmpty()
-        val isTold = step.mark?.came.orEmpty().any(hash::isPassing)
+        // "Save" keeps something for himself and goes to nobody. The line about it may be gone before anybody looks.
+        val isTold = step.mark?.came.orEmpty().any(hash::isPassing) &&
+            !(nameAt(i, old) == null && !Persons.isChat(old) && Harmless.onlySaves(step.mark?.text ?: step.mark?.description.orEmpty()))
         if (sayWho(i, step, old, look)) return null
         val isHere = isSurelyOut(i, step, old, look)
         if (isHere) {
