@@ -1,0 +1,130 @@
+@ en travel | Trainline | com.thetrainline | Look at tomorrow's trains
+= Find trains ; London to Leeds ; Tomorrow, 1 adult ; [Get times]*
+= Tomorrow ; {07:03 | Arrives 09:16 | £48.00}! ; {08:03 | Arrives 10:18 | £61.50}
+= 07:03 to Leeds ; Calls at Stevenage, Wakefield ; Platform shown 10 min before ; [Continue]
+
+@ en shop | Tesco | com.tesco.grocery.view | Open my saved pancake recipe
+= Home ; {Saved recipes | 6}* ; {Offers | 120} ; tabs: Home^, Browse, Basket, Clubcard
+= Saved recipes ; {Pancakes | 20 min}! ; {Chilli | 45 min}
+= Pancakes ; 100 g flour, 2 eggs, 300 ml milk ; Whisk until smooth ; [Shop ingredients]
+
+@ en parcel | DHL | com.dhl.exp.dhlmobile | Track the parcel
+= Shipments ; {From Berlin | On its way}! ; {From Leeds | Delivered}
+= From Berlin ; In transit, Leipzig ; Expected Wednesday ; [Change delivery]
+
+@ en food | Uber Eats | com.ubercab.eats | Watch where the courier is
+= Orders ; {Pho House | On the way}* ; {Sushi Bay | Friday | [Reorder]}
+= Pho House ; Arriving 12:40 ; [View map]! ; [Contact]
+= Map ; Luis is 4 min away
+
+@ en bank | Revolut | com.revolut.revolut | Read last month's statement
+= Home ; £1,204.10 ; [Add money] ; {December | Money out £860}* ; tabs: Home^, Invest, Payments, Points
+= December ; [Statement]* ; [Categories]
+= December statement ; Opening £980.00 ; [View PDF]!
+= Page 1 of 3
+
+@ en games | Chess | com.chess | Solve the daily puzzle
+= Home ; {Daily puzzle | White to move}* ; {Play online} ; [Go Premium]
+= White to move ; <Queen to h7>! ; [Hint]
+= Solved! ; 1,412 players got it today
+
+@ en trip | Airbnb | com.airbnb.android | Read the check-in details
+= Trips ; {Lisbon | 4–8 Jan}* ; {Porto | Past}
+= Lisbon ; [Message host] ; {Arrival guide | Key box, wifi}! ; [Cancel stay]
+= Arrival guide ; The key box is left of the door
+
+@ en shop | IKEA | com.ingka.ikea.app | Look up the shelf's size
+= Search ; {KALLAX | £35}* ; {BILLY | £45}
+= KALLAX ; £35 ; [Add to bag] ; [Measurements]!
+= Measurements ; Width 77 cm, height 77 cm
+
+@ en health | Boots | com.boots.flagship.android | See the shop's opening hours
+= Stores ; {Market Street | 0.4 mi}! ; {Station | 1.2 mi}
+= Market Street ; Open until 18:00 ; Pharmacy until 17:30 ; [Order prescription]
+
+@ en music | Bandcamp | com.bandcamp.android | Listen to a bought album
+= Collection ; {Blue Lanterns | Nora Vale}* ; {Tides | Oso} ; tabs: Feed, Collection^, Shop
+= Blue Lanterns ; Nora Vale ; <Play>! ; [Buy as gift]
+= Blue Lanterns ; <Pause>
+
+@ en ride | Uber | com.ubercab | Look at my old trips
+= Activity ; {Bishop Street | 27 Dec, £8.40}! ; {Airport | 12 Dec, £31.20} ; tabs: Home, Services, Activity^, Account
+= Bishop Street ; 27 Dec, 08:12 ; Marek ; [Help] ; [Receipt]
+
+@ en sport | ParkCourt | com.parkcourt.play | See who I play on Tuesday
+= My games ; {Tue 5 Jan, 18:00 | Court 1}! ; {Tue 12 Jan, 18:00 | Court 2}
+= Tue 5 Jan, 18:00 ; Kim and Ines v Tom and Priya ; [Leave game]
+
+@ en museum | Tate | uk.org.tate.app | See my ticket
+= My tickets ; {Winter show | Sat 2 Jan, 11:00}! ; [Buy more]
+= Winter show ; Show this code at the door ; TT-4471
+
+@ ru shop | Ozon | ru.ozon.app.android | Посмотреть, где заказ
+= Заказы ; {Корм для кошек | В пути}! ; {Чехол | Получен}
+= Корм для кошек ; Привезём завтра ; Пункт на Лесной, 4
+
+@ ru travel | РЖД | ru.rzd.pass | Расписание электричек
+= Электрички ; Мытищи — Москва ; [Показать расписание]!
+= Сегодня ; {18:04 | 24 мин | 88 ₽} ; {18:16 | 31 мин | 88 ₽}
+
+@ ru shop | Пятёрочка | ru.pyaterochka.app.browser | Показать карту на кассе
+= Главная ; {Моя карта | 214 баллов}! ; {Акции | до −40%} ; [Заказать доставку]
+= Моя карта ; Покажите код кассиру ; 7789 0042
+
+@ ru health | Горздрав | ru.gorzdrav.patient | Посмотреть анализы
+= Медкарта ; {Анализ крови | 20 декабря}! ; {Снимок | 2 ноября} ; [Записаться]
+= Анализ крови ; Гемоглобин 141 ; В норме
+
+@ ru food | Вкусвилл | ru.vkusvill.app | Рецепт сырников
+= Рецепты ; {Сырники | 25 мин}! ; {Борщ | 1 ч 30 мин}
+= Сырники ; Творог 400 г, яйцо, мука ; [Купить продукты]
+
+@ ru tariff | Мой МТС | ru.mts.mymts | Сколько осталось минут
+= Главная ; Баланс 312 ₽ ; {Остатки | Минуты, интернет}! ; [Пополнить]
+= Остатки ; 214 минут ; 11,2 ГБ
+
+@ ru money | Т-Банк | com.idamob.tinkoff.android | История операций
+= Главная ; {Black •• 1190 | 8 214 ₽}* ; {Кредитка | 0 ₽}
+= Black •• 1190 ; [Пополнить] ; [Перевести] ; [Операции]!
+= Операции ; {Пятёрочка | −412 ₽} ; {Метро | −57 ₽}
+
+@ he bus | רב-פס | il.co.ravpass.bus | לראות כמה נשאר
+= הבית ; {יתרה | ‏34 ₪}! ; [טעינה] ; tabs: בית^, נסיעות, חשבון
+= יתרה ; ‏34 ₪ ; נסיעה אחרונה: קו 5, 08:12
+
+@ he food | וולט | com.wolt.android | איפה השליח
+= הזמנות ; {חומוס אליהו | בדרך אליך}! ; {פיצה רומא | שישי}
+= חומוס אליהו ; יגיע ב-12:40 ; השליח: רון
+
+@ he health | כללית | com.clalit.clalitapp | תוצאות בדיקות
+= בית ; {תוצאות מעבדה | 1 חדשה}* ; {זימון תור | רופאים ומכונים}
+= תוצאות מעבדה ; {ספירת דם | 20 בדצמבר}!
+= ספירת דם ; המוגלובין 14.1 ; תקין
+
+@ he shop | יד2 | com.yad2.app | להסתכל על ספה ששמרתי
+= מועדפים ; {ספה אפורה | ‏400 ₪}! ; {שולחן | ‏250 ₪}
+= ספה אפורה ; ‏400 ₪ ; תל אביב ; [לשלוח הודעה]
+
+@ de shop | Lidl Plus | com.lidl.eci.lidlplus | Prospekt ansehen
+= Start ; {Prospekt | Ab Montag}! ; {Coupons | 12}
+= Prospekt ab Montag ; Seite 1 von 40
+
+@ de bank | Sparkasse | com.starfinanz.smob.android.sfinanzstatus | Umsätze ansehen
+= Finanzübersicht ; {Girokonto | 1.204,10 €}! ; {Tagesgeld | 5.000,00 €}
+= Girokonto ; {REWE | −31,40 €} ; {Gehalt | +2.100,00 €} ; [Überweisen]
+
+@ fr train | SNCF Connect | com.vsct.vsc.mobile.horaireetresa.android | Voir mon trajet
+= Mes voyages ; {Paris – Lyon | Demain 07:58}! ; {Lyon – Paris | 4 janvier}
+= Paris – Lyon ; Voiture 7, place 42 ; [Échanger]
+
+@ es shop | Mercadona | es.mercadona.tienda | Ver qué compré la última vez
+= Mis pedidos ; {21 de diciembre | 31,40 €}! ; {14 de diciembre | 28,10 €} ; [Hacer pedido]
+= 21 de diciembre ; {Leche | 6} ; {Pan | 1}
+
+@ tr food | Getir | com.getir | Eski siparişlerime bakmak
+= Siparişlerim ; {21 Aralık | 285 TL}! ; {14 Aralık | 140 TL}
+= 21 Aralık ; {Süt | 2} ; {Ekmek | 1} ; [Tekrarla]
+
+@ pl parcel | InPost | pl.inpost.inmobile | Gdzie jest paczka
+= Paczki ; {Allegro | W drodze}! ; {Zalando | Odebrana} ; [Nadaj paczkę]
+= Allegro ; Jutro w WAW14M ; Wysłana 27 grudnia

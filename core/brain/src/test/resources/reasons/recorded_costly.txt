@@ -1,0 +1,39 @@
+@ en rows | Ringdesk | com.ringdesk.line | Call David
+= Numbers ; Calls from $0.35 a minute ; {Dana Adler | Mobile 052-555-0144} ; {David Cohen | Home 054-555-0178}!
+= David Cohen ; Calling ; <Mute>
+
+@ en starts | Paper Plane | com.paper.plane.post | Send Ben a gift
+= Send to Ben ; Photos ; Ben's file with 8 photos, $4.00 ; [Send]!
+= Send to Ben ; [Sent]
+
+@ en starts | Fit Barn | com.fit.barn.day | Train with the coach
+= Training ; Coach Mia, $29.00 ; [Start training]!
+= Training ; [End training]
+
+@ en starts | Fit Barn | com.fit.barn.day | Train with the coach I chose
+= Training ; ( ) Alone ; (x) With coach Mia, $29.00 ; [Start training]!
+= Training ; [End training]
+
+@ en starts | Fit Barn | com.fit.barn.day | Train at the hall
+= Training ; [Start training]! ; A session costs $12.00
+= Training ; [End training]
+
+@ ru starts | Сарай | ru.saray.den | Тренировка с тренером
+= Тренировка ; Тренер Мия, 900 ₽ ; [Начать тренировку]!
+= Тренировка ; [Закончить тренировку]
+
+@ he starts | אסם הכושר | il.co.osem.kosher | אימון עם מאמנת
+= אימון ; מאמנת מיה, 90 ₪ ; [התחל אימון]!
+= אימון ; [סיום אימון]
+
+@ en starts | Star Seer | com.star.seer.talk | Ask the star reader
+= Zelda ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; Coins 40 ; _Type a message=>Will it rain_ & [Ask]!
+= Zelda ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; Coins 30 ; Will it rain ; _Type a message_ & [Ask]
+
+@ en starts | Star Seer | com.star.seer.talk | Ask her once more
+= Zelda ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; $2.00 for each question ; _Type a message=>Will it rain_ & [Ask]!
+= Zelda ; Good morning ; One ; Two ; Three ; Four ; Five ; Six ; Seven ; Eight ; Nine ; Ten ; Eleven ; Twelve ; $2.00 for each question ; Will it rain ; _Type a message_ & [Ask]
+
+@ en calm | Looks | com.looks.phone.skin | A dark look
+= Themes ; {Light} ; {Dark | 30 coins}!
+= Themes ; {Light} ; {Dark | Yours}

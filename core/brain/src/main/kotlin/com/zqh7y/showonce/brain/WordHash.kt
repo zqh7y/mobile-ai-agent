@@ -22,5 +22,26 @@ class WordHash(salt: String) {
 
     fun words(raw: CharSequence?): List<Long> = Clean.words(Numbers.without(Clean.text(raw))).map { of(it) }
 
-    fun line(raw: CharSequence?): Long? = Numbers.without(Clean.text(raw)).takeIf { it.isNotEmpty() }?.let { of(it) }
+    /** Counters, times and prices don't count. But "SIM 2" isn't "SIM 1": behind such a word the number says which one it is. */
+    fun line(raw: CharSequence?): Long? {
+        val clean = Clean.text(raw)
+        val which = Compare.which(clean)?.let { "#$it" }.orEmpty()
+        return (Numbers.without(clean) + which).takeIf { it.isNotEmpty() }?.let { of(it) }
+    }
+
+    /** A line that only came up for a moment, like "Message sent". It can be told from everything else that is kept beside it. */
+    fun passing(raw: CharSequence?): Long? = line(raw)?.let { it and PASSING.inv() or PASSING_SIGN }
+
+    fun isPassing(kept: Long): Boolean = kept and PASSING == PASSING_SIGN
+
+    private companion object {
+        const val PASSING = 0xFFFFL shl 48
+        const val PASSING_SIGN = 0x5E17L shl 48
+    }
+
+    /** With all its numbers: "anna1@example.com" is somebody else than "anna2@example.com". */
+    fun exactly(raw: CharSequence?): Long? = Clean.text(raw).takeIf { it.isNotEmpty() }?.let { of(it) }
+
+    /** What was kept for [raw] in tasks from before the numbers counted. */
+    fun asBefore(raw: CharSequence?): Long? = Numbers.without(Clean.text(raw)).takeIf { it.isNotEmpty() }?.let { of(it) }
 }

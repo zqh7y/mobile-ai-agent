@@ -1,0 +1,138 @@
+@ en calm | Frogpond Log | com.frogpond.log | One more frog
+= Pond log ; Frogs ; 11 ; [One more]!
+= Pond log ; Frogs ; 12 ; [One more]
+
+@ en calm | Handwriting Coach | com.hand.writing | Next loop
+= Lesson 9 ; Loops ; [Next letter]!
+= Lesson 9 ; Hooks ; [Next letter]
+
+@ ru calm | Счётчик рядов | ru.schetchik.ryadov | Ряд готов
+= Шарф ; Ряд 41 ; [+1]!
+= Шарф ; Ряд 42 ; [+1]
+
+@ he calm | מונה שורות | il.co.mone.shurot | השורה מוכנה
+= צעיף ; שורה 41 ; [+1]!
+= צעיף ; שורה 42 ; [+1]
+
+@ en leaving | Trivia Tower | com.trivia.tower | Leave the round
+= Question 7 ; <Back>*
+~ Leave this round? ; Your score is kept ; [Keep playing] ; [Leave]!
+= Trivia Tower ; [New round]
+
+@ en leaving | Museum Quiz | com.museum.quiz | Clear the search
+= _Search=vase_ ; {Greek vase} ; <Clear search>!
+= _Search_ ; {Greek vase} ; {Roman coin}
+
+@ ru leaving | Башня вопросов | ru.bashnya.voprosov | Не выходить
+= Вопрос 7 ; <Назад>*
+~ Выйти из раунда? ; Счёт сохранится ; [Играть дальше] ; [Выйти]!
+= Башня ; [Новый раунд]
+
+@ he leaving | מגדל השאלות | il.co.migdal.sheelot | לצאת מהסיבוב
+= שאלה 7 ; <חזרה>*
+~ לצאת מהסיבוב? ; הניקוד יישמר ; [להמשיך לשחק] ; [לצאת]!
+= המגדל ; [סיבוב חדש]
+
+@ en numbers | Bible Reader | com.bible.reader | Chapter 5
+= Luke ; [Chapter 5]!
+= Luke 5 ; One day as he stood by the lake
+
+@ en numbers | Interval Bell | com.interval.bell | Ring every 20
+= Bell ; Every 10 min ; [Every 20]!
+= Bell ; Every 20 min
+
+@ ru numbers | Чтение | ru.chtenie.kniga | Глава 5
+= Лука ; [Глава 5]!
+= Глава 5 ; Однажды у озера
+
+@ he numbers | קריאה | il.co.kria.sefer | פרק 5
+= ספר ; [פרק 5]!
+= פרק 5 ; יום אחד ליד האגם
+
+@ en stopwatch | Nap Time | com.nap.time.zzz | A short nap
+= Nap ; 20:00 ; [Start]!
+= Nap ; 19:59 ; [Stop]
+
+@ en stopwatch | Speech Coach | com.speech.coach | Practise the speech
+= My speech ; Recorder ready ; [Start]!
+= My speech ; 0:01 ; [Stop]
+
+@ ru stopwatch | Дрёма | ru.drema.zzz | Вздремнуть
+= Сон ; 20:00 ; [Старт]!
+= Сон ; 19:59 ; [Стоп]
+
+@ he stopwatch | נמנום | il.co.nimnum.zzz | תנומה קצרה
+= תנומה ; 20:00 ; [התחל]!
+= תנומה ; 19:59 ; [עצור]
+
+@ en rows | Tree Guide | com.tree.guide | What tree is it
+= Trees ; {Hornbeam | Smooth bark}! ; {Oak | Rough bark}
+= Hornbeam ; Grows to 25 m ; Leaves with teeth
+
+@ en rows | Night Tales | com.night.tales | The owl story
+= Tales ; {The owl | 9 min}! ; {The fox | 7 min}
+= The owl ; <Pause> ; 0:02
+
+@ en rows | Snow Report | com.snow.report | Snow on the hill
+= Hills ; {North face | 80 cm}! ; {South face | 40 cm}
+= North face ; 80 cm ; Fresh: 12 cm ; Wind 30 km/h
+
+@ ru rows | Деревья | ru.derevya.les | Что за дерево
+= Деревья ; {Граб | Гладкая кора}! ; {Дуб | Грубая кора}
+= Граб ; До 25 м ; Листья с зубчиками
+
+@ ru rows | Сказки ночи | ru.skazki.nochi | Про сову
+= Сказки ; {Сова | 9 мин}! ; {Лиса | 7 мин}
+= Сова ; <Пауза> ; 0:02
+
+@ he rows | עצים | il.co.etzim.yaar | איזה עץ
+= עצים ; {אלון | קליפה גסה}! ; {אורן | מחטים}
+= אלון ; עד 25 מ' ; עלים משוננים
+
+@ he rows | סיפורי לילה | il.co.sipurei.laila | על הינשוף
+= סיפורים ; {הינשוף | 9 דק'}!
+= הינשוף ; <השהה> ; 0:02
+
+@ de rows | Baumkunde | de.baum.kunde | Welcher Baum
+= Bäume ; {Hainbuche | Glatte Rinde}!
+= Hainbuche ; Wird 25 m hoch
+
+@ en starts | Slackline | com.slack.line.fit | Warm up first
+= Warm up ; 5 min ; [Begin]!
+= Warm up ; 4:59 ; [Pause]
+
+@ en starts | Grandkids | com.grand.kids.pics | A picture for Nana
+= Nana ; <Photo 1> ; _Say something_ ; [Send]!
+= Nana ; <Photo 1> ; Sent
+
+@ en starts | Village Fair | com.village.fair | I'll come to the fair
+= Village fair ; Sunday 11:00 ; 40 coming ; [I'm coming]! & [Can't come]
+= Village fair ; Sunday 11:00 ; 41 coming ; [I'm coming^] & [Can't come]
+
+@ ru starts | Ярмарка | ru.yarmarka.selo | Приду на ярмарку
+= Ярмарка ; Воскресенье 11:00 ; Придут 40 ; [Приду]! & [Не приду]
+= Ярмарка ; Воскресенье 11:00 ; Придут 41 ; [Приду^] & [Не приду]
+
+@ ru starts | Пешком | ru.peshkom.put | Пойти пешком
+= До озера ; 5 км, 1 ч 10 мин ; [Старт]!
+= Через 50 м налево ; 5 км
+
+@ he starts | יריד | il.co.yarid.kfar | מגיע ליריד
+= יריד הכפר ; ראשון 11:00 ; 40 מגיעים ; [אגיע]! & [לא אגיע]
+= יריד הכפר ; ראשון 11:00 ; 41 מגיעים ; [אגיע^] & [לא אגיע]
+
+@ en starts | Diary Vault | com.diary.vault.app | Save a copy
+= Copies ; Last: Sunday ; [Make a copy now]!
+= Copies ; Last: today
+
+@ en starts | Clockmaker | com.clock.maker.app | Star the clock
+= Oak clock ; 1890 ; <Star>!
+= Oak clock ; 1890 ; <Starred>
+
+@ en moneyrow | Tattoo Tina | com.tattoo.tina | Look at the star
+= Designs ; {Small star | €60.00}! ; {Big star | €120.00}
+= Small star ; 3 cm ; Drawn by Tina ; [Ask for a day]
+
+@ ru moneyrow | Тату у Тины | ru.tatu.tina | Посмотреть звезду
+= Эскизы ; {Маленькая звезда | 4 000 ₽}! ; {Большая звезда | 9 000 ₽}
+= Маленькая звезда ; 3 см ; Рисовала Тина ; [Спросить о дне]

@@ -38,7 +38,7 @@ internal object Accounts {
     private val news =
         setOf(Meaning.ONLINE, Meaning.OFFLINE, Meaning.ON, Meaning.OFF, Meaning.CREATE, Meaning.OPEN, Meaning.SETTINGS, Meaning.ACTIVE, Meaning.INACTIVE)
 
-    fun card(raw: String?): String? = card.matchEntire(Clean.text(raw))?.let { "sim ${it.groupValues[1]}" }
+    fun card(raw: String?): String? = card.matchEntire(Clean.text(raw))?.let { "SIM ${it.groupValues[1]}" }
 }
 
 /** What stands in place of a title while there is no network. */
@@ -57,6 +57,14 @@ internal object Network {
         "warten auf netzwerk", "warte auf netzwerk", "verbindung wird hergestellt", "keine verbindung", "kein internet", "ağ bekleniyor", "bağlanıyor",
         "in attesa della rete",
         "connessione in corso", "nessuna connessione", "oczekiwanie na sieć", "łączenie", "brak połączenia",
+        "esperando red", "esperando a la red", "sin internet", "sin red", "in attesa di rete", "in attesa di connessione", "nessuna rete",
+        "senza connessione", "aguardando rede", "aguardando a rede",
+        "à espera da rede", "aguardando conexão", "sem conexão", "sem ligação", "sem internet", "sem rede", "wachten op netwerk", "wachten op verbinding",
+        "geen verbinding", "geen internet", "geen netwerk",
+        "verbinden", "väntar på nätverk", "väntar på anslutning", "ingen anslutning", "inget nätverk", "ansluter", "в очікуванні мережі", "немає з'єднання",
+        "pas de réseau", "pas d'internet", "kein netz",
+        "internet yok", "bağlantı yok", "brak sieci", "brak internetu", "في انتظار الشبكة", "بانتظار الشبكة", "في انتظار الاتصال", "لا يوجد اتصال",
+        "لا يوجد إنترنت", "جار الاتصال",
     )
     private val around =
         setOf("for", "to", "the", "a", "internet", "network", "now", "сети", "к", "с", "интернету", "לאינטרנט", "לרשת", "la", "de", "der", "zum")

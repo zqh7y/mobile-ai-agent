@@ -343,7 +343,7 @@ internal class Hints private constructor(
         val pays = if (!isCalm || isDaring) money() else emptySet()
         val ends = if (!isCalm || names.any { Words.mayEnd(it) || Words.empties.matches(it) || Words.vanishes.matches(it) }) losses() else emptySet()
         // "Next" below a field for the name isn't "Send" beside it.
-        if (page.isBesideField && Persons.isChat(look)) return pays.intersect(setOf("amount"))
+        if (page.isBesideField && Persons.isChat(look) || page.isRecording) return pays.intersect(setOf("amount"))
         // Flowers with a card to write have "Continue" below it, and not "Send".
         if (names.any(Words.sends::matches) && asked.any(Words.message::matches)) return pays.intersect(strong)
         return pays + ends

@@ -58,8 +58,11 @@
     <string name="missed_did_it_work_nameless">Я не вижу это нажатие. Всё получилось?</string>
     <string name="field_in_use">В этом поле уже есть текст. Заменить его? Если нет, здесь я ничего не напишу и не отправлю.</string>
     <string name="sent_today">Такое же сообщение здесь сегодня уже есть. Отправить ещё раз?</string>
+    <string name="other_place">Сейчас открыто «%1$s». В прошлый раз было что-то другое. Продолжить здесь?</string>
     <string name="your_turn">Ваш ход: нажмите «%1$s». Потом я продолжу.</string>
     <string name="your_turn_nameless">Ваш ход: нажмите следующую кнопку сами. Потом я продолжу.</string>
+    <!-- A sentence that stands beside the button today and not in the show -->
+    <string name="your_turn_news">Новое на странице: «%1$s». Ваш ход: нажмите кнопку, если это подходит.</string>
     <string name="your_password">Ваш ход: введите пароль.</string>
     <string name="your_code">Ваш ход: введите код.</string>
     <string name="your_text">Ваш ход: напишите «%1$s». Здесь у меня не получается.</string>

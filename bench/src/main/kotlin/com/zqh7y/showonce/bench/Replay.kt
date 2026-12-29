@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.bench
 
+import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Groups
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.WordHash
@@ -105,6 +107,39 @@ internal fun askAgain(task: String, pages: String, only: Int?) {
         }
     }
 }
+
+/**
+ * The same thing was shown on many days and phones. Every show is taken as the task, and the pages of the next recording with that name as a
+ * later day: how often would a new sentence at a button hold the press?
+ */
+internal fun days(files: List<String>) {
+    val hash = WordHash("e2e")
+    val finder = Finder()
+    var pairs = 0
+    var presses = 0
+    val held = ArrayList<String>()
+    fun signs(f: String) = File(f).readLines().filter { it.isNotBlank() }.map { Json.decodeFromString<Sign>(it) }
+    for ((_, all) in files.groupBy { File(it).name.replace(Regex("^\\d+-|-\\d+(?=-show)"), "") }) {
+        for ((a, b) in all.zipWithNext().take(FEW_DAYS)) {
+            val mind = WatchMind(ShowContext("com.zqh7y.showonce", setOf("com.android.fakesystemapp"), LocalDate.of(2026, 12, 25)), hash)
+            signs(a).forEach { mind.on(it) }
+            val looks = signs(b).filterIsInstance<Sign.Seen>().map { Look(it.screen) }
+            pairs++
+            var from = 0
+            for (s in mind.finish().filter { it.mark != null && it.kind != StepKind.TYPE }) {
+                val at = (from until looks.size).firstOrNull { finder.find(looks[it], s, hash) is Answer.Found } ?: continue
+                from = at
+                val n = (finder.find(looks[at], s, hash) as Answer.Found).node
+                presses++
+                NewLines.of(looks[at], n, s, hash).firstOrNull()?.let { held += "${s.mark?.name}: ${it.line}   ($b)" }
+            }
+        }
+    }
+    println("$pairs days, $presses presses, ${held.size} held")
+    held.groupingBy { it.substringBefore("   (") }.eachCount().entries.sortedByDescending { it.value }.forEach { println("  ${it.value} $it") }
+}
+
+private const val FEW_DAYS = 12
 
 private fun words(s: Sign.Seen) = s.screen.nodes.mapNotNull { it.text ?: it.description }.toSet()
 

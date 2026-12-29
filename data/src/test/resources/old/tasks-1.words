@@ -80,6 +80,11 @@ RowMark.lead: Long?
 RowMark.exact: Boolean
 RowMark.isTwin: Boolean
 RowMark.headline: Long?
+RowMark.whose: Whose?
+Whose.GROUP
+Whose.FIRM
+RowMark.looksFirst: Boolean
+RowMark.address: Long?
 Mark.place: Place
 Place.left: Float
 Place.top: Float
@@ -108,6 +113,8 @@ Mark.checks: [Long]?
 Mark.chips: [Long]?
 Mark.account: Long?
 Mark.chosen: [[Long]]?
+Mark.own: [Long]?
+Mark.came: [Long]?
 Step.learned: [LearnedMark]
 LearnedMark.mark: Mark
 LearnedMark.learnedAt: Long

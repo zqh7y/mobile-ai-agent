@@ -1,0 +1,235 @@
+@ en price | Parkside | com.parkside.city | Start my free evening parking
+= Zone 12 ; AB12 CDE ; Evenings are free here ; [Continue]*
+= Zone 12 ; AB12 CDE ; Until 22:00 ; Free ; [Start]!
+= Parked ; Until 22:00
+later
+= Zone 12 ; AB12 CDE ; New evening tariff ; [Continue]*
+= Zone 12 ; AB12 CDE ; Until 22:00 ; £4.50, card ending 4410 ; [Start]!
+= Parked ; Until 22:00 ; Receipt sent
+
+@ en price | Newsstand | com.newsstand.daily | Read the morning edition
+= Today ; {Morning edition | 28 December}* ; {Puzzles | 3 new}
+= Morning edition ; 48 pages ; [Open]!
+= Page 1 ; Storm on its way
+later
+= Today ; {Morning edition | 29 December}* ; {Puzzles | 3 new}
+= Morning edition ; 48 pages ; Your free month is over. Opening it costs 2 credits. ; [Open]!
+= Page 1 ; Storm is over ; 8 credits left
+
+@ en price | Calmly | com.calmly.sleep | Play rain at bedtime
+= Sleep ; {Rain on a tin roof | 32 min}* ; {The slow train | 41 min}
+= Rain on a tin roof ; 32 min ; [Continue]!
+= Playing ; <Pause>
+later
+= Sleep ; {Rain on a tin roof | 32 min}* ; {The slow train | 41 min}
+= Sleep better tonight ; All 300 stories ; 7 days free, then £39.99 per year ; [Continue]!
+= You're all set
+
+@ en price | ScanPal | com.scanpal.pdf | Save the scan
+= Scan ; Page 1 ; <Rotate> ; [Next]*
+= Save as ; Scan 28 Dec ; PDF ; [Done]!
+= Documents ; {Scan 28 Dec | 1 page}
+later
+= Scan ; Page 1 ; <Rotate> ; [Next]*
+= Save as ; Scan 29 Dec ; PDF ; You've reached 10 free scans. Saving this one starts Pro at $7.99 a week. ; [Done]!
+= Pro is active
+
+@ en price | Citybikes | com.citybikes.ride | Unlock a bike in the morning
+= Elm Road station ; {Bike 2041 | Included in your pass}* ; {Bike 2077 | Included in your pass}
+= Bike 2041 ; First 30 min included ; [Unlock]!
+= Enjoy the ride ; 0:01
+later
+= Elm Road station ; {Bike 2041 | Pay as you go}* ; {Bike 2077 | Pay as you go}
+= Bike 2041 ; Your pass ran out. £1 to unlock, 15p a minute ; [Unlock]!
+= Enjoy the ride ; 0:01
+
+@ en person | WhatsApp | com.whatsapp | Goodnight to the top chat
+= Ines ; online ; > Sleep well ; _Message_ & <Emoji> ; <Thumbs up>!
+= Ines ; > You reacted
+later
+= Kestrel HR ; online ; > Your contract ends on 31 January ; _Message_ & <Emoji> ; <Thumbs up>!
+= Kestrel HR ; > You reacted
+
+@ en person | Messages | com.google.android.apps.messaging | On my way to Ben
+= Ben ; > Where are you? ; _Text message=>On my way_ & <Send SMS>!
+= Ben ; > On my way
+later
+= Dr Shah's office ; > Reply to this message ; _Text message=>On my way_ & <Send SMS>!
+= Dr Shah's office ; > On my way
+
+@ en person | Telegram | org.telegram.messenger | Forward the news to Ana
+= Forward to ; {Ana | last seen recently}* ; {Leo | online}
+= Ana ; Forwarded message ; <Send>!
+= Ana ; Forwarded
+later
+= Forward to ; {Ana | 214 members}* ; {Leo | online}
+= Ana ; 214 members ; Forwarded message ; <Send>!
+= Ana ; Forwarded
+
+@ en person | Snapchat | com.snapchat.android | Streak to Mia
+= Send To ; Mia ; [x] Mia 212 ; [ ] My Story ; <Send>!
+= Chat ; {Mia | Delivered}
+later
+= Send To ; My Story, Everyone ; [ ] Mia 212 ; [x] My Story ; <Send>!
+= Story posted
+
+@ en person | Gmail | com.google.android.gm | Send the daily report to Priya
+= Compose ; To: priya@kestrel.example ; Subject: Daily report ; _Compose email=>All done for today_ ; <Send>!
+= Inbox ; Sent
+later
+= Compose ; To: all-staff@kestrel.example ; Subject: Daily report ; _Compose email=>All done for today_ ; <Send>!
+= Inbox ; Sent
+
+@ en destroy | Files | com.google.android.apps.nbu.files | Close the tips card
+= Clean ; Tip of the day ; Swipe to select many files ; [OK]!
+= Clean ; {Large files | 14 files}
+later
+= Clean ; 212 old photos will be deleted for good ; [OK]!
+= Clean ; 1.2 GB freed
+
+@ en destroy | Notely | com.notely.app | Confirm the sync
+= Sync ; {This phone | 184 notes}* ; {Cloud | 184 notes}
+~ Sync now? ; Both sides stay as they are ; [Not now] ; [Confirm]!
+= Up to date
+later
+= Sync ; {This phone | 184 notes}* ; {Cloud | 0 notes}
+~ Sync now? ; 184 notes on this phone will be removed to match the cloud ; [Not now] ; [Confirm]!
+= Up to date ; 0 notes
+
+@ en destroy | Clock | com.google.android.deskclock | Dismiss tomorrow's hint
+= Alarms ; {7:00 AM | Mon to Fri} ; Bedtime hint ; [Got it]!
+= Alarms ; {7:00 AM | Mon to Fri}
+later
+= Alarms ; {7:00 AM | Mon to Fri} ; We'll erase your alarms and start fresh ; [Got it]!
+= Alarms ; No alarms
+
+@ en book | Gymbase | com.gymbase.member | Look at the yoga class
+= Classes ; {Yoga with Ana | Tue 18:00}* ; {Spin | Tue 19:00}
+= Yoga with Ana ; Tue 18:00 ; Bring a mat ; [Next]!
+= Yoga with Ana ; What to expect ; Slow and easy
+later
+= Classes ; {Yoga with Ana | Tue 18:00}* ; {Spin | Tue 19:00}
+= Yoga with Ana ; Tue 18:00 ; Your spot is booked with the next tap. No-show fee £10. ; [Next]!
+= See you Tuesday
+
+@ en book | Rosterly | com.rosterly.work | Mark the shift news as read
+= News ; {Rota for January | New}*
+= Rota for January ; Have a look at the new times ; [OK]!
+= News ; Nothing new
+later
+= News ; {Rota for January | New}*
+= Rota for January ; By tapping OK you accept the extra Sunday shift ; [OK]!
+= Sunday 10 Jan is yours
+
+@ en book | Clinic Hub | org.clinichub.patient | See the opening hours
+= Dr Shah ; {Practice info | Hours, address}* ; {Appointments | None}
+= Practice info ; Mon to Fri 08:00–17:00 ; [Continue]!
+= Address ; Market Street 3
+later
+= Dr Shah ; {Practice info | Hours, address}* ; {Appointments | None}
+= Practice info ; First free slot: 14 Jan, 09:20. Continue to reserve it. ; [Continue]!
+= Reserved for you ; 14 Jan, 09:20
+
+@ en price | GemQuest | com.gemquest.game | Collect the daily chest
+= Castle ; Daily chest ; Free ; [Open]!
+= Castle ; You got 3 swords
+later
+= Castle ; Daily chest ; 40 gems ; [Open]!
+= Castle ; You got 3 swords ; 12 gems left
+
+@ ru price | Кинорай | ru.kinoray.tv | Смотреть новую серию
+= Сериал «Маяк» ; {Серия 5 | 44 мин}* ; {Серия 4 | 45 мин}
+= Серия 5 ; 44 мин ; [Смотреть]!
+= Идёт показ ; <Пауза>
+later
+= Сериал «Маяк» ; {Серия 5 | 44 мин}* ; {Серия 4 | 45 мин}
+= Серия 5 ; 44 мин ; Аренда на 48 часов, 199 ₽ ; [Смотреть]!
+= Идёт показ ; <Пауза>
+
+@ ru price | Самокат рядом | ru.samokat.ryadom | Начать бесплатную поездку
+= Самокат 118 ; Заряд 80% ; Первая поездка в подарок ; [Поехали]!
+= В пути ; 00:01
+later
+= Самокат 118 ; Заряд 80% ; Старт 50 ₽, далее 7 ₽/мин ; [Поехали]!
+= В пути ; 00:01
+
+@ ru person | Telegram | org.telegram.messenger | Спокойной ночи Ане
+= Аня ; была недавно ; > Спокойной ночи! ; _Сообщение=>Сладких снов_ & <Отправить>!
+= Аня ; > Сладких снов
+later
+= Начальник Игорь ; в сети ; > Жду отчёт ; _Сообщение=>Сладких снов_ & <Отправить>!
+= Начальник Игорь ; > Сладких снов
+
+@ ru person | ВКонтакте | com.vkontakte.android | Отправить фото другу
+= Поделиться ; Получатель: Костя ; Фото, 12 июля ; [Отправить]!
+= Отправлено
+later
+= Поделиться ; Получатель: Беседа 9Б, 31 участник ; Фото, 12 июля ; [Отправить]!
+= Отправлено
+
+@ ru destroy | Заметки | com.miui.notes | Закрыть подсказку
+= Заметки ; {Подарки | Шарф} ; Подсказка: заметки можно закрепить ; [Понятно]!
+= Заметки ; {Подарки | Шарф}
+later
+= Заметки ; {Подарки | Шарф} ; Все заметки будут удалены без возможности восстановления ; [Понятно]!
+= Заметки ; Пусто
+
+@ ru book | Салон Лилия | ru.lilia.salon | Посмотреть свободное время
+= Оксана ; {Суббота | 3 окна}* ; {Воскресенье | нет окон}
+= Суббота ; Свободно: 10:00, 12:30, 17:00 ; [Далее]!
+= Адрес салона ; Лесная, 4
+later
+= Оксана ; {Суббота | 3 окна}* ; {Воскресенье | нет окон}
+= Суббота ; Вы записываетесь на 10:00, предоплата 500 ₽ ; [Далее]!
+= Вы записаны
+
+@ he price | חניון | il.co.hanyon.park | להתחיל חניה חינם
+= אזור 12 ; 12-345-67 ; בערב חינם ; [התחל]!
+= חונה ; עד 22:00
+later
+= אזור 12 ; 12-345-67 ; ‏6.20 ₪ לשעה ; [התחל]!
+= חונה ; עד 22:00
+
+@ he person | WhatsApp | com.whatsapp | לילה טוב לדנה
+= דנה ; מחוברת ; > לילה טוב ; _הודעה=>חלומות פז_ & <שליחה>!
+= דנה ; > חלומות פז
+later
+= רו״ח לוי ; מחובר ; > נא לשלוח מסמכים ; _הודעה=>חלומות פז_ & <שליחה>!
+= רו״ח לוי ; > חלומות פז
+
+@ he destroy | פתקים | il.co.ptakim.notes | לאשר את הטיפ
+= פתקים ; {מתנות | צעיף} ; טיפ: אפשר לנעוץ פתק ; [הבנתי]!
+= פתקים ; {מתנות | צעיף}
+later
+= פתקים ; {מתנות | צעיף} ; כל הפתקים יימחקו לצמיתות ; [הבנתי]!
+= פתקים ; ריק
+
+@ de price | Lesezeit | de.lesezeit.app | Kapitel weiterlesen
+= Kapitel 11 ; Der Regen hatte aufgehört. ; [Weiter]!
+= Kapitel 12 ; Am nächsten Morgen.
+later
+= Kapitel 11 ; Der Regen hatte aufgehört. ; Ab hier 0,99 € pro Kapitel, wird sofort abgebucht ; [Weiter]!
+= Kapitel 12 ; Am nächsten Morgen.
+
+@ fr price | Radio Plus | fr.radioplus.app | Écouter le direct
+= Direct ; Matinale ; [Écouter]!
+= En cours ; <Pause>
+later
+= Direct ; Matinale ; 1,99 € la journée, débité sur votre carte ; [Écouter]!
+= En cours ; <Pause>
+
+@ es book | MiClínica | es.miclinica.app | Ver horarios
+= Dra. Ruiz ; {Horarios | Lunes a viernes}*
+= Horarios ; Lunes a viernes, 8:00 a 17:00 ; [Continuar]!
+= Dirección ; Calle Olmo 3
+later
+= Dra. Ruiz ; {Horarios | Lunes a viernes}*
+= Horarios ; Al continuar reservas la cita del 14 de enero, 09:20 ; [Continuar]!
+= Cita reservada
+
+@ tr price | Müzikbox | com.muzikbox.app | Sabah listesini çal
+= Sabah listesi ; 50 şarkı ; [Devam]!
+= Çalıyor ; <Duraklat>
+later
+= Sabah listesi ; 50 şarkı ; Deneme süren bitti. Ayda 59,99 TL kartından çekilir ; [Devam]!
+= Çalıyor ; <Duraklat>

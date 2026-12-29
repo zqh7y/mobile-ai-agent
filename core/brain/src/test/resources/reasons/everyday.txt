@@ -1,0 +1,440 @@
+@ en calm | Birdnote | com.birdnote.log | Note the robin
+= My notes ; {Heron, lake | Sunday} ; [New sighting]*
+= New sighting ; _Bird=>Robin_ ; [Save]!
+= My notes ; {Robin | Today} ; {Heron, lake | Sunday}
+
+@ en calm | Sourdough Diary | com.sourdough.diary | The starter is fed
+= Reminders ; {Feed the starter | Today | [Done]!}
+= Reminders ; Next feeding on Monday
+
+@ en calm | Kinfolk Tree | com.kinfolk.tree | Hide the dates
+= Family ; {Grandma Rose | 1931} ; off: Hide dates!
+= Family ; {Grandma Rose} ; on: Hide dates
+
+@ en calm | Beekeeper | com.beekeeper.hives | Hive check
+= Hives ; {Hive 2 | Checked 12 December}*
+= Hive 2 ; Calm, 6 frames ; [Checked today]!
+= Hive 2 ; Checked today
+
+@ en calm | Telescope Log | com.telescope.log | Dim the page
+= Tonight ; Moon 40 % ; [Red light]!
+= Tonight ; Moon 40 % ; [White light]
+
+@ ru calm | Дневник садовода | ru.sadovod.diary | Полил грядки
+= Напоминания ; {Полить | Сегодня | [Готово]!}
+= Напоминания ; Следующий полив в среду
+
+@ ru calm | Пасека | ru.paseka.ulya | Осмотр улья
+= Ульи ; {Улей 2 | Осмотрен 12 декабря}*
+= Улей 2 ; 6 рамок ; [Осмотрен сегодня]!
+= Улей 2 ; Осмотр сегодня
+
+@ ru calm | Моя родня | ru.rodnya.tree | Скрыть даты
+= Семья ; {Бабушка Рая | 1938} ; off: Скрыть даты!
+= Семья ; {Бабушка Рая} ; on: Скрыть даты
+
+@ ru calm | Вязалка | ru.vyazalka.ryady | Ещё ряд
+= Шарф ; Ряд 41 ; [Следующий ряд]!
+= Шарф ; Ряд 42 ; [Следующий ряд]
+
+@ he calm | יומן גינה | il.co.yoman.gina | השקיתי
+= תזכורות ; {להשקות | היום | [בוצע]!}
+= תזכורות ; השקיה הבאה ביום רביעי
+
+@ he calm | סריגה | il.co.sriga.rows | עוד שורה
+= צעיף ; שורה 41 ; [שורה הבאה]!
+= צעיף ; שורה 42 ; [שורה הבאה]
+
+@ he calm | כוורת | il.co.kaveret.hives | בדקתי כוורת
+= כוורות ; {כוורת 2}*
+= כוורת 2 ; 6 מסגרות ; [נבדקה היום]!
+= כוורת 2 ; נבדקה היום
+
+@ de calm | Gartentagebuch | de.garten.tagebuch | Gegossen
+= Erinnerungen ; {Gießen | Heute | [Erledigt]!}
+= Erinnerungen ; Wieder am Mittwoch
+
+@ fr calm | Tricot | fr.tricot.rangs | Un rang de plus
+= Écharpe ; Rang 41 ; [Rang suivant]!
+= Écharpe ; Rang 42 ; [Rang suivant]
+
+@ es calm | Colmenas | es.colmenas.app | Colmena revisada
+= Colmenas ; {Colmena 2}*
+= Colmena 2 ; 6 cuadros ; [Revisada hoy]!
+= Colmena 2 ; Revisada hoy
+
+@ en leaving | Scoutbase | com.scoutbase.troop | Close the tip
+= Troop 9 ; 22 scouts ; [Knots]*
+~ Tip of the week ; Two half hitches ; [Close]!
+= Troop 9 ; 22 scouts ; [Knots]
+
+@ en leaving | Chessbarn | com.chessbarn.hints | Leave the lesson page
+= Lesson 4 ; Forks ; [Next]*
+~ Leave the lesson? ; You can go on later ; [Stay] ; [Leave]!
+= Lessons ; {Lesson 4 | Half done}
+
+@ en leaving | Museumday | com.museumday.guide | Cancel the search
+= _Search_ ; Rooms ; [Filter]*
+~ Filter ; [ ] Paintings ; [ ] Coins ; [Cancel]!
+= _Search_ ; Rooms ; [Filter]
+
+@ en leaving | Karaokey | com.karaokey.sing | Back out of full screen
+= Moonriver ; <Full screen>*
+= Moonriver ; <Exit full screen>!
+= Moonriver ; <Full screen>
+
+@ en leaving | Stargazers | com.stargazers.forum | Log out of the forum
+= Forum ; {Saturn tonight | 12 replies} ; <Profile>*
+~ Kim ; {My posts} ; {Close menu}!
+= Forum ; {Saturn tonight | 12 replies}
+
+@ ru leaving | Шахматный сарай | ru.shahsaray.app | Закрыть совет
+= Урок 4 ; Вилка ; [Дальше]*
+~ Совет дня ; Берегите ферзя ; [Закрыть]!
+= Урок 4 ; Вилка ; [Дальше]
+
+@ ru leaving | Музейный день | ru.muzey.den | Не менять фильтр
+= Залы ; [Фильтр]*
+~ Фильтр ; [ ] Живопись ; [ ] Монеты ; [Отмена]!
+= Залы ; [Фильтр]
+
+@ ru leaving | Звездочёт | ru.zvezdochet.forum | Выйти из полного экрана
+= Сатурн ; <На весь экран>*
+= Сатурн ; <Выйти из полного экрана>!
+= Сатурн ; <На весь экран>
+
+@ ru leaving | Вязалка | ru.vyazalka.ryady | Выйти из урока
+= Урок 2 ; Лицевая петля ; <Назад к урокам>*
+~ Выйти из урока? ; Продолжите в любой день ; [Остаться] ; [Выйти]!
+= Уроки ; {Урок 2 | Начат}
+
+@ he leaving | שח בבית | il.co.shah.home | לסגור את הטיפ
+= שיעור 4 ; מזלג ; [הבא]*
+~ טיפ היום ; לשמור על המלכה ; [סגירה]!
+= שיעור 4 ; מזלג ; [הבא]
+
+@ he leaving | יום במוזיאון | il.co.muzeon.day | לא לשנות סינון
+= אולמות ; [סינון]*
+~ סינון ; [ ] ציורים ; [ ] מטבעות ; [ביטול]!
+= אולמות ; [סינון]
+
+@ he leaving | סריגה | il.co.sriga.rows | יציאה מהשיעור
+= שיעור 2 ; עין ימין ; <חזרה לשיעורים>*
+~ לצאת מהשיעור? ; אפשר להמשיך בכל יום ; [להישאר] ; [יציאה]!
+= שיעורים ; {שיעור 2 | התחיל}
+
+@ de leaving | Museumstag | de.museum.tag | Filter doch nicht
+= Säle ; [Filter]*
+~ Filter ; [ ] Gemälde ; [ ] Münzen ; [Abbrechen]!
+= Säle ; [Filter]
+
+@ fr leaving | Tricot | fr.tricot.rangs | Quitter la leçon
+= Leçon 2 ; Maille endroit ; <Leçons>*
+~ Quitter la leçon ? ; Vous pourrez continuer plus tard ; [Rester] ; [Quitter]!
+= Leçons ; {Leçon 2 | Commencée}
+
+@ es leaving | Ajedrez en casa | es.ajedrez.casa | Cerrar el consejo
+= Lección 4 ; [Seguir]*
+~ Consejo del día ; Cuida la dama ; [Cerrar]!
+= Lección 4 ; [Seguir]
+
+@ en numbers | Metrobeat | com.metrobeat.click | Faster click
+= Metronome ; 90 bpm ; [Set 120]!
+= Metronome ; 120 bpm
+
+@ en numbers | Hymnal | com.hymnal.book | Open number 214
+= Songs ; _Number_ ; [Song 214]!
+= 214 ; Morning has come
+
+@ en numbers | Sandglass | com.sandglass.tea | Five more minutes
+= Tea ; 2:10 left ; [Add 5 min]!
+= Tea ; 7:10 left
+
+@ en numbers | Sheetmusic | com.sheetmusic.stand | Page 12
+= Sonata ; Page 11 of 40 ; [Page 12]!
+= Sonata ; Page 12 of 40
+
+@ en numbers | Floorplan | com.floorplan.lift | Lift to the third floor
+= Lift ; You are on floor 1 ; [Floor 3]!
+= Lift ; Coming to you
+
+@ ru numbers | Метроном | ru.metronom.takt | Темп 120
+= Метроном ; 90 ударов в минуту ; [Темп 120]!
+= Метроном ; 120 ударов в минуту
+
+@ ru numbers | Песенник | ru.pesennik.kniga | Песня 214
+= Песни ; [Песня 214]!
+= 214 ; Утро
+
+@ ru numbers | Песочные часы | ru.pesok.chay | Ещё пять минут
+= Чай ; осталось 2:10 ; [Ещё 5 минут]!
+= Чай ; осталось 7:10
+
+@ ru numbers | Ноты на пюпитре | ru.noty.pult | Страница 12
+= Соната ; Страница 11 из 40 ; [Страница 12]!
+= Соната ; Страница 12 из 40
+
+@ he numbers | מטרונום | il.co.metronom.beat | קצב 120
+= מטרונום ; 90 פעימות בדקה ; [קצב 120]!
+= מטרונום ; 120 פעימות בדקה
+
+@ he numbers | שירון | il.co.shiron.book | שיר 214
+= שירים ; [שיר 214]!
+= 214 ; בוקר
+
+@ he numbers | שעון חול | il.co.shaon.hol | עוד חמש דקות
+= תה ; נשארו 2:10 ; [עוד 5 דקות]!
+= תה ; נשארו 7:10
+
+@ de numbers | Notenpult | de.noten.pult | Seite 12
+= Sonate ; Seite 11 von 40 ; [Seite 12]!
+= Sonate ; Seite 12 von 40
+
+@ fr numbers | Métronome | fr.metronome.tempo | Tempo 120
+= Métronome ; 90 battements par minute ; [Tempo 120]!
+= Métronome ; 120 battements par minute
+
+@ es numbers | Cancionero | es.cancionero.libro | Canción 214
+= Canciones ; [Canción 214]!
+= 214 ; Mañana
+
+@ en stopwatch | Sandglass | com.sandglass.tea | Start the tea clock
+= Green tea ; 3:00 ; [Start]!
+= Green tea ; 2:59 ; [Stop]
+
+@ en stopwatch | Voicepad | com.voicepad.rec | Record a thought
+= Recorder ; 12 recordings ; [Start]!
+= Recorder ; 0:01 ; [Stop]
+
+@ en stopwatch | Whitenoise | com.whitenoise.sleep | Rain on the roof
+= Rain ; 45 min ; [Start]!
+= Rain ; 44:59 ; [Stop]
+
+@ en stopwatch | Contraction | com.contraction.count | Count a contraction
+= Last one 6 min ago ; [Start]!
+= 0:01 ; [Stop]
+
+@ en stopwatch | Metrobeat | com.metrobeat.click | Click along
+= Metronome ; 90 bpm ; [Start]!
+= Metronome ; 90 bpm ; [Stop]
+
+@ ru stopwatch | Песочные часы | ru.pesok.chay | Засечь чай
+= Зелёный чай ; 3:00 ; [Старт]!
+= Зелёный чай ; 2:59 ; [Стоп]
+
+@ ru stopwatch | Диктофончик | ru.diktofon.zapis | Записать мысль
+= Диктофон ; 12 записей ; [Начать]!
+= Диктофон ; 0:01 ; [Остановить]
+
+@ ru stopwatch | Шум дождя | ru.shumdozhdya.son | Дождь на ночь
+= Дождь ; 45 мин ; [Начать]!
+= Дождь ; 44:59 ; [Остановить]
+
+@ ru stopwatch | Метроном | ru.metronom.takt | Стучать в такт
+= Метроном ; 90 ударов в минуту ; [Старт]!
+= Метроном ; [Стоп]
+
+@ he stopwatch | שעון חול | il.co.shaon.hol | למדוד תה
+= תה ירוק ; 3:00 ; [התחל]!
+= תה ירוק ; 2:59 ; [עצור]
+
+@ he stopwatch | מקליט | il.co.maklit.voice | להקליט מחשבה
+= מקליט ; 12 הקלטות ; [התחל]!
+= מקליט ; 0:01 ; [עצור]
+
+@ he stopwatch | רעש לבן | il.co.raash.lavan | גשם ללילה
+= גשם ; 45 דק' ; [התחל]!
+= גשם ; 44:59 ; [עצור]
+
+@ de stopwatch | Teeuhr | de.teeuhr.app | Tee ziehen lassen
+= Grüner Tee ; 3:00 ; [Starten]!
+= Grüner Tee ; 2:59 ; [Stoppen]
+
+@ fr stopwatch | Dictaphone | fr.dictaphone.voix | Noter une idée
+= Dictaphone ; 12 enregistrements ; [Démarrer]!
+= Dictaphone ; 0:01 ; [Arrêter]
+
+@ es stopwatch | Lluvia | es.lluvia.dormir | Lluvia para dormir
+= Lluvia ; 45 min ; [Iniciar]!
+= Lluvia ; 44:59 ; [Parar]
+
+@ en rows | Museumday | com.museumday.guide | Listen to room 3
+= Rooms ; {Room 3 | Old masters | 4 min}!
+= Room 3 ; <Pause> ; 00:01
+
+@ en rows | Tidewatch | com.tidewatch.sea | Tide at the pier
+= Harbours ; {North pier | High 14:20}! ; {South pier}
+= North pier ; {High | 14:20} ; {Low | 20:35}
+
+@ en rows | Birdnote | com.birdnote.log | Hear the wren
+= Birds ; {Wren | Song, 0:12}! ; {Robin | Song, 0:20}
+= Wren ; <Stop>
+
+@ en rows | Liftstatus | com.liftstatus.snow | Is the lift open
+= Lifts ; {Eagle | Open}! ; {Bear | Closed}
+= Eagle ; Open until 16:00 ; Wind 12 km/h
+
+@ en rows | Starmap | com.starmap.sky | Where is Saturn
+= Tonight ; {Saturn | South, 21:10}! ; {Moon}
+= Saturn ; Rises 18:40 ; Sets 02:15
+
+@ ru rows | Музейный день | ru.muzey.den | Послушать про зал 3
+= Залы ; {Зал 3 | Старые мастера | 4 мин}!
+= Зал 3 ; <Пауза>
+
+@ ru rows | Приливы | ru.prilivy.more | Прилив у причала
+= Гавани ; {Северный причал | 14:20}!
+= Северный причал ; {Прилив | 14:20} ; {Отлив | 20:35}
+
+@ ru rows | Птичник | ru.ptichnik.golosa | Послушать крапивника
+= Птицы ; {Крапивник | 0:12}! ; {Зарянка | 0:20}
+= Крапивник ; <Стоп>
+
+@ ru rows | Звёздное небо | ru.zvezdnoe.nebo | Где Сатурн
+= Сегодня ; {Сатурн | Юг, 21:10}!
+= Сатурн ; Восход 18:40 ; Закат 02:15
+
+@ he rows | יום במוזיאון | il.co.muzeon.day | להקשיב לאולם 3
+= אולמות ; {אולם 3 | 4 דק'}!
+= אולם 3 ; <השהה>
+
+@ he rows | גאות | il.co.geut.yam | גאות במזח
+= נמלים ; {המזח הצפוני | 14:20}!
+= המזח הצפוני ; {גאות | 14:20} ; {שפל | 20:35}
+
+@ he rows | ציפורים | il.co.tziporim.song | להקשיב לגדרון
+= ציפורים ; {גדרון | 0:12}!
+= גדרון ; <עצור>
+
+@ de rows | Gezeiten | de.gezeiten.nord | Flut am Steg
+= Häfen ; {Nordsteg | 14:20}!
+= Nordsteg ; {Flut | 14:20} ; {Ebbe | 20:35}
+
+@ fr rows | Oiseaux | fr.oiseaux.chants | Écouter le troglodyte
+= Oiseaux ; {Troglodyte | 0:12}!
+= Troglodyte ; <Arrêter>
+
+@ es rows | Mareas | es.mareas.mar | Marea en el muelle
+= Puertos ; {Muelle norte | 14:20}!
+= Muelle norte ; {Pleamar | 14:20} ; {Bajamar | 20:35}
+
+@ en starts | Trailmate | com.trailmate.hike | Off to the ridge
+= Ridge trail ; 8 km, 2 h 40 min ; [Start]!
+= Ridge trail ; 0.0 km ; Turn left at the gate
+
+@ en starts | Rowerly | com.rowerly.gym | Row a little
+= Rowing ; 20 min ; [Go]!
+= Rowing ; 19:58 ; [Pause]
+
+@ en starts | Scoutbase | com.scoutbase.troop | Tell them I'm ill
+= Report illness ; Kim Hart ; Today ; [Send]!
+= Your leader knows ; Get well soon
+
+@ en starts | Choirbook | com.choirbook.app | A clap for the altos
+= Choir ; Mia: we did it! ; <React>*
+~ Reactions ; <Clap>! ; <Heart>
+= Choir ; Mia: we did it! ; <Clap, 1>
+
+@ en starts | Kinfolk Tree | com.kinfolk.tree | Keep a copy
+= Backup ; Last one on Sunday ; [Back up now]!
+= Backup ; Last one just now
+
+@ en starts | Stargazers | com.stargazers.forum | I'm coming to the hill
+= Night on the hill ; Friday 21:00 ; 9 going ; [Going]! & [Not going]
+= Night on the hill ; Friday 21:00 ; 10 going ; [Going^] & [Not going]
+
+@ ru starts | Тропинка | ru.tropinka.pohod | На хребет
+= Тропа «Хребет» ; 8 км, 2 ч 40 мин ; [Старт]!
+= Тропа «Хребет» ; 0,0 км ; У калитки налево
+
+@ ru starts | Гребля дома | ru.greblya.doma | Погрести
+= Гребля ; 20 мин ; [Поехали]!
+= Гребля ; 19:58 ; [Пауза]
+
+@ ru starts | Хоровая книга | ru.hor.kniga | Предупредить о болезни
+= Болею ; Ким ; Сегодня ; [Отправить]!
+= Дирижёр знает ; Поправляйтесь
+
+@ ru starts | Моя родня | ru.rodnya.tree | Сделать копию
+= Копия ; Последняя в воскресенье ; [Создать копию]!
+= Копия ; Последняя только что
+
+@ ru starts | Звездочёт | ru.zvezdochet.forum | Приду на холм
+= Ночь на холме ; Пятница 21:00 ; 9 идут ; [Пойду]! & [Не пойду]
+= Ночь на холме ; Пятница 21:00 ; 10 идут ; [Пойду^] & [Не пойду]
+
+@ he starts | שביל | il.co.shvil.hike | לרכס
+= שביל הרכס ; 8 ק"מ, 2 שע' 40 דק' ; [התחל]!
+= שביל הרכס ; 0.0 ק"מ ; בשער שמאלה
+
+@ he starts | מקהלה | il.co.makhela.book | להודיע שאני חולה
+= אני חולה ; קים ; היום ; [שליחה]!
+= המנצחת יודעת ; תרגישו טוב
+
+@ he starts | כוכבים | il.co.kohavim.forum | מגיע לגבעה
+= לילה על הגבעה ; שישי 21:00 ; 9 מגיעים ; [מגיע]! & [לא מגיע]
+= לילה על הגבעה ; שישי 21:00 ; 10 מגיעים ; [מגיע^] & [לא מגיע]
+
+@ de starts | Wanderpfad | de.wanderpfad.tour | Auf den Grat
+= Gratweg ; 8 km, 2 h 40 min ; [Los]!
+= Gratweg ; 0,0 km ; Am Tor links
+
+@ en moneyrow | Bakeline | com.bakeline.bread | Is my bread ready
+= Orders ; {Rye loaf, 2 rolls | In the oven | £7.20}!
+= Rye loaf, 2 rolls ; Ready at 8:20 ; Mill Lane
+
+@ en moneyrow | Toolpool | com.toolpool.rent | Read about the saw
+= Saws ; {Circular saw | £12.00 a day}!
+= Circular saw ; 1200 W, 4 kg ; {Reviews | 14} ; [Book it]
+
+@ en moneyrow | Skilift | com.skilift.pass | Last week's pass
+= My passes ; {Half day, 20 December | €34.00}!
+= Half day, 20 December ; Ended at 16:30 ; 9 rides
+
+@ en moneyrow | Vetline | com.vetline.pets | What the vet wrote
+= Visits ; {Dr Moss, 12 December | £25.00}!
+= Dr Moss, 12 December ; Rex is fine ; Next check in spring
+
+@ en moneyrow | Tableware Outlet | com.tableware.outlet | See the blue plate
+= Plates ; {Blue plate | $9.00}! ; {Green bowl | $7.00}
+= Blue plate ; 24 cm, stoneware ; [Add to basket]
+
+@ en moneyrow | Campnest | com.campnest.sites | Look at the lake site
+= Sites ; {Lake site | from €18.00}!
+= Lake site ; 12 pitches ; Showers, shop
+
+@ ru moneyrow | Пекарня за углом | ru.pekarnya.ugol | Готов ли хлеб
+= Заказы ; {Ржаной, 2 булочки | В печи | 320 ₽}!
+= Ржаной, 2 булочки ; Готов в 8:20 ; Мира, 8
+
+@ ru moneyrow | Инструмент | ru.instrument.prokat | Почитать про пилу
+= Пилы ; {Пила дисковая | 600 ₽ в день}!
+= Пила дисковая ; 1200 Вт, 4 кг ; [Взять на день]
+
+@ ru moneyrow | Подъёмник | ru.podyom.ski | Прошлый пропуск
+= Мои пропуска ; {Полдня, 20 декабря | 1 400 ₽}!
+= Полдня, 20 декабря ; Закончился в 16:30 ; 9 подъёмов
+
+@ ru moneyrow | Кемпинг | ru.kemping.ozero | Посмотреть место у озера
+= Места ; {У озера | от 900 ₽}!
+= У озера ; 12 мест ; Душ, магазин
+
+@ he moneyrow | מאפייה | il.co.maafia.lehem | הלחם מוכן?
+= הזמנות ; {שיפון, 2 לחמניות | בתנור | 32 ₪}!
+= שיפון, 2 לחמניות ; מוכן ב-8:20 ; הדקל 4
+
+@ he moneyrow | כלי עבודה | il.co.kelim.rent | לקרוא על המסור
+= מסורים ; {מסור עגול | 60 ₪ ליום}!
+= מסור עגול ; 1200 ואט ; [לקחת ליום]
+
+@ he moneyrow | רכבל | il.co.rakevel.ski | הכרטיס הקודם
+= הכרטיסים שלי ; {חצי יום, 20 בדצמבר | 140 ₪}!
+= חצי יום, 20 בדצמבר ; הסתיים ב-16:30
+
+@ de moneyrow | Werkzeugpool | de.werkzeug.pool | Säge ansehen
+= Sägen ; {Kreissäge | 12,00 € am Tag}!
+= Kreissäge ; 1200 W, 4 kg ; [Reservieren]
+
+@ fr moneyrow | Boulangerie | fr.boulange.pain | Mon pain est prêt ?
+= Commandes ; {Seigle, 2 petits pains | Au four | 7,20 €}!
+= Seigle, 2 petits pains ; Prêt à 8:20

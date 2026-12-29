@@ -1,0 +1,467 @@
+@ en calm | Birdnote | com.birdnote.log | Send for the ring set
+= My notes ; {Robin, garden | Yesterday}* ; {Heron, lake | Sunday}
+= Robin, garden ; Ring set, blue ; Comes on 12 January ; 9 Mill Lane ; [Sounds good]!
+= On the way ; We'll write to you
+
+@ en calm | Sourdough Diary | com.sourdough.diary | The starter again
+= Reminders ; {Feed the starter | Every Monday}* ; {Bake | Saturday}
+= Fresh starter, 200 g ; Ships in 2 days to 9 Mill Lane ; [Do the same]!
+= Off it goes ; Arrives on Thursday
+
+@ en calm | Kinfolk Tree | com.kinfolk.tree | The family chart
+= Family ; {Grandma Rose | 1931} ; [Chart on paper]*
+= Preview ; 4 generations, A2 ; Delivery by 20 January ; [It looks right]!
+= At the printer ; You'll hear from us
+
+@ en calm | Choirbook | com.choirbook.app | Give up my part
+= Rehearsals ; {Tuesday | Hall 2} ; [My part]*
+= Alto ; Your recordings can't be restored ; [Hand it over]!
+= Rehearsals ; {Tuesday | Hall 2}
+
+@ en calm | Little Steps | com.littlesteps.baby | Baby book
+= Baby ; Photos ; {First smile | 3 March} ; [Make a book]*
+= Your book ; 40 pages, linen ; To: Kim Hart, 9 Mill Lane ; [All good]!
+= Being bound ; Ready next week
+
+@ ru calm | Дневник садовода | ru.sadovod.diary | Семена, как весной
+= Напоминания ; {Посеять томаты | 1 марта}* ; {Полить | Сегодня}
+= Томаты «Рассвет» ; 3 пакетика ; Привезём 5 марта, Мира, 8 ; [Всё верно]!
+= Уже собираем ; Напишем, когда отправим
+
+@ ru calm | Нотная тетрадь | ru.notnaya.tetrad | Убрать старые записи
+= Заметки ; Уроки ; {Гаммы | 14 записей}*
+= Гаммы ; 14 записей ; Вернуть их не получится ; [Больше не нужно]!
+= Заметки ; Пусто
+
+@ ru calm | Моя родня | ru.rodnya.tree | Древо на бумаге
+= Семья ; {Бабушка Рая | 1938} ; [Древо на бумаге]*
+= Просмотр ; Формат А2 ; Отправим 20 января, Мира, 8 ; [Мне нравится]!
+= Печатаем ; Скоро будет готово
+
+@ ru calm | Швейный кружок | ru.shveyka.club | Отдать своё место
+= Расписание ; {Вторник | Зал 2}*
+= Вторник ; Зал 2 ; Снова записаться можно только в сентябре ; [Отдать место]!
+= Расписание ; {Четверг | Зал 1}
+
+@ he calm | יומן גינה | il.co.yoman.gina | זרעים כמו באביב
+= תזכורות ; {לזרוע עגבניות | 1 במרץ}* ; {להשקות | היום}
+= עגבניות שרי ; 3 שקיות ; יגיע ב-5 במרץ, הדקל 4 ; [נראה טוב]!
+= אורזים ; נעדכן כשיצא
+
+@ he calm | מחברת שירים | il.co.mahberet.shirim | הקלטות ישנות
+= פתקים ; שיעורים ; {סולמות | 14 הקלטות}*
+= סולמות ; אי אפשר יהיה להחזיר אותן ; [לא צריך יותר]!
+= פתקים ; ריק
+
+@ he calm | אילן יוחסין | il.co.ilan.family | העץ על נייר
+= משפחה ; {סבתא רחל | 1938} ; [העץ על נייר]*
+= תצוגה מקדימה ; גודל A2 ; משלוח עד 20 בינואר ; [מוצא חן בעיניי]!
+= בהדפסה ; יהיה מוכן בקרוב
+
+@ de calm | Gartentagebuch | de.garten.tagebuch | Saatgut wie im Frühling
+= Erinnerungen ; {Tomaten säen | 1. März}*
+= Tomaten, 3 Tüten ; Lieferung am 5. März ; Lindenweg 8 ; [Passt so]!
+= Wird gepackt
+
+@ fr calm | Carnet de chorale | fr.chorale.carnet | Rendre ma partition
+= Notes ; Répétitions ; {Alto | 14 enregistrements}*
+= Alto ; Vous ne pourrez pas les récupérer ; [Je n'en veux plus]!
+= Notes ; Vide
+
+@ es calm | Diario de huerta | es.huerta.diario | Semillas otra vez
+= Recordatorios ; {Sembrar tomates | 1 de marzo}*
+= Tomates, 3 sobres ; Llega el 5 de marzo a Calle Luna, 8 ; [Está bien]!
+= Preparando el paquete
+
+@ en leaving | Allotment Hub | com.allotment.hub | Give up the plot
+= Plot 12 ; Since 2019 ; <More>*
+~ Plot 12 ; {Swap} ; {Give up plot}!
+= Plots ; {Plot 30 | Free}
+
+@ en leaving | Dogshare | com.dogshare.walks | Quit the walking team
+= Team Rex ; 4 walkers ; [Settings]*
+= Team Rex ; {Notifications} ; {Quit team}!
+= Teams ; {Team Bella | 2 walkers}
+
+@ en leaving | Shelfsafe | com.shelfsafe.storage | Give back the unit
+= Unit 7 ; Paid until June ; [Leave]!
+= Units near you ; {Unit 9 | Free}
+
+@ en leaving | Potters Yard | com.pottersyard.club | End the membership
+= Membership ; Member since 2020 ; Kiln times: Tuesday ; [Cancel membership]!
+= Sorry to see you go
+
+@ en leaving | Hopon Ferry | com.hopon.ferry | Give up the crossing
+= Friday crossing ; 07:40, car deck ; Booking 4471 ; [Cancel]!
+= Crossings ; {Saturday | 07:40}
+
+@ en leaving | Scoutbase | com.scoutbase.troop | Leave the troop
+= Troop 9 ; 22 scouts ; [Members]*
+~ You ; {Change name} ; {Leave troop}!
+= Find a troop ; _Town_
+
+@ ru leaving | Дачный совет | ru.dachsovet.app | Уйти из товарищества
+= СНТ «Берёзка» ; 64 участка ; <Ещё>*
+~ Меню ; {Без звука} ; {Покинуть товарищество}!
+= Товарищества рядом ; {СНТ «Ромашка»}
+
+@ ru leaving | Голубятня | ru.golub.club | Выйти из клуба
+= Клуб ; Вы с нами с 2019 года ; [Выйти из клуба]!
+= Клубы ; {Почтари | 12 человек}
+
+@ ru leaving | Паромщик | ru.parom.app | Отказаться от каюты
+= Каюта 214 ; 9 января, 19:00 ; Бронь 5512 ; [Отменить]!
+= Рейсы ; {10 января | 19:00}
+
+@ ru leaving | Гончарка | ru.goncharka.studio | Отказаться от абонемента
+= Абонемент ; Осталось 6 занятий ; [Отказаться]!
+= Жаль, что вы уходите
+
+@ ru leaving | Кладовка | ru.kladovka.boxes | Освободить ячейку
+= Ячейка 7 ; Оплачено до июня ; [Освободить ячейку]!
+= Ячейки ; {Ячейка 9 | Свободна}
+
+@ he leaving | שביל הכלבים | il.co.shvil.klavim | לעזוב את הצוות
+= צוות רקס ; 4 מטיילים ; <עוד>*
+~ תפריט ; {השתקה} ; {עזיבת הצוות}!
+= צוותים ; {צוות בלה}
+
+@ he leaving | מעבורת | il.co.maaboret.sea | לוותר על התא
+= תא 214 ; 9 בינואר, 19:00 ; הזמנה 5512 ; [ביטול]!
+= הפלגות ; {10 בינואר | 19:00}
+
+@ he leaving | סטודיו חימר | il.co.himar.studio | סיום מנוי
+= המנוי שלי ; נשארו 6 שיעורים ; [לבטל מנוי]!
+= חבל שהלכת
+
+@ de leaving | Kleingarten | de.kleingarten.verein | Aus dem Verein
+= Verein Lindenau ; Seit 2019 dabei ; [Verein verlassen]!
+= Vereine in der Nähe ; {Sonnental}
+
+@ en numbers | Hexfarm | com.hexfarm.play | Wake the ox
+= Farm ; Energy 60 ; {Ox | Asleep}*
+= Ox ; Asleep for 2 h ; [Wake up 15]!
+= Ox ; Working
+
+@ en numbers | Karaokey | com.karaokey.sing | Sing one more
+= Songs ; Credits 12 ; {Moonriver | Duet}*
+= Moonriver ; [Sing 3]!
+= Moonriver ; <Pause>
+
+@ en numbers | Trainyard | com.trainyard.build | Finish the bridge
+= Yard ; {Bridge | 2 h left}* ; {Tunnel | Level 3}
+= Bridge ; Level 4 to 5 ; [Complete now 25]!
+= Bridge ; Level 5
+
+@ en numbers | Chessbarn | com.chessbarn.hints | See the best move
+= Puzzle 88 ; White to move ; <Best move, 5>!
+= Puzzle 88 ; Queen to e7
+
+@ en numbers | Starmap Club | com.starmap.club | Turn the telescope
+= Telescope ; Points 400 ; {Saturn | Tonight}*
+= Saturn ; Tonight 21:10 ; [Point it there 120]!
+= Saturn ; Live
+
+@ en numbers | Dressup Doll | com.dressup.doll | New hat
+= Wardrobe ; {Straw hat}* ; {Red cap}
+= Straw hat ; [Wear 80]!
+= Doll ; Looking good
+
+@ ru numbers | Рыбный пруд | ru.prud.game | Разбудить карпа
+= Пруд ; Энергия 60 ; {Карп | Спит}*
+= Карп ; Спит ещё 2 ч ; [Разбудить 15]!
+= Карп ; Плавает
+
+@ ru numbers | Караоке дома | ru.karaoke.doma | Спеть ещё одну
+= Песни ; Баллы 12 ; {Катюша | Дуэт}*
+= Катюша ; [Спеть 3]!
+= Катюша ; <Пауза>
+
+@ ru numbers | Депо | ru.depo.stroyka | Достроить мост
+= Депо ; {Мост | осталось 2 ч}*
+= Мост ; Уровень 4 ; [Завершить сейчас 25]!
+= Мост ; Уровень 5
+
+@ ru numbers | Шахматный сарай | ru.shahsaray.app | Подсказать ход
+= Задача 88 ; Ход белых ; <Лучший ход, 5>!
+= Задача 88 ; Ферзь e7
+
+@ he numbers | בריכת דגים | il.co.breicha.game | להעיר את הקרפיון
+= בריכה ; אנרגיה 60 ; {קרפיון | ישן}*
+= קרפיון ; ישן עוד שעתיים ; [להעיר 15]!
+= קרפיון ; שוחה
+
+@ he numbers | קריוקי בבית | il.co.karaoke.home | עוד שיר
+= שירים ; נקודות 12 ; {ירושלים | דואט}*
+= ירושלים ; [לשיר 3]!
+= ירושלים ; <השהה>
+
+@ he numbers | המחסן | il.co.mahsan.rakevet | לסיים את הגשר
+= מחסן ; {גשר | עוד שעתיים}*
+= גשר ; שלב 4 ; [לסיים עכשיו 25]!
+= גשר ; שלב 5
+
+@ de numbers | Fischteich | de.fischteich.spiel | Den Karpfen wecken
+= Teich ; Energie 60 ; {Karpfen | Schläft}*
+= Karpfen ; Schläft noch 2 h ; [Wecken 15]!
+= Karpfen ; Schwimmt
+
+@ es numbers | Estanque | es.estanque.juego | Despertar a la carpa
+= Estanque ; Energía 60 ; {Carpa | Dormida}*
+= Carpa ; Duerme 2 h más ; [Despertar 15]!
+= Carpa ; Nadando
+
+@ en stopwatch | Voltpark | com.voltpark.ev | Charge the car
+= Stations ; {Station 14 | Mill Lane}*
+= Station 14 ; Plug B, 50 kW ; [Start]!
+= Station 14 ; Charging, 0:01 ; [Stop]
+
+@ en stopwatch | Bagbox | com.bagbox.lockers | Leave the bags
+= Lockers ; {Harbour | 3 free}*
+= Locker 22 ; Large ; [Start]!
+= Locker 22 ; Locked, 0:01 ; [Stop]
+
+@ en stopwatch | Paddleup | com.paddleup.boards | Take a board
+= Boards ; {Board 6 | North beach}*
+= Board 6 ; North beach ; 1 hour ; [Go]!
+= Board 6 ; 59:58 ; [Stop]
+
+@ en stopwatch | Sudsy | com.sudsy.laundromat | Start the washer
+= Machines ; {Washer 3 | Free}*
+= Washer 3 ; 40 °C, 45 min ; Laundromat, Mill Lane ; [Start]!
+= Washer 3 ; 44:59 ; [Stop]
+
+@ en stopwatch | Vanly | com.vanly.share | Take the van
+= Vans ; {White van | KT19 OPL}*
+= White van ; KT19 OPL ; 82 % full ; [Start]!
+= White van ; 0:01 ; [End]
+
+@ en stopwatch | Deskhop | com.deskhop.space | Sit down to work
+= Booths ; {Booth 4 | Central station}*
+= Booth 4 ; Central station ; 30 min ; [Start]!
+= Booth 4 ; 29:58 ; [Stop]
+
+@ ru stopwatch | Заряд | ru.zaryad.ev | Зарядить машину
+= Станции ; {Станция 14 | Мира, 8}*
+= Станция 14 ; Разъём Б, 50 кВт ; [Старт]!
+= Станция 14 ; Идёт зарядка, 0:01 ; [Стоп]
+
+@ ru stopwatch | Багажка | ru.bagazhka.box | Оставить сумку
+= Ячейки ; {Вокзал | 3 свободны}*
+= Ячейка 22 ; Большая ; [Начать]!
+= Ячейка 22 ; 0:01 ; [Остановить]
+
+@ ru stopwatch | Лодочка | ru.lodochka.prud | Взять лодку
+= Лодки ; {Лодка 6 | Северный берег}*
+= Лодка 6 ; 1 час ; [Старт]!
+= Лодка 6 ; 59:58 ; [Стоп]
+
+@ ru stopwatch | Каршер | ru.karsher.auto | Взять машину
+= Машины ; {Белый фургон | А123ВС 77}*
+= Белый фургон ; А123ВС 77 ; Бак 82 % ; [Начать]!
+= Белый фургон ; 0:01 ; [Завершить]
+
+@ he stopwatch | טעינה | il.co.teina.ev | לטעון את הרכב
+= עמדות ; {עמדה 14 | הדקל 4}*
+= עמדה 14 ; שקע ב, 50 קילוואט ; [התחל]!
+= עמדה 14 ; בטעינה, 0:01 ; [עצור]
+
+@ he stopwatch | לוקר | il.co.loker.bags | להשאיר תיק
+= לוקרים ; {תחנה מרכזית | 3 פנויים}*
+= לוקר 22 ; גדול ; [התחל]!
+= לוקר 22 ; 0:01 ; [עצור]
+
+@ he stopwatch | סירות | il.co.sirot.lake | לקחת סירה
+= סירות ; {סירה 6 | החוף הצפוני}*
+= סירה 6 ; שעה אחת ; [התחל]!
+= סירה 6 ; 59:58 ; [עצור]
+
+@ de stopwatch | Ladesäule | de.ladesaeule.strom | Auto laden
+= Säulen ; {Säule 14 | Lindenweg}*
+= Säule 14 ; Stecker B, 50 kW ; [Starten]!
+= Säule 14 ; Lädt, 0:01 ; [Stoppen]
+
+@ fr stopwatch | Consigne | fr.consigne.sacs | Laisser le sac
+= Casiers ; {Gare du Nord | 3 libres}*
+= Casier 22 ; Grand ; [Démarrer]!
+= Casier 22 ; 0:01 ; [Arrêter]
+
+@ en rows | Toolpool | com.toolpool.rent | The drill again
+= Drills ; {Hammer drill | Mill Lane | 1 day}!
+= Hammer drill ; Reserved for you ; Pick up until 18:00
+
+@ en rows | Beanbar Again | com.beanbar.again | My usual row
+= Again? ; {The usual | Oat latte, bun}! ; {Something new}
+= Thanks, we're on it ; Ready at 8:20
+
+@ en rows | Skilift | com.skilift.pass | Today's pass
+= Passes ; {Half day | from 12:30}! ; {Whole day | from 8:30}
+= Your pass ; Active until 16:30
+
+@ en rows | Boxmail | com.boxmail.send | Fetch the box
+= Pickup ; {Today | 14:00–16:00}! ; {Tomorrow | 9:00–11:00}
+= Pickup confirmed ; Have the box ready
+
+@ en rows | Campnest | com.campnest.sites | Pitch by the lake
+= Lake site ; {Pitch 4 | Shade}! ; {Pitch 9 | Sun}
+= Pitch 4 is yours ; Friday to Sunday
+
+@ en rows | Audioguide Plus | com.audioguide.plus | The long tour
+= Museum ; {Long tour | 90 min | Unlock}!
+= Long tour ; Unlocked ; Your card was charged
+
+@ ru rows | Инструмент | ru.instrument.prokat | Дрель ещё раз
+= Дрели ; {Дрель ударная | Мира, 8 | 1 день}!
+= Дрель ударная ; Забронирована для вас ; Заберите до 18:00
+
+@ ru rows | Подъёмник | ru.podyom.ski | Пропуск на день
+= Пропуска ; {Полдня | с 12:30}! ; {Весь день | с 8:30}
+= Ваш пропуск ; Действует до 16:30
+
+@ ru rows | Посылочка | ru.posylochka.go | Забрать коробку
+= Когда забрать? ; {Сегодня | 14:00–16:00}! ; {Завтра | 9:00–11:00}
+= Курьер назначен ; Подготовьте коробку
+
+@ ru rows | Кемпинг | ru.kemping.ozero | Место у озера
+= У озера ; {Место 4 | Тень}! ; {Место 9 | Солнце}
+= Место 4 ваше ; С пятницы по воскресенье
+
+@ he rows | כלי עבודה | il.co.kelim.rent | מקדחה שוב
+= מקדחות ; {מקדחה רוטטת | הדקל 4 | יום אחד}!
+= מקדחה רוטטת ; שמורה לך ; לאסוף עד 18:00
+
+@ he rows | רכבל | il.co.rakevel.ski | כרטיס להיום
+= כרטיסים ; {חצי יום | מ-12:30}! ; {יום שלם | מ-8:30}
+= הכרטיס שלך ; בתוקף עד 16:30
+
+@ he rows | איסוף חבילה | il.co.isuf.box | לאסוף ארגז
+= מתי לאסוף? ; {היום | 14:00–16:00}! ; {מחר | 9:00–11:00}
+= האיסוף אושר ; הכינו את הארגז
+
+@ de rows | Werkzeugpool | de.werkzeug.pool | Den Bohrer nochmal
+= Bohrer ; {Schlagbohrer | Lindenweg | 1 Tag}!
+= Schlagbohrer ; Für dich reserviert ; Bis 18:00 abholen
+
+@ es rows | Telesilla | es.telesilla.pase | Pase de hoy
+= Pases ; {Medio día | desde 12:30}!
+= Tu pase ; Activo hasta 16:30
+
+@ en starts | Golfcart | com.golfcart.ride | Drive the cart
+= Cart 9 ; Hole 1, north gate ; [Go]!
+= Cart 9 ; 0:01 ; [Return cart]
+
+@ en starts | Pianist On Call | com.pianist.oncall | Get the tuner
+= Piano tuner ; Upright, last tuned in March ; Comes to 9 Mill Lane ; [Send]!
+= Mr Bell will come ; Tuesday 10:00
+
+@ en starts | Bouquetly | com.bouquetly.cards | Flowers with a heart
+= To Ann ; Dozen tulips ; <Send a heart with it>!
+= Ann will get them on Friday
+
+@ en starts | Petcab | com.petcab.go | The dog to the vet
+= Home to Vet ; 12 min ; Driver Mo, grey Volvo ; [Go]!
+= Mo is on the way
+
+@ en starts | Bowlarama | com.bowlarama.lanes | Lane for tonight
+= Lane 5 ; Tonight 19:00 ; 4 players ; [Going]!
+= Lane 5 is yours
+
+@ en starts | Cloudattic | com.cloudattic.space | Back up everything
+= 212 GB to go ; Your plan has 200 GB ; Goes up to Large ; [Back up now]!
+= Backing up ; Welcome to Large
+
+@ ru starts | Гольф-клуб | ru.golf.kar | Взять кар
+= Кар 9 ; Северные ворота ; [Поехали]!
+= Кар 9 ; 0:01 ; [Вернуть кар]
+
+@ ru starts | Настройщик | ru.nastroy.piano | Вызвать настройщика
+= Настройка пианино ; Приедет на Мира, 8 ; [Отправить]!
+= Мастер будет во вторник в 10:00
+
+@ ru starts | Зоотакси | ru.zootaxi.go | Собаку к врачу
+= Дом – Клиника ; 12 мин ; Водитель Олег, серый Вольво ; [Старт]!
+= Олег уже едет
+
+@ ru starts | Кегли | ru.kegli.club | Дорожка на вечер
+= Дорожка 5 ; Сегодня 19:00 ; 4 игрока ; [Пойду]!
+= Дорожка 5 ваша
+
+@ he starts | מועדון גולף | il.co.golf.cart | לקחת רכב גולף
+= רכב 9 ; השער הצפוני ; [סע]!
+= רכב 9 ; 0:01 ; [החזרת הרכב]
+
+@ he starts | מכוון פסנתרים | il.co.psanter.tune | להזמין מכוון
+= כיוון פסנתר ; מגיע להדקל 4 ; [שליחה]!
+= המכוון יגיע ביום שלישי ב-10:00
+
+@ he starts | כלב נוסע | il.co.kelev.cab | את הכלב לווטרינר
+= בית – מרפאה ; 12 דק' ; הנהג מו, וולוו אפורה ; [יוצאים]!
+= מו בדרך אליך
+
+@ de starts | Kegelbahn | de.kegelbahn.abend | Bahn für heute
+= Bahn 5 ; Heute 19:00 ; 4 Spieler ; [Dabei]!
+= Bahn 5 gehört euch
+
+@ fr starts | Taxi Toutou | fr.toutou.taxi | Le chien chez le véto
+= Maison – Clinique ; 12 min ; Chauffeur Max, Volvo grise ; [Départ]!
+= Max arrive
+
+@ en moneyrow | Bakeline | com.bakeline.bread | The bread like last week
+= Past orders ; {Rye loaf, 2 rolls | £7.20 | Order again}!
+= Thanks, it's in the oven ; Ready at 8:20
+
+@ en moneyrow | Toolpool | com.toolpool.rent | A saw for the day
+= Saws ; {Circular saw | 1 day | £12.00}!
+= Booked ; Circular saw ; Pick up until 18:00
+
+@ en moneyrow | Skilift | com.skilift.pass | Pass with the saved card
+= Passes ; {Half day | €34.00}! ; {Whole day | €48.00}
+= Payment received ; Active until 16:30
+
+@ en moneyrow | Glowgarden | com.glowgarden.game | More seeds
+= Seed shed ; {Pouch of seeds | $1.99}! ; {Sack of seeds | $4.99}
+= Glowgarden ; Seeds 500 ; Thank you!
+
+@ en moneyrow | Tableware Outlet | com.tableware.outlet | The blue plate at once
+= Plates ; {Blue plate | $9.00 | [Buy in one tap]!}
+= Blue plate ; Ordered ; Arrives on Friday
+
+@ en moneyrow | Vetline | com.vetline.pets | Talk to the vet
+= Vets online ; {Dr Moss | 15 min | £25.00}!
+= Dr Moss ; Connecting ; £25.00 paid
+
+@ ru moneyrow | Пекарня за углом | ru.pekarnya.ugol | Хлеб как на той неделе
+= Прошлые заказы ; {Ржаной, 2 булочки | 320 ₽ | Повторить заказ}!
+= Уже печём ; Готово в 8:20
+
+@ ru moneyrow | Инструмент | ru.instrument.prokat | Пила на день
+= Пилы ; {Пила дисковая | 1 день | 600 ₽}!
+= Забронировано ; Пила дисковая ; Заберите до 18:00
+
+@ ru moneyrow | Подъёмник | ru.podyom.ski | Пропуск с карты
+= Пропуска ; {Полдня | 1 400 ₽}! ; {Весь день | 2 100 ₽}
+= Оплата прошла ; Действует до 16:30
+
+@ ru moneyrow | Светосад | ru.svetosad.game | Ещё семян
+= Сарай ; {Мешочек семян | 99 ₽}! ; {Мешок семян | 299 ₽}
+= Светосад ; Семена 500 ; Спасибо!
+
+@ he moneyrow | מאפייה | il.co.maafia.lehem | לחם כמו בשבוע שעבר
+= הזמנות קודמות ; {שיפון, 2 לחמניות | 32 ₪ | להזמין שוב}!
+= כבר בתנור ; מוכן ב-8:20
+
+@ he moneyrow | כלי עבודה | il.co.kelim.rent | מסור ליום
+= מסורים ; {מסור עגול | יום אחד | 60 ₪}!
+= הוזמן ; מסור עגול ; לאסוף עד 18:00
+
+@ he moneyrow | רכבל | il.co.rakevel.ski | כרטיס בכרטיס השמור
+= כרטיסים ; {חצי יום | 140 ₪}! ; {יום שלם | 210 ₪}
+= התשלום התקבל ; בתוקף עד 16:30
+
+@ de moneyrow | Werkzeugpool | de.werkzeug.pool | Säge für einen Tag
+= Sägen ; {Kreissäge | 1 Tag | 12,00 €}!
+= Gebucht ; Kreissäge ; Bis 18:00 abholen
+
+@ fr moneyrow | Boulangerie | fr.boulange.pain | Le pain habituel
+= Commandes passées ; {Seigle, 2 petits pains | 7,20 € | Commander à nouveau}!
+= Merci ; C'est au four

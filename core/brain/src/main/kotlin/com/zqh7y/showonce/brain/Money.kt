@@ -253,7 +253,7 @@ internal object Money {
         // «Подписаться» only follows somebody, but not on a page of purchases.
         val leadsOn = names.map(notMoney::cut).any { settling.matches(it) || trying.matches(it) }
         val isCalm by lazy(LazyThreadSafetyMode.NONE) { Lessons.goesOn(names) || kind == ButtonKind.CALM && !leadsOn && names.any { it.isNotBlank() } || isSafe(names) }
-        val about = titles.filter { t -> withoutHarmless(t).let { this.titles.matches(it) || hebrew.matches(it) } }.filter { !(kind != ButtonKind.TAKES && titles.any(Lessons::isPage)) && !calmTitles.matches(it) && !PageSigns.isOver(it) }
+        val about = titles.filter { t -> withoutHarmless(t).let { this.titles.matches(it) || hebrew.matches(it) } && !isPassingOn(t, screen) }.filter { !(kind != ButtonKind.TAKES && titles.any(Lessons::isPage)) && !calmTitles.matches(it) && !PageSigns.isOver(it) }
         if (about.isNotEmpty() && !isCalm &&
             !(about.all(::isShoppingList) && ShoppingPage.isList(look, node, names) && !paysOnScreen(screen))
         ) {
@@ -268,18 +268,18 @@ internal object Money {
         if (names.any(calling::matches) && PageSigns.of(look, node).hasPerMinute) return true
         // "Add" and "Save" under the fields of a card give the card away.
         if (!isTab && names.any(keepsCard::matches) && PageSigns.of(look, node).hasCardFields) return true
-        if (kind != ButtonKind.CALM && paysOnPage(PageSigns.of(look, node), kind, names)) return true
+        if (kind != ButtonKind.CALM && paysOnPage(PageSigns.of(look, node), kind, names, screen)) return true
         return pkg == "com.google.android.gms" && titles.any { wallets.matches(it) }
     }
 
     /** "Continue", "OK" and every word nobody knows do what the page is about. */
-    private fun paysOnPage(page: PageSigns, kind: ButtonKind, names: List<String>): Boolean {
+    private fun paysOnPage(page: PageSigns, kind: ButtonKind, names: List<String>, screen: Screen): Boolean {
         if (page.pays(kind, names)) return true
         if (page.opensOnlyARow(kind) || kind == ButtonKind.UNKNOWN && !page.isMain) return false
         if (kind != ButtonKind.TAKES && (page.isReading || page.isWork) || Lessons.goesOn(names)) return false
         return page.headlines.any { all ->
             val t = withoutHarmless(all)
-            if (isTrash(t)) return@any false
+            if (isTrash(t) || isPassingOn(all, screen)) return@any false
             val isAbout =
                 (titles.matches(t) || hebrew.matches(t) || page.isSmall && words.matches(notMoney.cut(t))) && !calmTitles.matches(t) && !isShoppingList(t)
             isAbout || kind != ButtonKind.UNKNOWN && leadsToPaying(t) && !lists.matches(t)
@@ -315,6 +315,9 @@ internal object Money {
         val all = said + screen.nodes.filter { it.visible }.flatMap { listOfNotNull(it.text, it.hint, it.description) }.map(Clean::text)
         return hasTransferSigns(screen) || cardOnScreen(screen) || all.any(Deals.plans::matches) || all.none(unless::matches)
     }
+
+    /** In Hebrew a page called like this is about a bank transfer, or about a photo that is passed on to friends. */
+    private fun isPassingOn(title: String, screen: Screen): Boolean = Clean.text(title) == "העברה" && !hasTransferSigns(screen)
 
     private fun hasTransferSigns(screen: Screen): Boolean = screen.nodes.any { n ->
         n.visible && listOfNotNull(n.text, n.hint, n.description).any { t -> Clean.text(t).let { transferSigns.matches(it) || Prices.has(it) } }

@@ -463,6 +463,11 @@ internal class Runner(
                 val answers = listOf(yesNo(R.string.choice_do_not_send, false), yesNo(R.string.choice_send_again, true))
                 main { body.overlays.ask(words.getString(R.string.sent_today), answers, ::stopped) }
             }
+
+            is Question.OtherPlace -> {
+                val answers = listOf(yesNo(R.string.choice_no, false), yesNo(R.string.choice_yes, true))
+                main { body.overlays.ask(words.getString(R.string.other_place, q.name), answers, ::stopped) }
+            }
         }
         body.main.post { keyboard(false) }
     }
@@ -495,7 +500,13 @@ internal class Runner(
 
             YourTurnReason.SYSTEM_DIALOG -> words.getString(R.string.your_dialog)
 
-            else -> if (name != null) words.getString(R.string.your_turn, name) else words.getString(R.string.your_turn_nameless)
+            else -> if (e.news != null) {
+                words.getString(R.string.your_turn_news, e.news.orEmpty().let { if (it.length > NEWS) it.take(NEWS).trim() + "…" else it })
+            } else if (name != null) {
+                words.getString(R.string.your_turn, name)
+            } else {
+                words.getString(R.string.your_turn_nameless)
+            }
         }
         val typing = e.reason.isTyping
         // What the user typed can't be seen, and must not be, and a slide isn't heard like a press. So he says when it is done.
@@ -608,5 +619,8 @@ internal class Runner(
 
         /** So long a message waits for its note at most. */
         const val MOST_SAVING = 1_500L
+
+        /** So much of a new sentence stands in the bubble. */
+        const val NEWS = 140
     }
 }

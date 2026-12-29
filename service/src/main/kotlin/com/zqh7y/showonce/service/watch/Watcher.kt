@@ -384,10 +384,13 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         orders.forEach(::order)
         if (counts) body.listener?.invoke(Took(s.at))
         // An app that is just opening may not be in Android's list yet, and nothing tells when it is.
-        // The same when nothing at all is on it: then only the system is there so far.
-        if (!dirty && (!sees || s.screen.nodes.isEmpty())) plan(BUSY)
+        // The same when nothing stands on it: then only the system is there so far, or a frame that is still empty. Some browsers
+        // fill it and tell nobody.
+        if (!dirty && (!sees || isBare(s))) plan(BUSY)
         sees = true
     }
+
+    private fun isBare(s: Snapshot): Boolean = s.screen.nodes.none { !it.text.isNullOrBlank() || !it.description.isNullOrBlank() }
 
     // ---- Fingers ----------------------------------------------------------------------------------------------------
 
@@ -422,7 +425,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         body.worker.now {
             if (ended) return@now
             returned = 0
-            val known = !dirty || lookNow()
+            // What was bare a second ago may be full by now, and he pressed something he sees.
+            val known = !dirty && snapshot?.let(::isBare) != true || lookNow()
             tellAll()
             if (known) {
                 give(Sign.OnGlass(t.downAt, RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis)))

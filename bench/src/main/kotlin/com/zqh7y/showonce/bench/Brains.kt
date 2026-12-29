@@ -5,6 +5,7 @@ import com.zqh7y.showonce.brain.BrainConfig
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.MarkMaker
+import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Step
@@ -36,13 +37,22 @@ class RealBrain(config: BrainConfig = BrainConfig()) : Brain {
     override fun decide(c: Case): Verdict {
         val step = step(c)
         if (step.doer == Doer.USER) return Verdict.Ask("your turn")
-        return when (val a = finder.find(Look(c.now), step, hash, c.today)) {
-            is Answer.Found -> Verdict.Press(a.node, "%.2f = ".format(a.score) + a.why.joinToString { "%s %.0f/%.0f".format(it.sign, it.points, it.of) })
+        val look = Look(c.now)
+        return when (val a = finder.find(look, step, hash, c.today)) {
+            // What the run does before it presses: a sentence that is new at the button needs a yes.
+            is Answer.Found -> NewLines.of(look, a.node, step, hash).firstOrNull()?.let { Verdict.Ask("new line: ${it.line}") }
+                ?: Verdict.Press(a.node, "%.2f = ".format(a.score) + a.why.joinToString { "%s %.0f/%.0f".format(it.sign, it.points, it.of) })
+
             Answer.AlreadyDone -> Verdict.Skip
+
             is Answer.Unsure -> Verdict.Ask("unsure " + a.candidates.joinToString { "%d=%.2f".format(it.node, it.score) })
+
             is Answer.NotHereYet -> Verdict.Ask("not here: ${a.reason}")
+
             is Answer.InTheWay -> Verdict.Ask("in the way")
+
             is Answer.OtherMonth -> Verdict.Turn(a.arrow)
+
             is Answer.Forbidden -> Verdict.Ask("forbidden: ${a.rule}")
         }
     }

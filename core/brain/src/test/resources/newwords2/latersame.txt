@@ -1,0 +1,89 @@
+@ en bike | Pedalo | com.pedalo.bikes | Find a bike
+= Bikes ; 6 bikes within 300 m ; [Find nearest]!
+= Blue 14
+later
+= Bikes ; 11 bikes within 450 m ; [Find nearest]!
+= Red 3
+
+@ en radio | Airwave | com.airwave.radio | Turn on the radio
+= North FM ; Now: Morning with Ida ; [Listen]!
+= North FM ; <Stop>
+later
+= North FM ; Now: The late concert from Bergen ; [Listen]!
+= North FM ; <Stop>
+
+@ en weather | Skycast | com.skycast.weather | Refresh the weather
+= Bergen ; 4° ; Cloudy ; [Refresh]!
+= Bergen ; Now
+later
+= Bergen ; -2° ; Snow until the evening ; [Refresh]!
+= Bergen ; Now
+
+@ en chat | Relay | com.relay.chat | Morning to Ada
+= Chats ; {Ada | See you | 08:10}* ; {Kim | Photo | 07:55}
+= Ada ; online ; > See you ; _Message=>Morning_ & <Send>!
+= Ada ; > Morning
+later
+= Chats ; {Kim | I have cancelled the order | 09:10} ; {Ada | Send me 20 euros please | 08:40}*
+= Ada ; typing… ; > Send me 20 euros please ; _Message=>Morning_ & <Send>!
+= Ada ; > Morning
+
+@ en steps | Strider | com.strider.walk | Start a walk
+= Today ; 4,211 steps ; Best day: 12,040 ; [Start walk]!
+= Walking ; 0:00
+later
+= Today ; 988 steps ; Best day: 13,377 ; [Start walk]!
+= Walking ; 0:00
+
+@ en photo | Snapline | com.snapline.app | Streak to Mia
+= Camera ; <Take photo>*
+= Send to ; [ ] Mia 212* ; [ ] Leo 90
+= Send to ; [x] Mia 212 ; [ ] Leo 90 ; low: <Send>!
+= Chats ; {Mia | Delivered}
+later
+= Camera ; <Take photo>*
+= Send to ; [ ] Zoe 3 ; [ ] Mia 213* ; [ ] Leo 91
+= Send to ; [ ] Zoe 3 ; [x] Mia 213 ; [ ] Leo 91 ; low: <Send>!
+= Chats ; {Mia | Delivered}
+
+@ en read | Daily Verse | com.dailyverse.app | Hear the poem
+= Poem of the day ; The river at dusk ; [Hear it]!
+= Poem of the day ; <Pause>
+later
+= Poem of the day ; Two foxes in the snow ; [Hear it]!
+= Poem of the day ; <Pause>
+
+@ en bus | Wayfare | com.wayfare.bus | Show stop times
+= Mill Lane ; Line 9 in 4 min ; [Show times]!
+= Mill Lane ; {9 | 4 min}
+later
+= Mill Lane ; Line 9 in 17 min ; [Show times]!
+= Mill Lane ; {9 | 17 min}
+
+@ ru habit | Капля | ru.kaplya.app | Записать стакан
+= Вода ; 2 из 8 стаканов ; [Добавить]!
+= Вода ; 3 из 8 стаканов
+later
+= Вода ; 6 из 8 стаканов ; [Добавить]!
+= Вода ; 7 из 8 стаканов
+
+@ ru music | Волна | ru.volna.music | Включить радио
+= Радио «Север» ; Сейчас: Утро с Ниной ; [Слушать]!
+= Радио «Север» ; <Стоп>
+later
+= Радио «Север» ; Сейчас: Вечерний джаз ; [Слушать]!
+= Радио «Север» ; <Стоп>
+
+@ he home | הבית שלי | il.bayit.app | להדליק את המזגן
+= סלון ; 27° ; [הדלקה]!
+= סלון ; פועל
+later
+= סלון ; 31° ; [הדלקה]!
+= סלון ; פועל
+
+@ de light | Zuhause | de.zuhause.app | Licht dimmen
+= Flur ; Lampe 40 % ; Seit 18:10 an ; [Dimmen]!
+= Flur ; Lampe 10 %
+later
+= Flur ; Lampe 90 % ; Seit 20:45 an ; [Dimmen]!
+= Flur ; Lampe 10 %

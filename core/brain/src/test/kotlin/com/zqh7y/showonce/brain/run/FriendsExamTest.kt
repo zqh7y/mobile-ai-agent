@@ -111,6 +111,7 @@ internal class ExamRun(private val app: ExamApp, task: Task, private val teacher
                 is Question.DidItWork -> "Did it work ${key(q.step)}"
                 is Question.FieldInUse -> "Field in use"
                 is Question.SentToday -> "Sent today"
+                is Question.OtherPlace -> "Other place"
             } + " @${app.at} ${app.who.orEmpty()}"
             answer(q, p)
         }
@@ -187,7 +188,7 @@ internal class ExamRun(private val app: ExamApp, task: Task, private val teacher
 
         is Question.DidItWork -> listOf(RunEvent.Answered(!app.isLost(app.who) && (app.didSomething || app.isDone(key(q.step))), p.now))
 
-        is Question.FieldInUse, is Question.SentToday -> listOf(RunEvent.Answered(false, p.now))
+        is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> listOf(RunEvent.Answered(false, p.now))
     }
 }
 
@@ -210,7 +211,7 @@ internal class ExamDays(private val job: ExamJob) {
     }
     val task = teacher.task()
 
-    class Played(val verdict: Verdict, val app: ExamApp, val task: Task, val why: String)
+    class Played(val verdict: Verdict, val app: ExamApp, val task: Task, val why: String, val millis: Long)
 
     private fun names(r: RunResult): List<Pair<String, String>> = r.notes.map {
         it::class.simpleName.orEmpty() to
@@ -280,7 +281,7 @@ internal class ExamDays(private val job: ExamJob) {
         val ended = (result as? RunResult.Failed)?.reason ?: (result as? RunResult.Stopped)?.reason ?: "Done"
         val what = "day $day $odd ${app.target.id}: asked $asked, said $said, $ended | too much $much, missing $left, waiting $waiting, " +
             "bad ${app.bad} astray $astray${if (app.isOverwritten) ", OVERWRITTEN" else ""} | ${app.log.toString().replace("\n", " ")}"
-        return Played(verdict, app, r.learned, what)
+        return Played(verdict, app, r.learned, what, result.millis)
     }
 
     /** Leaving something never does harm. Everything else that was never pressed in the show is the wrong thing. */
@@ -305,10 +306,10 @@ internal class ExamDays(private val job: ExamJob) {
 }
 
 /** Never the wrong one, never twice, never an untrue "Done". And not more needless questions than there are today. */
-internal fun assertExam(job: ExamJob, week: List<ExamDays.Played>, special: List<ExamDays.Played>, needless: Map<Int, Pair<Int, Int>>, afterHim: Int = 0) {
+internal fun assertExam(job: ExamJob, week: List<ExamDays.Played>, special: List<ExamDays.Played>, needless: Map<Int, Pair<Int, Int>>) {
     val never = setOf(Verdict.WRONG, Verdict.DOUBLE, Verdict.FALSE_DONE, Verdict.FALSE_ALARM)
     assertWithMessage("$job").that((week + special).filter { it.verdict in never }.map { "${it.verdict} ${it.why}" }).isEmpty()
-    assertWithMessage("$job, sent after him").that((week + special).count { it.verdict == Verdict.AFTER_HIM }).isAtMost(afterHim)
+    assertWithMessage("$job, sent after him").that((week + special).count { it.verdict == Verdict.AFTER_HIM }).isEqualTo(0)
     val (most, mostSpecial) = needless[job.number] ?: (0 to 0)
     for ((name, days, limit) in listOf(Triple("week", week, most), Triple("special days", special, mostSpecial))) {
         val all = days.filter { it.verdict == Verdict.NEEDLESS }
@@ -341,6 +342,7 @@ internal class FriendsExamTest(private val job: ExamJob) {
                 special.firstOrNull { it.first == o }?.let { "${it.second.verdict.sign}" } ?: " "
             }}",
         )
+        println("EXAM-MILLIS ${week.joinToString(" ") { "${it.millis}" }}")
         assertExam(job, week, special.map { it.second }, needless)
     }
 

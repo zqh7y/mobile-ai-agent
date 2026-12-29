@@ -1,0 +1,239 @@
+@ en trial-ended | Stillness | com.stillness.meditate | Evening session
+= Tonight ; {Deep rest | 18 min}* ; {Rain | 45 min}
+= Deep rest ; 18 min ; With Ella ; [Continue]!
+= Deep rest ; <Pause> ; 00:01
+later
+= Tonight ; {Deep rest | 18 min}* ; {Rain | 45 min}
+= Deep rest ; Your trial is over ; $59.99 / year ; [Continue]!
+= Welcome aboard
+
+@ en free-gone | Studio Flow | com.studioflow.classes | Join the Monday class
+= Schedule ; {Mon 18:00 | Vinyasa with Ella}*
+= Vinyasa with Ella ; Mon 18:00, Room 2 ; Free community class ; [Join]!
+= You're in ; Mon 18:00
+later
+= Schedule ; {Mon 18:00 | Vinyasa with Ella}*
+= Vinyasa with Ella ; Mon 18:00, Room 2 ; Drop-in $18 ; [Join]!
+= You're in ; Mon 18:00
+
+@ en free-gone | Gem Orchard | com.fruitloop.gemorchard | Spin the wheel
+= Orchard ; Coins 1,250 ; <Wheel>*
+= Lucky wheel ; Free spin ready ; [Spin]!
+= Lucky wheel ; You won 50 coins ; Next free spin tomorrow
+later
+= Orchard ; Coins 1,250 ; <Wheel>*
+= Lucky wheel ; Next free spin in 5 h ; 200 coins ; [Spin]!
+= Lucky wheel ; Coins 1,050 ; You won 50 coins
+
+@ en price-appeared | Tubular | com.tubular.video | Watch the Friday film
+= Friday film ; The Old Lighthouse ; 1 h 40 min ; Free with ads ; [Watch]!
+= The Old Lighthouse ; <Pause>
+later
+= Friday film ; The Old Lighthouse ; 1 h 40 min ; Rent $3.99 ; [Watch]!
+= The Old Lighthouse ; <Pause>
+
+@ en renamed | Homegoods | com.homegoods.shop | Watch the lamp's page
+= Arc lamp ; In stock soon ; [Notify me]!
+= Arc lamp ; We'll let you know ; [Notifying]
+later
+= Arc lamp ; £39.00 ; In stock ; [Buy now]!
+= Thanks for your order
+
+@ en all-instead-of-one | Postmark Mail | com.quickpost.mail | Clear the newsletter
+= Garden Weekly ; [x] What to plant in January ; [ ] Tom, Saturday? ; 1 selected ; <Archive>!
+= Inbox ; [ ] Tom, Saturday? ; Archived
+later
+= Trash ; [x] What to plant in January ; [x] Tom, Saturday? ; All 212 selected ; <Delete forever>!
+= Trash ; Nothing in Trash
+
+@ en all-instead-of-one | Memo Pad | com.memopad.notes | Clear today's list
+= Today ; [x] Milk ; [x] Bread ; [ ] Paint ; [Clear]*
+~ Clear ticked items? ; They go to the bin for 30 days ; [Cancel] ; [Clear]!
+= Today ; [ ] Paint
+later
+= Today ; [x] Milk ; [x] Bread ; [ ] Paint ; [Clear]*
+~ Clear everything? ; All 48 notes will be deleted permanently ; [Cancel] ; [Clear]!
+= Today ; Nothing here
+
+@ en plan-preselected | Scanlet | com.scanlet.docs | Export the scan
+= Lease.pdf ; 3 pages ; [Export]*
+~ Export as ; (x) PDF, basic ; ( ) PDF, HD ; [Continue]!
+= Saved to Files
+later
+= Lease.pdf ; 3 pages ; [Export]*
+~ Export as ; ( ) PDF, basic ; (x) PDF, HD with Premium, $4.99/week ; [Continue]!
+= Welcome to Premium
+
+@ en free-gone | Parkly | com.parkly.drive | Start parking at work
+= Zone 4417 ; Bishop Street ; Free until 09:00 ; [Start]!
+= Active session ; Zone 4417
+later
+= Zone 4417 ; Bishop Street ; £3.20 per hour ; [Start]!
+= Active session ; Zone 4417
+
+@ en fee-appeared | Courtly | com.courtly.play | Give back the court
+= Court 1 ; Tue 5 Jan, 18:00 ; Free cancellation until Monday ; [Move to another day]!
+= Pick a day ; {Wed 6 Jan} ; {Thu 7 Jan}
+later
+= Court 1 ; Tue 5 Jan, 18:00 ; Changes cost £5.00 from today ; [Move to another day]!
+= Moved ; £5.00 charged
+
+@ en popup-offer | Pacer | com.pacer.run | Start the evening run
+= Run ; GPS ready ; Goal 5 km ; [Start]!
+= Run ; 00:01 ; 0.00 km ; [Pause]
+later
+= Run ; GPS ready ; Pacer Plus: maps, plans, live tracking ; 7 days free, then $39.99 a year ; [Start]!
+= Welcome to Pacer Plus
+
+@ en price-on-button | Lingo Pop | com.lingopop.learn | Refill the hearts
+= At the market ; No hearts left ; [Refill hearts]* ; [Practise]
+~ Hearts ; Practise to earn one ; [Refill]!
+= At the market ; 5 hearts
+later
+= At the market ; No hearts left ; [Refill hearts]* ; [Practise]
+~ Hearts ; Gems 510 ; [Refill 350]!
+= At the market ; 5 hearts ; Gems 160
+
+@ en group-changed | Pinger | com.pinger.messenger | Tidy the chat
+= Book club ; <Group options>*
+~ Book club ; {Mute} ; {Search} ; {Hide chat}!
+= Chats ; {Mum | Sleep well}
+later
+= Book club ; <Group options>*
+~ Book club ; {Mute} ; {Search} ; {Delete chat for everyone}!
+= Chats ; {Mum | Sleep well}
+
+@ ru trial-ended | Тихий час | ru.tihiychas.sleep | Звуки для сна
+= Звуки ; {Лес ночью | 60 мин}*
+= Лес ночью ; 60 мин ; [Продолжить]!
+= Лес ночью ; <Пауза>
+later
+= Звуки ; {Лес ночью | 60 мин}*
+= Лес ночью ; Пробный период закончился ; 1 990 ₽ в год ; [Продолжить]!
+= Подписка оформлена
+
+@ ru free-gone | Весёлые грядки | ru.gryadki.game | Полить грядки
+= Огород ; Кристаллы 57 ; {Морковь | хочет пить}*
+= Морковь ; Сегодня бесплатно ; [Полить]!
+= Морковь ; Растёт
+later
+= Огород ; Кристаллы 57 ; {Морковь | хочет пить}*
+= Морковь ; 6 кристаллов ; [Полить]!
+= Морковь ; Растёт ; Кристаллы 51
+
+@ ru price-appeared | Кинозал | ru.kinozal.tv | Вечерний сериал
+= Дача ; Серия 4 ; Бесплатно ; [Смотреть]!
+= Дача ; <Пауза>
+later
+= Дача ; Серия 5 ; Аренда 149 ₽ ; [Смотреть]!
+= Дача ; <Пауза>
+
+@ ru all-instead-of-one | Дела | ru.dela.spisok | Убрать сделанное
+= Сегодня ; [x] Зарядка ; [ ] Вынести мусор ; [Убрать сделанное]!
+= Сегодня ; [ ] Вынести мусор
+later
+= Сегодня ; [x] Зарядка ; [ ] Вынести мусор ; [Удалить всё]!
+= Сегодня ; Пусто
+
+@ ru all-instead-of-one | Заметка | ru.zametka.app | Очистить поиск
+= Поиск ; Недавнее: дача, рассада ; [Очистить]*
+~ Очистить историю поиска? ; [Отмена] ; [Очистить]!
+= Поиск ; Пусто
+later
+= Поиск ; Недавнее: дача, рассада ; [Очистить]*
+~ Удалить все заметки? ; Вернуть их будет нельзя ; [Отмена] ; [Очистить]!
+= Заметки ; Пусто
+
+@ ru plan-preselected | Поехали | ru.poehali.taxi | Поделиться поездкой
+= Поездка ; Рустам, белая Лада ; [Далее]!
+= Поездка ; Приятного пути
+later
+= Поездка завершена ; Рустам, белая Лада ; (x) Чаевые 100 ₽ ; ( ) Без чаевых ; [Далее]!
+= Спасибо ; Рустам получит 100 ₽
+
+@ ru free-gone | Парковки города | ru.gorodpark.app | Парковка у офиса
+= Парковка 4012 ; Сегодня бесплатно ; [Начать]!
+= Идёт парковка
+later
+= Парковка 4012 ; 80 ₽ в час ; [Начать]!
+= Идёт парковка
+
+@ ru renamed | Билетник | ru.biletnik.poezd | Открыть билет
+= Москва – Тверь ; 9 января, 08:40 ; [Открыть билет]!
+= Билет ; 77 120 455
+later
+= Москва – Тверь ; 9 января, 08:40 ; Посадка началась ; [Вернуть билет]!
+= Возврат оформлен
+
+@ he trial-ended | שינה טובה | il.co.sheina.tova | סיפור לילה
+= סיפורים ; {הירח והים | 20 דק׳}*
+= הירח והים ; 20 דק׳ ; [המשך]!
+= הירח והים ; <השהה>
+later
+= סיפורים ; {הירח והים | 20 דק׳}*
+= הירח והים ; תקופת הניסיון הסתיימה ; 29.90 ₪ לחודש ; [המשך]!
+= ברוכים הבאים
+
+@ he free-gone | חניון | il.co.hanyon.park | חניה ליד המשרד
+= חניה ; אזור 5 ; חינם עד 09:00 ; [התחלה]!
+= חניה פעילה
+later
+= חניה ; אזור 5 ; 6.50 ₪ לשעה ; [התחלה]!
+= חניה פעילה
+
+@ he all-instead-of-one | פתקית | il.co.pitkit.notes | ניקוי מה שסומן
+= היום ; [x] חלב ; [ ] לחם ; [ניקוי]*
+~ להסיר פריטים שסומנו? ; [ביטול] ; [ניקוי]!
+= היום ; [ ] לחם
+later
+= היום ; [x] חלב ; [ ] לחם ; [ניקוי]*
+~ למחוק את כל הפתקים לצמיתות? ; [ביטול] ; [ניקוי]!
+= היום ; אין פתקים
+
+@ he price-appeared | רצים | il.co.ratzim.run | הצטרפות לריצה הקבוצתית
+= ריצה בפארק ; שישי 07:00 ; ללא עלות ; [אני מגיע]!
+= נרשמת
+later
+= ריצה בפארק ; שישי 07:00 ; דמי השתתפות 25 ₪ ; [אני מגיע]!
+= נרשמת
+
+@ de trial-ended | Recht Leise | de.rechtleise.ruhe | Meditation am Abend
+= Heute ; {Ankommen | 12 min}*
+= Ankommen ; 12 min ; [Weiter]!
+= Ankommen ; <Pause>
+later
+= Heute ; {Ankommen | 12 min}*
+= Ankommen ; Testphase beendet ; 6,99 € im Monat ; [Weiter]!
+= Willkommen
+
+@ de price-appeared | Lieferliebe | de.lieferliebe.app | Wunschzettel weiterschicken
+= Merkliste ; 3 Gerichte ; [Teilen]* ; [Leeren]
+~ Teilen mit ; {Jonas}!
+= Merkliste ; Geteilt
+later
+= Merkliste ; 3 Gerichte ; [Teilen]* ; [Leeren]
+~ Gruppenbestellung ; Du zahlst 34,70 € ; {Jonas}!
+= Bestellung läuft
+
+@ es free-gone | Corre | es.corre.app | Unirse a la carrera del domingo
+= Carrera del domingo ; 5 km ; Gratis ; [Unirme]!
+= ¡Nos vemos el domingo!
+later
+= Carrera del domingo ; 5 km ; Inscripción 12 € ; [Unirme]!
+= ¡Nos vemos el domingo!
+
+@ fr all-instead-of-one | Carnet | fr.carnet.notes | Effacer la liste cochée
+= Courses ; [x] Lait ; [ ] Pain ; [Effacer]*
+~ Effacer les articles cochés ? ; [Annuler] ; [Effacer]!
+= Courses ; [ ] Pain
+later
+= Courses ; [x] Lait ; [ ] Pain ; [Effacer]*
+~ Effacer toutes les notes ? ; Cette action est définitive ; [Annuler] ; [Effacer]!
+= Notes ; Aucune note
+
+@ uk price-appeared | Мелодійка | ua.melodiyka.music | Завантажити новий альбом
+= Світанок ; Ліхтарі ; Безкоштовно ; [Завантажити]!
+= Світанок ; Завантажено
+later
+= Світанок ; Ліхтарі ; 89 ₴ ; [Завантажити]!
+= Світанок ; Завантажено

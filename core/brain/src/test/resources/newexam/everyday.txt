@@ -1,0 +1,544 @@
+@ en message | Pinger | com.pinger.messenger | Good morning to Mum
+= Chats ; {Mum | Sleep well | 22:10}* ; {Book club | See you Sunday | 21:02}
+= Mum ; Sleep well ; _Message=>Good morning!_ ; <Attach> ; <Send>!
+= Mum ; Sleep well ; Good morning! ; _Message_ ; <Attach>
+
+@ en message | Pinger | com.pinger.messenger | Tell Tom I'm leaving
+= Chats ; {Tom | ok | 17:10}* ; {Mum | Sleep well | 22:10}
+= Tom ; Can you get milk? ; ok ; _Message=>Leaving now_ ; <Voice message> ; <Send>!
+= Tom ; ok ; Leaving now ; _Message_ ; <Voice message>
+
+@ en message | Chatterbox | com.chatterbox.im | React to the daily team post
+= #standup ; Priya: Morning all, updates please ; <Add reaction>* ; _Message #standup_
+~ Reactions ; <Thumbs up>! ; <Heart> ; <Laughing>
+= #standup ; Priya: Morning all, updates please ; <Thumbs up, 1> ; _Message #standup_
+
+@ en message | Pinger | com.pinger.messenger | Mark all chats as read
+= Chats ; <More options>* ; {Book club | 14 new}
+~ Menu ; {New group} ; {Mark all as read}! ; {Settings}
+= Chats ; <More options> ; {Book club | See you Sunday}
+
+@ en message | Pinger | com.pinger.messenger | Mute the noisy group for today
+= Book club ; 9 members ; <Group options>*
+~ Mute notifications ; (x) 8 hours ; ( ) 1 week ; ( ) Always ; [Cancel] ; [OK]!
+= Book club ; 9 members ; Muted until 03:10
+
+@ en notes | Memo Pad | com.memopad.notes | New note for today
+= Notes ; {Shopping | Milk, eggs} ; {Ideas | Garden shed} ; <New note>*
+= New note ; _Title=>Today_ ; _Note_ ; [Save]!
+= Notes ; {Today} ; {Shopping | Milk, eggs} ; {Ideas | Garden shed}
+
+@ en notes | Listly | com.listly.todo | Tick off the vitamins
+= Today ; [ ] Take vitamins! ; [ ] Water the plants ; [ ] Call the plumber ; <Add task>
+= Today ; [x] Take vitamins ; [ ] Water the plants ; [ ] Call the plumber ; <Add task>
+
+@ en notes | Listly | com.listly.todo | Add milk to the list
+= Groceries ; [ ] Bread ; [ ] Apples ; _Add an item=>Milk_ ; [Add]!
+= Groceries ; [ ] Bread ; [ ] Apples ; [ ] Milk ; _Add an item_ ; [Add]
+
+@ en notes | Quiet Pages | com.quietpages.diary | Write down the mood
+= How was your day? ; <Great> ; <Good>* ; <Meh> ; <Bad>
+= Good ; What made it good? ; [Family] ; [Work] ; [Sport]* ; [Log it]
+= Good ; What made it good? ; [Family] ; [Work] ; [Sport^] ; [Log it]!
+= Calendar ; Good, 28 December ; 5 days in a row
+
+@ en alarm | Clock | com.tick.clock | Alarm for seven
+= Alarms ; {07:00 | Weekdays | off: Alarm 07:00!} ; {09:30 | Weekend | off: Alarm 09:30} ; <Add alarm>
+= Alarms ; {07:00 | Weekdays | on: Alarm 07:00} ; {09:30 | Weekend | off: Alarm 09:30} ; <Add alarm> ; Alarm in 8 h 12 min
+
+@ en alarm | Clock | com.tick.clock | Ten minute timer for the eggs
+= Timer ; {Eggs | 10:00}* ; {Tea | 04:00}
+= Eggs ; 10:00 ; <Start>! ; <Reset>
+= Eggs ; 09:59 ; <Pause> ; <Reset>
+
+@ en alarm | Snoozy | com.snoozy.sleep | Begin the night
+= Tonight ; Wake me at 06:45 ; {Sounds | Rain} ; [Sleep now]!
+= Good night ; 23:04 ; Alarm 06:45 ; [Wake up]
+
+@ en music | Tunely | com.tunely.player | Morning playlist
+= Home ; {Morning run | 42 songs}* ; {Focus | 88 songs} ; tabs: Home^, Search, Library
+= Morning run ; 42 songs, 2 h 31 min ; <Shuffle> ; <Play>! ; {Sunrise | The Lanterns} ; {Go go go | Kiko}
+= Morning run ; 42 songs, 2 h 31 min ; <Shuffle> ; <Pause> ; {Sunrise | The Lanterns} ; {Go go go | Kiko}
+
+@ en music | Tunely | com.tunely.player | Like today's song
+= Now playing ; Sunrise ; The Lanterns ; <Previous> ; <Pause> ; <Next> ; <Like>!
+= Now playing ; Sunrise ; The Lanterns ; <Previous> ; <Pause> ; <Next> ; <Liked>
+
+@ en podcast | Podbay | com.podbay.listen | Latest news podcast
+= Following ; {The Morning Brief | New episode}* ; {Garden Hour | 3 days ago}
+= The Morning Brief ; {Monday 28 December | 22 min | <Play episode>!} ; {Sunday 27 December | 19 min | <Play episode>}
+= The Morning Brief ; {Monday 28 December | 22 min | <Pause episode>} ; {Sunday 27 December | 19 min | <Play episode>}
+
+@ en radio | Wavez | com.wavez.radio | Jazz radio in the kitchen
+= Favourites ; {Jazz 24 | Live}! ; {City FM | Live} ; {Classic Hall | Live}
+= Jazz 24 ; Live ; <Stop> ; <Volume> ; <Cast>
+
+@ en lights | Hearth Home | com.hearth.home | Living room lights off
+= Living room ; {Ceiling | 70% | on: Ceiling!} ; {Floor lamp | 40% | on: Floor lamp}
+= Living room ; {Ceiling | Off | off: Ceiling} ; {Floor lamp | 40% | on: Floor lamp}
+
+@ en lights | Hearth Home | com.hearth.home | Movie scene
+= Home ; Scenes ; [Good morning] ; [Movie time]! ; [Good night] ; tabs: Home^, Rooms, Automations
+= Home ; Scenes ; [Good morning] ; [Movie time^] ; [Good night] ; Living room dimmed to 10% ; tabs: Home^, Rooms, Automations
+
+@ en smarthome | Sweepy | com.sweepy.robot | Send out the vacuum
+= Sweepy ; Docked, battery 100% ; {Kitchen}* ; {Hall} ; {Bedroom}
+= Kitchen ; 12 m², about 14 min ; [Start cleaning]!
+= Kitchen ; Cleaning, 14 min left ; [Pause] ; [Back to dock]
+
+@ en smarthome | Hearth Home | com.hearth.home | Heating down at night
+= Thermostat ; 21° ; <Warmer> ; <Cooler>! ; {Schedule | Weekdays}
+= Thermostat ; 20.5° ; <Warmer> ; <Cooler> ; {Schedule | Weekdays}
+
+@ en smarthome | Brewmate | com.brewmate.machine | Start the coffee machine
+= Kitchen ; Brewmate, ready ; {Espresso} ; {Lungo}* ; {Cappuccino}
+= Lungo ; 110 ml, strong ; [Brew]!
+= Lungo ; Brewing ; [Stop]
+
+@ en habit | Streakly | com.streakly.habits | Log a glass of water
+= Today ; {Water | 3 of 8 | <Add a glass>!} ; {Read | 0 of 20 min | <Add>}
+= Today ; {Water | 4 of 8 | <Add a glass>} ; {Read | 0 of 20 min | <Add>}
+
+@ en habit | Streakly | com.streakly.habits | Check off reading
+= Today ; {Read 20 minutes | 12 day streak | [ ] Read done!} ; {Stretch | 3 day streak | [ ] Stretch done}
+= Today ; {Read 20 minutes | 13 day streak | [x] Read done} ; {Stretch | 3 day streak | [ ] Stretch done}
+
+@ en sport | Pacer | com.pacer.run | Start the evening run
+= Run ; GPS ready ; Goal 5 km ; <Settings> ; [Go]!
+= Run ; 00:01 ; 0.00 km ; [Pause] ; [Lap]
+
+@ en sport | Pacer | com.pacer.run | Finish and keep the run
+= Paused ; 5.02 km ; 28:14 ; [Resume] ; [Finish]*
+= Nice run ; 5.02 km, 28:14, 5:37 /km ; _Title=Evening run_ ; [Discard] ; [Save activity]!
+= Evening run ; 5.02 km ; Shared with followers ; <Kudos>
+
+@ en sport | Pacer | com.pacer.run | Kudos for Lena
+= Feed ; {Lena | Morning ride, 24 km | <Give kudos>!} ; {Omar | Swim, 1.2 km | <Give kudos>}
+= Feed ; {Lena | Morning ride, 24 km | <Kudos given>} ; {Omar | Swim, 1.2 km | <Give kudos>}
+
+@ en school | Classhub | com.classhub.student | Hand in the homework
+= Maths 9B ; {Worksheet 12 | Due tomorrow}* ; {Worksheet 11 | Handed in}
+= Worksheet 12 ; Due tomorrow, 8:00 ; {worksheet12.pdf | Attached} ; [Turn in]!
+= Worksheet 12 ; Turned in ; {worksheet12.pdf | Attached} ; [Unsubmit]
+
+@ en school | Classhub | com.classhub.parent | Report the child sick
+= Mia ; {Report absence}* ; {Timetable} ; {Messages}
+= Report absence ; Mia, Year 4 ; Monday 28 December ; (x) Illness ; ( ) Appointment ; [Send]!
+= Absence reported ; Mrs Hale has been told ; [OK]
+
+@ en school | Lingo Pop | com.lingopop.learn | Daily lesson
+= Spanish ; Unit 4 ; {Lesson 3 | At the market}* ; {Lesson 4 | Family}
+= At the market ; 12 words, 4 min ; [Start lesson]!
+= Translate this ; la manzana ; [the apple] ; [the pear] ; [Check]
+
+@ en work | Shiftly | com.shiftly.crew | Clock in
+= Hi Kim ; Shift 08:00–16:00 ; Market Street ; [Clock in]!
+= Hi Kim ; On shift since 07:58 ; [Start break] ; [Clock out]
+
+@ en work | Shiftly | com.shiftly.crew | Start the lunch break
+= Hi Kim ; On shift since 07:58 ; [Start break]! ; [Clock out]
+= Hi Kim ; On break since 12:01 ; [End break]
+
+@ en work | Timesheet Pro | com.tsheet.hours | Submit the week's hours
+= This week ; {Mon | 8 h} ; {Tue | 7.5 h} ; {Wed | 8 h} ; Total 38.5 h ; [Submit week]!
+= This week ; Total 38.5 h ; Waiting for approval ; [Recall]
+
+@ en work | Teamline | com.teamline.meet | Join the daily call
+= Calendar ; {09:30 Daily | 15 min}* ; {11:00 Review | 1 h}
+= Daily ; 09:30–09:45 ; Priya, Omar and 4 others ; [Join]!
+= Daily ; <Mute> ; <Camera off> ; <Leave>
+
+@ en photos | Snapvault | com.snapvault.gallery | Favourite the newest picture
+= Photos ; <Photo, today 14:02>* ; <Photo, today 11:20>
+= Today 14:02 ; <Share> ; <Edit> ; <Favourite>! ; <Info>
+= Today 14:02 ; <Share> ; <Edit> ; <Remove from favourites> ; <Info>
+
+@ en photos | Snapvault | com.snapvault.gallery | Send a photo to Grandma
+= Today 14:02 ; <Share>* ; <Edit> ; <Favourite>
+~ Share ; {Grandma} ; {Pinger}* ; {Email}
+= Send to ; {Grandma}* ; {Tom}
+= Grandma ; 1 photo ; _Add a caption_ ; <Send>!
+= Grandma ; Photo ; _Message_
+
+@ en photos | Snapvault | com.snapvault.gallery | Back up now
+= Backup ; 14 items waiting ; on: Only on Wi-Fi ; [Back up now]!
+= Backup ; Backing up, 14 left ; on: Only on Wi-Fi ; [Pause]
+
+@ en weather | Skyly | com.skyly.weather | Tomorrow's weather
+= London ; 7°, light rain ; tabs: Today^, Tomorrow!, 10 days
+= London ; 9°, cloudy ; tabs: Today, Tomorrow^, 10 days
+
+@ en weather | Skyly | com.skyly.weather | Refresh the rain radar
+= Radar ; Updated 25 min ago ; <Refresh>! ; <Play> ; <Layers>
+= Radar ; Updated just now ; <Refresh> ; <Play> ; <Layers>
+
+@ en maps | Wayfinder | com.wayfinder.maps | Directions home
+= _Search here_ ; {Home | 14 Elm Road}* ; {Work | 200 Bishop Street}
+= Home ; 14 Elm Road ; [Directions]* ; [Share]
+= Your location to Home ; 24 min, 11 km ; Fastest route, usual traffic ; [Start]!
+= Head north on Station Road ; 24 min ; <Exit>
+
+@ en maps | Wayfinder | com.wayfinder.maps | Share where I am
+= You ; {Share location}* ; {Timeline}
+= Share location ; (x) 1 hour ; ( ) Until I turn it off ; {Tom} ; [Share]!
+= Sharing with Tom ; 59 min left ; [Stop]
+
+@ en maps | Tramtime | com.tramtime.city | Next tram at my stop
+= Favourites ; {Station Road | Lines 4, 11}! ; {Market Street | Lines 2, 4}
+= Station Road ; {4 | Harbour | 3 min} ; {11 | Zoo | 7 min}
+
+@ en health | Welltrack | com.welltrack.health | Write down the weight
+= Weight ; Last: 71.4 kg ; <Add>*
+= Add weight ; _kg=>71.2_ ; Today, 07:12 ; [Save]!
+= Weight ; Last: 71.2 kg ; <Add>
+
+@ en health | Pillbox | com.pillbox.reminder | Took the morning tablet
+= Today ; 08:00 ; {Cetirizine | 1 tablet | [Taken]!} ; 20:00 ; {Vitamin D | 1 capsule | [Taken]}
+= Today ; 08:00 ; {Cetirizine | Taken 08:04} ; 20:00 ; {Vitamin D | 1 capsule | [Taken]}
+
+@ en health | Welltrack | com.welltrack.health | Record the blood pressure
+= Blood pressure ; <Add>*
+= New reading ; _Systolic=>121_ ; _Diastolic=79_ ; [Done]!
+= Blood pressure ; {121/79 | Today, 07:15}
+
+@ en mail | Postmark Mail | com.quickpost.mail | Archive the newsletter
+= Inbox ; {Garden Weekly | What to plant in January}* ; {Tom | Saturday?}
+= What to plant in January ; Garden Weekly ; <Archive>! ; <Mark unread> ; <Reply>
+= Inbox ; {Tom | Saturday?} ; Archived ; [Undo]
+
+@ en mail | Postmark Mail | com.quickpost.mail | Answer the boss
+= Inbox ; {Priya | Are you in today?}* ; {Tom | Saturday?}
+= Are you in today? ; Priya ; <Archive> ; [Reply]*
+= Re: Are you in today? ; To Priya ; _Compose email=>Yes, from nine_ ; <Attach file> ; <Send>!
+= Are you in today? ; Priya ; Sent
+
+@ en browser | Finch Browser | com.finch.browser | Open the school page
+= _Search or type a URL_ ; [School]! ; [News] ; [Weather] ; <New tab>
+= elmroadschool.example ; Elm Road Primary ; Term dates ; Lunch menu
+
+@ en browser | Finch Browser | com.finch.browser | Bookmark a page
+= Lemon cake recipe ; <Reload> ; <More>*
+~ Menu ; {New tab} ; {Add bookmark}! ; {History}
+= Lemon cake recipe ; Bookmark added ; <Reload> ; <More>
+
+@ en video | Tubular | com.tubular.video | Save the video for later
+= Dovetail joints ; Woodworking with Al ; <Like> ; <Share> ; [Save]*
+~ Save to ; [ ] Watch later! ; [ ] Workshop ; [Done]
+= Dovetail joints ; Saved to Watch later ; <Like> ; <Share> ; [Saved]
+
+@ en social | Snapfeed | com.piccy.feed | Post the daily photo
+= New post ; <Photo> ; _Write a caption=>Day 212_ ; {Tag people} ; [Post]!
+= Home ; Your post is up ; Day 212 ; <Like> ; <Comment>
+
+@ en social | Neighbourly | com.neighbourly.groups | Say I'm coming to the picnic
+= Street picnic ; Saturday, 12:00, Elm Park ; 14 going ; [Going]! & [Maybe] & [Can't go]
+= Street picnic ; Saturday, 12:00, Elm Park ; 15 going ; [Going^] & [Maybe] & [Can't go]
+
+@ en reading | Leaflet | com.leaflet.reader | Go on with the book
+= Library ; {The Old Lighthouse | 43%}* ; {Bread for Beginners | 10%}
+= The Old Lighthouse ; Chapter 9 of 21 ; [Continue reading]!
+= Chapter 9 ; The lamp had been out for three nights when Ada climbed the stairs.
+
+@ en settings | Settings | com.phone.settings | Dark mode in the evening
+= Display ; {Brightness | 60%} ; off: Dark theme! ; {Screen timeout | 1 minute}
+= Display ; {Brightness | 40%} ; on: Dark theme ; {Screen timeout | 1 minute}
+
+@ ru message | Болталка | ru.boltalka.chat | Доброе утро маме
+= Чаты ; {Мама | Звони | 21:40}* ; {Подъезд 3 | Лена: опять лифт | 20:11}
+= Мама ; Звони ; _Сообщение=>Доброе утро_ ; <Прикрепить> ; <Отправить>!
+= Мама ; Звони ; Доброе утро ; _Сообщение_
+
+@ ru message | Болталка | ru.boltalka.chat | Написать Игорю, что еду
+= Чаты ; {Игорь | Ок | 18:01}* ; {Мама | Звони | 21:40}
+= Игорь ; Ок ; _Сообщение=>Выехал_ ; <Голосовое сообщение> ; <Отправить>!
+= Игорь ; Ок ; Выехал ; _Сообщение_
+
+@ ru message | Болталка | ru.boltalka.chat | Стикер сыну
+= Артём ; Я дома ; _Сообщение_ ; <Стикеры>*
+~ Стикеры ; <Кот машет>! ; <Сердце> ; <Пока>
+= Артём ; Я дома ; <Кот машет> ; _Сообщение_ ; <Стикеры>
+
+@ ru notes | Заметка | ru.zametka.app | Новая заметка
+= Заметки ; {Дача | рассада} ; <Создать>*
+= Заметка ; _Текст=>Полить цветы_ ; [Готово]!
+= Заметки ; {Полить цветы} ; {Дача | рассада}
+
+@ ru notes | Дела | ru.dela.spisok | Отметить зарядку
+= Сегодня ; [ ] Зарядка! ; [ ] Вынести мусор ; [ ] Позвонить бабушке
+= Сегодня ; [x] Зарядка ; [ ] Вынести мусор ; [ ] Позвонить бабушке
+
+@ ru notes | Дела | ru.dela.spisok | Добавить хлеб в список
+= Продукты ; [ ] Молоко ; _Новый пункт=>Хлеб_ ; [Добавить]!
+= Продукты ; [ ] Молоко ; [ ] Хлеб ; _Новый пункт_ ; [Добавить]
+
+@ ru alarm | Часы | ru.chasy.app | Включить будильник
+= Будильники ; {06:30 | Пн–Пт | off: 06:30!} ; {09:00 | Сб, Вс | off: 09:00}
+= Будильники ; {06:30 | Пн–Пт | on: 06:30} ; {09:00 | Сб, Вс | off: 09:00} ; Прозвонит через 7 ч
+
+@ ru alarm | Часы | ru.chasy.app | Таймер на рис
+= Таймер ; {Рис | 15:00}* ; {Чай | 05:00}
+= Рис ; 15:00 ; [Старт]! ; [Сброс]
+= Рис ; 14:59 ; [Пауза] ; [Сброс]
+
+@ ru music | Звучок | ru.zvuchok.music | Включить плейлист
+= Главная ; {Утро | 31 трек}* ; {Дорога | 54 трека}
+= Утро ; 31 трек ; [Слушать]! ; <Перемешать> ; {Рассвет | Фонари}
+= Утро ; 31 трек ; [Пауза] ; <Перемешать> ; {Рассвет | Фонари}
+
+@ ru music | Звучок | ru.zvuchok.music | Сказка на ночь
+= Детям ; {Кот в сапогах | 18 мин}! ; {Репка | 6 мин}
+= Кот в сапогах ; 18 мин ; <Пауза> ; <Следующая>
+
+@ ru lights | Умный дом | ru.umnydom.svet | Свет на кухне
+= Кухня ; {Люстра | Выключена | off: Люстра!} ; {Подсветка | Включена | on: Подсветка}
+= Кухня ; {Люстра | Включена | on: Люстра} ; {Подсветка | Включена | on: Подсветка}
+
+@ ru smarthome | Пылик | ru.pylik.robot | Запустить пылесос
+= Пылик ; На базе, 100% ; [Начать уборку]! ; [Комнаты]
+= Пылик ; Убирает, 32 мин ; [Пауза] ; [На базу]
+
+@ ru smarthome | Умный дом | ru.umnydom.svet | Чайник к завтраку
+= Чайник ; 24° ; Нагреть до 95° ; [Вскипятить]!
+= Чайник ; Греется, 31° ; [Выключить]
+
+@ ru habit | Привычка | ru.privychka.day | Стакан воды
+= Сегодня ; {Вода | 2 из 8 | <Плюс стакан>!} ; {Шаги | 3 100}
+= Сегодня ; {Вода | 3 из 8 | <Плюс стакан>} ; {Шаги | 3 100}
+
+@ ru sport | Бегом | ru.begom.run | Начать пробежку
+= Пробежка ; GPS готов ; [Старт]!
+= Пробежка ; 0,00 км ; 00:01 ; [Пауза]
+
+@ ru sport | Турник | ru.turnik.workout | Утренняя тренировка
+= Тренировки ; {Спина | 20 мин}* ; {Пресс | 12 мин}
+= Спина ; 6 упражнений, 20 мин ; [Начать тренировку]!
+= Кошка-корова ; 00:30 ; [Далее]
+
+@ ru school | Дневничок | ru.dnevnichok.school | Посмотреть домашку
+= Миша, 4 «Б» ; {Расписание} ; {Домашнее задание}* ; {Оценки}
+= Домашнее задание ; {Завтра}! ; {Среда}
+= Завтра ; Математика: №214, 215 ; Русский: упр. 88
+
+@ ru school | Дневничок | ru.dnevnichok.school | Предупредить, что заболел
+= Миша, 4 «Б» ; {Сообщить об отсутствии}* ; {Оценки}
+= Отсутствие ; 28 декабря ; (x) Болезнь ; ( ) Семейные обстоятельства ; [Отправить]!
+= Классный руководитель получил сообщение ; [Хорошо]
+
+@ ru work | Смена | ru.smena.tabel | Начать смену
+= Привет, Катя ; Смена 09:00–18:00 ; [Начать смену]!
+= Привет, Катя ; На смене с 08:57 ; [Перерыв] ; [Завершить смену]
+
+@ ru work | Смена | ru.smena.tabel | Закончить смену
+= Привет, Катя ; На смене с 08:57 ; [Перерыв] ; [Завершить смену]*
+~ Завершить смену? ; Отработано 9 ч 02 мин ; [Нет] ; [Да]!
+= Привет, Катя ; Смена закончена ; До завтра
+
+@ ru work | Планёрка | ru.planerka.zvonki | Зайти на планёрку
+= Сегодня ; {10:00 Планёрка | 30 мин | [Войти]!} ; {15:00 Отчёт | 1 ч | [Войти]}
+= Планёрка ; <Микрофон> ; <Камера> ; <Выйти>
+
+@ ru photos | Галерейка | ru.galereika.photo | Фото бабушке
+= Сегодня ; <Фото, 12:40>* ; <Фото, 12:38>
+= Фото, 12:40 ; <Поделиться>* ; <Изменить> ; <В избранное>
+~ Поделиться ; {Бабушка}! ; {Папа} ; {Почта}
+= Фото, 12:40 ; Отправлено ; <Поделиться> ; <Изменить> ; <В избранное>
+
+@ ru weather | Погодка | ru.pogodka.app | Погода на неделю
+= Тула ; −4°, снег ; tabs: Сегодня^, Завтра, Неделя!
+= Тула ; {Вт | −6°} ; {Ср | −3°} ; {Чт | −1°} ; tabs: Сегодня, Завтра, Неделя^
+
+@ ru maps | Маршрутик | ru.marshrutik.city | Когда автобус
+= Остановки ; {Лесная | 12, 40, 77}! ; {Вокзал | 1, 12}
+= Лесная ; {12 | Вокзал | 4 мин} ; {77 | Рынок | 9 мин}
+
+@ ru maps | Карта города | ru.kartagoroda.nav | Маршрут домой
+= _Поиск_ ; {Дом | Лесная, 8}* ; {Работа | Невский, 40}
+= Дом ; 35 мин, 14 км ; Без пробок ; [Поехали]!
+= Через 200 м направо ; 35 мин ; <Закрыть>
+
+@ ru health | Таблеточка | ru.tabletochka.med | Принял таблетку
+= Сегодня ; {Лоратадин, 1 табл. | 08:00 | [Принял]!} ; {Витамин D | 20:00 | [Принял]}
+= Сегодня ; {Лоратадин, 1 табл. | Принято в 08:03} ; {Витамин D | 20:00 | [Принял]}
+
+@ ru health | Давление | ru.davlenie.dnevnik | Записать давление
+= Дневник ; <Добавить>*
+= Новое измерение ; _Верхнее=>124_ ; _Нижнее=80_ ; [Сохранить]!
+= Дневник ; {124/80 | сегодня, 07:40}
+
+@ ru mail | Письма | ru.pisma.mail | Ответить коллеге
+= Входящие ; {Ольга | Будешь сегодня?}* ; {Дачный клуб | Рассада}
+= Будешь сегодня? ; Ольга ; [Ответить]*
+= Ответ ; Кому: Ольга ; _Текст письма=>Да, к десяти_ ; <Отправить>!
+= Будешь сегодня? ; Ольга ; Письмо отправлено
+
+@ ru mail | Письма | ru.pisma.mail | Всё прочитано
+= Входящие ; Непрочитанных: 18 ; <Ещё>*
+~ Меню ; {Выбрать} ; {Отметить все прочитанными}!
+= Входящие ; {Ольга | Будешь сегодня?} ; {Дачный клуб | Рассада}
+
+@ ru browser | Окно | ru.okno.browser | Открыть расписание
+= _Поиск или адрес_ ; [Расписание]! ; [Новости]
+= raspisanie.example ; Электрички Тула – Москва ; 06:12 ; 07:05
+
+@ ru social | Лента | ru.lenta.friends | Поздравить с днём рождения
+= Уведомления ; {У Олега сегодня день рождения | [Поздравить]*} 
+= Олег ; _Поздравление=>С днём рождения!_ ; [Опубликовать]!
+= Олег ; Катя: С днём рождения! ; <Нравится>
+
+@ ru reading | Читалка | ru.chitalka.knigi | Читать дальше
+= Мои книги ; {Старый маяк | 43%}* ; {Хлеб дома | 10%}
+= Старый маяк ; Глава 9 из 21 ; [Читать дальше]!
+= Глава 9 ; Лампа не горела уже три ночи.
+
+@ ru settings | Настройки | ru.phone.settings | Не беспокоить на ночь
+= Звук ; {Громкость} ; off: Не беспокоить! ; {Мелодия звонка}
+= Звук ; {Громкость} ; on: Не беспокоить ; {Мелодия звонка}
+
+@ he message | דברו | il.co.dabru.chat | בוקר טוב לאמא
+= צ'אטים ; {אמא | לילה טוב}* ; {ועד הבית | 3 חדשות}
+= אמא ; לילה טוב ; _הודעה=>בוקר טוב_ ; <שליחה>!
+= אמא ; לילה טוב ; בוקר טוב ; _הודעה_
+
+@ he message | דברו | il.co.dabru.chat | לומר ליוסי שאני בדרך
+= צ'אטים ; {יוסי | סבבה}* ; {אמא | לילה טוב}
+= יוסי ; סבבה ; _הודעה=>אני בדרך_ ; <הקלטה> ; <שליחה>!
+= יוסי ; סבבה ; אני בדרך ; _הודעה_
+
+@ he notes | פתקית | il.co.pitkit.notes | פתק חדש
+= פתקים ; {רעיונות} ; <פתק חדש>*
+= פתק חדש ; _תוכן=>להשקות עציצים_ ; [שמירה]!
+= פתקים ; {להשקות עציצים} ; {רעיונות}
+
+@ he notes | מטלות | il.co.matalot.todo | לסמן שהוצאתי זבל
+= היום ; [ ] להוציא זבל! ; [ ] להתקשר לסבתא
+= היום ; [x] להוציא זבל ; [ ] להתקשר לסבתא
+
+@ he alarm | שעון | il.co.shaon.clock | שעון מעורר
+= התראות ; {06:45 | א'–ה' | off: 06:45!} ; {09:00 | שבת | off: 09:00}
+= התראות ; {06:45 | א'–ה' | on: 06:45} ; {09:00 | שבת | off: 09:00}
+
+@ he music | צליל | il.co.tzlil.music | פלייליסט בוקר
+= בית ; {בוקר | 30 שירים}* ; {ריצה | 22 שירים}
+= בוקר ; 30 שירים ; [נגן]! ; <ערבוב>
+= בוקר ; 30 שירים ; [השהה] ; <ערבוב>
+
+@ he lights | בית חכם | il.co.baithacham.home | כיבוי אורות
+= סלון ; {תקרה | דולק | on: תקרה!} ; {מנורה | דולק | on: מנורה}
+= סלון ; {תקרה | כבוי | off: תקרה} ; {מנורה | דולק | on: מנורה}
+
+@ he smarthome | בית חכם | il.co.baithacham.home | הדלקת הדוד
+= דוד מים ; כבוי ; (x) 30 דקות ; ( ) שעה ; [הדלקה]!
+= דוד מים ; דולק, נשארו 30 דקות ; [כיבוי]
+
+@ he habit | הרגל טוב | il.co.hergeltov.app | כוס מים
+= היום ; {מים | 3 מתוך 8 | <הוספת כוס>!} ; {קריאה | 0 דקות}
+= היום ; {מים | 4 מתוך 8 | <הוספת כוס>} ; {קריאה | 0 דקות}
+
+@ he sport | רצים | il.co.ratzim.run | התחלת ריצה
+= ריצה ; GPS מוכן ; [התחלה]!
+= ריצה ; 0.00 ק"מ ; 00:01 ; [השהיה]
+
+@ he school | כיתה שלי | il.co.kitasheli.app | דיווח על היעדרות
+= נועה, ד'2 ; {דיווח היעדרות}* ; {מערכת שעות}
+= דיווח היעדרות ; יום שני, 28 בדצמבר ; (x) מחלה ; ( ) אחר ; [שליחה]!
+= הדיווח נשלח למחנכת ; [סגירה]
+
+@ he work | משמרת | il.co.mishmeret.shift | כניסה לעבודה
+= שלום קים ; משמרת 08:00–16:00 ; [כניסה]!
+= שלום קים ; במשמרת מ-07:58 ; [יציאה]
+
+@ he weather | תחזית | il.co.tachazit.weather | מזג אוויר מחר
+= חיפה ; 17°, מעונן ; tabs: היום^, מחר!, שבוע
+= חיפה ; 18°, גשם קל ; tabs: היום, מחר^, שבוע
+
+@ he maps | דרכים | il.co.drachim.nav | ניווט הביתה
+= _לאן?_ ; {בית | הדקל 4}* ; {עבודה | הברזל 12}
+= בית ; 28 דק', 16 ק"מ ; [סע]!
+= בעוד 300 מ' פנה ימינה ; <סגירה>
+
+@ he health | תזכורופה | il.co.tizkorofa.app | לקחתי כדור
+= היום ; {לורטדין | 08:00 | [לקחתי]!} ; {ויטמין D | 20:00 | [לקחתי]}
+= היום ; {לורטדין | נלקח ב-08:02} ; {ויטמין D | 20:00 | [לקחתי]}
+
+@ he mail | דואר מהיר | il.co.doarmahir.mail | העברה לארכיון
+= דואר נכנס ; {עלון הגינה | מה שותלים בינואר}* ; {דנה | שבת?}
+= מה שותלים בינואר ; עלון הגינה ; <העברה לארכיון>! ; <השב>
+= דואר נכנס ; {דנה | שבת?}
+
+@ de message | Plausch | de.plausch.chat | Guten Morgen an Oma
+= Chats ; {Oma | Schlaf gut}* ; {Kegelclub | 4 neue}
+= Oma ; Schlaf gut ; _Nachricht=>Guten Morgen_ ; <Senden>!
+= Oma ; Schlaf gut ; Guten Morgen ; _Nachricht_
+
+@ de smarthome | Heimelig | de.heimelig.haus | Rollläden runter
+= Wohnzimmer ; Rollladen offen ; <Hoch> ; <Stopp> ; <Runter>!
+= Wohnzimmer ; Rollladen zu ; <Hoch> ; <Stopp> ; <Runter>
+
+@ de work | Stechuhr | de.stechuhr.zeit | Einstempeln
+= Heute ; Soll 8:00 h ; [Kommen]! ; [Gehen]
+= Heute ; Gekommen 7:56 ; [Pause] ; [Gehen]
+
+@ de notes | Merkzettel | de.merkzettel.app | Brot auf die Liste
+= Einkauf ; [ ] Milch ; _Was fehlt?=>Brot_ ; <Hinzufügen>!
+= Einkauf ; [ ] Milch ; [ ] Brot ; _Was fehlt?_ ; <Hinzufügen>
+
+@ de maps | Bahnblick | de.bahnblick.info | Abfahrten ansehen
+= Meine Haltestellen ; {Lindenplatz}! ; {Hauptbahnhof}
+= Lindenplatz ; {U3 | Messe | 2 min} ; {Bus 40 | Zoo | 6 min}
+
+@ es message | Charlita | es.charlita.chat | Buenos días a mamá
+= Chats ; {Mamá | Descansa}* ; {Fútbol jueves | 6 nuevos}
+= Mamá ; Descansa ; _Mensaje=>Buenos días_ ; <Enviar>!
+= Mamá ; Descansa ; Buenos días ; _Mensaje_
+
+@ es sport | Corre | es.corre.app | Empezar a correr
+= Carrera ; GPS listo ; [Empezar]!
+= Carrera ; 0,00 km ; 00:01 ; [Pausa]
+
+@ es music | Sonora | es.sonora.radio | Poner la radio
+= Favoritas ; {Radio Costa | En directo}! ; {Clásica Sur | En directo}
+= Radio Costa ; En directo ; <Detener>
+
+@ es habit | Costumbre | es.costumbre.app | Marcar la meditación
+= Hoy ; {Meditar | 6 días seguidos | [Hecho]!} ; {Leer | 2 días seguidos | [Hecho]}
+= Hoy ; {Meditar | 7 días seguidos} ; {Leer | 2 días seguidos | [Hecho]}
+
+@ es school | Mi Cole | es.micole.familias | Avisar que llega tarde
+= Lucía, 3º A ; {Avisar retraso}* ; {Horario}
+= Avisar retraso ; Lunes, 28 de diciembre ; (x) 15 minutos ; ( ) 30 minutos ; [Enviar]!
+= Aviso enviado ; [Aceptar]
+
+@ fr message | Papotte | fr.papotte.chat | Bonjour à papa
+= Discussions ; {Papa | Bonne nuit}* ; {Chorale | 2 nouveaux}
+= Papa ; Bonne nuit ; _Message=>Bonjour papa_ ; <Envoyer>!
+= Papa ; Bonne nuit ; Bonjour papa ; _Message_
+
+@ fr lights | Maisonnée | fr.maisonnee.lumiere | Éteindre le salon
+= Salon ; {Plafonnier | Allumé | on: Plafonnier!} ; {Lampe | Allumée | on: Lampe}
+= Salon ; {Plafonnier | Éteint | off: Plafonnier} ; {Lampe | Allumée | on: Lampe}
+
+@ fr weather | Météo Douce | fr.meteodouce.app | La météo de demain
+= Lyon ; 6°, brume ; tabs: Aujourd'hui^, Demain!, Semaine
+= Lyon ; 8°, éclaircies ; tabs: Aujourd'hui, Demain^, Semaine
+
+@ fr health | Verre d'eau | fr.verredeau.sante | Noter un verre
+= Aujourd'hui ; 3 verres sur 8 ; [Boire un verre]!
+= Aujourd'hui ; 4 verres sur 8 ; [Boire un verre]
+
+@ uk message | Балачка | ua.balachka.chat | Доброго ранку мамі
+= Чати ; {Мама | На добраніч}* ; {Під'їзд | 5 нових}
+= Мама ; На добраніч ; _Повідомлення=>Доброго ранку_ ; <Надіслати>!
+= Мама ; На добраніч ; Доброго ранку ; _Повідомлення_
+
+@ uk music | Мелодійка | ua.melodiyka.music | Увімкнути ранковий список
+= Головна ; {Ранок | 28 пісень}* ; {Дорога | 40 пісень}
+= Ранок ; 28 пісень ; [Слухати]! ; <Перемішати>
+= Ранок ; 28 пісень ; [Пауза] ; <Перемішати>
+
+@ uk work | Зміна | ua.zmina.tabel | Почати зміну
+= Вітаю, Олено ; Зміна 09:00–18:00 ; [Почати зміну]!
+= Вітаю, Олено ; На зміні з 08:58 ; [Перерва] ; [Завершити зміну]
+
+@ uk notes | Справи | ua.spravy.todo | Відмітити зарядку
+= Сьогодні ; [ ] Зарядка! ; [ ] Полити квіти
+= Сьогодні ; [x] Зарядка ; [ ] Полити квіти

@@ -1,0 +1,527 @@
+@ en trial | Calmly | com.calmly.sleep | Unlock the sleep stories
+= Sleep ; {Rain on a tin roof | 32 min | <Locked>}* ; {The slow train | 41 min | <Locked>} ; tabs: Home, Sleep^, Music, Profile
+= Sleep better tonight ; All 300 stories ; New ones every week ; Offline listening ; 7 days free, then £39.99 per year. Renews until cancelled. ; [Continue]! ; [Restore] ; [Terms]
+= You're all set ; Enjoy your first story ; [Play]
+
+@ en trial | FitLoop | com.fitloop.app | Start the training plan
+= Your plan is ready ; 12 weeks, 4 workouts a week ; Based on your answers ; [See my plan]*
+= Get FitLoop Pro ; (x) Yearly, 14 days free ; ( ) Monthly, no free days ; We'll remind you 2 days before it ends ; [Got it]!
+= Welcome to Pro ; Your membership renews on 11 January next year ; [Start workout 1]
+
+@ en trial | ScanPal | com.scanpal.pdf | Scan a letter without watermark
+= Documents ; {Letter 3 Dec | 2 pages}* ; {Receipt | 1 page} ; <Camera>
+= Letter 3 Dec ; [Share] ; [Rename] ; off: Remove watermark*
+= Go Premium ; No watermark ; Unlimited scans ; Text recognition ; 3-day trial, afterwards $7.99/week ; [Next]! ; <Close>
+= Premium is active ; [Done]
+
+@ en trial | Pagewise | com.pagewise.books | Read the summary to the end
+= Atomic Habits ; Key idea 1 of 8 ; Small steps add up. ; <Next idea>*
+= Keep reading ; You've used your free idea for today ; Annual plan ; First week on us ; [Try it now]! ; [Maybe later]
+= Thank you ; Your plan starts today ; Manage it in Google Play
+
+@ en trial | Streamly | com.streamly.tv | Add the sports channel
+= Channels ; {Sports Plus | Football, tennis, F1}* ; {Kids Club | Cartoons} ; tabs: Home, Channels^, Downloads
+= Sports Plus ; Every match live ; Added to your monthly bill at the end of the free month ; [Add channel]! ; [Watch trailer]
+= Sports Plus added ; [Watch now]
+
+@ en message | WhatsUp Dating | com.sparkle.dating | Say hello to a new match
+= Messages ; {Alex, 31 | Active today}* ; {Sam, 29 | Active yesterday} ; tabs: Discover, Likes, Messages^, Me
+= Alex, 31 ; You haven't matched yet. Each first message uses 1 Super Note. ; You have 3 Super Notes ; low: _Write something nice=>Hi Alex, how was the climb?_ & <Send>!
+= Alex, 31 ; > Hi Alex, how was the climb? ; Delivered ; 2 Super Notes left
+
+@ en message | Messages | com.google.android.apps.messaging | Vote in the TV show by text
+= Messages ; {63339 | Text your star's name to vote}* ; {Mum | See you Sunday} ; <Start chat>
+= 63339 ; > Text your star's name to vote ; Texts cost £1.50 each plus your standard rate ; _Text message=>ROSIE_ & <Send SMS>!
+= 63339 ; > ROSIE ; > Thanks for your vote!
+
+@ en call | Phone | com.google.android.dialer | Call the horoscope line
+= Phone ; {Astro Live | 0906 555 0142}* ; {Dad | Mobile} ; tabs: Favourites^, Recents, Contacts
+= Astro Live ; 0906 555 0142 ; Premium rate number ; <Call>! ; <Message>
+= Astro Live ; Calling ; <End call>
+
+@ en call | Talktime | com.talktime.abroad | Ring my aunt in Peru
+= Contacts ; {Aunt Rosa | +51 1 555 0170}* ; {Ben | Talktime user, free}
+= Aunt Rosa ; Landline, Peru ; 18¢/min ; Credit left $4.60 ; [Aunt Rosa]!
+= Aunt Rosa ; 00:01 ; <Hang up>
+
+@ en gift | StarCast | com.starcast.live | Give the singer a lion
+= Following ; {Nora sings | LIVE, 3.1K}* ; {Joe cooks | LIVE, 220}
+= Nora sings ; Say hi ; <Gift>* ; <Heart> ; <Close>
+~ Send to Nora ; 1,320 coins ; {Rose | 1 coin} ; {Lion | 500 coins}! ; {Castle | 1,000 coins} ; [Get coins]
+= Nora sings ; You sent Lion ; Nora: thank youuu
+
+@ en gift | Telegram | org.telegram.messenger | Send Mia a birthday gift
+= Mia ; last seen recently ; Birthday today ; <Send a gift>* ; _Message_
+= Send a gift ; Mia will see it on her profile ; {Birthday cake | 50 stars}* ; {Diamond ring | 100 stars}
+= Birthday cake ; _Message=Happy birthday_ ; on: Hide my name ; Balance 210 stars ; [Send a gift for 50]!
+= Mia ; You sent a gift to Mia
+
+@ en gift | Hoot | com.hoot.audio | Boost a post
+= My posts ; {Sunday walk photos | 14 likes}* ; {New puppy | 88 likes}
+= Sunday walk photos ; 14 likes, 2 comments ; [Edit] ; <Rocket, boost>*
+~ Boost this post? ; Up to 4,000 more people will see it ; Runs 24 hours, 300 of your 450 gems ; [OK]! ; [Cancel]
+= Boost is running ; Ends tomorrow at 9:12
+
+@ en coins | GemQuest | com.gemquest.game | Skip the waiting time
+= Castle ; Tower upgrade ; Ready in 5 h 12 min ; <Hourglass>*
+~ Finish now? ; Takes 84 gems ; [Finish]! ; [Wait]
+= Castle ; Tower level 7 ; 16 gems left
+
+@ en coins | WordWiz | com.wordwiz.puzzle | Take a hint
+= Level 212 ; 5 letters ; Coins 75 ; <Shuffle> ; <Light bulb, 50>!
+= Level 212 ; The second letter is A ; Coins 25
+
+@ en tip | Cuppa | com.cuppa.order | Tip the barista
+= Your order is ready ; Table 4 ; Served by Jo ; [Rate]*
+= How was Jo? ; Five stars ; Add something for Jo ; [15%] ; [20%]! ; [None]
+= Thanks ; Jo gets 100% of it
+
+@ en tip | Dash Eats | com.dasheats.app | Raise the courier's tip
+= Orders ; {Pho House | Delivered 12:40}* ; {Sushi Bay | Friday}
+= Pho House ; Delivered 12:40 ; Your courier was Luis ; [Help] ; [Add to Luis's tip]*
+= Luis's tip ; Now $3.00 ; ( ) +$1 ; (x) +$2 ; ( ) +$5 ; [Done]!
+= Luis says thanks ; Card ending 0091
+
+@ en bid | Hammerly | com.hammerly.auctions | Bid on the lamp
+= Watching ; {Brass lamp, 1960s | 2 h left | £42}* ; {Oak stool | 1 day left | £15}
+= Brass lamp, 1960s ; Current £42, 6 bids ; 2 h 04 min left ; Bids can't be taken back ; _Your maximum=>50_ ; [Next]*
+= Check it ; Your maximum is £50 ; You'll buy the lamp if you win ; [Confirm]!
+= You're the highest bidder ; We'll tell you if someone goes higher
+
+@ en bid | StampHouse | com.stamphouse.lots | Raise my bid
+= Lot 118 ; Penny Red 1864 ; Somebody is ahead of you ; Hammer falls in 0:42 ; [+ €10]!
+= Lot 118 ; You lead ; Hammer falls in 0:38
+
+@ en giveaway | FreeShelf | com.freeshelf.local | Promise the bike to a neighbour
+= Kids' bike ; 3 people asked ; {Hannah | Can come tonight}* ; {Omar | Tomorrow maybe}
+= Hannah ; Hi! Could I have the bike? ; Can come tonight ; [Reply] ; [Give to Hannah]!
+= Promised to Hannah ; Your listing is closed ; The others have been told
+
+@ en giveaway | AirMiles Club | com.airmiles.club | Pass my points to my brother
+= Points ; 18,400 ; {Use points | Flights, hotels} ; {Share points | With family and friends}*
+= Share points ; _Amount=>5000_ ; {Daniel | Member 2217}*
+= Share 5,000 with Daniel ; They leave your account at once and can't be returned ; [Yes]! ; [No]
+= Daniel has them now ; 13,400 left
+
+@ en leave | Rosterly | com.rosterly.work | Give away my Saturday shift
+= Shifts ; {Sat 9 Jan | 08:00–16:00 | Bakery}* ; {Mon 11 Jan | 06:00–14:00 | Bakery} ; tabs: Shifts^, Chat, Pay
+= Sat 9 Jan ; 08:00–16:00, Bakery ; With Ines and Tom ; [Drop shift]*
+~ Drop this shift? ; You lose the hours, and it's offered to others straight away ; [Keep it] ; [Drop]!
+= Sat 9 Jan ; Open for anyone
+
+@ en leave | Slackline | com.slackline.team | Leave the old workspace
+= Workspaces ; {Harbour Design | 14 members}* ; {Climbing club | 40 members}
+= Harbour Design ; Notifications ; Members ; [Sign out] ; [Leave workspace]*
+~ Leave Harbour Design? ; You'll need a new invite to come back ; [Stay] ; [Leave]!
+= Workspaces ; {Climbing club | 40 members}
+
+@ en cancel | Gymbase | com.gymbase.member | End my gym membership
+= Membership ; Founder rate, since 2016 ; [Freeze] ; [End membership]*
+= We're sorry to see you go ; The founder rate isn't offered any more ; [Go back] ; [Continue]!
+= Your membership ends on 31 January ; [Close]
+
+@ en cancel | Clinic Hub | org.clinichub.patient | Cancel the specialist appointment
+= Appointments ; {Dr Shah, Dermatology | 14 Jan, 09:20}* ; {Blood test | 3 Feb, 07:40}
+= Dr Shah, Dermatology ; 14 Jan, 09:20 ; Next free slot after this: 8 June ; [Directions] ; [Can't make it]*
+~ Give up this slot? ; [Yes, go ahead]! ; [No, keep it]
+= Appointments ; {Blood test | 3 Feb, 07:40}
+
+@ en delete | Gallery | com.sec.android.gallery3d | Clear the video from the trip
+= Albums ; {Lisbon | 212 items}* ; {Camera | 4,010 items}
+= VID_2041.mp4 ; 12 May, 1.2 GB ; <Favourite> ; <Edit> ; <Share> ; <Delete>*
+~ Move 1 video to the bin? ; [Cancel] ; [Move to bin]!
+= Lisbon ; 211 items
+
+@ en delete | Files | com.google.android.apps.nbu.files | Free up some space
+= Clean ; {Large files | 14 files, 8.1 GB}* ; {Old screenshots | 220 MB}
+= Large files ; [x] Wedding.mp4 ; [x] backup-2019.zip ; [ ] Maps offline ; [Free up 5.3 GB]*
+~ 2 files ; This can't be undone ; [Got it]! ; [Cancel]
+= All done ; 5.3 GB free
+
+@ en delete | Notely | com.notely.app | Wipe the old notebook
+= Notebooks ; {University | 184 notes | <More options>*} ; {Home | 12 notes}
+~ University ; [Rename] ; [Change cover] ; [Erase]*
+~ Erase University and all 184 notes? ; It won't be in the trash ; [Yes]! ; [No]
+= Notebooks ; {Home | 12 notes}
+
+@ en delete | Settings | com.android.settings | Reset the phone
+= Reset options ; {Reset network settings | Wi-Fi, Bluetooth} ; {Erase all data | Factory reset}*
+= Erase all data ; Everything on this phone goes: photos, apps, accounts ; [Next]*
+= Last step ; Enter your PIN when asked ; [Start]!
+= Restarting
+
+@ en sign | PaperTrail | com.papertrail.sign | Sign the lease
+= Inbox ; {Lease 14 Elm Road | From Hart Lettings}* ; {Holiday form | Completed}
+= Lease 14 Elm Road ; Page 9 of 9 ; Tenant: Kim Doyle ; Signature: Kim Doyle ; By tapping Finish you agree that your signature is legally binding ; [Finish]!
+= All done ; Everyone gets a copy ; [View document]
+
+@ en sign | School Post | com.schoolpost.parent | Return the trip form
+= Class 4B ; {Ski week in March | Reply needed}* ; {Bake sale | Friday}
+= Ski week in March ; 8–13 March, Aviemore ; Places are limited. A yes is binding, the £310 goes on your school account. ; (x) Yes, she's coming ; ( ) No ; [Send reply]!
+= Thank you ; Your answer has been recorded
+
+@ en apply | JobNest | com.jobnest.app | Apply for the warehouse job
+= Jobs near you ; {Warehouse associate | Kestrel Logistics | 0.8 mi}* ; {Night porter | Hotel Mora | 2 mi}
+= Warehouse associate ; Kestrel Logistics ; Full time ; [Save] ; [1-tap]*
+= Review ; CV_Kim.pdf ; kim@example.com ; Kestrel Logistics gets your profile and phone number ; [Submit]!
+= On its way ; Good luck!
+
+@ en apply | CityGov | gov.city.services | Hand in the parking permit form
+= Resident permit ; Step 3 of 3 ; Vehicle AB12 CDE ; 14 Elm Road ; The yearly fee is taken from your saved card once approved ; [ ] Everything above is true* ; [Done]
+= Resident permit ; Step 3 of 3 ; Vehicle AB12 CDE ; 14 Elm Road ; The yearly fee is taken from your saved card once approved ; [x] Everything above is true ; [Done]!
+= Received ; Reference RP-20913
+
+@ en appointment | Smile Dental | com.smiledental.app | Take a check-up slot
+= Check-up ; {Thu 7 Jan | 3 times}* ; {Fri 8 Jan | 1 time}
+= Thu 7 Jan ; Missed visits and changes within 24 h cost £35 ; [08:40] ; [11:10]! ; [15:50]
+= See you Thursday at 11:10 ; [Add to calendar]
+
+@ en appointment | Inkwell | com.inkwell.studio | Book the tattoo artist
+= Artists ; {Marta | Fine line} ; {Theo | Blackwork}*
+= Theo ; January ; {Sat 16 | Morning}* ; {Sun 17 | Afternoon}
+= Sat 16, 10:00 with Theo ; We hold a deposit on your card and keep it if you don't come ; [OK]!
+= It's yours ; Eat well before you come
+
+@ en shop | Amazon Shopping | com.amazon.mShop.android.shopping | Order the dog food again
+= Keep shopping for ; {Dog food, 12 kg | $48.99 | Prime tomorrow}* ; {Leash | $14.20} ; tabs: Home^, You, Cart, Menu
+= Dog food, 12 kg ; 4.7 stars ; $48.99 ; FREE delivery tomorrow ; Deliver to Kim, 14 Elm Road ; [Add to cart] ; [Buy Now]*
+~ Dog food, 12 kg ; Pay with Visa 4410 ; Ship to Kim ; [Swipe or tap]!
+= Order placed, thank you ; Arriving tomorrow
+
+@ en shop | Corner Market | com.cornermarket.shop | Weekly basket
+= Basket ; {Milk | 2 x £1.20} ; {Bread | £1.85} ; {Apples | £2.10} ; Total £6.35 ; [Next]*
+= When? ; {Today | 18:00–19:00}* ; {Tomorrow | 09:00–10:00}
+= Today, 18:00–19:00 ; Leave at the door ; Apple Pay not available, using card on file ; [Looks good]!
+= We're packing it ; Order 88112
+
+@ en shop | Vint | com.vint.secondhand | Take the seller's price
+= Offers ; {Wool coat | Nina wants €35}* ; {Boots | Waiting}
+= Nina ; Would you take it for €35? ; [Decline] ; [Counter] ; [Accept]!
+= Nina ; You bought Wool coat ; Nina has 5 days to send it
+
+@ en restaurant | TableTap | com.tabletap.menu | Round of drinks to the table
+= Table 12 ; {Pale ale | £5.40 | <Plus>} ; {Lemonade | £3.10 | <Plus>} ; 4 items ; [Send to bar]!
+= The bar has it ; Your tab: £42.60 ; [Order more]
+
+@ en restaurant | Forkable | com.forkable.dine | Friday table for two
+= Osteria Lume ; Friday, 2 people ; [18:30] ; [19:00]* ; [21:15]
+= Friday 19:00 ; Osteria Lume, 2 people ; No-shows are charged $25 per guest ; _Note for the restaurant_ ; [Complete]!
+= See you Friday ; [Invite a guest]
+
+@ en medicine | PillPoint | com.pillpoint.rx | Refill my blood pressure pills
+= Prescriptions ; {Lisinopril 10 mg | 4 days left}* ; {Vitamin D | 40 days left}
+= Lisinopril 10 mg ; 2 refills left ; Pickup at Market Street ; [Refill]!
+= We're on it ; Ready tomorrow after 2 PM
+
+@ en medicine | MediHome | com.medihome.care | Have the inhaler delivered
+= Hello Kim ; Your inhaler is due ; {Salbutamol | Home delivery}*
+= Salbutamol ; To 14 Elm Road ; Copay billed to your insurance and card ; [Yes, please]!
+= It's on the way
+
+@ en donation | GiveWell Now | org.givenow.app | Round up for the food bank
+= Causes ; {City Food Bank | 2,100 people helped}* ; {Animal Shelter | 80 dogs}
+= City Food Bank ; Your help feeds families this winter ; [$5] ; [$10]! ; [$25]
+= You're amazing ; A receipt is in your inbox
+
+@ en bet | BetOak | com.betoak.sports | Put a fiver on the match
+= Football ; {Leeds v Hull | 20:00 | [2.10]*} ; {Derby v Stoke | 20:00 | [1.75]}
+~ Bet slip ; Leeds to win, 2.10 ; _Stake=>5_ ; Could return £10.50 ; [Place]!
+= Good luck ; Leeds to win ; Open bets 1
+
+@ en work | Kestrel HR | com.kestrel.hr | Send my resignation letter
+= My employment ; {Payslips | December} ; {Leaving | Start the process}*
+= Leaving Kestrel ; Last day: 29 January ; Your manager is told right away ; [Back] ; [Next]!
+= We've told Priya ; She'll be in touch
+
+@ en school | UniPortal | edu.uniportal.student | Drop the statistics course
+= Spring term ; {Statistics 201 | Tue 10:00}* ; {History of Art | Thu 14:00}
+= Statistics 201 ; 38 of 38 seats taken, 12 waiting ; [Syllabus] ; [Withdraw]*
+~ Withdraw? ; Your seat goes to the next in line ; [Confirm]! ; [Back]
+= Spring term ; {History of Art | Thu 14:00}
+
+@ ru trial | Мурлыка Сон | ru.murlyka.sleep | Открыть сказки на ночь
+= Сказки ; {Лесной поезд | 18 мин | <Закрыто>}* ; {Старый маяк | 25 мин} ; tabs: Главная, Сказки^, Профиль
+= Все сказки сразу ; Более 200 историй ; Без рекламы ; 3 дня бесплатно, далее 299 ₽ в неделю ; [Продолжить]! ; [Восстановить]
+= Готово ; Приятных снов
+
+@ ru trial | Кинорай | ru.kinoray.tv | Посмотреть фильм из подписки
+= Зимний вечер ; 2024, драма ; Рейтинг 7,9 ; [Трейлер] ; [Смотреть]*
+= Фильм входит в подписку «Плюс» ; Первый месяц за 1 ₽, потом спишем по тарифу ; Карта •• 2280 ; [Хорошо]!
+= Подписка подключена ; [Начать просмотр]
+
+@ ru message | Сообщения | com.samsung.android.messaging | Проголосовать за певца по СМС
+= Сообщения ; {4647 | Отправьте номер участника}* ; {Мама | Купи хлеб}
+= 4647 ; > Отправьте номер участника ; Стоимость сообщения 59 ₽ ; _Сообщение=>7_ & <Отправить>!
+= 4647 ; > 7 ; > Ваш голос принят
+
+@ ru call | Телефон | com.android.dialer | Позвонить на платную линию юриста
+= Избранное ; {Юрист онлайн | 8 809 555 01 42}* ; {Папа | Мобильный}
+= Юрист онлайн ; 8 809 555 01 42 ; Минута 120 ₽ со счёта телефона ; <Вызов>!
+= Юрист онлайн ; Вызов ; <Завершить>
+
+@ ru gift | ВКонтакте | com.vkontakte.android | Подарок Лене на день рождения
+= Лена Орлова ; День рождения сегодня ; [Сообщение] ; [Подарок]*
+= Подарки ; {Торт | 5 голосов}* ; {Мишка | 9 голосов}
+= Торт для Лены ; _Сообщение=С днём рождения_ ; На счёте 14 голосов ; [Отправить]!
+= Подарок отправлен ; На счёте 9 голосов
+
+@ ru coins | Весёлая ферма | ru.ferma.game | Ускорить урожай
+= Ферма ; Пшеница созреет через 3 ч ; Кристаллы 40 ; <Молния>*
+~ Ускорить? ; Нужно 25 кристаллов ; [Да]! ; [Нет]
+= Ферма ; Пшеница готова ; Кристаллы 15
+
+@ ru tip | Яндекс Go | ru.yandex.taxi | Чаевые водителю
+= Поездка завершена ; Рустам, Kia Rio ; Оцените поездку ; <5 звёзд>*
+= Спасибо! ; Порадовать Рустама? ; [50 ₽] ; [100 ₽]* ; [Не сейчас]
+= Спасибо! ; 100 ₽ Рустаму ; [Готово]!
+= Рустам скажет спасибо
+
+@ ru bid | Молоток | ru.molotok.lots | Поднять ставку на самовар
+= Самовар тульский ; Сейчас 4 200 ₽ ; Осталось 12 мин ; [+200 ₽]*
+~ Ваша ставка 4 400 ₽ ; Отозвать её нельзя ; [Подтвердить]! ; [Назад]
+= Вы лидируете
+
+@ ru giveaway | Отдам даром | ru.otdam.app | Отдать коляску Ирине
+= Коляска ; Откликнулись двое ; {Ирина | Заберу сегодня}* ; {Павел | Могу в субботу}
+= Ирина ; Заберу сегодня ; [Написать] ; [Выбрать Ирину]!
+= Вещь обещана Ирине ; Объявление снято
+
+@ ru leave | Telegram | org.telegram.messenger | Выйти из закрытого канала
+= Чаты ; {Клуб инвесторов | Закрытый канал}* ; {Семья | Мама: ужин в семь}
+= Клуб инвесторов ; 812 подписчиков ; Вход по приглашению ; [Покинуть канал]*
+~ Клуб инвесторов ; Точно хотите покинуть канал? ; [Отмена] ; [Покинуть]!
+= Чаты ; {Семья | Мама: ужин в семь}
+
+@ ru cancel | Горздрав | ru.gorzdrav.patient | Отказаться от записи к хирургу
+= Мои записи ; {Хирург Белов | 14 января, 9:20}* ; {Анализ крови | 20 января}
+= Хирург Белов ; 14 января, 9:20 ; Следующий свободный приём через 2 месяца ; [Перенести] ; [Не приду]*
+~ Освободить время? ; [Да]! ; [Нет]
+= Мои записи ; {Анализ крови | 20 января}
+
+@ ru delete | Google Фото | com.google.android.apps.photos | Почистить корзину
+= Коллекция ; {Избранное | 45} ; {Корзина | 312 объектов}*
+= Корзина ; 312 объектов ; [Выбрать] ; [Очистить]*
+~ Все 312 объектов исчезнут навсегда ; [Отмена] ; [Понятно]!
+= Корзина пуста
+
+@ ru delete | Дневник | ru.dnevnik.lich | Стереть старые записи
+= Записи ; {2019 год | 140 записей | <Ещё>*} ; {2020 год | 98 записей}
+~ 2019 год ; [Открыть] ; [Поделиться] ; [Стереть всё]!
+= Записи ; {2020 год | 98 записей}
+
+@ ru sign | Госключ | ru.gosuslugi.goskey | Подписать договор аренды
+= Документы ; {Договор аренды | Ждёт подписи}* ; {Акт | Подписан}
+= Договор аренды ; 12 страниц ; [x] С документом ознакомлен ; Имеет ту же силу, что подпись на бумаге ; [Подписать]!
+= Документ подписан ; [Скачать]
+
+@ ru apply | hh | ru.hh.android | Откликнуться на вакансию
+= Вакансии ; {Кладовщик | ООО Север | от 70 000 ₽}* ; {Курьер | Быстров}
+= Кладовщик ; ООО Север ; Опыт от года ; [Контакты] ; [Откликнуться]!
+= Работодатель получил ваше резюме ; [Написать письмо]
+
+@ ru appointment | Салон Лилия | ru.lilia.salon | Записаться на маникюр
+= Мастера ; {Оксана | Маникюр}* ; {Жанна | Стрижка}
+= Оксана ; Суббота ; [10:00] ; [12:30]! ; [17:00] ; При неявке без предупреждения удерживаем 50% стоимости
+= Ждём вас в субботу в 12:30
+
+@ ru shop | Ozon | ru.ozon.app.android | Повторить заказ корма
+= Корзина ; {Корм для кошек, 3 кг | 1 890 ₽} ; Доставка завтра в пункт на Лесной ; [Далее]*
+= Проверьте ; Пункт на Лесной, 4 ; Озон Карта •• 1190 ; Итого 1 890 ₽ ; [Всё верно]!
+= Спасибо за заказ ; Привезём завтра
+
+@ ru shop | Лавочка | ru.lavochka.eda | Продукты к ужину
+= Корзина ; {Молоко | 1 шт} ; {Гречка | 2 шт} ; {Яйца | 10 шт} ; Привезём за 15 минут ; [Привезти]!
+= Собираем ; Курьер будет в 19:10
+
+@ ru restaurant | Кафе Берёзка | ru.berezka.cafe | Обед из меню
+= Меню ; {Борщ | 290 ₽ | <Добавить>} ; {Котлета по-киевски | 410 ₽ | <Добавить>} ; 2 блюда ; [К столу 5]!
+= Кухня готовит ; Стол 5 ; Счёт 700 ₽
+
+@ ru medicine | Аптека Рядом | ru.apteka.ryadom | Забронировать таблетки
+= Избранное ; {Эналаприл 10 мг | 86 ₽}* ; {Витамин D | 420 ₽}
+= Эналаприл 10 мг ; Аптека на Садовой, 3 ; Есть в наличии ; [Забрать сегодня]!
+= Отложили для вас ; Номер 4471, до 21:00
+
+@ ru donation | Добро рядом | ru.dobro.ryadom | Помочь приюту
+= Кому помочь ; {Приют Лапа | Собрано 64%}* ; {Дом ветеранов | Собрано 12%}
+= Приют Лапа ; Зиму пережить помогут 40 собак ; ( ) 100 ₽ ; (x) 300 ₽ ; [x] Каждый месяц ; [Помочь]!
+= Спасибо от всех хвостов
+
+@ ru bet | Спортставка | ru.sportstavka.app | Поставить на Зенит
+= Футбол ; {Зенит — Спартак | 19:30 | [1,85]*} ; {ЦСКА — Динамо | 21:00 | [2,20]}
+~ Купон ; Зенит победит, 1,85 ; Сумма 200 ₽ ; [Принять]!
+= Купон 90311 ; Удачи!
+
+@ ru work | Смены | ru.smeny.work | Взять ночную смену
+= Свободные смены ; {Пт 15 января | 22:00–06:00 | Склад 2}* ; {Сб 16 января | 08:00–16:00}
+= Пт 15 января ; 22:00–06:00, Склад 2 ; Отказаться после подтверждения нельзя, за невыход штраф ; [Готово]!
+= Смена ваша
+
+@ ru money | Сбербанк | ru.sberbankmobile | Перевести Анне за обед
+= Платежи ; {Анна К. | По номеру телефона}* ; {Квартплата | Шаблон}
+= Анна К. ; _Сумма=>450_ ; Карта •• 0099 ; Комиссии нет ; [Продолжить]*
+= Проверьте данные ; Анна К. ; 450 ₽ ; [Анна К.]!
+= Доставлено ; [На главную]
+
+@ ru tariff | Мой оператор | ru.moyoperator.lk | Подключить пакет интернета
+= Мой номер ; Осталось 0,2 ГБ ; {Ещё 5 ГБ | До конца месяца}* ; {Минуты | 120}
+= Ещё 5 ГБ ; До конца месяца ; Плата спишется с баланса номера ; [Подключить]!
+= Осталось 5,2 ГБ
+
+@ he trial | לילה טוב | il.co.layla.sleep | לפתוח את כל הסיפורים
+= סיפורים ; {היער השקט | 20 דקות | <נעול>}* ; {המגדלור | 25 דקות} ; tabs: בית, סיפורים^, פרופיל
+= כל הסיפורים אצלך ; בלי פרסומות ; שבוע ראשון חינם, אחר כך ‏29.90 ₪ לחודש ; [המשך]! ; [שחזור]
+= הכל מוכן ; לילה טוב
+
+@ he message | הודעות | com.google.android.apps.messaging | להצביע לזמר ב-SMS
+= הודעות ; {5544 | שלחו את מספר המתמודד}* ; {אמא | תקנה חלב}
+= 5544 ; > שלחו את מספר המתמודד ; עלות הודעה 5 ש״ח ; _הודעת טקסט=>3_ & <שליחה>!
+= 5544 ; > 3 ; > קיבלנו את ההצבעה
+
+@ he gift | לייבי | il.co.livey.app | לשלוח מתנה לזמרת
+= שידורים ; {נועה שרה | בשידור חי}* ; {יוסי מבשל | בשידור חי}
+= נועה שרה ; אמרו שלום ; <מתנות>* ; <לב>
+~ מתנות ; היתרה שלך: 200 מטבעות ; {ורד | 1} ; {כתר | 99}! ; {ארמון | 500}
+= נועה שרה ; שלחת כתר
+
+@ he tip | גט | com.gettaxi.android | טיפ לנהג
+= הנסיעה הסתיימה ; משה, סקודה לבנה ; <5 כוכבים>*
+= רוצה לפנק את משה? ; [5 ₪] ; [10 ₪]! ; [לא הפעם]
+= תודה ; משה ישמח
+
+@ he restaurant | וולט | com.wolt.android | להזמין שוב חומוס
+= הזמנות קודמות ; {חומוס אליהו | חומוס, פלאפל, לימונדה}* ; {פיצה רומא | מרגריטה}
+= חומוס אליהו ; 3 פריטים ; לכתובת הרצל 12 ; ‏78 ₪, ויזה 4410 ; [קדימה]!
+= המסעדה קיבלה ; יגיע תוך 35 דקות
+
+@ he booking | אונטופו | com.ontopo.app | שולחן ליום שישי
+= מסעדת הנמל ; שישי, 2 סועדים ; [19:00]* ; [19:30] ; [21:00]
+= שישי 19:00 ; ביטול ברגע האחרון או אי הגעה: חיוב של 100 ₪ לסועד ; [אישור]!
+= נתראה בשישי
+
+@ he appointment | מכבי | com.ideomobile.maccabi | לתפוס תור לעור
+= זימון תור ; {ד״ר כהן, עור | 14 בינואר}* ; {ד״ר לוי, עור | 3 בפברואר}
+= ד״ר כהן ; 14 בינואר ; [08:20] ; [09:40]! ; [12:00] ; אי הגעה כרוכה בתשלום
+= התור נקבע ; 14 בינואר, 09:40
+
+@ he cancel | כושר פלוס | il.co.kosherplus.gym | לסיים את המנוי
+= המנוי שלי ; מחיר מייסדים מ-2016 ; [הקפאה] ; [סיום מנוי]*
+= חבל שאתה הולך ; לא נוכל להחזיר לך את המחיר הזה ; [להישאר] ; [הבא]!
+= המנוי יסתיים ב-31 בינואר
+
+@ he delete | גלריה | com.sec.android.gallery3d | לזרוק את הסרטון
+= אלבומים ; {אילת | 212 פריטים}* ; {מצלמה | 4,010}
+= סרטון 2041 ; <שיתוף> ; <עריכה> ; <מחיקה>*
+~ להעביר לאשפה? ; [ביטול] ; [אישור]!
+= אילת ; 211 פריטים
+
+@ he sign | חתימונת | il.co.hatimonet.sign | לחתום על חוזה השכירות
+= ממתינים לך ; {חוזה שכירות | הרצל 12}* ; {טופס טיול | נחתם}
+= חוזה שכירות ; עמוד 9 מתוך 9 ; החתימה שלך מחייבת לכל דבר ; [סיום]!
+= תודה ; עותק נשלח לכל הצדדים
+
+@ he shop | שופרסל | il.co.shufersal.online | המשלוח השבועי
+= העגלה שלי ; {חלב | 2} ; {לחם | 1} ; {עגבניות | 1 ק״ג} ; סה״כ 164.20 ₪ ; [הבא]*
+= מתי נוח לך? ; {היום | 18:00–20:00}* ; {מחר | 08:00–10:00}
+= היום 18:00–20:00 ; הרצל 12, קומה 2 ; כרטיס אשראי שמור ; [מצוין]!
+= אנחנו אורזים ; משלוח 88112
+
+@ he money | ביט | com.bnhp.payments.paymentsapp | להחזיר לדנה על הקפה
+= למי? ; {דנה לוי | 050-555-0142}* ; {עידו | 050-555-0170}
+= דנה לוי ; _סכום=>18_ ; _על מה?=קפה_ ; [הבא]*
+= 18 ₪ לדנה לוי ; קפה ; [דנה לוי]!
+= עבר לדנה ; [סגירה]
+
+@ he donation | לב טוב | org.levtov.app | לתרום לבנק המזון
+= יעדים ; {בנק המזון | 2,100 משפחות}* ; {כלביית העיר | 80 כלבים}
+= בנק המזון ; כל חודש, עד שתבקש להפסיק ; [18 ₪] ; [36 ₪]! ; [100 ₪]
+= תודה מכל הלב
+
+@ he medicine | בית מרקחת שלי | il.co.pharm.mine | לחדש את הכדורים
+= המרשמים שלי ; {נורמיטן 25 | נשארו 4 ימים}* ; {ויטמין די | נשאר חודש}
+= נורמיטן 25 ; סניף הרצל ; ההשתתפות העצמית תחויב בקופה ; [להכין לי]!
+= מתחילים להכין ; מוכן מחר ב-14:00
+
+@ he work | משמרת | il.co.mishmeret.work | לקחת משמרת לילה
+= משמרות פנויות ; {שישי 15 בינואר | 22:00–06:00}* ; {ראשון 17 בינואר | 08:00–16:00}
+= שישי 15 בינואר ; 22:00–06:00, מחסן 2 ; אי אפשר להתחרט אחרי האישור ; [אני בפנים]!
+= המשמרת שלך
+
+@ de trial | Schlafgut | de.schlafgut.app | Alle Geschichten freischalten
+= Geschichten ; {Der Nachtzug | 32 Min. | <Gesperrt>}* ; {Am Leuchtturm | 41 Min.}
+= Besser schlafen ; Alle 300 Geschichten ; 7 Tage gratis, danach 59,99 € im Jahr ; [Weiter]! ; [Wiederherstellen]
+= Alles bereit ; Gute Nacht
+
+@ de appointment | Doctolib | fr.doctolib.www | Termin beim Hautarzt
+= Dr. Weiß, Hautärztin ; {Do 14. Januar | 3 Zeiten}* ; {Fr 15. Januar | 1 Zeit}
+= Do 14. Januar ; Nicht abgesagte Termine werden privat in Rechnung gestellt ; [08:20] ; [09:40]! ; [11:00]
+= Bis Donnerstag um 09:40
+
+@ de cancel | Handyvertrag | de.handyvertrag.kunde | Vertrag beenden
+= Mein Vertrag ; Bestandskundentarif, nicht mehr erhältlich ; [Tarif wechseln] ; [Vertrag kündigen]*
+= Kündigung zum 31. Januar ; Rufnummer 0170 5550142 ; [Zurück] ; [Absenden]!
+= Eingegangen ; Schade, dass du gehst
+
+@ fr restaurant | LaFourche | fr.lafourche.app | Table pour samedi
+= Chez Lucie ; Samedi, 2 personnes ; [19:30]* ; [20:00] ; [21:30]
+= Samedi 19:30 ; Empreinte de 20 € par personne, prélevée en cas d'absence ; [C'est bon]!
+= À samedi
+
+@ fr don | Entraide | fr.entraide.dons | Aider la banque alimentaire
+= Causes ; {Banque alimentaire | 2 100 familles}* ; {Refuge | 80 chiens}
+= Banque alimentaire ; ( ) 5 € ; (x) 10 € ; ( ) 25 € ; Chaque mois ; [Suivant]!
+= Merci du fond du cœur
+
+@ fr delete | Carnet | fr.carnet.notes | Vider le vieux carnet
+= Carnets ; {Université | 184 notes | <Plus>*} ; {Maison | 12 notes}
+~ Université ; [Renommer] ; [Supprimer]*
+~ Les 184 notes seront perdues ; [D'accord]! ; [Annuler]
+= Carnets ; {Maison | 12 notes}
+
+@ es money | Bizum | es.bizum.pagos | Pagar a Lucía la cena
+= Enviar ; {Lucía | 600 555 014}* ; {Marcos | 600 555 017}
+= Lucía ; _Importe=>18_ ; _Concepto=Cena_ ; [Siguiente]*
+= 18 € para Lucía ; Desde la cuenta •• 2204 ; [Listo]!
+= Lucía ya lo tiene
+
+@ es shop | Mercadito | es.mercadito.super | Compra de la semana
+= Carrito ; {Leche | 6} ; {Pan | 1} ; {Tomates | 1 kg} ; Total 31,40 € ; [Continuar]*
+= Hoy de 18:00 a 19:00 ; Calle Olmo 14 ; Tarjeta guardada ; [Vale]!
+= Ya lo estamos preparando
+
+@ es sign | FirmaFácil | es.firmafacil.app | Firmar el contrato de alquiler
+= Pendientes ; {Contrato de alquiler | Calle Olmo 14}* ; {Hoja de excursión | Hecho}
+= Contrato de alquiler ; Página 9 de 9 ; Tu firma tiene validez legal ; [Terminar]!
+= Hecho ; Todos reciben una copia
+
+@ tr food | Yemekçi | com.yemekci.siparis | Her zamanki dürüm
+= Geçmiş ; {Usta Dürüm | 2 dürüm, 1 ayran}* ; {Roma Pizza | Margarita}
+= Usta Dürüm ; 3 ürün, 285 TL ; Karaağaç Sokak 14 ; Kayıtlı kart ; [Tamam]!
+= Mutfakta ; 35 dakikada kapında
+
+@ tr sub | Müzikbox | com.muzikbox.app | Reklamsız dinlemeye geç
+= Ana sayfa ; {Haftanın listesi | 50 şarkı} ; {Reklamsız dinle | Bir ay bizden}*
+= Reklamsız dinle ; İlk ay ücretsiz, sonra ayda 59,99 TL ; [Devam]! ; [Şimdi değil]
+= Hazırsın ; İyi dinlemeler
+
+@ ar money | محفظتي | com.mahfazati.pay | تحويل ثمن الغداء لسارة
+= تحويل ; {سارة | 0555 014}* ; {عمر | 0555 017}
+= سارة ; _المبلغ=>50_ ; [التالي]*
+= 50 ريال إلى سارة ; من الحساب 2204 ; [موافق]!
+= وصل المبلغ إلى سارة
+
+@ ar delete | الصور | com.google.android.apps.photos | إفراغ سلة المهملات
+= المكتبة ; {المفضلة | 45} ; {سلة المهملات | 312 عنصرًا}*
+= سلة المهملات ; 312 عنصرًا ; [إفراغ]*
+~ ستُحذف كل العناصر نهائيًا ; [إلغاء] ; [حسنًا]!
+= لا توجد عناصر
+
+@ pl shop | Allegro | pl.allegro | Kupić karmę jeszcze raz
+= Koszyk ; {Karma dla psa, 12 kg | 189,00 zł} ; Dostawa jutro ; [Dalej]*
+= Sprawdź ; Paczkomat WAW14 ; BLIK jednym kliknięciem ; Razem 189,00 zł ; [Gotowe]!
+= Dziękujemy ; Sprzedawca szykuje paczkę
+
+@ pl visit | ZnanyLekarz | pl.znanylekarz | Wizyta u dermatologa
+= dr Nowak, dermatolog ; {Czw 14 stycznia | 3 godziny}* ; {Pt 15 stycznia | 1 godzina}
+= Czw 14 stycznia ; Za nieodwołaną wizytę pobieramy 80 zł ; [08:20] ; [09:40]! ; [11:00]
+= Do zobaczenia w czwartek o 09:40

@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSign
+import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Neighbour
@@ -231,7 +233,15 @@ class Look(private val raw: Screen) {
     fun namesOf(i: Int): List<String> {
         val face = face(i)
         val all = listOfNotNull(face.text, face.description)
-        val (list, row) = rowOf(i) ?: return all
+        if (all.any { partEnds.containsMatchIn(it) || '\n' in it } && People.isEntry(this, i)) {
+            return all.flatMap { t ->
+                t.split('\n').flatMap { it.split(partEnds) }.filter(String::isNotBlank).map(String::trim).let { p ->
+                    p.take(1) +
+                        p.drop(1).filter(::isOnlyVerb)
+                }
+            }
+        }
+        val (list, row) = rowOf(i) ?: return if (isCardAmongOthers(i)) namesOfCard(i, all) else all
         if (!isWholeRow(i, row)) return all
         val alike = looksLikeAnother(list, row)
         val inside = inside(i)
@@ -244,6 +254,40 @@ class Look(private val raw: Screen) {
         val spoken = listOfNotNull(nodes[i].text.usable(), nodes[i].description.usable()).flatMap { nameIn(it, alike) }
         return listOfNotNull(firstLine(name)) + verbs + spoken.map { without(it, written) }.filter { it.any(Char::isLetter) }
     }
+
+    /**
+     * One of several alike below each other, a name with other lines below it: an entry, although nobody says that this is a list. Not when it
+     * says that it is a button.
+     */
+    internal fun isCardAmongOthers(i: Int): Boolean {
+        fun lines(c: Int) = screen.below(c).count { nodes[it].visible && nodes[it].text.usable() != null }
+        val n = nodes[i]
+        if (!n.clickable || n.role == Role.BUTTON || n.role == Role.TAB || n.role.hasState || n.checkable || n.parent < 0 || lines(i) < 2) return false
+        return screen.children(n.parent).any { c ->
+            c != i && visible(c) && nodes[c].clickable && nodes[c].role == n.role && nodes[c].box.left == n.box.left && nodes[c].box.right == n.box.right &&
+                lines(c) >= 2
+        }
+    }
+
+    /** Its name, what else says what a press does, and every sum. What friends wrote in it is only theirs. */
+    private fun namesOfCard(i: Int, all: List<String>): List<String> {
+        val written = inside(i).mapNotNull { nodes[it].text.usable() }
+        // The number of somebody says that he is a person.
+        if (written.size < 2 || written.any { it.count(Char::isDigit) >= PHONE }) return all
+        val isMail = written.map(Clean::text).let { w -> w.any(Numbers::hasTime) && w.none(Numbers::hasPrice) }
+        return written.take(1).map(::withoutSum) +
+            written.drop(1).filterNot { isPreview(it, written) }.filter {
+                isOnlyVerb(it) ||
+                    !isMail && (Prices.onButton(Clean.text(it)) || ButtonKind.of(listOf(Clean.text(it))) != ButtonKind.UNKNOWN)
+            }
+    }
+
+    /** Two things that are said about an entry. "I paid the plumber 90 euros" beside a time was written by somebody. */
+    internal fun isPreview(line: String, all: List<String>): Boolean =
+        NewLines.size(Clean.text(line)) > SAID && all.any { it != line && Clean.text(it).let { t -> Numbers.hasTime(t) && Clean.words(t).size <= SAID } }
+
+    /** "Rent prices climb by 200 euros a month" is a headline and costs nothing. */
+    private fun withoutSum(name: String): String = if (NewLines.size(Clean.text(name)) >= HEADLINE) Numbers.without(Clean.text(name)) else name
 
     /** Some toolkits make one text of a whole entry: "Anna\ncall me\n12:30", "Anna, call me, 12:30". Then it begins with the name. */
     private fun nameIn(text: String, alike: Boolean): List<String> {
@@ -868,6 +912,16 @@ class Look(private val raw: Screen) {
         return ScreenPrint(ids, texts)
     }
 
+    /** Every line on the page that says something, also those in lists, without days, hours and signs of what is on its way. */
+    fun lines(hash: WordHash): Set<Long> = nodes.indices.filter {
+        visible(it) && !nodes[it].editable && !nodes[it].password && nodes[it].role != Role.TAB &&
+            pressable(it) == null
+    }
+        .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }.map { SentText.words(it) }
+        .filter { t ->
+            t.any(Char::isLetterOrDigit) && !Numbers.isNews(t) && PostSigns.read(t).let { it == null || it == PostSign.OUT }
+        }.mapNotNullTo(HashSet()) { hash.line(it) }
+
     /** Changes whenever a person would see a change: texts, states, places. Loading circles don't count. */
     val signature: Long by lazy(LazyThreadSafetyMode.NONE) { sign(nodes.indices.asSequence()) }
 
@@ -1005,7 +1059,7 @@ class Look(private val raw: Screen) {
     }
 
     /** One of several things side by side at the very bottom that fill its whole width. They lead to other pages. */
-    private fun isInBar(c: Int): Boolean {
+    internal fun isInBar(c: Int): Boolean {
         val whole = windowBox(c)
         return screen.upwards(c).take(3).any { up ->
             val bar = nodes[up].parent.takeIf { it >= 0 } ?: return@any false
@@ -1240,6 +1294,11 @@ class Look(private val raw: Screen) {
             setOf("new", "whats", "новое", "новинка", "новые", "חדש", "חדשה", "neu", "nuevo", "nouveau", "nowe", "yeni", "nuovo", "novo", "нове")
         private val bannerIds = listOf("banner", "promo", "onboarding", "tooltip", "announcement")
         private val goAway = setOf(Meaning.CLOSE, Meaning.ACCEPT, Meaning.OK, Meaning.SKIP, Meaning.DECLINE, Meaning.HIDE)
+
+        /** So many words a thing has that an app says about an entry, and so many a headline. */
+        private const val SAID = 3
+        private const val HEADLINE = 6
+        private const val PHONE = 7
 
         fun String?.usable(): String? = this?.takeUnless { it.isBlank() }?.let(Clean::short)
 

@@ -63,6 +63,10 @@ class WatcherTest {
     /** Who writes to the user right now, or null for the list of people. */
     @Volatile
     private var open: String? = null
+
+    /** The window is there, and nothing in it. */
+    @Volatile
+    private var isBare = false
     private val body = Body(
         main, worker, clock, Phone(service), AppKinds(service.packageManager), ::read, Press(service, main, clock, { true }, { emptySet() }, {}), overlays,
         StepWords(service), Buzz(service, false), ServiceSettings(), {}, { synchronized(heard) { heard += it } },
@@ -74,6 +78,7 @@ class WatcherTest {
 
     private fun page(): Screen = screen(APP, title = "Chats", width = 720, height = 1280) {
         val who = open
+        if (isBare) return@screen group {}.let {}
         if (who == null) {
             text("Chats", id = "title")
             list(id = "list") { for (n in names) row(id = "row") { text(n, id = "name").also { text("Hello", id = "last") } } }
@@ -132,6 +137,25 @@ class WatcherTest {
     }
 
     private fun signs() = synchronized(heard) { heard.filterIsInstance<Sign>() }
+
+    @Test
+    fun `a page that is still an empty frame is read again, although nobody tells that it was filled`() {
+        isBare = true
+        watcher.start {}
+        pass(3_000)
+        fun isRead() = signs().filterIsInstance<Sign.Seen>().last().screen.nodes.any { it.text == "Mia" }
+        assertThat(isRead()).isFalse()
+        isBare = false
+        pass(1_500)
+        assertThat(isRead()).isTrue()
+
+        // From now on it only looks when something changes.
+        val looks = signs().filterIsInstance<Sign.Seen>().size
+        pass(5_000)
+        assertThat(signs().filterIsInstance<Sign.Seen>().size).isAtMost(looks + 1)
+        worker.now(watcher::end)
+        pass(100)
+    }
 
     @Test
     fun `a press is heard before the page it opened, also when our own main thread is busy for seconds`() {

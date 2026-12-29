@@ -346,6 +346,7 @@ internal class Try(val app: Made, task: Task, today: LocalDate? = null, stops: B
                 is Question.DidItWork -> "Did it work, ${name(q.step)}"
                 is Question.FieldInUse -> "Field in use"
                 is Question.SentToday -> "Sent today"
+                is Question.OtherPlace -> "Other place"
             }
             p.now += 2_000
             if (stops) stop(p) else answer(q, p)
@@ -417,7 +418,7 @@ internal class Try(val app: Made, task: Task, today: LocalDate? = null, stops: B
 
         is Question.DidItWork -> listOf(RunEvent.Answered(app.got.isNotEmpty() || app.log.any { it.startsWith("press ${name(q.step)}") }, p.now))
 
-        is Question.FieldInUse, is Question.SentToday -> listOf(RunEvent.Answered(true, p.now))
+        is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> listOf(RunEvent.Answered(true, p.now))
     }
 }
 
@@ -453,6 +454,7 @@ internal class EverydayHuntTest(private val job: Job) {
         var last = "home"
         var who: String? = null
         println("DAYS ${job.name} | steps ${task.flat.map { f -> "${f.step.kind} ${f.step.mark?.let { it.row?.name ?: it.name } ?: ""}${if (f.step.once) "!" else ""}" }}")
+        val millis = ArrayList<Long>()
         for (n in 1..7) {
             val day = Day(n)
             val app = Made(day, job.app)
@@ -462,6 +464,7 @@ internal class EverydayHuntTest(private val job: Job) {
             }
             if (day.isOther && "other" in app.pages()) app.at = "other"
             val t = Try(app, task, day.date, newest = job.newest)
+            millis += t.result.millis
             app.screen(t.result.millis + 100_000)
             val want = job.want(day)
             val isRight = app.got == want && (t.result is RunResult.Done)
@@ -486,6 +489,7 @@ internal class EverydayHuntTest(private val job: Job) {
             last = app.at
             who = app["who"]
         }
+        println("EVERY-MILLIS ${millis.joinToString(" ")}")
         println("TABLE ${job.name.padEnd(34)} ${signs.toList().joinToString(" ")}")
         assertWithMessage("${job.name}, wrong").that(wrong).isEmpty()
         assertWithMessage("${job.name}, asked for nothing").that(needless).isEmpty()

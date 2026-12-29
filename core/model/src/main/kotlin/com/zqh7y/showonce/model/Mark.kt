@@ -13,6 +13,10 @@ data class Neighbour(val direction: Direction, val words: List<Long>)
 @Serializable
 data class PathStep(val role: Role, val number: Int)
 
+/** Several people at once, or a shop: they can be called like a friend. */
+@Serializable
+enum class Whose { GROUP, FIRM }
+
 /** The row of a list a button was in. */
 @Serializable
 data class RowMark(
@@ -32,6 +36,12 @@ data class RowMark(
     val isTwin: Boolean = false,
     /** The headline above the row, as a hash. "Vibrate" below "Calls" isn't "Vibrate" below "Messages". */
     val headline: Long? = null,
+    /** Whose row it is, or the page behind it. Null when nothing there said that it is more than one person. */
+    val whose: Whose? = null,
+    /** The chat behind it didn't show that it is the right one. So the list is looked through before it is opened. */
+    val looksFirst: Boolean = false,
+    /** The mail address in the row, as a hash. The same name with another address is somebody else. */
+    val address: Long? = null,
 )
 
 /** A place relative to the window, 0 to 1, plus the edges it sticks to. */
@@ -145,6 +155,10 @@ data class Mark(
      * The others are what he said yes to in a run, once for every time.
      */
     val chosen: List<Set<Long>>? = null,
+    /** For a row that opened a chat: what the user himself had written there before the show, as hashes. It still stands in the right one. */
+    val own: Set<Long>? = null,
+    /** For what goes out as soon as it is pressed: what stood there afterwards, like a sticker or "Voice message", as hashes. */
+    val came: Set<Long>? = null,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

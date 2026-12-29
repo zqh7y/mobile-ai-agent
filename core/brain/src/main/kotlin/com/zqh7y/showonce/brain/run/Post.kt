@@ -52,7 +52,10 @@ internal object PostSigns {
         "נקרא", "נקראה", "נצפה", "נפתח", "надіслано", "доставлено", "прочитано", "enviado", "entregado", "leído", "visto", "envoyé", "distribué", "lu",
         "vu", "gesendet",
         "zugestellt", "gelesen", "gesehen", "gönderildi", "iletildi", "görüldü", "okundu", "inviato", "consegnato", "letto", "wysłano", "dostarczono",
-        "wyświetlono",
+        "wyświetlono", "прочитано", "відкрито", "enviada", "entregada", "leída", "vista", "distribuée", "envoyée", "lue", "vue", "inviata", "consegnata",
+        "letta", "visualizzato", "enviado", "entregue",
+        "lida", "lido", "verzonden", "bezorgd", "afgeleverd", "gelezen", "gezien", "skickat", "levererat", "läst", "sett", "تم الإرسال", "تم التسليم",
+        "تمت القراءة", "مقروءة",
     )
 
     private val waiting = WordList(
@@ -64,6 +67,10 @@ internal object PostSigns {
         "очікування мережі", "очікує надсилання", "esperando la red", "esperando conexión", "en attente", "wartet auf", "warten auf netzwerk",
         "ağ bekleniyor",
         "in attesa", "oczekiwanie na sieć", "en cola", "pendiente", "wartet", "in warteschlange", "sırada", "bekliyor", "in coda", "w kolejce", "oczekuje",
+        "esperando red", "esperando a la red", "in attesa di rete", "in attesa della rete", "in attesa di connessione", "aguardando rede",
+        "aguardando a rede", "à espera da rede", "aguardando conexão", "pendente",
+        "wachten op netwerk", "wachten op verbinding", "in de wachtrij", "väntar på nätverk", "väntar på anslutning", "väntar", "في انتظار الشبكة",
+        "بانتظار الشبكة", "في انتظار الاتصال", "قيد الانتظار",
     )
 
     private val lost = WordList(
@@ -78,12 +85,25 @@ internal object PostSigns {
         "אין חיבור", "אין אינטרנט",
         "не надіслан*", "не вдалося", "помилка", "no enviado", "no se pudo", "reintentar", "non envoyé", "échec", "réessayer", "nicht gesendet",
         "fehlgeschlagen", "erneut versuchen", "gönderilemedi", "tekrar dene", "non inviato", "riprova", "nie wysłano", "spróbuj ponownie",
+        "не вдалось", "спробуйте ще раз", "повторити", "немає з'єднання", "no enviada", "no entregado", "no entregada", "no se ha enviado", "no se entregó",
+        "error al enviar", "inténtalo de nuevo",
+        "non envoyée", "non distribué", "non distribuée", "pas envoyé", "pas distribué", "erreur", "nicht zugestellt", "nicht gesendet", "nicht verschickt",
+        "konnte nicht gesendet werden",
+        "nicht übermittelt", "fehler", "iletilmedi", "gönderilmedi", "iletilemedi", "teslim edilmedi", "başarısız", "hata", "non inviata", "non consegnato",
+        "non consegnata", "invio non riuscito", "invio fallito",
+        "errore", "nie dostarczono", "niedostarczono", "nie doręczono", "nie udało się wysłać", "nie udało się", "błąd", "não enviada", "não enviado",
+        "não entregue", "não foi enviada", "não foi possível enviar",
+        "falha", "falhou", "erro", "tentar novamente", "tente novamente", "niet verzonden", "niet bezorgd", "niet afgeleverd", "verzenden mislukt",
+        "mislukt", "opnieuw proberen", "probeer opnieuw",
+        "inte skickat", "inte levererat", "ej skickat", "ej levererat", "kunde inte skickas", "kunde inte skicka", "misslyckades", "försök igen",
+        "لم يتم الإرسال", "لم يتم التسليم", "لم ترسل", "لم تصل", "تعذر الإرسال", "فشل الإرسال", "فشل", "إعادة المحاولة", "أعد المحاولة", "خطأ",
     )
 
     private val onItsWay = WordList(
         "sending", "uploading", "отправка", "отправляется", "отправляем", "загрузка", "שולח", "שולחת", "נשלח כעת", "בשליחה", "надсилання", "enviando",
         "envoi",
-        "wird gesendet", "gönderiliyor", "invio", "wysyłanie",
+        "wird gesendet", "gönderiliyor", "invio", "invio in corso", "wysyłanie", "a enviar", "wordt verzonden", "verzenden", "skickar", "skickas",
+        "جار الإرسال", "جاري الإرسال", "يتم الإرسال",
     )
 
     /** These may stand around a sign. */
@@ -97,7 +117,10 @@ internal object PostSigns {
         "отправка", "попытку", "доставка", "сеть", "сети", "когда", "появится", "для", "при", "проверьте",
         "הודעה", "ההודעה", "הודעות", "תמונה", "התמונה", "מדבקה", "לחץ", "לחצו", "לחצי", "הקש", "הקישו", "כדי", "לנסות", "לשלוח", "שוב", "שליחה",
         "השליחה", "רשת",
-        "повідомлення", "mensaje", "message", "versand", "nachricht", "mesaj", "messaggio", "wiadomość",
+        "повідомлення", "mensaje", "message", "versand", "nachricht", "mesaj", "messaggio", "wiadomość", "mensagem", "bericht", "meddelande", "رسالة",
+        "الرسالة", "toca", "para", "volver", "a", "de", "appuyez", "pour", "tippen", "um", "zu", "erneut", "dokun", "için",
+        "tocca", "per", "dotknij", "aby", "toque", "tik", "om", "te", "tryck", "för", "att", "corso", "in", "cours", "en", "le", "la", "el", "il", "die",
+        "der", "das", "o", "het", "de",
     )
 }
 
@@ -120,8 +143,42 @@ internal class Post {
         /** The app said that it went out, or another page was seen after it, and there was a network. */
         var wasOnline = false
 
+        /** "Delivered" stood beside it. */
+        var wasSeenOut = false
+
+        /** What was pressed beside his name, when the button itself says how far it is. */
+        var button: Button? = null
+
+        /** What the page said before he did it himself. */
+        var old: Map<String, Int> = emptyMap()
+
+        fun waits() {
+            sign = PostSign.WAITING
+            byTitle = true
+        }
+
         /** He let the app try it once more. So what the page said until then is over as soon as it is gone. */
         var isTriedAgain = false
+    }
+
+    /** "Wave" in Anna's row. It says "Waved" afterwards, and "Wave" again when that didn't work. */
+    private class Button(look: Look, node: Int) {
+        val owner = look.owner(node)
+        val role = look.screen.nodes[node].role
+        val id = look.screen.nodes[node].viewId
+        val name = look.face(node).name
+        var hasChanged = false
+
+        /** Null when he isn't in view. */
+        fun isAsBefore(look: Look): Boolean? {
+            val o = owner ?: return null
+            val his = look.screen.nodes.indices.filter { i ->
+                look.screen.nodes[i].let { it.role == role && it.viewId == id } && look.visible(i) &&
+                    look.isOwnedBy(i, o)
+            }
+            // Two with this name, or none.
+            return his.singleOrNull()?.let { look.face(it).name == name }
+        }
     }
 
     private class Line(val sign: PostSign, val key: String, val row: String?, val names: List<String>, val isLast: Boolean)
@@ -131,13 +188,18 @@ internal class Post {
     /** So many lines like these were seen until now, on every page. */
     private val before = HashMap<String, Int>()
 
+    /** The last page that could say so said that there is no network. */
+    var isOffline = false
+        private set
+
     fun clear() {
         letters.clear()
         before.clear()
+        isOffline = false
     }
 
     /** Step [i] went out to all of [people]: the name in the task, and the name in the title. */
-    fun wentOut(i: Int, people: List<Set<String>>, text: String?, look: Look?, now: Long) {
+    fun wentOut(i: Int, people: List<Set<String>>, text: String?, look: Look?, now: Long, node: Int? = null, isHis: Boolean = false) {
         for (p in people) {
             if (p.isNotEmpty()) {
                 letters +=
@@ -151,7 +213,12 @@ internal class Post {
                         now,
                         look?.screen?.packageName,
                         look?.let(Persons::heading),
-                    )
+                    ).also { l ->
+                        if (look != null && node != null) l.button = Button(look, node)
+                        // What stands there already is about something older.
+                        if (look != null && isHis) l.old = read(look).groupingBy { it.key }.eachCount()
+                        if (isOffline) l.waits()
+                    }
             }
         }
     }
@@ -161,6 +228,57 @@ internal class Post {
         letters.removeAll { it.step == i }
     }
 
+    /** Somebody was meant to get what step [i] did. */
+    fun knows(i: Int): Boolean = letters.any { it.step == i }
+
+    /** The page shows that it didn't go, in whatever words. */
+    fun isLost(i: Int) = letters.filter { it.step == i }.forEach { it.sign = PostSign.LOST }
+
+    /** The app said something about it that is understood. */
+    fun hasSign(i: Int): Boolean = letters.any { it.step == i && it.sign == PostSign.LOST }
+
+    /** It goes out as soon as there is a network, and he is told so at the end. */
+    fun isStillWaiting(i: Int): Boolean = letters.any { it.step == i && (it.sign == PostSign.WAITING || isOffline && it.sign != null) }
+
+    /** The app said something about it that is understood: it waits, it failed or it is out. */
+    fun isHeard(i: Int): Boolean = letters.any { it.step == i && it.sign != null }
+
+    /**
+     * One press went to several, and now a line comes up with the names of only some of them. "Not sent to Anna" is about her, and "Sent to
+     * Anna" is about the others. Without a word that is known it counts only when the line that came up in the show had no name in it.
+     * @return true when it is clear now who didn't get it
+     */
+    fun isNamed(i: Int, lines: List<String>, isOtherwiseWithout: Boolean): Boolean {
+        val all = letters.filter { it.step == i }
+
+        // A row read out in one piece: "Anna, online".
+        fun namesOf(l: Letter) = l.names.flatMapTo(LinkedHashSet()) { listOf(it, it.substringBefore(',')) }
+        for (sentence in lines.flatMap { it.split(". ", "\n", "; ") }.map(Clean::text)) {
+            val his = all.filter { l -> namesOf(l).any { holds(sentence, it) } }
+            if (his.isEmpty()) continue
+            val sign = PostSigns.read(his.flatMap(::namesOf).sortedByDescending { it.length }.fold(sentence) { s, n -> s.replace(Clean.text(n), " ") })
+            if (sign == PostSign.WAITING || sign == PostSign.ON_ITS_WAY) continue
+            val lost = when {
+                sign == PostSign.LOST -> his
+                !isOtherwiseWithout || his.size == all.size -> continue
+                sign == PostSign.OUT -> all - his.toSet()
+                else -> his
+            }
+            lost.forEach { it.sign = PostSign.LOST }
+            return true
+        }
+        return false
+    }
+
+    private fun holds(sentence: String, name: String): Boolean {
+        val n = Clean.text(name)
+        val at = if (n.isEmpty()) -1 else sentence.indexOf(n)
+        return at >= 0 && sentence.getOrNull(at - 1)?.isLetterOrDigit() != true && sentence.getOrNull(at + n.length)?.isLetterOrDigit() != true
+    }
+
+    /** The button beside his name says something else since it was pressed. */
+    fun hasChanged(i: Int): Boolean = letters.any { it.step == i && it.button?.hasChanged == true }
+
     /** He pressed "Try again" himself. Whether it goes out this time, only the page can tell. */
     fun isTriedAgain(i: Int, now: Long) = letters.filter { it.step == i }.forEach {
         it.sign = null
@@ -168,32 +286,60 @@ internal class Post {
         it.isTriedAgain = true
     }
 
+    /** Did anything go out to him in this run? */
+    fun hasSent(name: String): Boolean = letters.any { name in it.names }
+
+    /** So long ago something went out, and nobody has heard that it didn't. */
+    fun isWaiting(now: Long, millis: Long): Boolean = letters.lastOrNull()?.let { now - it.at < millis && it.sign == null } == true
+
     fun hasSent(name: String, text: String): Boolean = Clean.text(text).take(ENOUGH).let { t -> letters.any { name in it.names && it.text == t } }
 
     /** @param here whose chat it may be, besides those who got something. */
     fun look(look: Look, here: String?, now: Long) {
+        val isMissing = Network.isShown(look)
+        if (isMissing) {
+            isOffline = true
+        } else if (isOffline && !Persons.isChat(look) && rowNames(look).size >= A_LIST) {
+            isOffline = false
+        }
         if (letters.isEmpty() && here == null) return
         val open = (letters.flatMapTo(LinkedHashSet()) { it.names } + listOfNotNull(here)).firstOrNull { Persons.isChat(look) && Persons.isOpen(look, it) }
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
         // Only what the app says now counts, but "not sent" stays said.
         val seen = if (open != null) mine else mine.filter { l -> rowNames(look).any { n -> l.names.any { isHim(n, it) } } }
         val lines = read(look)
-        val isOffline = Network.isShown(look)
-        seen.forEach { l -> if (isOver(l, look, lines, isOffline, isChat = open != null, now)) l.sign = null }
+        for (l in mine) {
+            val asBefore = l.button?.isAsBefore(look) ?: continue
+            if (!asBefore) {
+                l.button?.hasChanged = true
+            } else if (l.button?.hasChanged == true) {
+                l.sign = PostSign.LOST
+            }
+        }
+        seen.forEach { l -> if (isOver(l, look, lines, isMissing, isChat = open != null, now)) l.sign = null }
         val heading = Persons.heading(look)
-        if (open == null && !isOffline && heading != null) seen.forEach { l -> if (l.from != heading) l.wasOnline = true }
-        mine.forEach { l -> if (lines.any { isOut(look, it, l, open != null) }) l.wasOnline = true }
+        if (open == null && !isMissing && heading != null) seen.forEach { l -> if (l.from != heading) l.wasOnline = true }
+        mine.forEach { l ->
+            if (lines.any { isOut(look, it, l, open != null) }) {
+                l.wasOnline = true
+                l.wasSeenOut = true
+            }
+        }
+        // A little message that went away and came again is about something new.
+        val shown = lines.filter { it.row == null }.mapTo(HashSet()) { "$open|${it.key}" }
+        PostSign.entries.map { "$open|$it" }.filter { it !in shown }.forEach(before::remove)
         for ((key, all) in lines.filter { it.sign != PostSign.OUT }.groupBy { "$open|${it.key}" }) {
-            val known = before[key] ?: 0
-            val others = all.drop(known).count { !judge(it, mine, isChat = open != null) }
+            // A little message at the bottom comes when the next page is open already. This one has just got nothing.
+            if (open != null && mine.isEmpty() && all[0].row == null && all[0].sign == PostSign.LOST && key !in before) {
+                letters.lastOrNull()?.takeIf { it.sign == null && !it.wasSeenOut && now - it.at < TOAST_MILLIS }?.sign = PostSign.LOST
+            }
+            val known = maxOf(before[key] ?: 0, mine.lastOrNull()?.old?.get(all[0].key) ?: 0)
+            val others = all.drop(known).count { !judge(look, it, mine, isChat = open != null, now) }
             before[key] = known + others
         }
         // "Waiting for network…" above the page is about everything that nobody has seen going out.
-        if (isOffline) {
-            letters.filter { l -> l.app == look.screen.packageName && l.sign == null && !l.wasOnline }.forEach { l ->
-                l.sign = PostSign.WAITING
-                l.byTitle = true
-            }
+        if (isMissing) {
+            letters.filter { l -> l.app == look.screen.packageName && l.sign == null && !l.wasOnline }.forEach { it.waits() }
         }
     }
 
@@ -237,7 +383,22 @@ internal class Post {
         .flatMap { l -> look.rows(l) }.mapNotNull { it.name }
 
     /** Is it about one of these? */
-    private fun judge(line: Line, mine: List<Letter>, isChat: Boolean): Boolean {
+    private fun judge(look: Look, line: Line, mine: List<Letter>, isChat: Boolean, now: Long): Boolean {
+        // "Not sent" at the bottom of the page behind it is about the last thing that went out, and that may be for several.
+        if (!isChat && line.row == null && line.sign == PostSign.LOST) {
+            // Beside the button of each one stands whether it went. Whoever is out of view may be the one.
+            val buttons = mine.filter { it.button != null }
+            val whose = if (buttons.isEmpty()) {
+                mine.lastOrNull()?.let { last -> mine.filter { it.step == last.step && it.text == last.text } }.orEmpty()
+            } else if (buttons.any { it.sign == PostSign.LOST }) {
+                emptyList()
+            } else {
+                buttons.filter { it.button?.isAsBefore(look) == null && now - it.at < MOST_MILLIS }
+            }
+            whose.forEach { it.sign = PostSign.LOST }
+            // Said once, it is about these, also while more goes out.
+            return false
+        }
         val whose = if (isChat) {
             // Further up stand the older ones. They come into view when the keyboard goes.
             mine.lastOrNull()?.takeIf { l -> line.isLast || line.row == null || l.text != null && l.text in line.row }
@@ -303,6 +464,8 @@ internal class Post {
         /** The message, and what the app writes below it. */
         private const val LAST = 2
         private const val ALL = 50
+        private const val A_LIST = 3
+        private const val TOAST_MILLIS = 3_000L
 
         /** So long the last message of a task is watched. */
         const val LAST_MILLIS = 3_000L

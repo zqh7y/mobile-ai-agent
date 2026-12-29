@@ -305,6 +305,52 @@ internal object LastPress {
         val onFilters: Boolean,
         /** A price stood on the page. */
         val hadPrice: Boolean,
+        /** Something is brought here, lost for good or lent. */
+        val isAgainst: Boolean = false,
+        /** Leaves or empties something that is his: "Leave group". */
+        val endsIts: Boolean = false,
+        /** The number at the end of the button, as long as nothing says what it counts. */
+        val oddNumber: String? = null,
+        /** An entry with more than a name, or one that isn't said to be a row. */
+        val entry: Entry? = null,
+        /** The page behind it was about that entry. */
+        val isOpened: Boolean = false,
+        /** The page behind it says that it is his now, or on its way. */
+        val isTaken: Boolean = false,
+        /** Only leaves the full screen, a search or a lesson. */
+        val onlyLeaves: Boolean = false,
+        /** One of the small pictures below a message. */
+        val isReacting: Boolean = false,
+        /** Something can be chosen on the page, so "OK" does something. */
+        val hasChoices: Boolean = false,
+        /** What he typed stands among the messages now. */
+        val isSent: Boolean = false,
+        /** A tab that isn't said to be one. */
+        val isTab: Boolean = false,
+        /** Only changes how something looks. */
+        val isLook: Boolean = false,
+        /** The price of this page belongs to something else on it. */
+        val isPricedElsewhere: Boolean = false,
+        /** "Send to Ben" over his photos and his place. */
+        val isParcel: Boolean = false,
+        /** A row with somebody's number, where one is to be chosen. */
+        val isPicking: Boolean = false,
+        /** Beside it stands "Can't make it". */
+        val mayRefuse: Boolean = false,
+        /** The page tells somebody about him: he is ill, or here is a photo. */
+        val tells: Boolean = false,
+        /** A clock of his own, a run, a way that he walks or drives. */
+        val isHisOwn: Boolean = false,
+        /** Afterwards something ran by itself: a clock, a player, a way. */
+        val isRunning: Boolean = false,
+        /** The page looks like one whose last button binds or takes something. */
+        val isBinding: Boolean = false,
+        /** Only a short word in this row became another one: "Off" is "On" now. */
+        val isInPlace: Boolean = false,
+        /** What he wrote into a field stands on the next page as something that is kept. */
+        val isWritten: Boolean = false,
+        /** Only sends to those with a tick, and there is nothing to write. */
+        val sendsToTicked: Boolean = false,
     )
 
     /** Everything in [steps] that may cost something, if its app takes money. */
@@ -387,7 +433,30 @@ internal object LastPress {
     fun after(known: Proof, before: Look, node: Int, now: Look): Proof {
         if (known.isPaid || now.screen.packageName != before.screen.packageName || now.signature == before.signature) return known
         val told = Told(before, node, now)
-        return known.copy(isTold = known.isTold || told.isDone, isPaid = told.isPaid, isTurned = known.isTurned || turned(before, node, now))
+        val old = lines(before)
+        val new = lines(now)
+        val name = known.entry?.name
+        return known.copy(
+            isTold = known.isTold || told.isDone,
+            isPaid = told.isPaid,
+            isTurned = known.isTurned || turned(before, node, now),
+            oddNumber = known.oddNumber?.takeUnless { n -> (new - old).any { l -> number.findAll(l).any { it.value == n } } },
+            isOpened =
+            known.isOpened ||
+                name != null && Against.isAbout(now, name) && !(known.pricesHere && Against.isCalling(now)) && now.screen.nodes.indices.any { i ->
+                    now.visible(i) && !now.screen.nodes[i].clickable && now.pressable(i) == null &&
+                        now.screen.nodes[i].text.usable()?.let(Clean::text).let { it == name || it != null && InPlace.isAbout(it, name, known.entry, new) }
+                },
+            isHisOwn = known.isHisOwn || Against.isOnTheWay(now),
+            isTaken =
+            known.isTaken || name != null && (new - old).any(Against::speaksToHim) ||
+                !known.onChat && !known.tells && old.none { Against.isTaken(it, name != null) } && (new - old).any { Against.isTaken(it, name != null) },
+            isSent = known.isSent || Against.isSent(before, node, now),
+            isRunning = known.isRunning || Against.isRunning(now),
+            isBinding = known.isBinding || Binding.isIn(before, node, now),
+            isInPlace = InPlace.isOnlyState(before, node, now),
+            isWritten = known.isWritten || InPlace.isWritten(before, node, now),
+        )
     }
 
     /** A button with the opposite name came, so a press takes it back. */
@@ -435,6 +504,23 @@ internal object LastPress {
                 } ==
                 true
         },
+        isAgainst = Against.isOn(before),
+        isHisOwn = Against.isHisOwn(before),
+        onlyLeaves = Against.onlyLeaves(before, node),
+        isReacting = Against.isReaction(before, node),
+        hasChoices = before.screen.nodes.let { all -> all.indices.any { all[it].checkable && all[it].window == all[node].window && before.visible(it) } },
+        mayRefuse = Against.mayRefuse(before, node),
+        isTab = Against.isOneOfTabs(before, node),
+        isLook = Against.isLook(before, node),
+        isPricedElsewhere = Against.isPricedElsewhere(before, node),
+        isParcel = Against.isParcelOfHis(before),
+        isPicking = Against.isPickingSomebody(before, node),
+        tells = Against.tellsOf(before) || Against.isParcelOfHis(before),
+        endsIts = Against.ends(before, node),
+        oddNumber = Against.oddNumber(before.namesOf(node).map(Clean::text)),
+        entry = Entry.of(before, node),
+        isBinding = Binding.isOn(before, node),
+        sendsToTicked = InPlace.sendsToTicked(before, node),
     )
 
     /** "Send" beside the field, or something out of the messages. A shop with a field for a wish at the bottom is no chat. */

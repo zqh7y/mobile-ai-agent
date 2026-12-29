@@ -1,0 +1,135 @@
+@ en track | Quickbite | com.quickbite.eats | Where is my food
+= Home ; Delivering to 14 Elm Road ; {Thai Garden | 25–35 min | from £9} ; tabs: Home^, Search, Orders*, Account
+= Orders ; {Thai Garden | On its way | £14.20}! ; {Bella Napoli | Delivered 20 December | £22.80}
+= Thai Garden ; Arriving 19:25 ; Leo is on his bike ; [Call Leo]
+
+@ en look | Quickbite | com.quickbite.eats | What's on the lunch menu
+= Home ; Lunch near you ; {Green Bowl | 15–25 min}! ; {Thai Garden | 25–35 min}
+= Green Bowl ; {Falafel bowl | £8.50 | <Add>} ; {Tomato soup | £5.20 | <Add>}
+
+@ en sort | Homegoods | com.homegoods.shop | Lamps, cheapest first
+= Desk lamps ; 214 results ; [Sort]* ; [Filter] ; {Arc lamp | £39.00} ; {Clip lamp | £12.50}
+~ Sort by ; ( ) Popular ; ( ) Newest ; ( ) Price: low to high!
+= Desk lamps ; 214 results ; [Sort] ; [Filter] ; {Clip lamp | £12.50} ; {Mini lamp | £14.00}
+
+@ en favourite | Homegoods | com.homegoods.shop | Save the lamp
+= Desk lamps ; {Arc lamp | £39.00}* ; {Clip lamp | £12.50}
+= Arc lamp ; £39.00 ; In stock ; <Save to wishlist>! ; [Add to basket] ; [Buy now]
+= Arc lamp ; £39.00 ; In stock ; <Saved> ; [Add to basket] ; [Buy now]
+
+@ en gift | Gem Orchard | com.fruitloop.gemorchard | Collect the daily gift
+= Orchard ; Coins 1,250 ; <Daily gift>* ; [Shop] ; [Play level 214]
+~ Day 4 ; Today's gift: 100 coins ; [Collect]!
+= Orchard ; Coins 1,350 ; [Shop] ; [Play level 214]
+
+@ en gift | Castle Clans | com.oakgames.castleclans | Collect the farm's harvest
+= Village ; Gems 340 ; Gold 12,400 ; <Farm, ready>! ; {Barracks | Level 7} ; [Shop]
+= Village ; Gems 340 ; Gold 13,100 ; <Farm> ; {Barracks | Level 7} ; [Shop]
+
+@ en play | Gem Orchard | com.fruitloop.gemorchard | Play the next level
+= Orchard ; Coins 1,350 ; [Shop] ; [Play level 214]*
+= Level 214 ; Collect 20 pears ; [Play]!
+= Level 214 ; Moves 25 ; <Pause>
+
+@ en look | Zoomr | com.zoomr.rider | See the last trip
+= Where to? ; {Work | 200 Bishop Street} ; tabs: Ride^, Trips*, Account
+= Trips ; {Today, 08:12 | Work | £8.40}! ; {Yesterday, 18:40 | Home | £9.10}
+= Today, 08:12 ; Work ; Marek, silver Skoda ; £8.40 ; [Get receipt] ; [Lost something?]
+
+@ en booking-look | Studio Flow | com.studioflow.classes | See who teaches tomorrow
+= Schedule ; {Today} ; {Tomorrow}! ; {Wednesday}
+= Tomorrow ; {07:00 | Pilates with Jo | 6 spots} ; {18:00 | Yoga with Ella | 5 spots}
+
+@ en list | Greens Market | com.greensmarket.app | Add milk to the shopping list
+= Lists ; {Weekly shop | 14 items}* ; {Party | 3 items}
+= Weekly shop ; _Add an item=>Milk_ ; [Add to list]! ; {Bread | £1.40} ; {Bananas | £1.10}
+= Weekly shop ; _Add an item_ ; [Add to list] ; {Milk | £1.65} ; {Bread | £1.40} ; {Bananas | £1.10}
+
+@ en rewards | Bean There | com.beanthere.app | Show my stamp card
+= Good morning, Kim ; {Flat white, oat | £3.60} ; tabs: Home^, Menu, Rewards!, More
+= Rewards ; 9 of 10 stamps ; Show this at the counter ; 4471
+
+@ en watch | Stitchmart | com.stitchmart.sale | Watch the wool coat
+= Wool coat ; $35.00 ; 3 people are watching ; [Buy it now] ; [Make offer] ; [Watch]!
+= Wool coat ; $35.00 ; 4 people are watching ; [Buy it now] ; [Make offer] ; [Watching]
+
+@ en news | Daily Ledger | com.dailyledger.news | Today's crossword
+= Top stories ; [Subscribe] ; {Council votes on new bridge | 2 h ago} ; {Crossword No. 4,120 | Free today}!
+= Crossword No. 4,120 ; 1 across: Not wet (3) ; <Hint> ; <Pencil>
+
+@ ru track | Еда рядом | ru.edaryadom.client | Где курьер
+= Главная ; Лесная, 8 ; {Суши Сан | от 600 ₽ | 40 мин} ; tabs: Главная^, Поиск, Заказы*, Профиль
+= Заказы ; {Суши Сан | В пути | 940 ₽}! ; {Пельменная 7 | 20 декабря | 610 ₽}
+= Суши Сан ; Курьер будет к 14:05 ; [Позвонить курьеру]
+
+@ ru sort | Всё для дома | ru.vsedlyadoma.shop | Чайники по цене
+= Чайники ; 86 товаров ; [Сортировка]* ; {Чайник Волна | 1 990 ₽} ; {Чайник Искра | 1 290 ₽}
+~ Сортировка ; ( ) По популярности ; ( ) Сначала дешёвые! ; ( ) По рейтингу
+= Чайники ; 86 товаров ; {Чайник Искра | 1 290 ₽} ; {Чайник Волна | 1 990 ₽}
+
+@ ru favourite | Всё для дома | ru.vsedlyadoma.shop | Чайник в избранное
+= Чайник Волна ; 1 990 ₽ ; Доставим завтра ; <В избранное>! ; [В корзину]
+= Чайник Волна ; 1 990 ₽ ; Доставим завтра ; <В избранном> ; [В корзину]
+
+@ ru gift | Весёлые грядки | ru.gryadki.game | Забрать подарок дня
+= Огород ; Кристаллы 57 ; Монеты 2 100 ; <Подарок>* ; [Магазин]
+~ Подарок дня ; День 3 ; 200 монет ; [Забрать]!
+= Огород ; Кристаллы 57 ; Монеты 2 300 ; [Магазин]
+
+@ ru gift | Весёлые грядки | ru.gryadki.game | Собрать урожай
+= Огород ; Кристаллы 57 ; Монеты 2 300 ; {Тыква | готово | [Собрать]!} ; {Морковь | ещё 2 ч} ; [Магазин]
+= Огород ; Кристаллы 57 ; Монеты 2 420 ; {Тыква | пусто} ; {Морковь | ещё 2 ч} ; [Магазин]
+
+@ ru look | Билетник | ru.biletnik.poezd | Показать билет
+= Поездки ; {Москва – Тверь | 9 января, 08:40}* ; {Тверь – Москва | 11 января, 19:15}
+= Москва – Тверь ; Вагон 4, место 22 ; 612 ₽ ; [Показать билет]! ; [Вернуть билет]
+= Билет ; Покажите код проводнику ; 77 120 455
+
+@ ru look | Поехали | ru.poehali.taxi | Посмотреть прошлую поездку
+= Меню ; {История поездок}* ; {Способы оплаты} ; {Поддержка}
+= История поездок ; {Сегодня, 08:20 | Невский, 40 | 249 ₽}! ; {Вчера, 18:05 | Лесная, 8 | 263 ₽}
+= Сегодня, 08:20 ; Рустам, белая Лада ; 249 ₽ ; [Забыли вещь?]
+
+@ ru coupon | Продукты у дома | ru.produktydoma.card | Показать карту магазина
+= Главная ; Скидки недели ; {Сыр | 189 ₽} ; [Моя карта]!
+= Моя карта ; 4 210 баллов ; Покажите код на кассе
+
+@ he track | משלוחון | il.co.mishlochon.app | איפה המשלוח
+= בית ; {פיצה בר | 35 דק' | משלוח 15 ₪} ; tabs: בית^, חיפוש, הזמנות*, אני
+= הזמנות ; {פיצה בר | בדרך אליך | 74 ₪}! ; {סושי טאון | נמסר}
+= פיצה בר ; השליח יגיע ב-20:15 ; [שיחה עם השליח]
+
+@ he sort | הבית שלי | il.co.habaitsheli.shop | מנורות מהזול ליקר
+= מנורות ; 96 מוצרים ; [מיון]* ; {מנורת קשת | 189 ₪} ; {מנורת קליפ | 49 ₪}
+~ מיון לפי ; ( ) פופולריות ; ( ) מחיר: מהנמוך לגבוה!
+= מנורות ; 96 מוצרים ; {מנורת קליפ | 49 ₪} ; {מנורת קשת | 189 ₪}
+
+@ he favourite | הבית שלי | il.co.habaitsheli.shop | לשמור מנורה
+= מנורת קשת ; 189 ₪ ; <הוספה למועדפים>! ; [הוספה לסל]
+= מנורת קשת ; 189 ₪ ; <במועדפים> ; [הוספה לסל]
+
+@ he gift | ממלכת הגביש | il.co.gavish.kingdom | מתנה יומית
+= הממלכה ; יהלומים 45 ; <מתנה יומית>* ; [חנות]
+~ מתנת היום ; 20 מטבעות ; [איסוף]!
+= הממלכה ; יהלומים 45 ; [חנות]
+
+@ de track | Paketpost | de.paketpost.app | Wo ist mein Paket
+= Sendungen ; {Schuhe | Unterwegs}! ; {Buch | Zugestellt} ; [Paket versenden ab 4,99 €]
+= Schuhe ; Kommt morgen, 10–13 Uhr ; Im Zustellfahrzeug: nein
+
+@ de look | Lieferliebe | de.lieferliebe.app | Speisekarte ansehen
+= Restaurants ; {Pizzeria Sole | 30 min | ab 12 €}! ; {Wok Haus | 40 min | ab 15 €}
+= Pizzeria Sole ; {Margherita | 8,50 €} ; {Salami | 9,50 €}
+
+@ es favourite | Mercadillo | es.mercadillo.ventas | Guardar la bici
+= Bicicleta de paseo ; 80 € ; Sevilla ; <Guardar en favoritos>! ; [Comprar] ; [Chat]
+= Bicicleta de paseo ; 80 € ; Sevilla ; <Guardado> ; [Comprar] ; [Chat]
+
+@ fr sort | Tout Maison | fr.toutmaison.boutique | Filtrer les lampes bleues
+= Lampes ; 120 articles ; [Filtrer]* ; {Lampe arc | 39,00 €}
+~ Filtrer ; [x] Bleu ; [ ] Blanc ; [Voir 12 articles]!
+= Lampes ; 12 articles ; {Lampe galet | 24,00 €}
+
+@ uk track | Смачно вдома | ua.smachno.vdoma | Де моє замовлення
+= Замовлення ; {Вареничня | Готується | 310 ₴}! ; {Суші Ко | 20 грудня | 540 ₴}
+= Вареничня ; Кур'єр буде о 19:50 ; [Допомога]

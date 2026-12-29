@@ -1,0 +1,189 @@
+@ en streak | Snapline | com.snapline.app | Streak to three friends
+= Camera ; <Take photo>*
+= Send to ; [ ] Mia 212* ; [ ] Leo 90 ; [ ] Zoe 41 ; low: <Send>
+= Send to ; [x] Mia 212 ; [ ] Leo 90* ; [ ] Zoe 41 ; low: <Send>
+= Send to ; [x] Mia 212 ; [x] Leo 90 ; [ ] Zoe 41 ; low: <Send>!
+= Chats ; {Mia | Delivered} ; {Leo | Delivered}
+
+@ en streak | Flashy | com.flashy.pics | Morning photo to Ben
+= My photo ; <Next>*
+= Share with ; [ ] My story ; [ ] Ben* ; [ ] Ina
+= Share with ; [ ] My story ; [x] Ben ; [ ] Ina ; [Send]!
+= Sent
+
+@ en chat | Relay | com.relay.chat | Pass the picture on to two
+= Tom ; > Look at this ; <Forward>*
+= Forward to ; [ ] Ada* ; [ ] Kim ; [ ] Family
+= Forward to ; [x] Ada ; [ ] Kim ; [ ] Family ; <Send>!
+= Tom ; > Look at this
+
+@ en chat | Relay | com.relay.chat | Hello to Ada
+= Chats ; {Ada | I paid the plumber 90 euros | 08:10}* ; {Kim | Photo | 07:55} ; tabs: Chats^, Calls
+= Ada ; online ; > I paid the plumber 90 euros ; _Message=>Hello!_ & <Send>!
+= Ada ; > Hello!
+
+@ en chat | Relay | com.relay.chat | Answer the club
+= Chats ; {Rowing club | Your booking for the boat is cancelled | 08:10}* ; {Kim | Photo | 07:55}
+= Rowing club ; 14 members ; > Your booking for the boat is cancelled ; _Message=>All right_ & <Send>!
+= Rowing club ; > All right
+
+@ en mail | Mailbird | com.mailbird.post | Mail Grandma
+= Inbox ; {Shoe store | Your order has shipped} ; <Compose>*
+= New mail ; _To=>grandma@home.example_ ; [Next]*
+= New mail ; To: grandma@home.example ; _Write here=>All well here_ ; <Send>!
+= Inbox ; Sent
+
+@ en mail | Mailbird | com.mailbird.post | Answer Ruth
+= Inbox ; {Ruth | Lunch on Friday?}* ; {Bank | Your card}
+= Lunch on Friday? ; From: Ruth ; Shall we eat at one? ; [Reply]*
+= Reply ; To: Ruth ; _Write here=>Yes, see you_ ; <Send>!
+= Lunch on Friday? ; From: Ruth
+
+@ en music | Tuneful | com.tuneful.play | Play a song
+= Songs ; {Money for nothing at all | The Pines} ; {Pay me back someday | Lowlands}!
+= Pay me back someday ; <Pause>
+
+@ en news | Morning Post | com.morningpost.read | Read the top story
+= Today ; {Rent prices climb by 200 euros a month | 5 min}! ; {A quiet winter | 3 min}
+= Rent prices climb by 200 euros a month ; The mayor said on Monday that he expects more.
+
+@ en podcast | Earshot | com.earshot.cast | Hear the new episode
+= Slow History ; {How to cancel a king | 41 min}! ; {Bridges | 38 min}
+= How to cancel a king ; 41 min ; <Pause>
+
+@ en list | Pantry | com.pantry.list | Tick the eggs
+= Shopping ; [ ] Eggs! ; [ ] Flour ; [ ] Butter
+= Shopping ; [x] Eggs ; [ ] Flour ; [ ] Butter
+
+@ en list | Pantry | com.pantry.list | Two more apples
+= Shopping ; {Apples | 2 | <One more>!} ; {Pears | 4 | <One more>}
+= Shopping ; {Apples | 3 | <One more>} ; {Pears | 4 | <One more>}
+
+@ en light | Homely | com.homely.lights | Lamp in the hall
+= Hall ; {Ceiling lamp | Off}! ; {Floor lamp | On}
+= Hall ; {Ceiling lamp | On} ; {Floor lamp | On}
+
+@ en light | Homely | com.homely.lights | Good night scene
+= Scenes ; [Good night]! ; [Movie]
+= Scenes ; Good night is on ; [Good night] ; [Movie]
+
+@ en tabs | Fieldnotes | com.fieldnotes.bird | Look at the map
+= Birds ; {Robin | seen today} ; tabs: List^, Map!, Me
+= Map ; {Robin | 200 m} ; tabs: List, Map^, Me
+
+@ en calendar | Dayplan | com.dayplan.cal | Put the dentist in
+= December ; <New>*
+= New entry ; _Title=>Dentist_ ; 30 December, 10:00 ; [Save]!
+= December ; {Dentist | 10:00}
+
+@ en note | Jotter | com.jotter.notes | Write down the idea
+= Notes ; <New note>*
+= Note ; _Write=>Ask for a refund of the tickets_ ; [Done]!
+= Notes ; {Ask for a refund of the tickets | now}
+
+@ en alarm | Risewell | com.risewell.clock | Alarm for tomorrow
+= Alarms ; {6:45 | Off | off: Alarm!}
+= Alarms ; {6:45 | On | on: Alarm}
+
+@ en transit | Wayfare | com.wayfare.bus | When does the 9 come
+= Stops ; {Mill Lane | 200 m}*
+= Mill Lane ; {9 | Harbour | 4 min}! ; {12 | Airport | 9 min}
+= 9 to Harbour ; Mill Lane 4 min ; Old Town 9 min ; Harbour 15 min
+
+@ en parcel | Postbox | com.postbox.track | Where is my parcel
+= Parcels ; {From Aunt May | On its way}* ; {Books | Delivered}
+= From Aunt May ; On its way ; [All steps]!
+= All steps ; {Hamburg | Tuesday} ; {Bremen | Monday}
+
+@ en work | Shiftly | com.shiftly.work | Go on a break
+= On shift ; Since 08:00 ; [Take a break]*
+= Which break? ; [Coffee]! ; [Lunch]
+= On a break ; Since 10:15 ; [Back to work]
+
+@ en weather | Skycast | com.skycast.radar | Look at Sunday
+= Today ; 4° ; {Saturday | 6°} ; {Sunday | 2°}!
+= Sunday ; 2° ; Snow in the evening ; Wind from the north
+
+@ en game | Wordwell | com.wordwell.game | Do the daily puzzle
+= Puzzles ; {Puzzle 119 | Today}* ; {Puzzle 118 | Solved}
+= Puzzle 119 ; _Your word=>marble_ ; [Check]!
+= Puzzle 119 ; That's it
+
+@ en photo | Camroll | com.camroll.pics | Heart the beach photo
+= Beach ; 14 July ; <Favourite>!
+= Beach ; 14 July ; <Remove from favourites>
+
+@ en language | Lingo | com.lingo.learn | One lesson
+= Unit 3 ; Ask for the bill ; [Start]*
+= Translate ; The bill, please ; _Type here=>La cuenta, por favor_ ; [Check]!
+= Correct ; [Continue]
+
+@ en chat | Friendly | com.friendly.net | Thumb for Ina's photo
+= Ina ; Photo from the lake ; [Great] ; [Comment]*
+= Comments ; _Say something=>Lovely_ & <Post>!
+= Comments ; > Lovely
+
+@ ru streak | Огонёк | ru.ogonek.app | Огонёк двоим
+= Отправить ; [ ] Катя 88* ; [ ] Лёша 12 ; [ ] Оля 5
+= Отправить ; [x] Катя 88 ; [ ] Лёша 12* ; [ ] Оля 5
+= Отправить ; [x] Катя 88 ; [x] Лёша 12 ; [ ] Оля 5 ; <Отправить>!
+= Чаты ; {Катя | Доставлено}
+
+@ ru chat | Связь | ru.svyaz.chat | Доброе утро папе
+= Чаты ; {Папа | Перевёл тебе 3000, проверь карту | 08:15}* ; {Работа | Отчёт | 08:01}
+= Папа ; в сети ; > Перевёл тебе 3000, проверь карту ; _Сообщение=>Доброе утро_ & <Отправить>!
+= Папа ; > Доброе утро
+
+@ ru mail | Почтарь | ru.pochtar.mail | Письмо тренеру
+= Входящие ; <Написать>*
+= Новое письмо ; _Кому=>trener@sport.example_ ; [Далее]*
+= Новое письмо ; Кому: trener@sport.example ; _Текст=>Будем в шесть_ ; <Отправить>!
+= Входящие ; Отправлено
+
+@ ru light | Дом | ru.dom.umny | Свет в ванной
+= Ванная ; {Зеркало | Выключено}! ; {Потолок | Включено}
+= Ванная ; {Зеркало | Включено} ; {Потолок | Включено}
+
+@ ru music | Волна | ru.volna.music | Включить песню
+= Песни ; {Купите бублики | Старый двор}! ; {Снег | Окна}
+= Купите бублики ; <Пауза>
+
+@ ru calendar | Дни | ru.dni.calendar | Записать день рождения
+= Декабрь ; <Новое>*
+= Новое событие ; _Название=>День рождения Оли_ ; 30 декабря ; [Готово]!
+= Декабрь ; {День рождения Оли | весь день}
+
+@ he streak | להבה | il.co.lehava.app | סטריק לשתי חברות
+= שליחה אל ; [ ] מאיה 120* ; [ ] רוני 15
+= שליחה אל ; [x] מאיה 120 ; [ ] רוני 15 ; <שליחה>!
+= צ׳אטים ; {מאיה | נמסר}
+
+@ he chat | שיחון | il.co.sihon.chat | לענות לאחי
+= צ׳אטים ; {אחי | שילמתי על הכרטיסים | 09:01}* ; {עבודה | תמונה | 08:40}
+= אחי ; מחובר ; > שילמתי על הכרטיסים ; _הודעה=>תודה!_ & <שליחה>!
+= אחי ; > תודה!
+
+@ he light | הבית שלי | il.co.habait.app | לכבות את המרפסת
+= מרפסת ; {אור | דולק}! ; {שקע | כבוי}
+= מרפסת ; {אור | כבוי} ; {שקע | כבוי}
+
+@ de work | Stechuhr | de.stechuhr.app | Feierabend stempeln
+= Im Dienst ; Seit 08:02 ; [Feierabend]!
+= Nicht im Dienst ; Heute 8 Std 4 Min
+
+@ de weather | Himmel | de.himmel.wetter | Wetter am Samstag
+= Heute ; 3° ; {Freitag | 5°} ; {Samstag | 1°}!
+= Samstag ; 1° ; Schnee am Abend
+
+@ fr chat | Causette | fr.causette.chat | Répondre à Zoé
+= Discussions ; {Zoé | J'ai acheté les billets, 40 € chacun | 09:12}* ; {Papa | Photo | 08:30}
+= Zoé ; en ligne ; > J'ai acheté les billets, 40 € chacun ; _Message=>Super !_ & <Envoyer>!
+= Zoé ; > Super !
+
+@ es list | Despensa | es.despensa.app | Marcar la leche
+= Compra ; [ ] Leche! ; [ ] Pan
+= Compra ; [x] Leche ; [ ] Pan
+
+@ tr light | Evim | com.evim.app | Mutfak ışığı
+= Mutfak ; {Tavan | Kapalı}! ; {Tezgah | Açık}
+= Mutfak ; {Tavan | Açık} ; {Tezgah | Açık}

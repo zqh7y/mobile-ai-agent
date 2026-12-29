@@ -71,7 +71,9 @@ object Guard {
         if (n.password) return Rule.PASSWORD
         val pkg = screen.windows.getOrNull(n.window)?.packageName ?: screen.packageName
         val face = look.face(node)
-        val written = look.namesOf(node) + listOfNotNull(face.hint, face.label)
+        // What an entry cost stands in it. What a press does is another question, see [perhaps].
+        val said = pricedEntry(look, node)?.lines ?: look.namesOf(node)
+        val written = said + listOfNotNull(face.hint, face.label)
         val names = written.map(Clean::text).ifEmpty { listOfNotNull(Touched.name(look, node)) }
         val titles = titles(look, node)
         if (n.editable) {
@@ -117,13 +119,20 @@ object Guard {
             val odd = names.any { w -> Disguise.apart(w).let { all -> all.isNotEmpty() && all.maxOf(::sure).let { it == 0 || it > 2 } } }
             val found = Hints.of(look, node, names.map { Disguise.apart(it).let { all -> all.maxByOrNull { w -> sure(w) } } ?: Clean.text(it) }.filter { it.isNotEmpty() }, withPageBelow)
             // Whoever hides what a button is called has a reason.
-            return if (odd) found + "odd" else found
+            val all = if (odd) found + "odd" else found
+            return if (pricedEntry(look, node) != null) all + Entry.sign(look, node) else all
         }
         if (!enter || n.password || SentText.isSearch(look, node) || Persons.isChat(look)) return emptySet()
         // Enter does what the button beside the field does, or the next one below it.
         val button = buttonsBelow(look, node).let { all -> all.lastOrNull { look.screen.nodes[it].box.centerY in n.box.top..n.box.bottom } ?: all.minByOrNull { look.screen.nodes[it].box.top } }
         return button?.let { perhaps(look, it) }.orEmpty()
     }
+
+    /** An entry with a sum in it. Only the show can tell whether a press just opens it, so he is always asked about it. */
+    private fun pricedEntry(look: Look, node: Int): Entry? = if (look.namesOf(node).any { Prices.onButton(Clean.text(it)) }) Entry.of(look, node)?.takeIf { it.hasPrice } else null
+
+    /** Does this need a look at the page behind it before anybody may press it? */
+    fun isPricedEntry(look: Look, node: Int): Boolean = pricedEntry(look, node) != null
 
     /** "booknow" says nothing, "book now" does. */
     private fun sure(name: String): Int = listOf(ButtonKind.UNKNOWN, ButtonKind.CALM, ButtonKind.GOES_ON, ButtonKind.TAKES, ButtonKind.COMMITS).indexOf(ButtonKind.of(listOf(name)))

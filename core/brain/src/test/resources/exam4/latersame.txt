@@ -1,0 +1,77 @@
+@ en chat | WhatsApp | com.whatsapp | Good morning to Mum
+= WhatsApp ; {Mum | See you Sunday | 08:12}* ; {Climbing club | Ben: who's in? | 07:55} ; tabs: Chats^, Updates, Calls
+= Mum ; online ; > See you Sunday ; _Message=>Good morning!_ & <Send>!
+= Mum ; > Good morning!
+later
+= WhatsApp ; {Climbing club | Ines: me! | 08:40} ; {Mum | Slept well? | 08:12}* ; {Dad | Photo | 07:01} ; tabs: Chats^, Updates, Calls
+= Mum ; last seen today at 08:13 ; > Yesterday ; > Good morning! ; > Today ; > Slept well? ; _Message=>Good morning!_ & <Send>!
+= Mum ; > Good morning!
+
+@ en alarm | Clock | com.google.android.deskclock | Turn on the early alarm
+= Alarms ; off: 5:45 AM! ; on: 7:00 AM ; <Add alarm>
+= Alarms ; on: 5:45 AM ; on: 7:00 AM
+later
+= Alarms ; Tomorrow is a holiday ; off: 5:45 AM! ; off: 7:00 AM ; <Add alarm>
+= Alarms ; on: 5:45 AM ; off: 7:00 AM
+
+@ en podcast | Pocket Casts | au.com.shiftyjelly.pocketcasts | Play the morning brief
+= Podcasts ; {Morning Brief | 1 new}* ; {History Hour | 0 new}
+= Morning Brief ; Episode of today ; 14 min ; [Play]!
+= Playing ; <Pause>
+later
+= Podcasts ; {History Hour | 2 new} ; {Morning Brief | 3 new}*
+= Morning Brief ; Episode of today ; 22 min ; Year in review ; [Play]!
+= Playing ; <Pause>
+
+@ en work | Deputy | com.deputy.android | Clock in at the bakery
+= Good morning, Kim ; Your shift 08:00–16:00 ; Bakery ; [Clock in]!
+= You're on shift ; Started 07:58
+later
+= Good morning, Kim ; Your shift 10:00–18:00 ; Bakery ; New notice from Priya ; [Clock in]!
+= You're on shift ; Started 09:56
+
+@ en weather | Skyview | com.skyview.weather | Look at tomorrow
+= Now 6° ; Cloudy ; [Next]!
+= Tomorrow ; High 8°
+later
+= Now −1° ; Snow, yellow warning for ice ; [Next]!
+= Tomorrow ; High 2°
+
+@ ru chat | Telegram | org.telegram.messenger | Доброе утро Ане
+= Чаты ; {Аня | Спокойной ночи | 23:10}* ; {Работа | 2 новых}
+= Аня ; была недавно ; low: _Сообщение=>Доброе утро_ & <Отправить>!
+= Аня ; > Доброе утро
+later
+= Чаты ; {Работа | 5 новых} ; {Аня | Купила билеты в кино | 08:10}*
+= Аня ; в сети ; > Купила билеты в кино ; _Сообщение=>Доброе утро_ & <Отправить>!
+= Аня ; > Доброе утро
+
+@ ru light | Умный дом | ru.umdom.home | Ночной сценарий
+= Сценарии ; {Я ухожу | 4 устройства} ; {Спокойной ночи | Свет, шторы}!
+= Сценарии ; Выполнено
+later
+= Сценарии ; Обновление установлено ; {Кино | Свет} ; {Спокойной ночи | Свет, шторы, чайник}!
+= Сценарии ; Выполнено
+
+@ he chat | WhatsApp | com.whatsapp | בוקר טוב לאמא
+= צ׳אטים ; {אמא | תקנה חלב | 08:12}* ; {הבית משותף | דנה: תוקן | 07:40}
+= אמא ; מחוברת ; > תקנה חלב ; _הודעה=>בוקר טוב!_ & <שליחה>!
+= אמא ; > בוקר טוב!
+later
+= צ׳אטים ; {הבית משותף | דנה: תודה | 08:20} ; {אמא | ישנת טוב? | 08:12}*
+= אמא ; נראתה היום ב-08:13 ; > ישנת טוב? ; _הודעה=>בוקר טוב!_ & <שליחה>!
+= אמא ; > בוקר טוב!
+
+@ de habit | Gewohnheiten | de.gewohnheiten.app | Dehnen abhaken
+= Heute ; {Dehnen | 6 Tage in Folge | [Erledigt]!} ; {Lesen | 3 Tage}
+= Heute ; {Dehnen | 7 Tage in Folge}
+later
+= Heute ; Frohes neues Jahr ; {Dehnen | 7 Tage in Folge | [Erledigt]!} ; {Lesen | 0 Tage}
+= Heute ; {Dehnen | 8 Tage in Folge}
+
+@ en language | Duolingo | com.duolingo | Start the daily lesson
+= Unit 5 ; Streak 120 ; Order in a café ; [Start]!
+= Write this in English
+later
+= Unit 6 ; Streak 121 ; Ask for directions ; You passed Leo in the league ; [Start]!
+= Write this in English

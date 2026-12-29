@@ -1,0 +1,249 @@
+package com.zqh7y.showonce.brain
+
+import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * What stands around a button today and didn't stand there in the show. He said yes to this button with those words around it, and not to
+ * "Tapping Next puts you on the team sheet". Nobody has to understand the new sentence for that, in no language: it is new, it is a sentence, and
+ * it stands at the button. Lists, messages, names, numbers, times, short words and other corners of the page may change as they like.
+ */
+object NewLines {
+    /** @param line as it stands on the page @param sign the same tomorrow, only the hash of it is kept */
+    data class New(val line: String, val sign: String)
+
+    /** His first yes to a new sentence, and the one on another day. After that this page simply says something else each time. */
+    private val yes = listOf("new line 1", "new line 2")
+
+    /**
+     * @param mine names and texts that the task itself brought here: the friend of this round, the row it ticked, what it wrote
+     * @return the new lines that need a yes, the nearest first
+     */
+    fun of(look: Look, node: Int, step: Step, hash: WordHash, mine: List<String> = emptyList()): List<New> {
+        val mark = step.mark ?: return emptyList()
+        if (step.kind !in pressing || step.onlyLeaves || isWayOn(look, node)) return emptyList()
+        Addressed.change(look, step, hash)?.let { return listOf(New(it, "new: $it")).filter { n -> hash.of(n.sign) !in step.doubt?.fine.orEmpty() } }
+        val page = Around(look, node, step, mark, hash, mine.map(Clean::text).filter { it.isNotEmpty() })
+        val fine = step.doubt?.fine.orEmpty()
+        val isVaried = hash.of(yes.last()) in fine
+        return page.news(isVaried).filter { hash.of(it.sign) !in fine }.distinctBy { it.sign }
+    }
+
+    /** What is kept about them until he has answered, and after his yes. */
+    fun signs(new: List<New>, step: Step, hash: WordHash): Set<Long> {
+        if (new.isEmpty()) return emptySet()
+        val fine = step.doubt?.fine.orEmpty()
+        return new.mapTo(HashSet()) { hash.of(it.sign) } + listOfNotNull(yes.map(hash::of).firstOrNull { it !in fine })
+    }
+
+    /** A tab, or one of the things in the bar at the bottom: they only lead to another page. */
+    private fun isWayOn(look: Look, node: Int): Boolean = look.screen.nodes[node].role == Role.TAB || look.isInBar(node)
+
+    private class Around(val look: Look, val node: Int, val step: Step, val mark: Mark, val hash: WordHash, val mine: List<String>) {
+        private val nodes = look.screen.nodes
+        private val window = nodes[node].window
+        private val isDialog = look.question(window).isNotEmpty()
+        private val isChat = Persons.isChat(look)
+        private val isRow = look.rowOf(node)?.let { (_, row) -> look.isWholeRow(node, row) } == true
+        private val marks = listOf(mark) + step.learned.map { it.mark }
+        private val known: Set<Long> = marks.flatMapTo(HashSet()) { it.screen.texts + it.question + listOfNotNull(it.heading, it.windowTitle) }
+        private val near: Set<Long> = marks.flatMapTo(HashSet()) { m -> m.neighbours.flatMap { it.words } + m.labelWords }
+        private val called = look.namesOf(node).map(Clean::text).filter { it.isNotEmpty() }
+
+        fun news(isVaried: Boolean): List<New> {
+            // A row of a page only opens something. In a small window it is an answer.
+            if (isRow && !isDialog) return emptyList()
+            // How fast, how loud, which one: a choice among others isn't the end of anything.
+            if (!step.once && !isDialog && nodes[node].role == Role.RADIO) return emptyList()
+            // What stands beside a heart, a bell and a share sign is the picture or the talk that they belong to.
+            if (!step.once && !isDialog && isOneOfSigns()) return emptyList()
+            val lines = lines()
+            if (isTranslated(lines)) return emptyList()
+            return lines.flatMap { i -> parts(written(i)).filterNot { isKnown(it) }.mapNotNull { new(it, isTitle(i), isVaried) } }
+        }
+
+        private fun written(i: Int): String = (nodes[i].text.usable() ?: nodes[i].description.usable()).orEmpty()
+
+        private fun lines(): List<Int> {
+            val me = nodes[node].box
+            val high = look.windowBox(node).height
+            val all = nodes.indices.filter { i ->
+                val n = nodes[i]
+                n.window == window && i != node && look.visible(i) && !n.editable && !n.password && n.role != Role.TAB && n.role != Role.IMAGE &&
+                    written(i).isNotEmpty() && look.pressable(i) == null && look.rowOf(i) == null && !look.inAd(i) && !isOneOfMany(i) && !isSaid(i) &&
+                    !isAside(i) &&
+                    !look.screen.isAbove(i, node) && !look.screen.isAbove(node, i)
+            }
+            if (isDialog) return all
+            fun away(i: Int) = max(0, max(me.top - nodes[i].box.bottom, nodes[i].box.top - me.bottom))
+            // To whom something goes stands at the top, and the button may be at the very bottom.
+            return all.filter { away(it) < high * BLOCK || step.once && nodes[it].box.top < high * HEAD }.sortedBy(::away)
+                .let { near -> if (step.once) near else near.take(MOST) }
+        }
+
+        /** A small sign without a word on it, in a line with other small ones. */
+        private fun isOneOfSigns(): Boolean {
+            val me = nodes[node].box
+            if (look.face(node).text != null || me.width > look.windowBox(node).width / SMALL || me.height > look.windowBox(node).width / SMALL) return false
+            return nodes.indices.count { i ->
+                val b = nodes[i].box
+                i != node && nodes[i].window == window && look.visible(i) && nodes[i].clickable && abs(b.height - me.height) * 5 <= me.height &&
+                    (abs(b.centerY - me.centerY) * 5 <= me.height || abs(b.centerX - me.centerX) * 5 <= me.width)
+            } >= 2
+        }
+
+        /** A small card with a sign of its own to close it, or a line that floats at the bottom, away from the button. */
+        private fun isAside(i: Int): Boolean {
+            val page = look.windowBox(node)
+            val p = nodes[i].parent
+            if (isDialog || p < 0 || look.screen.isAbove(p, node)) return false
+            val b = nodes[p].box
+            if (b.height > page.height / CARD) return false
+            val inside = look.screen.below(p).filter { it != i && look.visible(it) }.toList()
+            val hasSign = inside.any { nodes[it].clickable && look.face(it).text == null && nodes[it].box.width * SMALL < page.width }
+            val floats = inside.isEmpty() && b.left > page.left && b.right < page.right && page.bottom - b.bottom < page.height / CARD &&
+                b.top - nodes[node].box.bottom > page.height / GAP
+            return hasSign || floats
+        }
+
+        /** With the time below it, in a chat, or in one bubble of several that are built alike: somebody wrote it. */
+        private fun isSaid(i: Int) = isChat && (isInBubble(i) || hasTimeBelow(i))
+
+        private fun isInBubble(i: Int): Boolean {
+            val list = nodes[i].parent.takeIf { it >= 0 }?.let { nodes[it].parent } ?: return false
+            val id = nodes[i].viewId ?: return false
+            return list >= 0 && !look.screen.isAbove(list, node) &&
+                look.screen.below(list).count { nodes[it].viewId == id && nodes[nodes[it].parent].parent == list } > 1
+        }
+
+        private fun hasTimeBelow(i: Int) = nodes[i].parent.let { p ->
+            p >= 0 && look.screen.below(p).filter { nodes[it].text.usable() != null }.toList().let { texts ->
+                texts.size <= 3 && texts.any { it != i && Numbers.isNews(Clean.text(nodes[it].text)) && Numbers.hasTime(Clean.text(nodes[it].text)) }
+            }
+        }
+
+        /** A post among others, in an app that doesn't call them a list. */
+        private fun isOneOfMany(i: Int) = nodes[i].viewId.let { id ->
+            id != null && nodes[i].parent >= 0 &&
+                look.screen.children(nodes[i].parent).count { nodes[it].viewId == id } > 1
+        }
+
+        private fun isTitle(i: Int) = !isDialog && nodes[i].box.centerY - look.windowBox(node).top < look.windowBox(node).height * TITLE
+
+        /** The button itself is called something else today, and not one line of the page is known: another language. */
+        private fun isTranslated(lines: List<Int>): Boolean {
+            val name = listOfNotNull(mark.text, mark.description, mark.title).map(Clean::text)
+            return name.isNotEmpty() && called.isNotEmpty() && called.none { it in name } && lines.size >= 2 &&
+                lines.none { isKnown(Clean.text(written(it))) }
+        }
+
+        private fun parts(raw: String): List<String> {
+            if (isKnown(Clean.text(raw))) return emptyList()
+            return raw.split(between).map(Clean::text).filter { it.any(Char::isLetterOrDigit) }
+        }
+
+        private fun isKnown(part: String): Boolean {
+            val bare = Numbers.without(part)
+            if (bare.isEmpty()) return true
+            if (bare.trimEnd('.', '!', '…', '?').let { t -> ends.any { hash.of(t + it) in known } } || Clean.text(part) in called) return true
+            // "The long way north" where "The long way home" stood is the same line with another name in it.
+            return hash.words(part).let { w ->
+                w.size > 1 &&
+                    w.count { it !in near } <= if (w.size >= SENTENCE && part.none { it.isDigit() || it == ':' || it == '@' }) 1 else 0
+            }
+        }
+
+        private fun new(part: String, isTitle: Boolean, isVaried: Boolean): New? {
+            val bare = Numbers.withoutChanging(part)
+            val rest = mine.fold(bare) { t, name -> t.replace(name, " ") }
+            // Only a sum and nothing else: the page speaks of money, and that is asked about already.
+            if (Numbers.without(part).isEmpty()) return null
+            val sign = New(part, "new: " + Numbers.without(rest))
+            // "Only today: $2.90", and a price beside this button is fine with him.
+            if (Numbers.hasPrice(part) && size(rest) < SENTENCE && hash.of("price") in step.doubt?.fine.orEmpty()) return null
+            if (Numbers.hasPrice(part)) return sign
+            if (isMorePeople(part)) return sign
+            if (isTitle) return null
+            // "Now: The late concert" where "Now: Morning with Ida" stood.
+            if (!step.once && isLabelled(part)) return null
+            if (Numbers.isNews(part) || Numbers.isAmount(part) || Words.isOnlyAdvice(part)) return null
+            val size = size(rest)
+            // "Where do you live?", "Question 1 of 9": it asks something of its own and says nothing about the button.
+            if (!isDialog && (part.endsWith('?') && size <= SENTENCE || Binding.isOfMany(part))) return null
+            if (step.once && rest == bare && size > 0 && (':' in bare.dropLast(1) || '@' in bare || ',' in bare && !Numbers.hasTime(part))) return sign
+            // Without the "x" a number at the beginning is taken for a counter.
+            if (counts(Numbers.withoutChanging("x $part")) && !Numbers.hasTime(part)) return sign
+            if (isDialog && size > 1) return sign
+            if (size >= SENTENCE && !(Numbers.hasTime(part) && size <= SENTENCE)) return sign.takeUnless { isVaried && !namesIt(part) }
+            return null
+        }
+
+        /** Something else behind the same short word with a colon. Not when it counts something or names the button. */
+        private fun isLabelled(part: String): Boolean {
+            if (nodes.indices.count { look.visible(it) && Clean.text(written(it)).startsWith(part.substringBefore(':') + ":") } > 1) return false
+            val label = part.substringBefore(':', "").takeIf { it.isNotEmpty() && Clean.words(it).size <= 2 } ?: return false
+            return part.substringAfter(':').none(Char::isDigit) && !namesIt(part) && hash.words(label).all { it in near }
+        }
+
+        /** "Tapping Next puts you on the list". */
+        private fun namesIt(part: String) = called.any { name ->
+            name.length > 1 &&
+                Clean.words(part).windowed(Clean.words(name).size).any { it == Clean.words(name) }
+        }
+
+        /** "Mia" is "Mia and 46 others" today. */
+        private fun isMorePeople(part: String): Boolean {
+            val words = Clean.words(part)
+            if (words.size < 3) return false
+            val short = (1 until words.size).lastOrNull { n -> hash.of(words.take(n).joinToString(" ")) in known } ?: return false
+            val rest = words.drop(short).joinToString(" ")
+            return rest.any(Char::isDigit) && rest.any(Char::isLetter) && !Numbers.isNews(rest) && !Numbers.isAmount(rest) &&
+                counts(Numbers.withoutChanging("x $rest").drop(2))
+        }
+
+        /** So many of something: "40 gems", "15 stars". How long, how far and how warm it is says nothing about a price. */
+        private fun counts(bare: String): Boolean = bare.any(Char::isDigit) && many.findAll(bare).any { m ->
+            !Numbers.isAmount(m.value) && (step.once || !Numbers.isCounted(m.value))
+        }
+    }
+
+    /** Words, or about as much as a word in the languages that write without gaps. */
+    internal fun size(clean: String): Int = Clean.words(clean).sumOf { w ->
+        val dense = w.count { Character.UnicodeScript.of(it.code) in withoutGaps }
+        if (dense > 0) {
+            (dense + 1) / 2
+        } else if (w.any(Char::isLetter)) {
+            1
+        } else {
+            0
+        }
+    }
+
+    private fun String?.usable(): String? = this?.takeUnless { it.isBlank() }?.let(Clean::short)
+
+    private val withoutGaps = setOf(
+        Character.UnicodeScript.HAN,
+        Character.UnicodeScript.HIRAGANA,
+        Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.THAI,
+        Character.UnicodeScript.LAO,
+        Character.UnicodeScript.KHMER,
+        Character.UnicodeScript.MYANMAR,
+    )
+    private val pressing = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.ENTER, StepKind.PICK_IN_LIST)
+    private val between = Regex("(?<=[.!?…])\\s+(?=\\P{Ll})|[。！？]|\\n+|\\s+[·•|]\\s+")
+    private val ends = listOf("", ".", "!", "…", "?")
+    private val many = Regex("(?<![\\p{L}\\d.,:/-])\\d[\\d.,]*\\s+\\p{L}+")
+    private const val SENTENCE = 4
+    private const val MOST = 6
+    private const val SMALL = 6
+    private const val CARD = 8
+    private const val GAP = 20
+    private const val BLOCK = 0.4f
+    private const val HEAD = 0.35f
+    private const val TITLE = 0.09f
+}

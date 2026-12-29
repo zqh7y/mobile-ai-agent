@@ -169,6 +169,10 @@ internal val englishPhrases = listOf(
     // Privacy
     "what do you see" to "privacy",
     "is it safe" to "privacy",
+    "Is it private?" to "privacy",
+    "is this app safe?" to "privacy",
+    "how private is this" to "privacy",
+    "is my data safe" to "privacy",
     "Is it safe?" to "privacy",
     "do you read my messages" to "privacy",
     "what do you see?" to "privacy",

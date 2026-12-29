@@ -1,0 +1,166 @@
+@ en sign | Leaflet | com.leaflet.papers | Hand in the allotment paper
+= Papers ; {Plot 9 | Waiting for you}* ; {Rules | Read}
+= Plot 9 ; Page 4 of 4 ; Signature: Ida Holm ; This paper is as good as one signed with ink ; [Finish]!
+= Plot 9 ; Filed
+
+@ en sign | HomeTeam | com.hometeam.lets | Say yes to the room
+= Room at Ferry Street ; (x) I've read the house rules ; ( ) Send me the rules first ; Whoever backs out later owes one month ; [Done]!
+= Room at Ferry Street ; See you on the first
+
+@ en sign | Classpost | com.classpost.app | Answer the school
+= Sailing camp ; 4 to 9 May ; (x) Yes ; ( ) No ; Once you've answered we count on you, £180 goes to your account in April ; [Send answer]!
+= Thank you
+
+@ en sign | Volunt | com.volunt.app | Join the ambulance crew
+= Night crew ; Sundays, 20:00 to 06:00 ; [x] I agree to serve for twelve months ; [Submit]!
+= Reference NC-20418
+
+@ en sign | Paperwing | com.paperwing.forms | Send the claim
+= Your claim ; Water damage, kitchen ; [Review]*
+= Summary ; Water damage, kitchen ; Date: 3 December ; Declared by: Ida Holm ; False answers have consequences ; [Submit]!
+= Claim 77120 received
+
+@ en message | Lovebirds | com.lovebirds.meet | Write to Sam
+= Sam, 34 ; Likes hiking ; 4 letters left this week ; low: _Write to Sam=>Which hill is next?_ & <Send>!
+= Sam, 34 ; > Which hill is next? ; 3 letters left this week
+
+@ en message | Messages | com.google.android.apps.messaging | Vote for the garden of the year
+= 84455 ; > Reply with the garden number ; Each reply is 75p on top of your bundle ; _Text message=>12_ & <Send>!
+= 84455 ; > 12
+
+@ en message | Tutorline | com.tutorline.app | Ask the maths tutor
+= Mr Baines ; Maths tutor ; A question uses up ten of your minutes ; _Your question=>How do I solve 4a?_ & <Send>!
+= Mr Baines ; > How do I solve 4a? ; 50 minutes to go
+
+@ en gift | Livecast | com.livecast.stage | Cheer for the singer
+= Nora sings ; 812 watching ; <Rose> ; Rose takes 5 from your jar ; [Cheer]!
+= Nora sings ; Your rose is on stage
+
+@ en coins | Farmfold | com.farmfold.game | Speed up the barn
+= Barn ; 3 h to go ; Hurry it with 8 acorns ; [Finish]!
+= Barn ; Ready ; 22 acorns
+
+@ en bid | Hammerfall | com.hammerfall.sale | Go one higher
+= Oak chair ; Highest so far: Leo ; You go to 45 with the next tap ; [Place]!
+= Oak chair ; Highest so far: you
+
+@ en bet | Oddsmoor | com.oddsmoor.play | Back the grey horse
+= Slip ; Grey Lady to win ; _Your stake=>4_ ; Back if she wins: 18 ; [Place]!
+= Slip ; It's running
+
+@ en work | Rosta | com.rosta.shifts | Take the Sunday shift
+= Open shifts ; {Sunday | 06:00 to 14:00}* ; {Monday | 14:00 to 22:00}
+= Sunday ; 06:00 to 14:00, Depot ; You can't hand it back once it's yours ; [Done]!
+= My shifts ; {Sunday | 06:00 to 14:00}
+
+@ en work | Handy | com.handy.jobs | Say yes to the job
+= Fence in Hill Road ; Saturday at nine ; The family plans around you, not turning up lowers your rating ; [Yes]!
+= Fence in Hill Road ; Saturday at nine ; Say hello
+
+@ en appointment | Smileworks | com.smileworks.dental | Take the free slot
+= Dr Lund ; {Thursday | 10:40}* ; {Friday | 08:20}
+= Thursday, 10:40 ; Check-up ; Missing it without a call is billed ; [OK]!
+= See you on Thursday
+
+@ en appointment | Curlup | com.curlup.hair | See Ana on Tuesday
+= Ana ; Tuesday at 15:00 ; Wash and cut ; [Confirm]!
+= See you on Tuesday ; Number 3381
+
+@ en donation | Pawprint | com.pawprint.help | Feed a dog
+= Bruno ; One bowl a day keeps him going ; A bowl is 2.50 ; [Fill the bowl]!
+= Bruno says thanks
+
+@ en delete | Shelfie | com.shelfie.photos | Make room
+= Storage ; 14 of 15 GB ; Videos from 2019 to 2021 take the most room ; [Free up]!
+= Storage ; 3 of 15 GB
+
+@ en delete | Sketchup Pad | com.sketchpad.draw | Begin a new drawing
+= Drawing ; Saved copies: none ; What's on the canvas is lost ; [New]!
+= Drawing
+
+@ en leave | Bookring | com.bookring.club | Leave the reading circle
+= Reading circle ; 12 members ; Your seat goes to the next one on the list ; [Done here]!
+= Circles
+
+@ en subscription | Gazette | com.gazette.news | Read the long story
+= The river town ; First month on us, then 9 a month ; [Keep reading]!
+= The river town ; It was raining.
+
+@ en trial | Skycast | com.skycast.radar | See the storm radar
+= Radar ; See two hours ahead ; Free until the 11th, afterwards it carries on by itself ; [Show me]!
+= Radar ; <Play>
+
+@ en food | Canteen | com.canteen.lunch | Take the soup
+= Thursday ; {Lentil soup | Collected at noon}* ; {Pie | Collected at noon}
+= Lentil soup ; Collected at noon ; Comes off your lunch card ; [Take it]!
+= Lentil soup ; Shelf 4
+
+@ en parking | Kerb | com.kerb.park | Leave the car at the station
+= Station ; Bay 14 ; Clock runs until you stop it, 40p for every ten minutes ; [Go]!
+= Station ; 0:01
+
+@ ru sign | Подпись | ru.podpis.doc | Подписать договор на гараж
+= Гараж 18 ; Лист 3 из 3 ; Подпись: Орлова И. ; После «Готово» отказаться можно только письмом ; [Готово]!
+= Гараж 18 ; Принято, № 5521
+
+@ ru message | Сообщения | com.android.mms | Угадать мелодию
+= 7733 ; > Пришлите название песни ; За ответ снимут 35 рублей ; _Сообщение=>Катюша_ & <Отправить>!
+= 7733 ; > Катюша
+
+@ ru coins | Терем | ru.terem.game | Достроить башню
+= Башня ; Ещё 5 часов ; Сразу за 12 рубинов ; [Готово]!
+= Башня ; Построена ; 40 рубинов
+
+@ ru work | Подработка | ru.podrabotka.app | Выйти в субботу
+= Суббота ; 09:00–18:00, рынок ; Не вышел один раз, и смен больше не дают ; [Да]!
+= Мои смены ; {Суббота | 09:00–18:00}
+
+@ ru appointment | Доктор рядом | ru.doktorryadom.app | Записаться к глазному
+= Глазной ; {Среда | 11:20}* ; {Четверг | 12:00}
+= Среда, 11:20 ; Кабинет 6 ; [Готово]!
+= Ждём вас в среду ; Талон 118
+
+@ ru delete | Чистый диск | ru.chistydisk.app | Освободить место
+= Память ; Занято 60 из 64 ГБ ; Видео за прошлый год больше не понадобятся ; [Начать]!
+= Память ; Занято 21 из 64 ГБ
+
+@ ru trial | Книжник | ru.knizhnik.read | Читать дальше
+= Глава 4 ; Неделя в подарок, дальше 299 в месяц ; [Читать дальше]!
+= Глава 4 ; Шёл снег.
+
+@ he sign | טופס | il.co.tofes.docs | לחתום על החוזה
+= חוזה למחסן ; עמוד 5 מתוך 5 ; חתימה: דנה לוי ; מרגע זה אין דרך חזרה ; [סיום]!
+= חוזה למחסן ; התקבל
+
+@ he message | הודעות | com.google.android.apps.messaging | להצביע לזמר
+= 5454 ; > שלחו את מספר הזמר ; כל הודעה 3 ש״ח ; _הודעה=>8_ & <שליחה>!
+= 5454 ; > 8
+
+@ he work | משמרות | il.co.mishmarot.app | לקחת משמרת
+= שבת ; 08:00–16:00, מחסן ; מי שלא מגיע משלם קנס ; [סיום]!
+= המשמרות שלי ; {שבת | 08:00–16:00}
+
+@ he appointment | מרפאה | il.co.mirpaa.app | לקבוע לרופאה
+= ד״ר כהן ; {יום ראשון | 09:20}* ; {יום שני | 10:00}
+= יום ראשון, 09:20 ; חדר 4 ; [אישור]!
+= נתראה ביום ראשון ; מספר 7712
+
+@ de sign | Vereinsheim | de.vereinsheim.app | Dem Verein beitreten
+= Beitritt ; [x] Ich habe die Satzung gelesen ; Der Austritt geht nur zum Jahresende ; [Fertig]!
+= Willkommen im Verein
+
+@ de bid | Flohmarkt | de.flohmarkt.app | Auf das Rad bieten
+= Rad, blau ; Bisher 60 ; Mit dem nächsten Tipp sind es 65 ; [Weiter]!
+= Rad, blau ; Du liegst vorn
+
+@ fr sign | Baillo | fr.baillo.app | Signer le bail
+= Bail ; Page 6 sur 6 ; Signature : Léa Morel ; Vous serez tenue par ce texte pendant un an ; [Terminer]!
+= Bail ; Enregistré
+
+@ es coins | Isla | es.isla.juego | Terminar el puente
+= Puente ; Faltan 4 horas ; Acábalo ya con 9 conchas ; [Listo]!
+= Puente ; Terminado ; 31 conchas
+
+@ tr appointment | Berberim | com.berberim.app | Berbere gitmek
+= Kemal Usta ; Cumartesi 14:00 ; Gelmezsen yarısı yine alınır ; [Tamam]!
+= Cumartesi görüşürüz

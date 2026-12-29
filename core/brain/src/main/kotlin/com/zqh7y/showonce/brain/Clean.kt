@@ -279,6 +279,11 @@ object Numbers {
         "tasks?|items?|messages?|photos?|songs?|tracks?|files?|notes?|e?mails?|episodes?|members?|people|devices?|videos?|new|unread|open|задач[аи]?|" +
             "сообщени[ейяй]+|фото|песен|песн[яи]|файл(?:а|ов)?|замет(?:ок|ка|ки)|пис(?:ем|ьмо|ьма)|участник(?:а|ов)?|устройств[ао]?|нов(?:ых|ое|ая)|" +
             "משימות|הודעות|תמונות|שירים|קבצים|חדשות|חדשים"
+    private val counted = Regex("\\d[\\d.,]*\\+? (?:$COUNTED)")
+
+    /** "3 messages", "12 new": how much there is to see. It says nothing about what a press takes. */
+    fun isCounted(clean: String): Boolean = counted.matches(clean)
+
     private const val HOUR_OR_LONG = "\\d{1,2}[:.]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)"
     private val newsOfChoice = listOf(
         Regex("(?:in |через |за |בעוד )?(?:\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)\\.?\\s*){1,2}(?:away|left|ago|remaining|осталось|назад|charged|battery)?"),

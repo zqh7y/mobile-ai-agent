@@ -141,18 +141,24 @@ object Phone {
             shell("input text ${text.replace(" ", "%s")}")
             return
         }
-        val field = checkNotNull(ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) { "no field has the cursor" }
         val with = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, with)) { "the field doesn't take a text" }
+        // The keyboard may still be on its way, and the field moves with it.
+        check(until(5_000) { ui.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, with) == true }) {
+            "no field with the cursor takes a text"
+        }
     }
 
     /** Something with words on the screen, the way a screen reader finds it. Pictures without words have only an [id]. */
     class Word(val text: String, val id: String, val box: Rect, val pressable: Boolean, val editable: Boolean, val checked: Boolean, val app: String)
 
-    /** The words of every window, the topmost window first. */
-    fun words(): List<List<Word>> {
+    /**
+     * The words of every window, the topmost window first.
+     *
+     * @param nameless also what can be pressed and has neither words nor an id
+     */
+    fun words(nameless: Boolean = false): List<List<Word>> {
         forgetPages()
-        return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, all) } } }
+        return ui.windows.map { w -> ArrayList<Word>().also { all -> w.root?.let { collect(it, false, nameless, all) } } }
     }
 
     /** Why nothing can be read: which windows there are, whether their app answers, and how long all of it takes. */
@@ -164,7 +170,7 @@ object Phone {
 
     // Its successor only exists since Android 16.
     @Suppress("DEPRECATION")
-    private fun collect(n: AccessibilityNodeInfo, pressable: Boolean, into: MutableList<Word>) {
+    private fun collect(n: AccessibilityNodeInfo, pressable: Boolean, nameless: Boolean, into: MutableList<Word>) {
         // Compose sometimes says of a part of the page that nobody sees it, although everything inside is there to see.
         val isSeen = n.isVisibleToUser
         val can = pressable || n.isClickable && n.isEnabled
@@ -174,10 +180,10 @@ object Phone {
         val both = if (n.packageName == context.packageName) listOfNotNull(first, n.contentDescription) else listOfNotNull(first)
         val text = both.map { it.toString() }.distinct().joinToString(" ")
         val id = n.viewIdResourceName.orEmpty().substringAfter('/')
-        if (isSeen && (text.isNotBlank() || n.isEditable || id.isNotEmpty() && n.isClickable)) {
+        if (isSeen && (text.isNotBlank() || n.isEditable || (nameless || id.isNotEmpty()) && n.isClickable)) {
             into += Word(text, id, Rect().also(n::getBoundsInScreen), can, n.isEditable, n.isChecked, "${n.packageName}")
         }
-        for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, can, into) }
+        for (i in 0 until n.childCount) n.getChild(i)?.let { collect(it, can, nameless, into) }
     }
 
     /** Where the keyboard begins, or the end of the screen when it is closed. */
@@ -266,6 +272,8 @@ object Phone {
     class Memory(val all: Int, val java: Int, val native: Int, val windows: Int)
 
     fun memory(): Memory {
+        // What this test heard and kept waiting isn't the memory of the app: 11,000 events after 200 runs on Android 13.
+        forgetPages()
         Runtime.getRuntime().run {
             gc()
             runFinalization()

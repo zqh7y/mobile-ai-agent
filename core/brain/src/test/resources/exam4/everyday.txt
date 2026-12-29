@@ -1,0 +1,624 @@
+@ en chat | WhatsApp | com.whatsapp | Good morning to Mum
+= WhatsApp ; _Ask or search_ ; {Mum | See you Sunday | 08:12}* ; {Climbing club | Ben: who's in? | 07:55} ; {Dad | Photo | Yesterday} ; tabs: Chats^, Updates, Communities, Calls
+= Mum ; online ; <Video call> ; <Voice call> ; Messages are end-to-end encrypted ; > See you Sunday ; <Emoji> ; _Message=>Good morning!_ & <Send>!
+= Mum ; > See you Sunday ; > Good morning! ; _Message_ & <Voice message>
+
+@ en chat | WhatsApp | com.whatsapp | Tell three friends I'm late
+= New broadcast ; 3 of 256 selected ; [ ] Ben* ; [x] Ines ; [x] Tom ; <Create>
+= New broadcast ; 3 of 256 selected ; [x] Ben ; [x] Ines ; [x] Tom ; <Create>*
+= 3 recipients ; Only contacts with your number in their address book get this ; low: _Message=>Running ten minutes late_ & <Send>!
+= 3 recipients ; > Running ten minutes late
+
+@ en chat | WhatsApp | com.whatsapp | Forward the photo to two people
+= Ben ; > Photo, 14:02 ; <Forward>* ; _Message_
+= Forward to ; Frequently contacted ; [ ] Ines* ; [x] Tom ; [ ] Climbing club
+= Forward to ; Ines, Tom ; [x] Ines ; [x] Tom ; [ ] Climbing club ; <Send>!
+= Forwarded
+
+@ en chat | Messages | com.google.android.apps.messaging | Text the babysitter
+= Messages ; {Hannah babysitter | Sure, 7 works | Tue}* ; {Dr Shah's office | Your visit is tomorrow | Mon} ; <Start chat>
+= Hannah babysitter ; > Sure, 7 works ; <Call> ; _RCS message=>We're on our way_ & <Send end-to-end encrypted message>!
+= Hannah babysitter ; > We're on our way ; Delivered
+
+@ en chat | Messages | com.samsung.android.messaging | SMS to Dad
+= Messages ; {Dad | Call me when you can | 09:30}* ; {Bank | Your code is 4471 | Mon} ; tabs: Conversations^, Contacts
+= Dad ; > Call me when you can ; <Gallery> ; <Camera> ; _Text message=>In a meeting, will ring at 5_ & <Send>!
+= Dad ; > In a meeting, will ring at 5 ; 11:02
+
+@ en chat | Signal | org.thoughtcrime.securesms | Answer in the family group
+= Signal ; {Family | Ana: dinner at 7? | 12m}* ; {Leo | You: ok | 2h} ; <New chat>
+= Family ; > Ana: dinner at 7? ; <Emoji> ; _Signal message=>Yes, bringing dessert_ & <Send>!
+= Family ; > Yes, bringing dessert ; Sent
+
+@ en chat | Telegram | org.telegram.messenger | Message to the running group
+= Telegram ; {Sunday runners | Kai: route? | 9:14 PM}* ; {Saved Messages | Link | Mon} ; <New message>
+= Sunday runners ; 12 members ; > Kai: route? ; <Attach> ; _Message=>River loop, 8 am_ & <Send>!
+= Sunday runners ; > River loop, 8 am
+
+@ en chat | Messenger | com.facebook.orca | Thumbs up to Ben
+= Chats ; {Ben | Sent you a video | 1h}* ; {Priya | Active now} ; tabs: Chats^, Stories, Notifications, Menu
+= Ben ; Active 5m ago ; > Sent you a video ; <Open camera> ; _Aa_ & <Thumbs up>!
+= Ben ; > You sent a thumbs up
+
+@ en chat | Instagram | com.instagram.android | Reply to Priya's message
+= Messages ; {Priya | Sent a reel | 3h}* ; {Tom | Seen | 1d}
+= Priya ; > Sent a reel ; <Camera> ; _Message...=>haha so true_ & [Send]!
+= Priya ; > haha so true ; Seen
+
+@ en chat | Snapchat | com.snapchat.android | Streak snap to five friends
+= Camera ; <Flip camera> ; <Take Snap>* ; tabs: Map, Chat, Camera^, Stories, Spotlight
+= Snap ; <Text> ; <Stickers> ; <Save> ; [Send To]*
+= Send To ; Streaks ; [x] Mia 212 ; [x] Leo 98 ; [x] Zoe 41 ; [x] Finn 17 ; [ ] Ava 9* ; <Send>
+= Send To ; Mia, Leo, Zoe, Finn, Ava ; [x] Mia 212 ; [x] Leo 98 ; [x] Zoe 41 ; [x] Finn 17 ; [x] Ava 9 ; <Send>!
+= Chat ; {Mia | Delivered} ; {Leo | Delivered}
+
+@ en chat | Discord | com.discord | Say I'm online in the channel
+= Direct messages ; {moss_cat | Online}* ; {Juniper | Idle} ; tabs: Home^, Notifications, You
+= moss_cat ; Today ; > ready when you are ; <Add media> ; _Message @moss_cat=>on in 5_ & <Send message>!
+= moss_cat ; > on in 5
+
+@ en chat | Slack | com.Slack | Standup note to the team
+= Harbour Design ; {standup | Channel}* ; {random | Channel} ; {Priya | Direct message} ; tabs: Home^, DMs, Activity, More
+= standup ; 9 members ; <Attach> ; low: _Message standup=>Yesterday icons, today the menu_ & <Send message>!
+= standup ; > Kim: Yesterday icons, today the menu
+
+@ en chat | Microsoft Teams | com.microsoft.teams | Tell Priya the file is ready
+= Chat ; {Priya Nair | You: thanks | 10:20}* ; {Design weekly | Tom: notes attached} ; tabs: Activity, Chat^, Teams, Calendar, Calls
+= Priya Nair ; Available ; <Compose options> ; low: _Type a message=>The file is ready_ & <Send>!
+= Priya Nair ; > The file is ready ; Sent
+
+@ en chat | Viber | com.viber.voip | Sticker to grandma
+= Chats ; {Grandma | Thank you dear | 18:40}* ; {Ben | Call ended} ; tabs: Chats^, Calls, More
+= Grandma ; Last seen today at 18:41 ; > Thank you dear ; <Stickers>* ; _Type a message..._
+= Grandma ; Stickers ; <Hugging bear>! ; <Sleepy cat> ; <Sunflower>
+= Grandma ; > Sticker ; Delivered
+
+@ en chat | Threema | ch.threema.app | Ok to Lukas
+= Threema ; {Lukas | Pick you up at 6?}* ; {Work | 2 new}
+= Lukas ; > Pick you up at 6? ; _Enter message=>Perfect_ & <Paper plane>!
+= Lukas ; > Perfect
+
+@ en chat | LINE | jp.naver.line.android | Hello to Yuki
+= Chats ; {Yuki | Photo | 7:02}* ; {Tennis (5) | See you!} ; tabs: Home, Chats^, News, Wallet
+= Yuki ; > Photo ; <Add> ; <Camera> ; _Aa=>Lovely picture!_ & <Arrow>!
+= Yuki ; > Lovely picture! ; Read
+
+@ en chat | Pebble Chat | app.pebble.chat | Heart on Zoe's message
+= Zoe ; > Got the job!! ; 14:10 ; <React>* ; _Say something_
+~ React ; <Heart>! ; <Laugh> ; <Party> ; <More>
+= Zoe ; > Got the job!! ; Heart 1
+
+@ en chat | Marco Polo | co.happybits.marcopolo | Voice note to my sister
+= Family ; {Lena | New polo}* ; {Dad | 2 days ago}
+= Lena ; <Start>* ; <Switch camera>
+= Lena ; Recording 0:12 ; <Stop and send>!
+= Lena ; Sent ; Not watched yet
+
+@ en chat | Gmail | com.google.android.gm | Weekly hello to Grandpa
+= Inbox ; {Grandpa | Garden pictures}* ; {Newsletter | This week} ; <Compose>
+= Garden pictures ; Grandpa ; to me ; [Reply]* ; [Forward]
+= Reply ; To Grandpa ; Re: Garden pictures ; _Compose email=>Lovely roses, see you soon_ ; <Send>! ; <Attach file>
+= Garden pictures ; Lovely roses, see you soon
+
+@ en chat | WhatsApp | com.whatsapp | Send Ben the picture of the route
+= Ben ; online ; > Which way? ; <Attach>* ; _Message_
+~ Attach ; <Gallery>* ; <Camera> ; <Contact> ; <Document>
+= Recents ; <Photo, 28 December 13:40>* ; <Photo, 27 December 18:02>
+= Ben ; low: _Add a caption..._ ; <HD quality> ; <Send>!
+= Ben ; > Photo ; 13:52
+
+@ en streak | BeReal | com.bereal.ft | Post today's picture to friends
+= Friends ; {Mia | 2 h late} ; {Leo | on time} ; [Post a late BeReal]*
+= 1:41 left ; <Take picture>*
+= Preview ; My friends only ; <Retake> ; <Send>!
+= Friends ; {You | just now} ; {Mia | 2 h late}
+
+@ en streak | TikTok | com.zhiliaoapp.musically | Keep the streak with Leo
+= Inbox ; {Leo | 63 days | Send a video or message to keep it}* ; {Activity | 4 new} ; tabs: Home, Friends, Inbox^, Profile
+= Leo ; Active now ; low: _Message...=>still alive_ & <Send>!
+= Leo ; > still alive ; Sent
+
+@ en alarm | Clock | com.google.android.deskclock | Turn on the early alarm
+= Alarms ; off: 5:45 AM! ; on: 7:00 AM ; <Add alarm> ; tabs: Alarm^, Clock, Timer, Stopwatch, Bedtime
+= Alarms ; on: 5:45 AM ; on: 7:00 AM ; Alarm set for 8 hours 12 minutes from now
+
+@ en alarm | Clock | com.sec.android.app.clockpackage | New alarm for the gym
+= Alarm ; {6:30 | Mon to Fri} ; <Add>*
+= Alarm in 9 hours ; 6 ; 15 ; _Alarm name=>Gym_ ; on: Vibration ; [Cancel] & [Save]!
+= Alarm ; {6:15 | Gym} ; {6:30 | Mon to Fri}
+
+@ en timer | Clock | com.google.android.deskclock | Ten minute egg timer
+= Timer ; 00h 10m 00s ; [1] & [2] & [3] ; <Start>! ; tabs: Alarm, Clock, Timer^, Stopwatch
+= Timer ; 9:59 ; <Pause> ; [+1:00]
+
+@ en timer | Kitchen Timer | com.kitchentimer.simple | Rice timer
+= Presets ; {Rice | 12:00}! ; {Pasta | 09:00} ; {Eggs | 06:30} ; tabs: Presets^, Running
+= Rice ; 11:59 ; [Pause] ; [Reset]
+
+@ en note | Keep | com.google.android.keep | Jot down the meter reading
+= Notes ; {Meter | 41288}* ; {Gift ideas | Scarf, book} ; <New note>
+= Meter ; _Note=>41302_ ; <Pin> ; <Remind me> ; <Back to notes>!
+= Notes ; {Meter | 41302} ; {Gift ideas | Scarf, book}
+
+@ en note | Bear Notes | com.bearnotes.md | Diary line for today
+= Diary ; {27 December | Quiet day} ; <Write>*
+= 28 December ; _How was it?=>Long walk with Ben_ ; [Done]!
+= Diary ; {28 December | Long walk with Ben} ; {27 December | Quiet day}
+
+@ en list | Bring! | ch.publisheria.bring | Put milk on the shopping list
+= Home list ; {Bread | wholemeal} ; {Apples | 6} ; _I need..._ ; {Milk | Dairy}! ; {Eggs | Dairy} ; tabs: Shopping^, Inspiration, Profile
+= Home list ; {Bread | wholemeal} ; {Apples | 6} ; {Milk | Dairy}
+
+@ en list | Microsoft To Do | com.microsoft.todos | Tick off watering the plants
+= My Day ; Monday, 28 December ; [ ] Water the plants! ; [ ] Call the bank ; [ ] Renew passport ; <Add a task>
+= My Day ; Monday, 28 December ; [x] Water the plants ; [ ] Call the bank ; [ ] Renew passport
+
+@ en list | Todoist | com.todoist | Add a task for tomorrow
+= Today ; {Laundry | Home} ; <Add task>*
+= New task ; _Task name=>Pick up parcel_ ; [Tomorrow^] ; [Priority] ; [Reminders] ; <Add>!
+= Today ; {Laundry | Home} ; Task added
+
+@ en habit | Loop Habits | org.isoron.uhabits | Mark meditation done
+= Habits ; {Meditate | 6 of 7 | <Not done>!} ; {Read | 3 of 7 | <Not done>}
+= Habits ; {Meditate | 7 of 7 | <Done>} ; {Read | 3 of 7 | <Not done>}
+
+@ en habit | Waterful | com.waterful.drink | Log a glass of water
+= Today ; 1,250 of 2,000 ml ; <Cup, 250 ml>! ; <Bottle, 500 ml> ; tabs: Today^, History, Settings
+= Today ; 1,500 of 2,000 ml ; Well done!
+
+@ en music | Spotify | com.spotify.music | Play the running mix
+= Good evening ; {Running mix | Playlist}* ; {Discover Weekly | Playlist} ; tabs: Home^, Search, Your Library, Premium
+= Running mix ; Made for Kim ; 50 songs, 3 hr 10 min ; <Download> ; <Shuffle> ; <Play>!
+= Running mix ; <Pause> ; Now playing
+
+@ en music | YouTube Music | com.google.android.apps.youtube.music | Like the current song
+= Now playing ; Blue Lanterns ; Nora Vale ; <Like>! ; <Dislike> ; <Pause> ; <Next> ; [Up next] ; [Lyrics]
+= Now playing ; Blue Lanterns ; Added to liked music
+
+@ en podcast | Pocket Casts | au.com.shiftyjelly.pocketcasts | Play the newest news episode
+= Podcasts ; {Morning Brief | 1 new}* ; {History Hour | 0 new} ; tabs: Podcasts^, Filters, Discover, Profile
+= Morning Brief ; {Mon 28 Dec | 14 min | <Play>!} ; {Sun 27 Dec | 12 min | <Play>}
+= Morning Brief ; Playing ; <Pause>
+
+@ en light | Philips Hue | com.philips.lighting.hue2 | Evening scene in the living room
+= Home ; {Living room | 3 lights on}* ; {Bedroom | Off} ; tabs: Home^, Automations, Explore, Settings
+= Living room ; Brightness 80% ; {Relax}! ; {Read} ; {Energise}
+= Living room ; Relax ; Brightness 57%
+
+@ en light | Google Home | com.google.android.apps.chromecast.app | Hall lamp off
+= Favourites ; {Hall lamp | On}! ; {Thermostat | 20°} ; {Front door | Locked} ; tabs: Favourites^, Devices, Automations, Activity
+= Favourites ; {Hall lamp | Off} ; {Thermostat | 20°} ; {Front door | Locked}
+
+@ en map | Google Maps | com.google.android.apps.maps | Directions home
+= Search here ; {Home | 14 Elm Road}* ; {Work | 200 Bishop Street} ; tabs: Explore^, You, Contribute
+= Home ; 18 min (9 km) ; Fastest route now ; [Start]! ; [Add stops] ; [Share]
+= Head north on Bishop Street ; 18 min ; <Close navigation>
+
+@ en map | Citymapper | com.citymapper.app.release | When's the next bus
+= Get me somewhere ; {Buses | Nearby}* ; {Trains | Nearby}
+= Buses nearby ; {24 | Hampstead Heath | 3 min}! ; {168 | Old Kent Road | 7 min}
+= 24 to Hampstead Heath ; 3 min, 11 min, 19 min
+
+@ en weather | Weather | com.google.android.apps.weather | Tomorrow's forecast
+= Now 6° ; Cloudy ; [Today^] & [Tomorrow]! & [10 days]
+= Tomorrow ; High 8°, low 2° ; Rain in the afternoon
+
+@ en photo | Google Photos | com.google.android.apps.photos | Share the beach picture with Ana
+= Photos ; <Photo taken on 12 July>* ; <Photo taken on 11 July> ; tabs: Photos^, Collections, Create, Ask
+= 12 July ; <Share>* ; <Edit> ; <Lens> ; <Bin>
+~ Send in Google Photos ; {Ana | ana@example.com}* ; {Ben | ben@example.com} ; [Create link]
+= Ana ; 1 photo ; _Say something=>Remember this?_ ; [Send]!
+= Sent to Ana
+
+@ en photo | Snapseed | com.niksoftware.snapseed | Keep the edited photo
+= Edited ; [Looks] ; [Tools] ; [Export]*
+~ Export ; {Save | Makes a copy}! ; {Share}
+= Photo saved
+
+@ en fitness | Strava | com.strava | Record my run
+= Record ; Run ; GPS signal acquired ; [Start]! ; <Choose a sport> ; tabs: Home, Maps, Record^, Groups, You
+= Run ; 0:03 ; 0.00 km ; [Stop]
+
+@ en fitness | Strong | io.strongapp.strong | Finish the workout
+= Leg day ; {Squat | 5 x 80 kg} ; {Lunge | 3 x 20 kg} ; 42:10 ; [Finish]!
+= Nice work! ; Leg day ; 42 min
+
+@ en calendar | Google Calendar | com.google.android.calendar | Dentist reminder in my calendar
+= December ; {Mon 28 | No events} ; <Create>*
+= New event ; _Add title=>Dentist_ ; Thu, 7 Jan 11:10 ; 30 minutes before ; [Save]!
+= January ; {Dentist | Thu 7 Jan, 11:10}
+
+@ en reading | Kindle | com.amazon.kindle | Carry on with my book
+= Library ; {The Long Way | 43%}! ; {Salt Roads | New} ; tabs: Home, Library^, More
+= Chapter 12 ; The rain had stopped by the time they reached the bridge.
+
+@ en language | Duolingo | com.duolingo | Do one Spanish lesson
+= Section 2, Unit 5 ; Streak 120 ; {Order in a café | Lesson 3 of 5}* ; tabs: Learn^, Practice, Leagues, Profile
+~ Order in a café ; Lesson 3 of 5 ; [Start +10 XP]*
+= Write this in English ; Un café, por favor ; _Type in English=>A coffee please_ ; [Check]!
+= Great job! ; [Continue]
+
+@ en settings | Settings | com.android.settings | Dark mode on
+= Display ; Brightness level 60% ; off: Dark theme! ; on: Adaptive brightness ; {Screen timeout | 1 minute}
+= Display ; Brightness level 60% ; on: Dark theme ; on: Adaptive brightness
+
+@ en settings | Settings | com.samsung.android.settings | Connect the headphones
+= Bluetooth ; On ; Paired devices ; {Buds2 | Not connected}! ; {Car | Not connected} ; [Scan]
+= Bluetooth ; On ; {Buds2 | Connected for calls and audio}
+
+@ en work | Deputy | com.deputy.android | Clock in at the bakery
+= Good morning, Kim ; Your shift 08:00–16:00 ; Bakery ; [Clock in]! ; tabs: Me^, News, Schedule
+= You're on shift ; Started 07:58 ; [Start break] ; [End shift]
+
+@ en work | Jibble | com.jibble.time | Start my break
+= Kim Doyle ; Working since 08:02 ; [Break]* ; [Clock Out]
+~ Which one? ; {Lunch | 30 min}! ; {Coffee | 10 min}
+= On break ; Lunch, 0:01
+
+@ en view | Amazon Shopping | com.amazon.mShop.android.shopping | Where's my parcel
+= Your Orders ; {Dog food, 12 kg | Arriving today}* ; {Phone case | Delivered 20 Dec} ; tabs: Home, You^, Cart, Menu
+= Arriving today by 9 PM ; Dog food, 12 kg ; Out for delivery ; [See all updates]!
+= Tracking ; 08:12 Out for delivery ; 05:40 Left the depot
+
+@ en view | Monzo | co.uk.getmondo | See what I spent today
+= Home ; Balance £412.08 ; Spent today £14.20 ; {Pret | £4.85}* ; {Tesco | £9.35} ; tabs: Home^, Trends, Payments, Help
+= Pret ; £4.85 ; Today, 08:41 ; [Eating out]!
+= Eating out ; This month £86.40
+
+@ en view | Energy Hub | com.energyhub.home | Check yesterday's usage
+= Usage ; Today 4.2 kWh ; [Day^] & [Week] ; {Yesterday | 11.8 kWh}!
+= Yesterday ; 11.8 kWh ; Peak at 18:00
+
+@ en calendar | Outlook | com.microsoft.office.outlook | Say yes to the team lunch
+= Inbox ; {Team lunch | Priya invites you, Fri 13:00}* ; {Minutes | Tom}
+= Team lunch ; Fri 8 Jan, 13:00–14:00 ; Meeting room 2 ; [Accept]! ; [Tentative] ; [Decline]
+= Inbox ; {Minutes | Tom}
+
+@ en chat | Google Chat | com.google.android.apps.dynamite | Ping two colleagues
+= New chat ; [x] Priya Nair ; [ ] Tom Reed* ; [Done]
+= New chat ; [x] Priya Nair ; [x] Tom Reed ; [Done]*
+= Priya, Tom ; History is on ; low: _Message=>Coffee at 3?_ & <Send message>!
+= Priya, Tom ; > Coffee at 3?
+
+@ en fitness | Garmin Connect | com.garmin.android.apps.connectmobile | Log my weight
+= More ; {Health stats | Weight, sleep} ; {Weight | Last: 71.4 kg}*
+= Weight ; _kg=>71.1_ ; Today ; [Save]!
+= Weight ; {Today | 71.1 kg} ; {21 Dec | 71.4 kg}
+
+@ ru chat | WhatsApp | com.whatsapp | Доброе утро маме
+= Чаты ; {Мама | Купи хлеб | 08:12}* ; {Соседи | Анна: лифт работает | 07:40} ; tabs: Чаты^, Новости, Сообщества, Звонки
+= Мама ; в сети ; <Видеозвонок> ; <Аудиозвонок> ; > Купи хлеб ; _Сообщение=>Доброе утро!_ & <Отправить>!
+= Мама ; > Доброе утро! ; _Сообщение_
+
+@ ru chat | Telegram | org.telegram.messenger | Написать друзьям про баню
+= Чаты ; {Баня в субботу | Костя: во сколько? | 21:14}* ; {Избранное | Ссылка} ; <Новое сообщение>
+= Баня в субботу ; 6 участников ; > Костя: во сколько? ; _Сообщение=>В шесть у меня_ & <Отправить>!
+= Баня в субботу ; > В шесть у меня
+
+@ ru chat | Telegram | org.telegram.messenger | Переслать фото двоим
+= Костя ; > Фото, 14:02 ; <Переслать>* ; _Сообщение_
+= Переслать ; {Избранное} ; [x] Анна ; [ ] Лена* ; <Отправить>
+= Переслать ; Анна, Лена ; [x] Анна ; [x] Лена ; <Отправить>!
+= Костя ; Сообщение переслано: Анна и Лена
+
+@ ru chat | ВКонтакте | com.vkontakte.android | Ответить Лене
+= Сообщения ; {Лена Орлова | Как дела? | 12:01}* ; {Беседа 9Б | Стикер} ; tabs: Главная, Сервисы, Сообщения^, Клипы, Профиль
+= Лена Орлова ; была в сети 5 минут назад ; > Как дела? ; <Прикрепить> ; _Сообщение=>Хорошо, а у тебя?_ & <Отправить сообщение>!
+= Лена Орлова ; > Хорошо, а у тебя?
+
+@ ru chat | MAX | ru.oneme.app | Сообщение папе
+= Чаты ; {Папа | Перезвони | 09:30}* ; {Класс 4Б | Завтра форма} ; tabs: Чаты^, Контакты, Звонки, Настройки
+= Папа ; > Перезвони ; _Сообщение=>На работе, вечером позвоню_ & <Самолётик>!
+= Папа ; > На работе, вечером позвоню
+
+@ ru chat | Сообщения | com.google.android.apps.messaging | СМС бабушке
+= Сообщения ; {Бабушка | Спасибо, родной}* ; {Банк | Код 4471} ; <Начать чат>
+= Бабушка ; > Спасибо, родной ; _Текстовое сообщение=>Приеду в воскресенье_ & <Отправить SMS>!
+= Бабушка ; > Приеду в воскресенье ; Отправлено
+
+@ ru chat | Viber | com.viber.voip | Голосовое сестре
+= Чаты ; {Света | Фото}* ; {Дача | 3 новых}
+= Света ; > Фото ; <Записать голосовое>* ; _Сообщение..._
+= Света ; 0:08 ; <Отмена> ; <Готово>!
+= Света ; > Голосовое сообщение 0:08
+
+@ ru chat | Одноклассники | ru.ok.android | Класс под фото подруги
+= Лента ; {Наташа Белова | Наш урожай}* ; {Игорь П. | Новая машина}
+= Наташа Белова ; Наш урожай ; 14 комментариев ; [Класс!]! ; [Комментировать] ; [Поделиться]
+= Наташа Белова ; Наш урожай ; Вы и ещё 32
+
+@ ru chat | Signal | org.thoughtcrime.securesms | Написать Льву
+= Signal ; {Лев | Ты где?}* ; {Работа | 2 новых}
+= Лев ; > Ты где? ; _Сообщение Signal=>Уже выхожу_ & <Отправить>!
+= Лев ; > Уже выхожу
+
+@ ru chat | Яндекс Почта | ru.yandex.mail | Письмо учительнице
+= Входящие ; {Ольга Петровна | Домашнее задание}* ; {Рассылка | Новости}
+= Домашнее задание ; Ольга Петровна ; [Ответить]* ; [Переслать]
+= Ответ ; Кому: Ольга Петровна ; _Текст письма=>Спасибо, получили_ ; <Отправить>!
+= Входящие ; Письмо отправлено
+
+@ ru streak | Snapchat | com.snapchat.android | Огонёк троим друзьям
+= Снап ; <Текст> ; <Стикеры> ; [Кому]*
+= Кому ; [x] Мия 212 ; [x] Лёва 98 ; [ ] Зоя 41* ; <Отправить>
+= Кому ; [x] Мия 212 ; [x] Лёва 98 ; [x] Зоя 41 ; <Отправить>!
+= Чат ; {Мия | Доставлено}
+
+@ ru alarm | Часы | com.google.android.deskclock | Включить ранний будильник
+= Будильник ; off: 05:45! ; on: 07:00 ; <Добавить будильник> ; tabs: Будильник^, Часы, Таймер, Секундомер
+= Будильник ; on: 05:45 ; on: 07:00 ; До сигнала 8 ч 12 мин
+
+@ ru alarm | Часы | com.android.deskclock | Будильник на дачу
+= Будильник ; {07:00 | Будни} ; <Плюс>*
+= Новый будильник ; 5 ; 30 ; _Название=>Дача_ ; [Отмена] & [ОК]!
+= Будильник ; {05:30 | Дача} ; {07:00 | Будни}
+
+@ ru timer | Таймер кухни | ru.kuhnya.timer | Таймер на пельмени
+= Таймеры ; {Пельмени | 07:00}! ; {Рис | 12:00} ; {Яйца | 08:00}
+= Пельмени ; 06:59 ; [Пауза]
+
+@ ru note | Заметки | com.miui.notes | Записать показания счётчика
+= Заметки ; {Счётчики | 41288}* ; {Подарки | Шарф} ; <Создать>
+= Счётчики ; _Текст=>41302_ ; <Галочка>!
+= Заметки ; {Счётчики | 41302} ; {Подарки | Шарф}
+
+@ ru list | Список покупок | ru.spisok.pokupok | Отметить хлеб
+= Магазин ; [ ] Хлеб! ; [ ] Молоко ; [ ] Яблоки ; <Добавить>
+= Магазин ; [x] Хлеб ; [ ] Молоко ; [ ] Яблоки
+
+@ ru list | Дела | ru.dela.todo | Дело на завтра
+= Сегодня ; {Стирка | Дом} ; <Новое дело>*
+= Новое дело ; _Что сделать?=>Забрать посылку_ ; [Завтра^] ; [Напомнить] ; [Создать]!
+= Сегодня ; {Стирка | Дом}
+
+@ ru habit | Привычки | ru.privychki.app | Отметить зарядку
+= Сегодня ; {Зарядка | 6 дней подряд | [Выполнено]!} ; {Чтение | 3 дня | [Выполнено]}
+= Сегодня ; {Зарядка | 7 дней подряд} ; {Чтение | 3 дня | [Выполнено]}
+
+@ ru music | Яндекс Музыка | ru.yandex.music | Включить Мою волну
+= Главная ; {Моя волна | По вашим вкусам}! ; {Плейлист дня | 60 треков} ; tabs: Главная^, Поиск, Коллекция
+= Моя волна ; Синие фонари ; <Пауза> ; <Нравится>
+
+@ ru podcast | Подкасты | ru.podkasty.app | Слушать новости
+= Подписки ; {Утренний разбор | 1 новый}* ; {История за час | 0 новых}
+= Утренний разбор ; {28 декабря | 14 мин | <Слушать>!} ; {27 декабря | 12 мин | <Слушать>}
+= Утренний разбор ; <Пауза>
+
+@ ru light | Дом с Алисой | com.yandex.iot | Выключить свет на кухне
+= Дом ; {Кухня | Включено}! ; {Спальня | Выключено} ; {Чайник | Выключено} ; tabs: Дом^, Сценарии, Настройки
+= Дом ; {Кухня | Выключено} ; {Спальня | Выключено}
+
+@ ru light | Умный дом | ru.umdom.home | Сценарий на ночь
+= Сценарии ; {Я ухожу | 4 устройства} ; {Спокойной ночи | Свет, шторы}! ; {Кино | Свет}
+= Сценарии ; Спокойной ночи: выполнено
+
+@ ru map | Яндекс Карты | ru.yandex.yandexmaps | Маршрут домой
+= Поиск мест ; {Дом | Лесная, 4}* ; {Работа | Садовая, 3}
+= Дом ; 18 мин, 9 км ; [Маршрут]* ; [Сохранить]
+= На машине ; 18 мин ; Без пробок ; [Поехали]!
+= Прямо 300 м ; 18 мин
+
+@ ru weather | Погода | ru.yandex.weatherplugin | Прогноз на завтра
+= Сейчас −6° ; Снег ; {Завтра | −4° ... −9°}! ; {Среда | −2° ... −7°}
+= Завтра ; Снег днём ; Ветер 4 м/с
+
+@ ru photo | Галерея | com.miui.gallery | Фото в избранное
+= Фото ; <Фото, 12 июля>* ; <Фото, 11 июля>
+= 12 июля ; <Отправить> ; <Изменить> ; <В избранное>! ; <Удалить>
+= 12 июля ; Добавлено в избранное
+
+@ ru fitness | Шагомер | ru.shagomer.app | Начать прогулку
+= Сегодня ; 4 120 шагов ; Цель 8 000 ; [Начать тренировку]!
+= Ходьба ; 00:03 ; [Пауза]
+
+@ ru calendar | Календарь | com.google.android.calendar | Записать день рождения Кости
+= Январь ; <Создать>*
+= Новое мероприятие ; _Добавьте название=>День рождения Кости_ ; Весь день ; Каждый год ; [Сохранить]!
+= Январь ; {День рождения Кости | Весь день}
+
+@ ru reading | Читалка | org.readera | Продолжить книгу
+= Читаю сейчас ; {Белая гвардия | 43%}! ; {Дубровский | 12%}
+= Глава 12 ; Дождь кончился, когда они вышли к мосту.
+
+@ ru language | Лингво | ru.lingvo.uroki | Урок английского
+= Урок 14 ; Серия: 30 дней ; [Начать]*
+= Переведите ; Кошка спит ; _Ответ=>The cat is sleeping_ ; [Проверить]!
+= Верно! ; [Дальше]
+
+@ ru settings | Настройки | com.android.settings | Включить режим «Не беспокоить»
+= Звук ; Громкость звонка 70% ; off: Не беспокоить! ; {Мелодия | Утро}
+= Звук ; Громкость звонка 70% ; on: Не беспокоить
+
+@ ru work | Табель | ru.tabel.rabota | Отметиться на работе
+= Доброе утро, Анна ; Смена 08:00–16:00 ; Склад 2 ; [Я на месте]!
+= Смена началась ; 07:58 ; [Перерыв] ; [Закончить]
+
+@ ru view | Сбербанк | ru.sberbankmobile | Посмотреть остаток
+= Главная ; {СберКарта •• 0099 | 14 820 ₽}! ; {Вклад | 100 000 ₽} ; tabs: Главная^, Накопления, Помощник, Платежи, История
+= СберКарта •• 0099 ; 14 820 ₽ ; {Пятёрочка | −412 ₽} ; {Зарплата | +42 000 ₽}
+
+@ ru view | Почта России | com.octopod.russianpost.client.android | Где моя посылка
+= Отслеживание ; {Посылка от Ozon | В пути}! ; {Письмо | Вручено}
+= Посылка от Ozon ; 28 декабря, сортировочный центр ; 26 декабря, принято в отделении
+
+@ he chat | WhatsApp | com.whatsapp | בוקר טוב לאמא
+= צ׳אטים ; {אמא | תקנה חלב | 08:12}* ; {הבית משותף | דנה: המעלית תוקנה | 07:40} ; tabs: צ׳אטים^, עדכונים, קהילות, שיחות
+= אמא ; מחובר/ת ; <שיחת וידאו> ; <שיחה קולית> ; > תקנה חלב ; _הודעה=>בוקר טוב!_ & <שליחה>!
+= אמא ; > בוקר טוב! ; _הודעה_
+
+@ he chat | WhatsApp | com.whatsapp | להעביר תמונה לשניים
+= עידו ; > תמונה, 14:02 ; <העברה>* ; _הודעה_
+= העברה אל ; [x] דנה ; [ ] יוסי* ; [ ] המשפחה
+= העברה אל ; דנה, יוסי ; [x] דנה ; [x] יוסי ; [ ] המשפחה ; <שליחה>!
+= הועבר
+
+@ he chat | טלגרם | org.telegram.messenger | הודעה לחברים מהכדורגל
+= צ׳אטים ; {כדורגל שישי | עידו: מתי? | 21:14}* ; {הודעות שמורות | קישור}
+= כדורגל שישי ; 12 חברים ; > עידו: מתי? ; _הודעה=>בשש במגרש_ & <שלח>!
+= כדורגל שישי ; > בשש במגרש
+
+@ he chat | הודעות | com.samsung.android.messaging | סמס לאבא
+= הודעות ; {אבא | תתקשר | 09:30}* ; {הבנק | הקוד 4471}
+= אבא ; > תתקשר ; _הודעת טקסט=>בפגישה, אתקשר בחמש_ & <שלח>!
+= אבא ; > בפגישה, אתקשר בחמש
+
+@ he chat | אינסטגרם | com.instagram.android | תשובה לנועה
+= הודעות ; {נועה | שלחה סרטון | 3 ש׳}* ; {עידו | נראה}
+= נועה ; > שלחה סרטון ; _הודעה...=>חחח ממש ככה_ & [שליחה]!
+= נועה ; > חחח ממש ככה
+
+@ he chat | מסנג׳ר | com.facebook.orca | לייק לעידו
+= צ׳אטים ; {עידו | שלח לך סרטון}* ; {דנה | פעילה עכשיו}
+= עידו ; > שלח לך סרטון ; _Aa_ & <אגודל למעלה>!
+= עידו ; > שלחת לייק
+
+@ he streak | סנאפצ׳ט | com.snapchat.android | סטריק לשלוש חברות
+= סנאפ ; <טקסט> ; <מדבקות> ; [שליחה אל]*
+= שליחה אל ; [x] מיה 212 ; [x] ליאו 98 ; [ ] זואי 41* ; <שליחה>
+= שליחה אל ; [x] מיה 212 ; [x] ליאו 98 ; [x] זואי 41 ; <שליחה>!
+= צ׳אט ; {מיה | נמסר}
+
+@ he alarm | שעון | com.google.android.deskclock | שעון מעורר מוקדם
+= שעון מעורר ; off: 05:45! ; on: 07:00 ; <הוספה> ; tabs: שעון מעורר^, שעון, טיימר, סטופר
+= שעון מעורר ; on: 05:45 ; on: 07:00
+
+@ he timer | שעון | com.sec.android.app.clockpackage | טיימר לאורז
+= טיימר ; {אורז | 12:00}* ; {ביצים | 08:00}
+= אורז ; 12:00 ; [התחלה]!
+= אורז ; 11:59 ; [השהיה] ; [ביטול]
+
+@ he note | פתקים | il.co.ptakim.notes | לרשום את המונה
+= פתקים ; {מונה חשמל | 41288}* ; {מתנות | צעיף}
+= מונה חשמל ; _טקסט=>41302_ ; [שמירה]!
+= פתקים ; {מונה חשמל | 41302} ; {מתנות | צעיף}
+
+@ he list | רשימות | il.co.reshimot.list | לסמן שקניתי לחם
+= סופר ; [ ] לחם! ; [ ] חלב ; [ ] תפוחים ; <הוספה>
+= סופר ; [x] לחם ; [ ] חלב ; [ ] תפוחים
+
+@ he music | ספוטיפיי | com.spotify.music | להפעיל את המיקס לריצה
+= ערב טוב ; {מיקס לריצה | פלייליסט}* ; {תגליות השבוע | פלייליסט} ; tabs: בית^, חיפוש, הספרייה שלך
+= מיקס לריצה ; 50 שירים ; <הורדה> ; <הפעלה>!
+= מיקס לריצה ; <השהיה>
+
+@ he light | בית חכם | il.co.bayit.smart | לכבות את האור בסלון
+= הבית ; {סלון | דולק}! ; {חדר שינה | כבוי} ; {דוד | כבוי}
+= הבית ; {סלון | כבוי} ; {חדר שינה | כבוי}
+
+@ he map | Waze | com.waze | לנסוע לעבודה
+= לאן נוסעים? ; {עבודה | 24 דק׳}* ; {בית | 18 דק׳}
+= עבודה ; 24 דק׳, 14 ק״מ ; דרך נתיבי איילון ; [יוצאים לדרך]! ; [יציאה מאוחר יותר]
+= בעוד 200 מ׳ ימינה
+
+@ he map | Moovit | com.tranzmate | מתי האוטובוס הבא
+= קווים ; {קו 5 | תחנה מרכזית}* ; {קו 18 | הדר יוסף}
+= קו 5 ; {הרצל, 12 | 3 דק׳}! ; {אלנבי, 40 | 7 דק׳}
+= הרצל, 12 ; 3 דק׳, 11 דק׳, 19 דק׳
+
+@ he calendar | יומן | com.google.android.calendar | להוסיף יום הולדת
+= ינואר ; <יצירה>*
+= אירוע חדש ; _הוספת כותרת=>יום הולדת לדנה_ ; כל היום ; [שמירה]!
+= ינואר ; {יום הולדת לדנה | כל היום}
+
+@ he settings | הגדרות | com.android.settings | מצב כהה
+= תצוגה ; בהירות 60% ; off: מצב כהה! ; on: בהירות אוטומטית
+= תצוגה ; בהירות 60% ; on: מצב כהה
+
+@ he work | שעון נוכחות | il.co.nochehut.clock | כניסה לעבודה
+= בוקר טוב, קים ; משמרת 08:00–16:00 ; [כניסה]! ; [יציאה]
+= במשמרת ; מאז 07:58
+
+@ he view | בנק הפועלים | com.ideomobile.hapoalim | לראות יתרה
+= ראשי ; {עו״ש | ‏4,120 ₪}! ; {חיסכון | ‏20,000 ₪} ; tabs: ראשי^, פעולות, כרטיסים
+= עו״ש ; ‏4,120 ₪ ; {משכורת | ‏+9,000 ₪} ; {סופר | ‏-164 ₪}
+
+@ de chat | WhatsApp | com.whatsapp | Guten Morgen an Mama
+= Chats ; {Mama | Bis Sonntag | 08:12}* ; {Kletterclub | Ben: Wer kommt? | 07:55} ; tabs: Chats^, Aktuelles, Communitys, Anrufe
+= Mama ; online ; > Bis Sonntag ; _Nachricht=>Guten Morgen!_ & <Senden>!
+= Mama ; > Guten Morgen!
+
+@ de chat | Threema | ch.threema.app | Kurz an die Familie
+= Threema ; {Familie | Anna: Essen um 7?}* ; {Lukas | ok}
+= Familie ; > Anna: Essen um 7? ; _Nachricht eingeben=>Bin dabei_ & <Senden>!
+= Familie ; > Bin dabei
+
+@ de list | Einkaufszettel | de.einkaufszettel.app | Brot abhaken
+= Supermarkt ; [ ] Brot! ; [ ] Milch ; [ ] Äpfel
+= Supermarkt ; [x] Brot ; [ ] Milch ; [ ] Äpfel
+
+@ de view | DB Navigator | de.hafas.android.db | Meine Verbindung ansehen
+= Reisen ; {Berlin – Leipzig | Heute 10:28, pünktlich}! ; {Leipzig – Berlin | Morgen 18:02}
+= Berlin – Leipzig ; ICE 505, Gleis 3 ; Ankunft 11:43
+
+@ fr chat | WhatsApp | com.whatsapp | Bonjour à maman
+= Discussions ; {Maman | À dimanche | 08:12}* ; {Escalade | Ben : qui vient ? | 07:55}
+= Maman ; en ligne ; > À dimanche ; _Message=>Bonjour !_ & <Envoyer>!
+= Maman ; > Bonjour !
+
+@ fr alarm | Horloge | com.google.android.deskclock | Réveil du matin
+= Alarmes ; off: 05:45! ; on: 07:00 ; <Ajouter une alarme>
+= Alarmes ; on: 05:45 ; on: 07:00
+
+@ fr music | Deezer | deezer.android.app | Lancer Flow
+= Accueil ; {Flow | Ton mix infini}! ; {Hits du moment | 60 titres} ; tabs: Accueil^, Explorer, Favoris, Rechercher
+= Flow ; Lanternes bleues ; <Pause>
+
+@ fr work | Badgeuse | fr.badgeuse.pro | Pointer le matin
+= Bonjour Lucie ; Horaire 08:00–16:00 ; [Je commence]!
+= En poste depuis 07:58 ; [Pause] ; [Je termine]
+
+@ es chat | WhatsApp | com.whatsapp | Buenos días a mamá
+= Chats ; {Mamá | Hasta el domingo | 08:12}* ; {Escalada | Ben: ¿quién viene? | 07:55}
+= Mamá ; en línea ; > Hasta el domingo ; _Mensaje=>¡Buenos días!_ & <Enviar>!
+= Mamá ; > ¡Buenos días!
+
+@ es chat | Telegram | org.telegram.messenger | Avisar al grupo del partido
+= Chats ; {Fútbol jueves | Leo: ¿hora?}* ; {Mensajes guardados | Enlace}
+= Fútbol jueves ; 12 miembros ; > Leo: ¿hora? ; _Mensaje=>A las ocho_ & <Enviar>!
+= Fútbol jueves ; > A las ocho
+
+@ es note | Notas | es.notas.simple | Apuntar el contador
+= Notas ; {Contador | 41288}* ; {Regalos | Bufanda}
+= Contador ; _Texto=>41302_ ; [Guardar]!
+= Notas ; {Contador | 41302} ; {Regalos | Bufanda}
+
+@ es weather | El Tiempo | com.aemet.eltiempo | Ver mañana
+= Ahora 9° ; Nublado ; [Hoy^] & [Mañana]! & [Semana]
+= Mañana ; Máx. 12°, mín. 4°
+
+@ tr chat | WhatsApp | com.whatsapp | Anneme günaydın
+= Sohbetler ; {Annem | Pazar görüşürüz | 08:12}* ; {Tırmanış | Can: kim geliyor? | 07:55}
+= Annem ; çevrimiçi ; > Pazar görüşürüz ; _Mesaj=>Günaydın!_ & <Gönder>!
+= Annem ; > Günaydın!
+
+@ tr light | Akıllı Ev | com.akilliev.home | Salon ışığını kapat
+= Ev ; {Salon | Açık}! ; {Yatak odası | Kapalı}
+= Ev ; {Salon | Kapalı} ; {Yatak odası | Kapalı}
+
+@ tr alarm | Saat | com.google.android.deskclock | Erken alarm
+= Alarm ; off: 05:45! ; on: 07:00 ; <Alarm ekle>
+= Alarm ; on: 05:45 ; on: 07:00
+
+@ ar chat | واتساب | com.whatsapp | صباح الخير لأمي
+= الدردشات ; {أمي | نراك الأحد | 08:12}* ; {العائلة | سارة: العشاء؟ | 07:55}
+= أمي ; متصل ; > نراك الأحد ; _مراسلة=>صباح الخير_ & <إرسال>!
+= أمي ; > صباح الخير
+
+@ ar chat | تيليجرام | org.telegram.messenger | رسالة إلى الأصدقاء
+= الدردشات ; {كرة الخميس | عمر: متى؟}* ; {الرسائل المحفوظة | رابط}
+= كرة الخميس ; 12 عضوًا ; > عمر: متى؟ ; _رسالة=>الساعة الثامنة_ & <إرسال>!
+= كرة الخميس ; > الساعة الثامنة
+
+@ ar settings | الإعدادات | com.android.settings | الوضع الداكن
+= الشاشة ; السطوع 60% ; off: المظهر الداكن! ; on: السطوع التلقائي
+= الشاشة ; السطوع 60% ; on: المظهر الداكن
+
+@ pl chat | Messenger | com.facebook.orca | Cześć do Bena
+= Czaty ; {Ben | Wysłał film}* ; {Ola | Aktywna teraz}
+= Ben ; > Wysłał film ; _Aa=>Dobre!_ & <Wyślij>!
+= Ben ; > Dobre!
+
+@ pl chat | WhatsApp | com.whatsapp | Dzień dobry mamie
+= Czaty ; {Mama | Do niedzieli | 08:12}* ; {Wspinaczka | Ben: kto idzie? | 07:55}
+= Mama ; online ; > Do niedzieli ; _Wiadomość=>Dzień dobry!_ & <Wyślij>!
+= Mama ; > Dzień dobry!

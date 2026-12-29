@@ -1,0 +1,147 @@
+@ en calm | Puppy Planner | com.puppy.planner | Rex had his walk
+= Puppy ; {Walk | 18:00 | [Walked]!}
+= Puppy ; {Walk | Done}
+
+@ en calm | Origami Days | com.origami.days | Finish the crane
+= My folds ; {Crane | Step 9 of 9}*
+= Crane ; Step 9 of 9 ; [Folded]!
+= My folds ; {Crane | Done}
+
+@ ru calm | Аквариум дома | ru.akvarium.doma | Рыбки накормлены
+= Аквариум ; {Покормить | Сегодня | [Накормил]!}
+= Аквариум ; Следующий раз завтра
+
+@ he calm | תה ואני | il.co.te.yoman | שתיתי תה
+= יומן ; [שתיתי תה]!
+= יומן ; {תה ירוק | עכשיו}
+
+@ de calm | Hundetagebuch | de.hunde.tagebuch | Gassi eintragen
+= Tagebuch ; [Gassi eintragen]!
+= Tagebuch ; {Gassi | Gerade eben}
+
+@ en leaving | Quizleague | com.quizleague.app | Skip the hint
+= Question 4 ; Largest lake? ; [Hint]*
+~ Hint ; It is in Africa ; [Close]!
+= Question 4 ; Largest lake? ; [Hint]
+
+@ en leaving | Sketchroom | com.sketch.room | Stop choosing
+= 3 selected ; <Cancel selection>!
+= Sketches ; {Boat} ; {Tree}
+
+@ ru leaving | Рисовалка | ru.risovalka.app | Отменить выделение
+= Выбрано 3 ; <Отменить выбор>!
+= Рисунки ; {Лодка} ; {Дерево}
+
+@ ru leaving | Викторина | ru.viktorina.den | Выйти из игры
+= Вопрос 4 ; <Меню>*
+~ Пауза ; [Дальше] ; [Выйти из игры]!
+= Викторина ; [Новая игра]
+
+@ he leaving | חידון | il.co.hidon.yom | לצאת מהמשחק
+= שאלה 4 ; <תפריט>*
+~ הפסקה ; [המשך] ; [יציאה מהמשחק]!
+= חידון ; [משחק חדש]
+
+@ en numbers | Choirpitch | com.choir.pitch | A at 440
+= Pitch pipe ; [A 440]!
+= Pitch pipe ; 440 Hz
+
+@ en numbers | Prayerbook | com.prayer.book | Psalm 23
+= Psalms ; [Psalm 23]!
+= Psalm 23 ; The Lord is my shepherd
+
+@ ru numbers | Камертон | ru.kamerton.ton | Ля 440
+= Камертон ; [Ля 440]!
+= Камертон ; 440 Гц
+
+@ he numbers | תהילים | il.co.tehilim.sefer | פרק 23
+= תהילים ; [פרק 23]!
+= פרק 23 ; מזמור לדוד
+
+@ fr numbers | Psautier | fr.psautier.livre | Psaume 23
+= Psaumes ; [Psaume 23]!
+= Psaume 23 ; Le Seigneur est mon berger
+
+@ en stopwatch | Eggs | com.eggs.boil | Soft eggs
+= Soft ; 6:00 ; [Start]!
+= Soft ; 5:59 ; [Stop]
+
+@ ru stopwatch | Яйца | ru.yaytsa.taymer | Яйца всмятку
+= Всмятку ; 6:00 ; [Старт]!
+= Всмятку ; 5:59 ; [Стоп]
+
+@ he stopwatch | ביצים | il.co.beitzim.timer | ביצה רכה
+= רכה ; 6:00 ; [התחל]!
+= רכה ; 5:59 ; [עצור]
+
+@ en stopwatch | Tunerly | com.tunerly.guitar | Tune the guitar
+= Guitar ; E A D G B E ; [Start]!
+= Guitar ; Listening ; [Stop]
+
+@ es stopwatch | Huevos | es.huevos.reloj | Huevo blando
+= Blando ; 6:00 ; [Empezar]!
+= Blando ; 5:59 ; [Parar]
+
+@ en rows | Peakfinder | com.peak.finder | Which hill is that
+= Peaks ; {Grey Fell | 712 m}! ; {Long Top | 640 m}
+= Grey Fell ; 712 m ; First climbed 1802
+
+@ en rows | Bookcast | com.book.cast | Go on listening
+= Shelf ; {The Lighthouse | 3 h 12 min left}!
+= The Lighthouse ; <Pause> ; Chapter 4
+
+@ ru rows | Вершины | ru.vershiny.gory | Что за гора
+= Вершины ; {Серая | 712 м}! ; {Длинная | 640 м}
+= Серая ; 712 м ; Северный склон пологий
+
+@ ru rows | Аудиополка | ru.audio.polka | Слушать дальше
+= Полка ; {Маяк | осталось 3 ч}!
+= Маяк ; <Пауза> ; Глава 4
+
+@ he rows | פסגות | il.co.psagot.har | איזה הר זה
+= פסגות ; {ההר האפור | 712 מ'}!
+= ההר האפור ; 712 מ' ; המדרון הצפוני מתון
+
+@ it rows | Vette | it.vette.monti | Che monte è
+= Vette ; {Monte Grigio | 712 m}!
+= Monte Grigio ; 712 m ; Versante nord dolce
+
+@ en starts | Pilgrim | com.pilgrim.walk | Walk the stage
+= Stage 4 ; 21 km ; [Start]!
+= Stage 4 ; 0.0 km ; Keep left at the chapel
+
+@ en starts | Yogamat | com.yoga.mat | Morning flow
+= Morning flow ; 15 min ; [Let's go]!
+= Morning flow ; 14:58 ; [Pause]
+
+@ en starts | Kitabox | com.kita.box | Leo stays home
+= Leo is ill ; Today ; [Send]!
+= Thank you, get well soon
+
+@ ru starts | Йога утром | ru.yoga.utro | Утренний комплекс
+= Утро ; 15 мин ; [Начать]!
+= Утро ; 14:58 ; [Пауза]
+
+@ ru starts | Садик | ru.sadik.svyaz | Лёва дома
+= Лёва болеет ; Сегодня ; [Отправить]!
+= Спасибо, выздоравливайте
+
+@ he starts | יוגה בבוקר | il.co.yoga.boker | תרגול בוקר
+= בוקר ; 15 דק' ; [מתחילים]!
+= בוקר ; 14:58 ; [השהה]
+
+@ he starts | גן ילדים | il.co.gan.kesher | לאו נשאר בבית
+= לאו חולה ; היום ; [שליחה]!
+= תודה, רפואה שלמה
+
+@ fr starts | Yoga matin | fr.yoga.matin | Séance du matin
+= Matin ; 15 min ; [C'est parti]!
+= Matin ; 14:58 ; [Pause]
+
+@ en moneyrow | Pottery Shop | com.pottery.shop | Look at the blue jug
+= Jugs ; {Blue jug | €24.00}! ; {Red jug | €26.00}
+= Blue jug ; Holds 1.5 l ; [Into the basket]
+
+@ ru moneyrow | Лавка горшков | ru.lavka.gorshkov | Посмотреть кувшин
+= Кувшины ; {Синий кувшин | 900 ₽}! ; {Красный кувшин | 950 ₽}
+= Синий кувшин ; 1,5 л ; [В корзину]

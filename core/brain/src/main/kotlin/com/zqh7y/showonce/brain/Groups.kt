@@ -136,6 +136,10 @@ object Groups {
         return mark.copy(
             heading = mark.heading.takeIf { same.mapNotNull { it.mark?.heading }.distinct().size < 2 },
             chosen = mark.chosen.takeIf { same.map { it.mark?.chosen }.distinct().size < 2 },
+            came = same.map {
+                it.mark?.came
+            }.let { all -> if (all.any { it == null }) null else all.filterNotNull().reduce { a, b -> a intersect b }.ifEmpty { null } },
+            own = null,
             chips = if (chips.any { it == null }) null else chips.filterNotNull().reduce { a, b -> a intersect b },
         )
     }
