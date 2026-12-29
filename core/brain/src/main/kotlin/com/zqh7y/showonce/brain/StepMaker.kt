@@ -856,6 +856,21 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** What stands there since the press: a sticker, "Voice message", "Checked in today". The words that were typed are known anyway. */
     private fun came(o: Open, before: Look, now: Look, newScreen: Boolean): Set<Long>? {
         if (o.step.kind !in pressing || o.step.onlyLeaves) return null
+        val told = if (o.step.once && newScreen) told(now) else emptySet()
+        val text = done.takeLastWhile { !it.once }.lastOrNull { it.kind == StepKind.TYPE }?.values?.text
+        val stands = o.step.once && text != null && Persons.isChat(before) && SentText.typed(before).any { it.text == text } && Persons.isChat(now) &&
+            SentText.wentOut(before, now, text)
+        return (stood(o, before, now, newScreen).orEmpty() + told + setOfNotNull(hash.of(SentText.STANDS).takeIf { stands })).ifEmpty { null }
+    }
+
+    /** "Message sent" comes up when the page of the message is closed already. With a name in it, it is another line for each friend. */
+    private fun told(now: Look): Set<Long> {
+        val known = done.flatMapTo(HashSet()) { it.mark?.screen?.texts.orEmpty() }
+        val names = done.mapNotNull { it.mark?.row?.name ?: it.mark?.name.takeIf { _ -> it.kind == StepKind.SET_SWITCH } }
+        return SentText.passing(now, known, hash).filter { t -> names.none { it in t } }.mapNotNull(hash::passing).take(2).toSet()
+    }
+
+    private fun stood(o: Open, before: Look, now: Look, newScreen: Boolean): Set<Long>? {
         val k = done.indexOfLast { it.kind in opens || it.onlyLeaves || it.kind == StepKind.PICK_IN_LIST && it.person == null }
         val pick = done.getOrNull(k)?.takeIf { it.mark?.row?.name != null || it.mark?.line != null } ?: return null
         val typed = done.drop(k + 1).filter { it.kind == StepKind.TYPE }.mapNotNull { hash.line(it.values.text) }
@@ -887,7 +902,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             filled = filled,
             checks = if (step.once && hasChecked) before.checks(hash) else null,
             chips = if (step.once) Persons.chips(before).mapTo(HashSet()) { hash.of(Clean.text(it)) } else null,
-            account = hash.line(Persons.account(before)),
+            account = hash.exactly(Persons.account(before)),
             // Whoever is quick presses "OK" before anybody could see what he chose. Then nothing is known.
             chosen = if (node != null && lookAt > lastChoiceAt && Danger.ends(step, before, node)) listOf(before.chosenAround(node, hash)) else null,
         )

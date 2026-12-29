@@ -38,7 +38,7 @@ internal object Accounts {
     private val news =
         setOf(Meaning.ONLINE, Meaning.OFFLINE, Meaning.ON, Meaning.OFF, Meaning.CREATE, Meaning.OPEN, Meaning.SETTINGS, Meaning.ACTIVE, Meaning.INACTIVE)
 
-    fun card(raw: String?): String? = card.matchEntire(Clean.text(raw))?.let { "sim ${it.groupValues[1]}" }
+    fun card(raw: String?): String? = card.matchEntire(Clean.text(raw))?.let { "SIM ${it.groupValues[1]}" }
 }
 
 /** What stands in place of a title while there is no network. */

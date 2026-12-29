@@ -86,7 +86,7 @@ object MarkMaker {
             isTwin = me.name != null && rows.any { it !== me && Clean.text(it.name) == Clean.text(me.name) && isSameSection(look, list, it.node, row) },
             headline = hash.line(look.headline(list, row) ?: look.shelf(list)),
             whose = Kinds.ofRow(look, node),
-            address = Kinds.addressOf(look, node)?.let(hash::line),
+            address = Kinds.addressOf(look, node)?.let(hash::exactly),
         )
     }
 

@@ -228,6 +228,57 @@ internal class Post {
         letters.removeAll { it.step == i }
     }
 
+    /** Somebody was meant to get what step [i] did. */
+    fun knows(i: Int): Boolean = letters.any { it.step == i }
+
+    /** The page shows that it didn't go, in whatever words. */
+    fun isLost(i: Int) = letters.filter { it.step == i }.forEach { it.sign = PostSign.LOST }
+
+    /** The app said something about it that is understood. */
+    fun hasSign(i: Int): Boolean = letters.any { it.step == i && it.sign == PostSign.LOST }
+
+    /** It goes out as soon as there is a network, and he is told so at the end. */
+    fun isStillWaiting(i: Int): Boolean = letters.any { it.step == i && (it.sign == PostSign.WAITING || isOffline && it.sign != null) }
+
+    /** The app said something about it that is understood: it waits, it failed or it is out. */
+    fun isHeard(i: Int): Boolean = letters.any { it.step == i && it.sign != null }
+
+    /**
+     * One press went to several, and now a line comes up with the names of only some of them. "Not sent to Anna" is about her, and "Sent to
+     * Anna" is about the others. Without a word that is known it counts only when the line that came up in the show had no name in it.
+     * @return true when it is clear now who didn't get it
+     */
+    fun isNamed(i: Int, lines: List<String>, isOtherwiseWithout: Boolean): Boolean {
+        val all = letters.filter { it.step == i }
+
+        // A row read out in one piece: "Anna, online".
+        fun namesOf(l: Letter) = l.names.flatMapTo(LinkedHashSet()) { listOf(it, it.substringBefore(',')) }
+        for (sentence in lines.flatMap { it.split(". ", "\n", "; ") }.map(Clean::text)) {
+            val his = all.filter { l -> namesOf(l).any { holds(sentence, it) } }
+            if (his.isEmpty()) continue
+            val sign = PostSigns.read(his.flatMap(::namesOf).sortedByDescending { it.length }.fold(sentence) { s, n -> s.replace(Clean.text(n), " ") })
+            if (sign == PostSign.WAITING || sign == PostSign.ON_ITS_WAY) continue
+            val lost = when {
+                sign == PostSign.LOST -> his
+                !isOtherwiseWithout || his.size == all.size -> continue
+                sign == PostSign.OUT -> all - his.toSet()
+                else -> his
+            }
+            lost.forEach { it.sign = PostSign.LOST }
+            return true
+        }
+        return false
+    }
+
+    private fun holds(sentence: String, name: String): Boolean {
+        val n = Clean.text(name)
+        val at = if (n.isEmpty()) -1 else sentence.indexOf(n)
+        return at >= 0 && sentence.getOrNull(at - 1)?.isLetterOrDigit() != true && sentence.getOrNull(at + n.length)?.isLetterOrDigit() != true
+    }
+
+    /** The button beside his name says something else since it was pressed. */
+    fun hasChanged(i: Int): Boolean = letters.any { it.step == i && it.button?.hasChanged == true }
+
     /** He pressed "Try again" himself. Whether it goes out this time, only the page can tell. */
     fun isTriedAgain(i: Int, now: Long) = letters.filter { it.step == i }.forEach {
         it.sign = null

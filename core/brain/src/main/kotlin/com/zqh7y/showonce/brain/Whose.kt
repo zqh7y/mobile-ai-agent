@@ -35,7 +35,7 @@ internal object Kinds {
         val clean = Clean.text(line)
         if (clean.isEmpty() || clean.length > LONGEST) return null
         fun isAll(list: WordList) = list.matches(clean) && Clean.words(list.cut(clean)).none { w -> w.any(Char::isLetter) && w !in beside }
-        return if (clean.any(Char::isDigit) && isAll(members)) {
+        return if (clean.any(Char::isDigit) && isAll(members) || isCrowd(clean)) {
             Whose.GROUP
         } else if (clean.none(Char::isDigit) && isAll(firms)) {
             Whose.FIRM
@@ -43,6 +43,17 @@ internal object Kinds {
             null
         }
     }
+
+    /**
+     * "1,204 subscribers": a number and one word for those it counts, in any language. A list may have
+     * "12 things", so it takes a hundred. How long, how far and what is new says nothing about it.
+     */
+    private fun isCrowd(clean: String): Boolean =
+        crowd.matches(clean) && clean.count(Char::isDigit) > 2 && !Numbers.isAmount(clean) && !Numbers.isNews(clean) && !Numbers.isCounted(clean) &&
+            !Numbers.hasTime(clean) &&
+            Label(clean).reading.meanings.isEmpty()
+
+    private val crowd = Regex("\\d[\\d.,' ]*\\s?\\p{L}{3,}")
 
     /** Somewhere in this line, behind the name. */
     fun inLine(raw: String?): Whose? = raw?.split(parts)?.firstNotNullOfOrNull(::read)

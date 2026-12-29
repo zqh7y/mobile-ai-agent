@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSign
 import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.ScreenPrint
 import kotlin.math.abs
 
@@ -12,6 +14,9 @@ import kotlin.math.abs
  * the button "Send".
  */
 internal object SentText {
+    /** Kept with "Send" when the message stood in the chat after it, so that it has to stand there next time. No page says this. */
+    const val STANDS = "\u0001stands"
+
     /** Long messages are cut on the page: "… Read more". */
     private const val ENOUGH = 60
 
@@ -105,6 +110,79 @@ internal object SentText {
         // "Delivered" became "Read" as well.
         return new.messages.takeLast(2).any(message::isIn)
     }
+
+    /** The page is full of nothing but these words, without a time. One more of them pushes the oldest away, and the page looks as before. */
+    fun looksTheSame(before: Look, text: String): Boolean {
+        val message = Message(text)
+        val was = message.placesOn(before)
+        if (was.size < LAST) return false
+        return chat(before, was)?.messages?.all(message::isIn) == true
+    }
+
+    /**
+     * Lines in the lower half that belong to nothing around them: no button, no row, nothing that can be scrolled. "Message sent" comes up
+     * like this and goes away again.
+     * @param known the words of the pages as they are without it
+     */
+    fun passing(l: Look, known: Set<Long>, hash: WordHash): List<String> = l.screen.nodes.indices.filter { i ->
+        val n = l.screen.nodes[i]
+        l.visible(i) && !n.editable && n.role != Role.TAB && n.box.centerY * 2 > l.screen.height && l.pressable(i) == null && l.rowOf(i) == null
+    }.mapNotNull { l.screen.nodes[it].text }.filter { t -> isWords(Clean.text(t)) && hash.line(t) !in known }
+
+    /** What stands beside the message that has just gone out. */
+    enum class Beside {
+        /** Only what stood beside the older ones, too. */
+        AS_ALWAYS,
+
+        /** A word or a sign that no other message has. It may still change. */
+        NEW,
+
+        /** Something to press that no other message has: the app wants something for this one. */
+        BUTTON,
+    }
+
+    /**
+     * What an app writes at a message says how it went, in words that nobody can list. But those that went well look like the older ones,
+     * and the one that didn't gets something to press.
+     */
+    fun beside(before: List<Look>, now: Look, text: String?, came: Set<Long>, hash: WordHash): Beside {
+        val nodes = now.screen.nodes
+        val message = text?.let(::Message)
+        val places = message?.placesOn(now)
+            ?: nodes.indices.filter { i -> now.visible(i) && isAmongOthers(now, i) && nodes[i].text?.let { hash.line(words(it)) in came } == true }
+        val own = ownPlaces(now).toSet()
+        val here = places.filter { it in own }.ifEmpty { places }.maxByOrNull { nodes[it].box.bottom } ?: return Beside.AS_ALWAYS
+        val box = nodes[here].box
+        val known = before.flatMapTo(HashSet()) { l -> l.screen.nodes.indices.flatMap { signsOf(l, it) } }
+        val near = nodes.indices.filter { i ->
+            val b = nodes[i].box
+            i != here && now.visible(i) && !nodes[i].editable && nodes[i].window == nodes[here].window && !now.screen.isAbove(i, here) &&
+                b.height <= box.height * 2 && b.centerY >= box.top && b.centerY <= box.bottom + box.height * 3 / 2 && isAmongOthers(now, i)
+        }
+        val inside = Clean.text(nodes[here].text ?: nodes[here].description).split(apart).filterNot { message?.isIn(it) ?: (hash.line(it) in came) }
+        val new = near.filter { i -> signsOf(now, i).any { it !in known } }
+        return when {
+            new.any { i -> nodes[i].clickable && isOdd(now.face(i).name) } -> Beside.BUTTON
+            new.any { !nodes[it].clickable } || inside.any { says(it) && it !in known } -> Beside.NEW
+            else -> Beside.AS_ALWAYS
+        }
+    }
+
+    /** "Reply" and "Copy" are offered at every message. */
+    private fun isOdd(name: String?): Boolean =
+        PostSigns.read(name) == PostSign.LOST || Label(name).reading.let { it.meanings.isEmpty() || it.rest.isNotEmpty() }
+
+    /** What it says, piece by piece. Something without a word is known by its shape. */
+    private fun signsOf(l: Look, i: Int): List<String> = l.screen.nodes[i].let { n ->
+        val said = listOfNotNull(n.text, n.description).flatMap { Clean.text(it).split(apart) }
+        if (n.clickable && said.all { it.isBlank() }) listOf("${n.role} ${n.viewId} ${n.box.width} ${n.box.height}") else said.filter(::says)
+    }
+
+    private fun says(piece: String): Boolean = isWords(piece) && PostSigns.read(piece) != PostSign.OUT
+
+    private fun isWords(piece: String): Boolean = piece.any(Char::isLetter) && !Numbers.isNews(piece)
+
+    private val apart = Regex("\\s*[,;·•|]\\s+|\\n|\\.\\s+")
 
     private val besides = Regex("\\s*(?:[,;·•|]\\s+|\\n)")
 
@@ -292,10 +370,14 @@ internal object SentText {
         val above = nodes.indices.filter(::isAboveIt)
         // Whoever answers sees the message once more above the field. Then the cross beside it is one, whatever it is called.
         val quotes = above.filter { t -> l.pressable(t) == null && nodes[t].text?.let { isQuote(l, field, it) } == true }
+
+        // One small thing to press beside a line, and nothing else on that line to press: it can only be about the line.
+        fun isAlone(i: Int) = nodes[i].box.width * 3 < l.screen.width &&
+            above.none { it != i && nodes[it].clickable && nodes[it].box.centerY in nodes[i].box.top..nodes[i].box.bottom }
         val crosses = above.filter { i ->
             nodes[i].clickable &&
                 (
-                    isCross(l, i) ||
+                    isAlone(i) || isCross(l, i) ||
                         nodes[i].box.let { it.width * FEW <= l.screen.width } && quotes.any { abs(nodes[it].box.centerY - nodes[i].box.centerY) <= bar.height }
                     )
         }
@@ -303,6 +385,24 @@ internal object SentText {
             val says = nodes[t].text
             says?.any(Char::isLetterOrDigit) == true && l.pressable(t).let { it == null || it !in crosses } &&
                 crosses.any { abs(nodes[it].box.centerY - nodes[t].box.centerY) <= bar.height } && hash.line(says)?.let { it !in known.texts } == true
+        }
+    }
+
+    /**
+     * "Comment as: Bakery" at the field, and in the show another name stood there. Suggestions and what somebody is doing don't say it with a
+     * colon.
+     */
+    fun speaksAsAnother(l: Look, button: Int, known: ScreenPrint, hash: WordHash): Boolean {
+        val nodes = l.screen.nodes
+        val bar = nodes.indices.filter { nodes[it].editable && !nodes[it].password && l.visible(it) && !isSearch(l, it) }
+            .minByOrNull { abs(nodes[it].box.centerY - nodes[button].box.centerY) }?.let { nodes[it].box } ?: return false
+        return nodes.indices.any { i ->
+            val said = Clean.text(nodes[i].text ?: nodes[i].description)
+            val value = said.substringAfter(':', "").trim()
+            nodes[i].clickable && !nodes[i].editable && l.visible(i) && l.rowOf(i) == null &&
+                nodes[i].box.let { it.bottom <= bar.bottom && it.bottom >= bar.top - bar.height * 2 } &&
+                value.any(Char::isLetter) && said.substringBefore(':').any(Char::isLetter) && Clean.words(said).size <= FEW + 1 &&
+                hash.line(said) !in known.texts
         }
     }
 
