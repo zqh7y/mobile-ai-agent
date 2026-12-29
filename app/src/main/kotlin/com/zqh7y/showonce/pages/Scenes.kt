@@ -5,6 +5,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -62,14 +65,17 @@ import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.chat.TaskName
 import com.zqh7y.showonce.chat.Text
 import com.zqh7y.showonce.look.Air
+import com.zqh7y.showonce.look.BigRecord
+import com.zqh7y.showonce.look.BigTask
 import com.zqh7y.showonce.look.Circled
 import com.zqh7y.showonce.look.FIELD
+import com.zqh7y.showonce.look.LocalLife
 import com.zqh7y.showonce.look.LocalStill
 import com.zqh7y.showonce.look.Look
 import com.zqh7y.showonce.look.Mood
-import com.zqh7y.showonce.look.Orbs
 import com.zqh7y.showonce.look.Seat
 import com.zqh7y.showonce.look.SlimeView
+import com.zqh7y.showonce.look.SmallTasks
 import com.zqh7y.showonce.look.TEXT_SIDE
 import com.zqh7y.showonce.look.TEXT_TOP
 import com.zqh7y.showonce.look.TaskFace
@@ -106,9 +112,9 @@ internal sealed interface Scene {
     }
 
     companion object {
-        /** @param likely the tasks for a chat in which nothing was said yet. */
-        fun of(messages: List<Message>, likely: List<TaskName>? = null): Scene {
-            val last = messages.lastOrNull() ?: return if (likely == null) Talk else Home(null, likely, null)
+        /** @param isNew a chat in which nothing was said yet has the main screen, too. */
+        fun of(messages: List<Message>, isNew: Boolean = false): Scene {
+            val last = messages.lastOrNull() ?: return if (isNew) Home(null, emptyList(), null) else Talk
             val before = messages.getOrNull(messages.lastIndex - 1)
             val body = last.body
             return when {
@@ -153,47 +159,65 @@ private fun Middle(seat: (Seat?) -> Unit) {
     )
 }
 
-/** The tasks around the slime. */
+/**
+ * The main screen: the slime, one sentence, and what was used last. Nothing here has to do with the time of day.
+ * @param recent the tasks, the one that was used last first.
+ * @param awake somebody writes below. Then the slime sits there, and its place goes to the words.
+ */
 @Composable
 internal fun HomeScene(
     scene: Scene.Home,
-    face: (TaskName) -> TaskFace?,
+    recent: List<TaskFace>,
     typed: String,
+    awake: Boolean,
     modifier: Modifier,
     seat: (Seat?) -> Unit,
-    looks: (Offset?) -> Unit,
     eats: () -> Unit,
     tell: (Event) -> Unit,
 ) {
     val m = scene.message
-    Box(modifier) {
-        Orbs(
-            scene.tasks.take(MOST_TASKS).mapNotNull(face),
-            typed,
-            stringResource(ServiceR.string.choice_run),
-            stringResource(R.string.page_new),
-            stringResource(R.string.show_new),
-            Modifier.fillMaxSize(),
-            seat,
-            looks,
-            eats,
-            run = { tell(Event.PressedTask(it.id)) },
-            new = {
-                val i = m?.choices?.indexOfFirst { it.act == Act.Show } ?: -1
-                tell(if (m != null && i >= 0) Event.Chose(m.id, i) else Event.Did(Act.Show))
-            },
-        )
-        if (scene.words != null) {
-            Writing(
-                stringResource(R.string.home_empty),
-                Type.NOTE,
-                Modifier.align(Alignment.BottomCenter).padding(Look.sides),
-                color = Look.ink.soft,
-                align = TextAlign.Center,
-            )
+    val runs = stringResource(ServiceR.string.choice_run)
+    val said = typed.trim().lowercase()
+    val found = remember(recent, said) { if (said.length < 2) null else recent.firstOrNull { fits(it.name.lowercase(), said) } }
+    val run = { t: TaskFace ->
+        eats()
+        tell(Event.PressedTask(t.id))
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(Look.sides), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (!awake) {
+            Middle(seat)
+            Air(26.dp)
+        }
+        val words = if (found !=
+            null
+        ) {
+            stringResource(R.string.home_this)
+        } else if (scene.words != null) {
+            stringResource(R.string.home_empty)
+        } else {
+            stringResource(R.string.home)
+        }
+        Writing(words, if (scene.words != null) Type.SAYS else Type.TITLE, Modifier.semantics { heading() }, align = TextAlign.Center)
+        Air(22.dp)
+        val first = found ?: recent.firstOrNull()
+        if (first != null) {
+            BigTask(first, runs) { run(first) }
+            Air(Look.near)
+        }
+        val next = if (found == null) recent.drop(1).take(2) else emptyList()
+        if (next.isNotEmpty()) {
+            SmallTasks(next, runs, run)
+            Air(Look.near)
+        }
+        BigRecord(stringResource(R.string.home_record), stands = first == null) {
+            val i = m?.choices?.indexOfFirst { it.act == Act.Show } ?: -1
+            tell(if (m != null && i >= 0) Event.Chose(m.id, i) else Event.Did(Act.Show))
         }
     }
 }
+
+/** "mor", "run morning" and "morning at 8" all mean Morning. */
+private fun fits(name: String, said: String): Boolean = said in name || name in said || said.split(' ').any { it.length > 2 && name.startsWith(it) }
 
 /**
  * Where everything is that the slime needs to know, from the top left of the page. The slime reads it while it is drawn, so
@@ -244,7 +268,7 @@ internal class Places {
  * @param letters how many are written.
  */
 @Composable
-internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks: Offset?, pokes: Int, letters: Int, poke: () -> Unit) {
+internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes: Int, letters: Int, poke: () -> Unit) {
     // On a new page nobody knows yet where the middle is. Without waiting it would jump there from the field.
     if (middle && !places.known) return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -262,8 +286,6 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks:
     val walk by springy(goes)
     fun onField(far: Float) = Offset(if (rtl) places.wide - rest - far else rest + far, places.top + deep)
     val look = when {
-        looks != null -> looks
-
         awake && places.caret != Offset.Zero -> {
             val letter = Offset(text + places.caret.x, places.top + with(density) { TEXT_TOP.toPx() } + places.caret.y)
             towards(letter - onField(goes), with(density) { 90.dp.toPx() })
@@ -271,7 +293,7 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks:
 
         awake -> Offset(-0.3f, 0.9f)
 
-        else -> Offset.Zero
+        else -> Offset(0f, 0.5f)
     }
     Box(
         // It takes no room between the chat and the writing field, and it is drawn from there.
@@ -287,7 +309,9 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, looks:
             alpha = if (places.top == 0f) 0f else 1f
         }.size(SMALL).clearAndSetSemantics {}.clickable(remember { MutableInteractionSource() }, null, onClick = poke),
     ) {
-        SlimeView(if (awake || looks != null) Mood.LOOKS else Mood.SLEEPS, SMALL, at = { look }, pokes = pokes, nods = letters)
+        // In the middle it falls asleep when nobody has touched the page for a while.
+        val sleeps = !awake && !(middle && LocalLife.current.moves)
+        SlimeView(if (sleeps) Mood.SLEEPS else Mood.LOOKS, SMALL, at = { look }, pokes = pokes, nods = letters)
     }
 }
 
@@ -368,7 +392,7 @@ internal fun TopBar(menu: Boolean, head: Head?, tell: (Event) -> Unit) {
 /** Between the edge of the screen and the writing field. */
 internal val FIELD_SIDE = 14.dp
 
-private val BIG = 132.dp
+private val BIG = 116.dp
 private val SMALL = 46.dp
 
 /** So deep the slime sits behind the writing field. */
@@ -379,4 +403,3 @@ private const val WALKS = 0.72f
 
 /** With bigger letters than these there is no room for a slime in the middle, and the chat stays a chat. */
 internal const val MOST_LETTERS = 1.3f
-private const val MOST_TASKS = 5

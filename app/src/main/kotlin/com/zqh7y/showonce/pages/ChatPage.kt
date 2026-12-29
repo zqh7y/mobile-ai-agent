@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.pages
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -88,7 +90,8 @@ import com.zqh7y.showonce.service.R as ServiceR
  * @param film the steps of a task as pictures, or null when it isn't the same task any more.
  * @param watches a show is going on right now.
  * @param typed only for pictures of the page.
- * @param head what stands at the top. @param likely the tasks around the slime while nothing was said here yet.
+ * @param head what stands at the top. @param recent all tasks, the one that was used last first.
+ * @param isNew nothing was said here yet, so the main screen stands here.
  * @param finish the button at the writing field ends the show, here as everywhere else.
  */
 @Composable
@@ -102,28 +105,38 @@ fun ChatPage(
     typed: String = "",
     finish: () -> Unit = {},
     head: Head? = null,
-    likely: List<TaskName>? = null,
+    recent: List<TaskName> = emptyList(),
+    isNew: Boolean = false,
     tell: (Event) -> Unit,
 ) {
     val list = rememberLazyListState()
     val text = rememberTextFieldState(typed)
     val newest = messages.lastOrNull()?.id
     // Whatever came last is what counts now, wherever somebody was reading.
-    LaunchedEffect(newest) { list.requestScrollToItem(0) }
+    var follows by remember { mutableStateOf(true) }
+    LaunchedEffect(newest) {
+        follows = true
+        list.requestScrollToItem(0)
+    }
+    val dragged by list.interactionSource.collectIsDraggedAsState()
+    if (dragged) follows = false
+    // Something may still grow or move under it, like the keyboard. It stays with the newest until somebody reads further up.
+    LaunchedEffect(list) {
+        snapshotFlow { follows && (list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0) }.collect { if (it) list.requestScrollToItem(0) }
+    }
     val plain = LocalDensity.current.fontScale > MOST_LETTERS
-    val now = remember(messages, likely) { Scene.of(messages, likely) }
+    val now = remember(messages, isNew) { Scene.of(messages, isNew) }
     val scene = if (plain) Scene.Talk else now
     val told = messages.size - scene.folded
     val lastSteps = remember(messages) { messages.lastOrNull { it.body is Body.Steps }?.id }
     val places = remember { Places() }
     var writes by remember { mutableStateOf(false) }
-    var looks by remember { mutableStateOf<Offset?>(null) }
     var pokes by remember { mutableIntStateOf(0) }
-    LaunchedEffect(scene) { if (scene !is Scene.Home) looks = null }
+    val awake = writes || text.text.isNotEmpty()
     Box(Modifier.fillMaxSize().imePadding().onGloballyPositioned(places::page)) {
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().zIndex(if (looks != null) 1f else 0f).fades(Color(Look.ink.page)),
+                Modifier.weight(1f).fillMaxWidth().fades(Color(Look.ink.page)),
                 list,
                 contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TOP, bottom = SLIME),
                 reverseLayout = true,
@@ -136,7 +149,8 @@ fun ChatPage(
                     }
 
                     is Scene.Home -> item(key = "home") {
-                        HomeScene(scene, face, text.text.toString(), Modifier.fillParentMaxSize(), places::sits, { looks = it }, { pokes++ }, tell)
+                        val tasks = (recent.ifEmpty { scene.tasks }).mapNotNull(face)
+                        HomeScene(scene, tasks, text.text.toString(), awake, Modifier.fillParentMaxSize(), places::sits, { pokes++ }, tell)
                     }
                 }
                 items(told, key = { messages[told - 1 - it].id }) { i ->
@@ -151,8 +165,7 @@ fun ChatPage(
                     }
                 }
             }
-            val awake = writes || text.text.isNotEmpty()
-            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, looks, pokes, letters = text.text.length) { pokes++ }
+            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, pokes, letters = text.text.length) { pokes++ }
             val does = when {
                 text.text.isNotBlank() -> Sends.TEXT
                 watches -> Sends.STOP
