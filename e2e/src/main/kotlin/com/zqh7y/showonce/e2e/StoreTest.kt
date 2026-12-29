@@ -84,13 +84,19 @@ class StoreTest {
         user.writes(if (lang == "ru") "Это безопасно?" else "Is it private?")
         user.sees(user.text("privacy"))
         withoutKeyboard("offline")
-        user.writes(if (lang == "ru") "запускай каждый день в 8 утра" else "run it every day at 8 am")
+        val daily = if (lang == "ru") "запускай каждый день в 8 утра" else "run it every day at 8 am"
+        user.writes(daily)
         SystemClock.sleep(4_000)
         withoutKeyboard("daily")
+        // Closing the keyboard doesn't leave the chat in which the answer stands.
+        user.sees(daily)
+        check(!keyboard()) { "back doesn't close the keyboard" }
     }
 
+    private fun keyboard(): Boolean = Phone.shell("dumpsys input_method").contains("mInputShown=true")
+
     private fun withoutKeyboard(name: String) {
-        if (Phone.shell("dumpsys input_method").contains("mInputShown=true")) Phone.back()
+        if (keyboard()) Phone.back()
         SystemClock.sleep(2_000)
         picture(name)
     }
