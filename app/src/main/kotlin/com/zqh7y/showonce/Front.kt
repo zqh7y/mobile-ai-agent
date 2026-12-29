@@ -179,7 +179,8 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
                     watches = doing == Doing.WATCHING,
                     finish = { Link.service.value?.finishShow() },
                     head = Head(now?.name, now?.app, chats.any { it.calls }, menu),
-                    likely = if (here == GENERAL) null else tasks.sortedByDescending { it.changed }.map { TaskName(it.id, it.name) },
+                    recent = lines.mapNotNull { l -> l.taskId?.let { TaskName(it, l.name.orEmpty()) } },
+                    isNew = here != GENERAL,
                     tell = graph::tell,
                 )
             }
