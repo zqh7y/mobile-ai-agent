@@ -290,6 +290,14 @@ internal object SentText {
         return ownPlaces(l).any { i -> l.screen.nodes[i].box.top >= day && saidAt(l, i).any { hash.line(it) in lines } }
     }
 
+    /** One of these lines stands there, and it says itself that it is from today: "Told today". */
+    fun saysToday(l: Look, lines: Set<Long>, hash: WordHash): Boolean = l.screen.nodes.indices.any { i ->
+        val n = l.screen.nodes[i]
+        l.visible(i) && !n.editable && !n.clickable && listOfNotNull(n.text, n.description).any { t ->
+            hash.line(t) in lines && Clean.words(Clean.text(t)).any { it in todayWords }
+        }
+    }
+
     fun hasDay(l: Look): Boolean = dayLine(l) != null
 
     /** Where the messages of today begin. */

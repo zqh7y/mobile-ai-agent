@@ -48,6 +48,11 @@ internal class Reach private constructor(
                     steps[i] = f.copy(step = s)
                     continue
                 }
+                // Whatever it is called: what is hung up on the next page was a call.
+                if (!s.once && isHungUp(flat, i)) s = s.copy(once = true)
+                // "Add a comment" only opened the page on which it is written and sent.
+                val opensField = s.once && opensWriting(flat, i)
+                if (opensField) s = s.copy(once = false, person = null)
                 val isPeople = m != null && People.isList(m, known)
                 // "Book club" opened a chat, and "Chats" stood above the button of Anna's row. Neither says what the press does or for whom.
                 if (m?.row?.name != null && pick < 0) {
@@ -59,12 +64,14 @@ internal class Reach private constructor(
                     }
                 }
                 if (pick >= 0 && isNextRow(flat[pick].step, s)) pick = -1
+                val isByName = !s.once && opensByName(flat, i)
+                if (isByName) pick = -1
                 opener[i] = pick
                 // All that is done on his page is done for him, also what only leads on.
                 if (pick >= 0) s = named(s, flat[pick].step, hash)
                 if (pick < 0) {
                     out[i] = isPeople && isRowButton(s)
-                    if (!s.once && s.doer == Doer.APP && s.expected.newScreen && (s.mark?.row?.name != null || m?.line != null) &&
+                    if (isByName || !s.once && s.doer == Doer.APP && s.expected.newScreen && (s.mark?.row?.name != null || m?.line != null) &&
                         (isPeople || opensChatOf(flat, i))
                     ) {
                         pick = i
@@ -75,7 +82,7 @@ internal class Reach private constructor(
                     out[i] = !isAfterCall && !leads(flat, pick, i, hash)
                 }
                 if (s !== f.step) steps[i] = f.copy(step = s)
-                out[i] = out[i] || f.step.copy(once = s.once).mayGoOut(hash)
+                out[i] = out[i] || !opensField && f.step.copy(once = s.once).mayGoOut(hash)
             }
             return Reach(steps, out, opener)
         }
@@ -127,6 +134,43 @@ internal class Reach private constructor(
                             (it == Step.THE_ROW || name == null || Compare.names(it, name) || steps[k].step.kind == StepKind.TYPE)
                     }
                 }
+        }
+
+        /** The page of a call has a button that ends it. */
+        private fun isHungUp(steps: List<FlatStep>, i: Int): Boolean {
+            val s = steps[i].step
+            if (s.kind != StepKind.PRESS || s.doer != Doer.APP || !s.expected.newScreen || s.onlyLeaves || s.mark == null) return false
+            val next = steps.getOrNull(i + 1)?.step?.takeIf { it.kind == StepKind.PRESS } ?: return false
+            return Label(next.mark?.name).reading.let { it.meanings == setOf(Meaning.HANG_UP) && it.rest.isEmpty() }
+        }
+
+        /** The next thing done on the page behind it was to write, and only then something went out from there. */
+        private fun opensWriting(steps: List<FlatStep>, i: Int): Boolean {
+            val s = steps[i].step
+            if (s.kind != StepKind.PRESS || s.doer != Doer.APP || !s.expected.newScreen || s.mark == null) return false
+            if (steps.getOrNull(i + 1)?.step?.let { it.kind == StepKind.TYPE && it.person != null } != true || i > 0 && isWritten(steps, i)) return false
+            if (Label(s.mark?.name).reading.meanings.any { it in calling || it == Meaning.SEND }) return false
+            return (i + 2 until steps.size).takeWhile { steps[it].step.kind !in leaving && !steps[it].step.onlyLeaves }.any { steps[it].step.once }
+        }
+
+        /** Something was written before it on the same page, and it may take that along. */
+        private fun isWritten(steps: List<FlatStep>, i: Int): Boolean =
+            (i - 1 downTo 0).takeWhile { steps[it].step.kind !in leaving && !steps[it].step.onlyLeaves && !steps[it].step.once }.any {
+                steps[it].step.kind ==
+                    StepKind.TYPE
+            }
+
+        /** No list says that it is a row, but it is called like the one whose page comes behind it. */
+        internal fun opensByName(steps: List<FlatStep>, i: Int): Boolean {
+            val s = steps[i].step
+            val name = s.mark?.takeIf { it.row == null && it.line == null }?.let { it.title ?: it.text ?: it.description }?.let(Clean::text)
+            if (name.isNullOrEmpty() || s.kind != StepKind.PRESS || s.person != null || s.doer != Doer.APP || !s.expected.newScreen) return false
+            if (!Label(name).reading.meanings.isEmpty()) return false
+            val behind = (i + 1 until steps.size).takeWhile { steps[it].step.kind !in leaving && !steps[it].step.onlyLeaves }.map { steps[it].step }
+            val first = behind.indexOfFirst { it.person != null }.takeIf { it >= 0 } ?: return false
+            // "Send to" opens a page that is called "Send to", and there others are chosen.
+            if (behind.take(first + 1).any { it.kind == StepKind.PICK_IN_LIST || it.kind == StepKind.SET_SWITCH || it.mark?.row != null }) return false
+            return Clean.text(behind[first].person) == name
         }
 
         /** The list stands beside the chat, and this is the next one in it. */

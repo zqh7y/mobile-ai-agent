@@ -18,6 +18,14 @@ class StatesTest {
     }
 
     @Test
+    fun `what stands small behind his name leaves it his`() {
+        assertThat(States.isHis("Isolde, is writing", "Isolde")).isTrue()
+        assertThat(States.isHis("Isolde, Fenwick", "Isolde")).isFalse()
+        assertThat(States.isHis("Isolde Marlo", "Isolde")).isFalse()
+        assertThat(States.isHis("Isoldes, is writing", "Isolde")).isFalse()
+    }
+
+    @Test
     fun `no title is too odd to be read`() {
         val parts = listOf("", " ", "31", "8:14", "…", "🙂", "Anna", "anna", "דנה", "+972", "(", "\u200f", "É", "ß", "一", "–", "a…", "7€")
         val between = listOf(", ", " · ", "|", " - ", "\n", ";", " ")

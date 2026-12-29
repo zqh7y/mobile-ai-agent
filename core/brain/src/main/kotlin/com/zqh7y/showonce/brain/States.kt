@@ -30,6 +30,17 @@ internal object States {
         return name.takeIf { isState(rest) || Kinds.inLine(rest) != null || isSmall(rest) && !isSmall(name) && (isBusy(rest) || clock.containsMatchIn(rest)) }
     }
 
+    /**
+     * "Dad, is writing" above the chat that [name]'s own row just opened, in any language. Only where that row was pressed: anywhere else "Dad, my
+     * neighbour" may be another one.
+     */
+    fun isHis(title: String, name: String): Boolean {
+        val at = cut.find(title) ?: return false
+        val rest = title.substring(at.range.last + 1).trim()
+        return name.isNotBlank() && Clean.text(title.substring(0, at.range.first)) == Clean.text(name) && isSmall(rest) && cut.find(rest) == null &&
+            rest.length <= LONGEST
+    }
+
     /** It begins with such a word. Behind it may stand what he records, or since when he is away. */
     private fun isState(rest: String): Boolean {
         val words = Clean.words(Clean.text(rest))

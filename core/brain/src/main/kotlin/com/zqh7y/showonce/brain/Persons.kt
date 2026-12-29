@@ -94,8 +94,11 @@ object Persons {
 
     /** Apps with several accounts write the one that is signed in on the picture at the top: "Signed in as anna@example.com". */
     fun account(look: Look): String? = look.screen.nodes.let { nodes ->
+        // Whoever stands in "To" gets the mail and doesn't send it.
+        val getsIt by lazy(LazyThreadSafetyMode.NONE) { chips(look) }
         val atTop = nodes.indices.filter { i ->
-            nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null
+            nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null &&
+                (nodes[i].text.usable() == null || look.face(i).name !in getsIt)
         }
         atTop.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
             ?: atTop.mapNotNull { Accounts.named(nodes[it].description ?: nodes[it].text) }.distinct().singleOrNull()

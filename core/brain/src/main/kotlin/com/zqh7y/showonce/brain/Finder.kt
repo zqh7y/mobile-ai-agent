@@ -598,6 +598,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
 
     private fun decide(scene: Scene, step: Step, scored: List<Candidate>): Answer {
+        val answer = weigh(scene, step, scored)
+        if (answer !is Answer.Unsure || answer.candidates.isEmpty()) return answer
+        // Whoever isn't sure below a new window has to get rid of the window first.
+        val popup = popupOnTop(scene)?.takeIf { p -> answer.candidates.none { scene.s.nodes[it.node].window == p.window } } ?: return answer
+        return Answer.InTheWay(popup)
+    }
+
+    private fun weigh(scene: Scene, step: Step, scored: List<Candidate>): Answer {
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
         val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) }
@@ -613,6 +621,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
             // The ids changed places, for example because a line was added above. Then the name is right and the id is wrong.
             idWandered(scene, best.node) -> config.unsure
+
+            // The field of the chat, moved by the keyboard. Above it stands another message every day.
+            isSameWriting(scene, best.node) -> config.unsure
 
             else -> config.foundByName
         }
@@ -891,6 +902,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             abs(was.left - now.left) <= SLACK && abs(was.right - now.right) <= SLACK &&
             (keys - nodes[field].box.bottom).toFloat() / scene.s.height in -SLACK..NEAR_KEYS
     }
+
+    /** The only field of the page from the show. It asks for the same, word by word, and stands in the same line above the edge or the keyboard. */
+    private fun isSameWriting(scene: Scene, i: Int): Boolean = scene.mark.role == Role.FIELD && !scene.s.cut && scene.mark.doubles == 0 &&
+        !scene.hint.isEmpty && scene.hint.clean == scene.look.face(i).hintLabel.clean && scene.look.path(i) == scene.mark.path && isInLineOfWriting(scene, i)
 
     private fun farFrom(scene: Scene, i: Int): Double {
         val now = scene.look.place(i)
