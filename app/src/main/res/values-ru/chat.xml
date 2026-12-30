@@ -65,7 +65,7 @@
         <item quantity="many">У вас %1$s задач:</item>
         <item quantity="other">У вас %1$s задачи:</item>
     </plurals>
-    <string name="input_hint">Напишите или выберите</string>
+    <string name="input_hint">Напишите, что сделать</string>
     <string name="unknown">Я понимаю только короткие команды. Выберите:</string>
     <string name="help">Покажите что-нибудь один раз, и я повторю это, когда захотите.</string>
     <string name="help_examples">Можно написать «запусти %1$s», «%1$s каждый день в 8», «удали %1$s», «токены» или «настройки».</string>

@@ -63,7 +63,7 @@
         <item quantity="one">You have %1$s task:</item>
         <item quantity="other">You have %1$s tasks:</item>
     </plurals>
-    <string name="input_hint">Write or pick</string>
+    <string name="input_hint">Write what to do</string>
     <string name="unknown">I only know short commands. Pick one:</string>
     <string name="help">Show me something once, and I’ll do it again whenever you like.</string>
     <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>

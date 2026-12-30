@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +68,7 @@ import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
 import com.zqh7y.showonce.look.Film
 import com.zqh7y.showonce.look.Look
+import com.zqh7y.showonce.look.More
 import com.zqh7y.showonce.look.Note
 import com.zqh7y.showonce.look.Prompt
 import com.zqh7y.showonce.look.Says
@@ -169,35 +172,41 @@ fun ChatPage(
             val does = when {
                 text.text.isNotBlank() -> Sends.TEXT
                 watches -> Sends.STOP
-                else -> Sends.NEW
+                else -> Sends.NOTHING
             }
+            val focus = LocalFocusManager.current
+            val menu = {
+                focus.clearFocus()
+                if (head == null) tell(Event.Did(Act.Open(Page.TASKS))) else head.menu()
+            }
+            val name = head?.name ?: recent.firstOrNull()?.name
+            val daily = name?.let { stringResource(R.string.prompt_daily, it) }
             Prompt(
                 text,
                 stringResource(R.string.input_hint),
                 does,
-                stringResource(
-                    if (does == Sends.TEXT) {
-                        R.string.page_send
-                    } else if (does == Sends.STOP) {
-                        R.string.page_finish
-                    } else {
-                        R.string.show_new
-                    },
-                ),
-                Modifier.zIndex(1f).navigationBarsPadding().padding(start = FIELD_SIDE, end = FIELD_SIDE, bottom = 12.dp).onGloballyPositioned(places::field),
+                stringResource(if (does == Sends.STOP) R.string.page_finish else R.string.page_send),
+                Modifier.zIndex(1f).navigationBarsPadding().padding(start = FIELD_SIDE, end = FIELD_SIDE, bottom = 12.dp),
+                Modifier.onGloballyPositioned(places::field),
+                more = if (now is Scene.Hello) {
+                    emptyList()
+                } else {
+                    listOfNotNull(
+                        More(stringResource(R.string.home_record), More.Sign.RECORD) { tell(Event.Did(Act.Show)) },
+                        // The sentence that does it is written for him. So he can change the time, and next time he knows how to say it.
+                        daily?.let { More(stringResource(R.string.prompt_schedule), More.Sign.CLOCK) { text.setTextAndPlaceCursorAtEnd(it) } },
+                    )
+                },
+                tasks = menu,
                 wakes = { writes = it },
                 caret = { places.caret = it },
             ) {
-                when (does) {
-                    Sends.TEXT -> {
-                        val said = text.text.trim().toString()
-                        text.clearText()
-                        tell(Event.Typed(said))
-                    }
-
-                    Sends.STOP -> finish()
-
-                    Sends.NEW -> tell(Event.Did(Act.Show))
+                if (does == Sends.STOP) {
+                    finish()
+                } else {
+                    val said = text.text.trim().toString()
+                    text.clearText()
+                    tell(Event.Typed(said))
                 }
             }
         }
