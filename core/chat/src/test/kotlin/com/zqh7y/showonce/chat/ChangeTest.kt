@@ -454,7 +454,7 @@ class ChangeTest {
                 tap("Eva")
                 back()
             }
-            p.presses(Text.ALWAYS).presses(Text.RENAME).types("Streaks").presses(Text.LATER)
+            p.presses(Text.KEEP_SO_FAR).presses(Text.ALWAYS).presses(Text.RENAME).types("Streaks").presses(Text.LATER)
             p.pressesTask("Streaks").end().types("add to streaks").presses(Text.OK).runs().shows {
                 for (n in listOf("Anna", "Ben")) {
                     tap(n)

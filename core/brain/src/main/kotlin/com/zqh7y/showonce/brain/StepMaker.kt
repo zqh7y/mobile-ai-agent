@@ -106,12 +106,16 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private var emptied: Emptied? = null
 
     /** A press while something stood in a text field. The page will show if the text went along. */
-    private class Carried(val id: String, val at: Long, val before: Look, val texts: List<SentText.Typed>, val leadsAway: Boolean) {
+    private class Carried(val id: String, val at: Long, val before: Look, val texts: List<SentText.Typed>, val leadsAway: Boolean, val name: String?) {
         /** The page was seen since then, and the text still stood in its field. */
         var didNothing = false
 
         fun tookIt(now: Look): Boolean =
-            now.screen.packageName == before.screen.packageName && texts.any { SentText.wentWithPress(before, now, it, leadsAway) }
+            now.screen.packageName == before.screen.packageName && texts.any { !isFound(it, now) && SentText.wentWithPress(before, now, it, leadsAway) }
+
+        /** "Anna" was typed, "Anna" was pressed, and now her page is open. The name was only looked up, whatever the field is called. */
+        private fun isFound(t: SentText.Typed, now: Look): Boolean =
+            name != null && Clean.text(name) == Clean.text(t.text) && Persons.isCalled(now, name) && Persons.isChat(now)
     }
 
     private val carried = ArrayList<Carried>()
@@ -674,6 +678,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** Something is pressed while a text stands in a field. */
     private fun mayTake(step: Step, at: Long, before: Look, node: Int?, texts: List<SentText.Typed>) {
+        // What was typed is only what he looked for, and he took what it found.
+        if (node != null && texts.all { isLookedFor(before, node, it) }) return
         val leadsAway = Danger.leadsAway(before, node)
         carried.filter { it.at < lookAt }.forEach { it.didNothing = true }
         // Whoever goes back is only quicker than the page.
@@ -682,7 +688,19 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val isUnnamed = (picked ?: openedByName(before))?.let { isUnnamed(step, before, it, hasText = true) } == true
         carriers[step.id] = if (isUnnamed) null else picked ?: leftOpen(before)
         if (carriers[step.id] == null && !isUnnamed && !isOnlyTheApp(before) && !isAddressed(step, before)) nobodyKnows += step.id
-        if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
+        if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway, step.mark?.let { it.row?.name ?: it.title ?: it.text ?: it.description })
+    }
+
+    /** The row that was pressed is called like the words in a field above the list. In a chat the field is below. */
+    private fun isLookedFor(before: Look, node: Int, t: SentText.Typed): Boolean {
+        val wanted = Clean.words(Clean.text(t.text)).ifEmpty { return false }
+        if (Persons.isChat(before) || t.field.box.top >= before.screen.nodes[node].box.top) return false
+        val row = before.rowOf(node)?.let { (list, row) -> before.rows(list).firstOrNull { it.node == row } }
+        // With a single thing found there is no list any more.
+        val names = listOfNotNull(row?.name ?: before.face(node).name?.lineSequence()?.first()) + row?.let(CalledToday::namesOf).orEmpty()
+        return names.map { Clean.words(Clean.text(it)).take(wanted.size) }.any { n ->
+            n.size == wanted.size && n.dropLast(1) == wanted.dropLast(1) && n.last().startsWith(wanted.last())
+        }
     }
 
     private fun leftOpen(before: Look): String? = context.appName(before.screen.packageName).let { app ->
@@ -907,7 +925,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         } else {
             now.lines(hash) - before.lines(hash)
         }
-        return (o.step.mark?.came.orEmpty() + (new - typed.toSet())).take(MOST_OWN).toSet().ifEmpty { null }
+        val came = (new - typed.toSet()).ifEmpty {
+            if (Persons.isChat(now) && !isPost && Persons.isChat(before)) setOfNotNull(SentText.oneMore(before, now, hash)) - typed.toSet() else emptySet()
+        }
+        return (o.step.mark?.came.orEmpty() + came).take(MOST_OWN).toSet().ifEmpty { null }
     }
 
     /** What has to be the same on the page before this is done again. */

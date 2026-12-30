@@ -186,9 +186,9 @@ class EditsTest {
                 send("hi")
             }
         }
-        // The brain alone would begin with the second text for Mia, because that covers more steps.
+        // Beginning with the second text for Mia would cover more steps, and mix what is hers with the row of the next one.
         val (bare, _) = Groups.group(shown.steps)
-        assertThat(bare.first { it.group != null }.kind).isEqualTo(StepKind.TYPE)
+        assertThat(bare.first { it.group != null }.kind).isEqualTo(StepKind.PICK_IN_LIST)
         val (steps, groups) = Edits.grouped(shown.steps)
         assertThat(groups.single().members.map { it.name }).containsExactly("Anna", "Ben").inOrder()
         val t = Task("t1", "Task", steps, groups, salt = Lab.SALT)

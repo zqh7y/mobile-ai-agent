@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.brain.Sentences
+import com.zqh7y.showonce.brain.onlyOpensChats
 import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
@@ -50,29 +51,37 @@ private fun Talk.named(t: Task): String = memory.names[t.id]?.let { Naming.uniqu
 
 /** Everything that was shown until now, and what is still open about it. */
 internal fun Talk.got(shown: Task, end: ShowEnd) {
-    val t = if (end == ShowEnd.SERVICE_GONE) shown.withoutTheSwitch() else shown
+    // A task that does nothing is never kept without a word.
+    val isSilent = end == ShowEnd.DONE && shown.state != TaskState.DRAFT && shown.onlyOpensChats
+    val t = if (end == ShowEnd.SERVICE_GONE) {
+        shown.withoutTheSwitch()
+    } else if (isSilent) {
+        shown.copy(state = TaskState.DRAFT)
+    } else {
+        shown
+    }
     keep(t)
     talkAbout(t)
     say(Text.GOT_IT, Arg.Count(Notes.count(t)))
     steps(t)
     if (t.state != TaskState.DRAFT) return askAbout(t, t.steps.mapTo(HashSet()) { it.id }, isNew = true)
     why(end)
-    isThatAll(t, end)
+    isThatAll(t, end, isSilent)
 }
 
 /**
  * The show was cut off, or nobody understood the last press. Only the user knows what is missing.
  * @param end how the last show ended. When that one was fine and brought nothing new, it is still open what was asked before.
  */
-internal fun Talk.isThatAll(t: Task, end: ShowEnd) {
-    val reasons = setOf(Text.CUT_OFF, Text.END_LOST)
+internal fun Talk.isThatAll(t: Task, end: ShowEnd, isSilent: Boolean = false) {
+    val reasons = setOf(Text.CUT_OFF, Text.END_LOST, Text.NO_SENDING)
     val before = messages.lastOrNull { m -> (m.body as? Body.Said)?.words?.text in reasons && m.choices.any { it.act == Act.KeepSoFar(t.id) } }
     val asked = (before?.body as? Body.Said)?.words?.text
     val full = Notes.count(t) >= Task.MAX_STEPS
     say(
         when (end) {
             ShowEnd.END_LOST -> Text.END_LOST
-            ShowEnd.DONE -> asked ?: Text.CUT_OFF
+            ShowEnd.DONE -> if (isSilent) Text.NO_SENDING else asked ?: Text.CUT_OFF
             else -> Text.CUT_OFF
         },
         choices = listOfNotNull(

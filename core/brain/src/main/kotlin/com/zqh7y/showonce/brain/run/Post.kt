@@ -4,6 +4,7 @@ import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Network
+import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.Persons
 import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.WordList
@@ -182,7 +183,7 @@ internal class Post {
         }
     }
 
-    private class Line(val sign: PostSign, val key: String, val row: String?, val names: List<String>, val isLast: Boolean)
+    private class Line(val sign: PostSign, val key: String, val row: String?, val names: List<String>, val isLast: Boolean, val isInTalk: Boolean = false)
 
     private val letters = ArrayList<Letter>()
 
@@ -234,6 +235,9 @@ internal class Post {
 
     /** The page shows that it didn't go, in whatever words. */
     fun isLost(i: Int) = letters.filter { it.step == i }.forEach { it.sign = PostSign.LOST }
+
+    /** The app keeps it until an hour that it names. */
+    fun isForLater(i: Int) = letters.filter { it.step == i && it.sign != PostSign.LOST }.forEach { it.sign = PostSign.WAITING }
 
     /** The app said something about it that is understood. */
     fun hasSign(i: Int): Boolean = letters.any { it.step == i && it.sign == PostSign.LOST }
@@ -308,7 +312,12 @@ internal class Post {
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
         // Only what the app says now counts, but "not sent" stays said.
         val seen = if (open != null) mine else mine.filter { l -> rowNames(look).ifEmpty { looseNames(look) }.any { n -> l.names.any { isHim(n, it) } } }
-        val lines = read(look)
+        val heading = Persons.heading(look)
+        // The chat of somebody who got nothing yet. What stands at one of the messages there is about that one, and not about the last thing that went out.
+        val isAnothers = open == null && heading != null && Persons.isChat(look) && mine.none { it.from == heading }
+        val lines = read(look).filterNot { isAnothers && it.isInTalk }
+        // "is typing" may stand below the name one moment and be gone the next.
+        val page = open?.lineSequence()?.first()?.trim()
         for (l in mine) {
             val asBefore = l.button?.isAsBefore(look) ?: continue
             if (!asBefore) {
@@ -318,7 +327,6 @@ internal class Post {
             }
         }
         seen.forEach { l -> if (isOver(l, look, lines, isMissing, isChat = open != null, now)) l.sign = null }
-        val heading = Persons.heading(look)
         if (open == null && !isMissing && heading != null) seen.forEach { l -> if (l.from != heading) l.wasOnline = true }
         mine.forEach { l ->
             if (lines.any { isOut(look, it, l, open != null) }) {
@@ -327,9 +335,9 @@ internal class Post {
             }
         }
         // A little message that went away and came again is about something new.
-        val shown = lines.filter { it.row == null }.mapTo(HashSet()) { "$open|${it.key}" }
-        PostSign.entries.map { "$open|$it" }.filter { it !in shown }.forEach(before::remove)
-        for ((key, all) in lines.filter { it.sign != PostSign.OUT }.groupBy { "$open|${it.key}" }) {
+        val shown = lines.filter { it.row == null }.mapTo(HashSet()) { "$page|${it.key}" }
+        PostSign.entries.map { "$page|$it" }.filter { it !in shown }.forEach(before::remove)
+        for ((key, all) in lines.filter { it.sign != PostSign.OUT }.groupBy { "$page|${it.key}" }) {
             // A little message at the bottom comes when the next page is open already. This one has just got nothing.
             if (open != null && mine.isEmpty() && all[0].row == null && all[0].sign == PostSign.LOST && key !in before) {
                 letters.lastOrNull()?.takeIf { it.sign == null && !it.wasSeenOut && now - it.at < TOAST_MILLIS }?.sign = PostSign.LOST
@@ -352,6 +360,9 @@ internal class Post {
         if (l.sign == PostSign.LOST) return l.isTriedAgain
         if (lines.any { isOut(look, it, l, isChat) }) return true
         if (l.sign == PostSign.ON_ITS_WAY && now - l.at >= MOST_MILLIS) l.sign = PostSign.WAITING
+        // The chat was left while it said "Sending…". The list doesn't say that it arrived, so nobody knows.
+        // A button in a row shows it by itself.
+        if (l.sign == PostSign.ON_ITS_WAY && !isChat && l.button == null) return false
         if (l.sign != PostSign.WAITING) return true
         if (l.byTitle) return !isOffline && !isChat && Persons.heading(look) != null
         // The very line that said "Pending" is there, and it doesn't say so any more.
@@ -442,7 +453,7 @@ internal class Post {
                 // A row or a message that is read aloud in one piece, on a page that has no list.
                 val alone = alone(look, i)
                 if (alone == null) {
-                    out += Line(sign, "$sign", null, emptyList(), isLast = true)
+                    out += Line(sign, "$sign", null, emptyList(), isLast = true, isInTalk = NewLines.isInTalk(look, i))
                 } else {
                     val isLast = s.nodes.indices.none { k ->
                         s.nodes[k].box.top >= n.box.bottom && look.visible(k) && look.rowOf(k) == null &&

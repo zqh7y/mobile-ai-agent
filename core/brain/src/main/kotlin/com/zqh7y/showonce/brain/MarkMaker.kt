@@ -23,7 +23,10 @@ object MarkMaker {
             packageName = window?.packageName ?: screen.packageName,
             signer = signer,
             windowTitle = hash.line(window?.title ?: screen.title),
-            screen = look.print(hash, n.window.takeIf { screen.windows.isNotEmpty() }),
+            screen = look.print(hash, n.window.takeIf { screen.windows.isNotEmpty() }).let { p ->
+                // "Everybody on this app" above the row that was found may be a line of the list itself.
+                hash.line(Found.heading(look, node).takeIf { row?.whole != false })?.let { p.copy(texts = p.texts + it) } ?: p
+            },
             role = n.role,
             pressable = n.clickable || n.longClickable || n.checkable || n.editable,
             viewId = n.viewId,

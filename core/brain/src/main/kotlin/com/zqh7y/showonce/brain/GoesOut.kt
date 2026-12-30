@@ -24,6 +24,15 @@ val Task.reachesSomebody: Boolean get() = WordHash(salt).let { hash ->
     }
 }
 
+/**
+ * Chats were opened, and nothing was seen that writes, calls or sends. Some keyboards and pages don't tell what was typed. Whoever only wants
+ * to open a chat says so when he is asked.
+ */
+val Task.onlyOpensChats: Boolean get() = WordHash(salt).let { hash ->
+    steps.any { it.kind == StepKind.PICK_IN_LIST && it.expected.newScreen && it.mark?.own != null } &&
+        steps.none { it.doer == Doer.USER || it.kind == StepKind.ENTER || it.kind == StepKind.SET_SWITCH || it.mayGoOut(hash) }
+}
+
 /** Nothing on the page said to whom, but the button did say what it does. */
 private val Step.isSending: Boolean get() = once && Label(mark?.name).reading.meanings.any { it == Meaning.SEND || it == Meaning.REPLY }
 

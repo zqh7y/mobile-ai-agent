@@ -69,9 +69,33 @@ internal object CalledToday {
         }.filter { it.any(Char::isLetterOrDigit) }.distinct()
     }
 
+    fun namesOf(row: Row): List<String> = (namesIn(row.spoken) + namesIn(row.own).filterNot(Persons::isOnlyChanging)).distinct()
+
+    /** Whatever the app calls a chat, it says so in front of every name: "Letters with Anna, …", "Letters with Ben, …". */
+    fun withOwn(rows: List<Row>): List<Row> {
+        val said = rows.mapNotNull { r -> r.spoken?.let { it.split(' ') } }
+        if (said.size < FEWEST) return rows
+        var size = 0
+        var alike = said
+        while (true) {
+            val next = alike.filter { it.size > size + 1 }.groupBy { it[size] }.maxByOrNull { it.value.size } ?: break
+            if (next.value.size * 2 <= said.size || next.key.any(Char::isDigit) || between.containsMatchIn("${next.key} ")) break
+            alike = next.value
+            size++
+        }
+        if (size == 0) return rows
+        val head = alike[0].take(size)
+        return rows.map { r ->
+            val words = r.spoken?.split(' ')
+            if (words?.take(size) != head) r else Row(r.node, r.name, r.lead, r.position, r.real, r.ad, r.spoken, words.drop(size).joinToString(" "))
+        }
+    }
+
+    private const val FEWEST = 3
+
     private fun withoutWhom(name: String): String {
         val words = name.split(' ')
-        return words.dropWhile { Clean.text(it) in toWhom }.takeIf { it.size < words.size }?.joinToString(" ").orEmpty()
+        return words.dropWhile { Clean.text(it).trimEnd(':') in toWhom }.takeIf { it.size < words.size }?.joinToString(" ").orEmpty()
     }
 
     /** The name that stands in this row, if it is called [name] today. Otherwise what the row is called anyway. */
@@ -81,11 +105,11 @@ internal object CalledToday {
         ) {
             row.name
         } else {
-            namesIn(row.spoken).firstOrNull { Compare.names(it, name) || isSameButStreak(it, name) } ?: row.name
+            namesOf(row).firstOrNull { Compare.names(it, name) || isSameButStreak(it, name) } ?: row.name
         }
 
     /** Whose chat did this row open? The front part of it that also stands in the title there. */
-    fun openedBy(row: Row, after: Look): String? = row.spoken?.let { s -> namesIn(s).firstOrNull { Persons.isOpen(after, it) } }
+    fun openedBy(row: Row, after: Look): String? = namesOf(row).firstOrNull { Persons.isOpen(after, it) }
 
     /** In Hebrew a call and a conversation are the same word. Only what comes behind it tells them apart. */
     private val chatWith = Regex("^(?:שיחה עם |(?:chat|conversation|discussion|conversación|unterhaltung|чат|переписка|צ'אט|צאט)(?!\\p{L})).*")

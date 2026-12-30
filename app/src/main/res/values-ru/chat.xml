@@ -106,6 +106,7 @@
     <string name="too_long">Это больше %1$s шагов. Разделите на две задачи.</string>
     <string name="cut_off">Нас прервали. Всё, что уже показано, сохранено.</string>
     <string name="end_lost">Кажется, последнее нажатие не записалось. Это все шаги?</string>
+    <string name="no_sending">Чат открылся, но отправки не было видно. Это все шаги?</string>
     <string name="show_broke">У меня что-то не получилось. Покажите, пожалуйста, ещё раз.</string>
     <string name="show_rest">Показать остальное</string>
     <string name="keep_so_far">Это всё</string>

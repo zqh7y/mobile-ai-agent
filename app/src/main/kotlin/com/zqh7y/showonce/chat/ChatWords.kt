@@ -243,6 +243,7 @@ private val Text.id: Int get() = when (this) {
     Text.TOO_LONG -> R.string.too_long
     Text.CUT_OFF -> R.string.cut_off
     Text.END_LOST -> R.string.end_lost
+    Text.NO_SENDING -> R.string.no_sending
     Text.SHOW_BROKE -> R.string.show_broke
     Text.SHOW_REST -> R.string.show_rest
     Text.KEEP_SO_FAR -> R.string.keep_so_far

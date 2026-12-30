@@ -161,6 +161,7 @@ enum class Text(vararg slots: Slot) {
     TOO_LONG(NUMBER),
     CUT_OFF,
     END_LOST,
+    NO_SENDING,
     SHOW_BROKE,
     SHOW_REST,
     KEEP_SO_FAR,

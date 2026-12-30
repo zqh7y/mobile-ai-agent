@@ -219,7 +219,7 @@ internal class Reach private constructor(
             return (i + 1 until steps.size).takeWhile { steps[it].step.kind !in leaving && !steps[it].step.onlyLeaves }.isNotEmpty()
         }
 
-        private fun isAlike(a: Set<Long>, b: Set<Long>): Boolean = a.isEmpty() && b.isEmpty() || a.count { it in b } * 2 > maxOf(a.size, b.size)
+        internal fun isAlike(a: Set<Long>, b: Set<Long>): Boolean = a.isEmpty() && b.isEmpty() || a.count { it in b } * 2 > maxOf(a.size, b.size)
 
         private val leaving = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK)
         private val pressing = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST)

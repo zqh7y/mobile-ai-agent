@@ -38,6 +38,8 @@ class Row(
     val ad: Boolean,
     /** The whole line, when nothing is written in the row and it is only read aloud. */
     val spoken: String? = null,
+    /** The same without the words that most of these rows begin with, like "Letters with". */
+    val own: String? = null,
 )
 
 /**
@@ -241,7 +243,7 @@ class Look(private val raw: Screen) {
                 }
             }
         }
-        val (list, row) = rowOf(i) ?: return if (isCardAmongOthers(i)) namesOfCard(i, all) else all
+        val (list, row) = rowOf(i) ?: return if (isCardAmongOthers(i)) namesOfCard(i, all) else all.flatMap(::namesOfOne)
         if (!isWholeRow(i, row)) return all
         val alike = looksLikeAnother(list, row)
         val inside = inside(i)
@@ -253,6 +255,14 @@ class Look(private val raw: Screen) {
             inside.mapNotNull { nodes[it].description.usable() }.filter(::isOnlyVerb)
         val spoken = listOfNotNull(nodes[i].text.usable(), nodes[i].description.usable()).flatMap { nameIn(it, alike) }
         return listOfNotNull(firstLine(name)) + verbs + spoken.map { without(it, written) }.filter { it.any(Char::isLetter) }
+    }
+
+    /** "Anna\nYesterday\ncall me", and nothing else was found: still a chat, and what she wrote is no button. Sums and lone verbs count. */
+    private fun namesOfOne(text: String): List<String> {
+        val lines = text.lines().map(String::trim).filter(String::isNotEmpty)
+        fun isWhen(t: String) = Clean.text(t).let { Numbers.hasTime(it) && (Numbers.isNews(it) || Numbers.isWeekday(it)) }
+        if (lines.size < 3 || lines.drop(1).none(::isWhen)) return listOf(text)
+        return lines.take(1) + lines.drop(1).filter { isOnlyVerb(it) || Numbers.hasPrice(Clean.text(it)) }
     }
 
     /**
@@ -577,7 +587,7 @@ class Look(private val raw: Screen) {
             if (nodes[up].role.holdsRows) return null
             val texts = screen.below(up).filter { c ->
                 c != i && !screen.isAbove(i, c) && nodes[c].visible && nodes[c].text.usable() != null &&
-                    !nodes[c].editable && !isInAButton(c, i) && !isInAList(c, i) && !(n.editable && isNoLabel(c, up, i))
+                    !nodes[c].editable && !isInAButton(c, i) && !isInAList(c, i) && !(n.editable && (isNoLabel(c, up, i) || isSaid(nodes[c].text)))
             }.toList()
             val near = texts.minByOrNull { gap(n.box, nodes[it].box) } ?: continue
             if (gap(n.box, nodes[near].box) > max(n.box.height, 48) * 3) return null
@@ -596,6 +606,10 @@ class Look(private val raw: Screen) {
         val part = screen.upwards(text).takeWhile { it != up }.last()
         return part != text && nodes[part].box.height > max(b.height, 48) * 3
     }
+
+    /** "See you\n9:05": somebody wrote that, and no field is called so. */
+    private fun isSaid(text: String?): Boolean =
+        text.orEmpty().lines().let { l -> l.size > 1 && l.any { Numbers.isHour(Clean.text(it)) } } || SentText.isMessage(Clean.text(text))
 
     /** The word on "Send" beside a field is the name of that button. Unless the button holds both of them, like a row with its switch. */
     private fun isInAButton(text: Int, i: Int): Boolean = screen.upwards(text).takeWhile { !screen.isAbove(it, i) }.any { nodes[it].clickable }
@@ -661,7 +675,12 @@ class Look(private val raw: Screen) {
         return most.toLong() * box.width * 10 >= nodes[list].box.width * 8L
     }
 
-    fun rows(list: Int): List<Row> {
+    private val readRows = HashMap<Int, List<Row>>()
+
+    /** A look never changes, and many ask for the same rows. */
+    fun rows(list: Int): List<Row> = readRows.getOrPut(list) { readRows(list) }
+
+    private fun readRows(list: Int): List<Row> {
         val children = screen.children(list).filter { nodes[it].visible && !nodes[it].box.isEmpty && nodes[it].box.height > 8 && isRow(it, list) }
         if (children.isEmpty()) return emptyList()
         val shapes = children.associateWith { shape(it) }
@@ -685,7 +704,7 @@ class Look(private val raw: Screen) {
                 ad,
                 spoken = if (name != null && nodes[name].text.usable() != null) null else spoken(c),
             )
-        }
+        }.let(CalledToday::withOwn)
     }
 
     /** The line above a row that belongs to all rows below it. Null when there is none, or when it is out of view. */
@@ -793,13 +812,29 @@ class Look(private val raw: Screen) {
             nameIds.any { it in id }
         }
         if (titled != null) return titled
-        val first = texts.minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
+        val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
+            .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
         return (sequenceOf(row) + screen.below(row)).firstOrNull {
             nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } ==
                 true
         }
+    }
+
+    private val whens = HashMap<Int, String>()
+
+    /** 18.02, 18/2 */
+    private val shortDay = Regex("\\d{1,2}[./]\\d{1,2}\\.?")
+
+    /** "Yesterday", "9:05" or the count of what is new, with a name beside it on the same line: that is no name, wherever it stands. */
+    private fun isWhen(t: Int, texts: List<Int>): Boolean {
+        fun said(i: Int) = whens.getOrPut(i) { Clean.text(nodes[i].text) }
+        fun isTime(i: Int) = said(i).let { Numbers.isWeekday(it) || Numbers.isNews(it) && (Numbers.hasTime(it) || shortDay.matches(it)) }
+        fun isCount(i: Int) = said(i).let { s -> s.any(Char::isDigit) && s.none(Char::isLetter) }
+        if (texts.size < 2) return false
+        return (isTime(t) || isCount(t) && texts.any(::isTime)) &&
+            texts.any { it != t && onLine(it, t) && !isTime(it) && !isCount(it) && said(it).any(Char::isLetter) }
     }
 
     private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }
@@ -824,10 +859,13 @@ class Look(private val raw: Screen) {
     /** A short text in front of the name, like the number of a bus line. Times don't count, they change. */
     private fun lead(row: Int, name: Int): String? {
         val n = nodes[name].box
+        val written = screen.below(row).filter(::isWritten).toList()
         return screen.below(row).filter { t ->
             val b = nodes[t].box
             t != name && isWritten(t) && !isButtonInside(t, row) &&
                 (if (screen.rtl) b.left >= n.right else b.right <= n.left)
+        }.filterNot {
+            isWhen(it, written)
         }.mapNotNull { nodes[it].text }.firstOrNull { it.length <= 12 && Numbers.withoutChanging(Clean.text(it)).isNotEmpty() }
     }
 
@@ -841,12 +879,32 @@ class Look(private val raw: Screen) {
      * that can be pushed aside. Then everything that can be read stands in it, except the words on other buttons.
      */
     fun isWholeRow(i: Int, row: Int): Boolean {
-        if (i == row || nodes[i].box == nodes[row].box) return true
+        if (i == row || nodes[i].box == nodes[row].box || isNameLink(i, row)) return true
         if (!nodes[i].clickable || nodes[i].box.area * 2 <= nodes[row].box.area) return false
         return screen.below(row).none { t ->
             nodes[t].visible && nodes[t].text.usable()?.any(Char::isLetter) == true &&
                 screen.upwards(t).takeWhile { it != row }.none { nodes[it].clickable }
         }
+    }
+
+    /** On many pages in a browser only the name in a row can be pressed, and the lines around it are mere text. It opens the entry all the same. */
+    private fun isNameLink(i: Int, row: Int): Boolean {
+        val n = nodes[i]
+        if (!n.clickable || n.checkable || n.editable || n.role.hasState || n.role == Role.TAB || !screen.isInWeb(i)) return false
+        val name = n.text.usable() ?: return false
+        if (!Label(name).reading.meanings.isEmpty() || nodes[row].clickable) return false
+        val others = screen.below(row).filter { nodes[it].visible && it != i && !screen.isAbove(it, i) && !screen.isAbove(i, it) }
+        // "Wave" stands behind every name, and it is the same word in each row.
+        val isFirst = others.none { isWritten(it) && onLine(it, i) && if (screen.rtl) nodes[it].box.left >= n.box.right else nodes[it].box.right <= n.box.left }
+        val parent = nodes[row].parent
+        if (!isFirst ||
+            parent >= 0 && screen.children(parent).any { r -> r != row && screen.below(r).any { nodes[it].clickable && nodes[it].text == n.text } }
+        ) {
+            return false
+        }
+        // Whatever stands beside or below it is no button, and nothing stands above it.
+        return others.none { nodes[it].clickable || nodes[it].checkable || nodes[it].editable } &&
+            others.any(::isWritten) && others.none { isWritten(it) && nodes[it].box.bottom <= n.box.top }
     }
 
     // ---- What is around a button --------------------------------------------------------------------------------
@@ -911,6 +969,12 @@ class Look(private val raw: Screen) {
         }
         return ScreenPrint(ids, texts)
     }
+
+    /** The field for the address belongs to the browser and not to the page: it stands outside of what the browser shows, whatever it is called. */
+    fun isOfBrowser(i: Int): Boolean = nodes[i].editable && webs.isNotEmpty() && screen.upwards(i).none { it in webs } &&
+        webs.any { nodes[it].window == nodes[i].window && (nodes[i].box.bottom <= nodes[it].box.top || nodes[i].box.top >= nodes[it].box.bottom) }
+
+    private val webs: List<Int> by lazy(LazyThreadSafetyMode.NONE) { nodes.indices.filter { nodes[it].role == Role.WEB && visible(it) } }
 
     /** Every line on the page that says something, also those in lists, without days, hours and signs of what is on its way. */
     fun lines(hash: WordHash): Set<Long> = nodes.indices.filter {

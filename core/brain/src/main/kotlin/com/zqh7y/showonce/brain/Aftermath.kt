@@ -74,9 +74,9 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         return hits * 5 >= (page.ids.size + page.texts.size) * 4 && hits > 0
     }
 
-    /** Fields with something in them. */
+    /** Fields with something in them. The address of the site stands in the bar all the time. */
     private fun written(l: Look): List<Int> = l.screen.nodes.indices.filter { i ->
-        l.screen.nodes[i].let { n -> n.editable && !n.text.isNullOrBlank() && n.text != n.hint }
+        l.screen.nodes[i].let { n -> n.editable && !n.text.isNullOrBlank() && n.text != n.hint } && !SentText.isAddressBar(l, i)
     }
 
     private fun switched(step: Step, before: Look, node: Int?, now: Look): Boolean {
@@ -123,6 +123,10 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
 
     /** Above the keyboard the field stands somewhere else, and many apps give it no name. Then it is the only one on the page to write into. */
     private fun movedField(now: Look, old: Node): Int? = SentText.field(now, old)
+        ?: now.screen.nodes.indices.singleOrNull { i ->
+            // It asks for the same as before, and no other one does.
+            old.hint != null && now.screen.nodes[i].let { n -> n.editable && !n.password && n.hint == old.hint } && now.visible(i)
+        }
         ?: now.screen.nodes.indices.singleOrNull {
             now.screen.nodes[it].let { n -> n.editable && !n.password } && now.visible(it) && !SentText.isSearch(now, it)
         }

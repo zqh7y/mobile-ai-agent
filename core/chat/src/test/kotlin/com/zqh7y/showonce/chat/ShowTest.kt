@@ -107,6 +107,38 @@ class ShowTest {
     }
 
     @Test
+    fun `a chat was opened and nothing was seen going out, so he is asked`() {
+        val question = "NO_SENDING [SHOW_REST] [KEEP_SO_FAR] [THROW_AWAY]"
+        val p = showing().shows {
+            open("Chat")
+            tap("Anna")
+            back()
+        }
+        assertThat(p.heard.last()).isEqualTo(question)
+        assertThat(p.tasks.single().state).isEqualTo(TaskState.DRAFT)
+        p.quiet().presses(Text.KEEP_SO_FAR)
+        assertThat(p.heard).doesNotContain(question)
+        assertThat(p.tasks.single().state).isEqualTo(TaskState.UNTESTED)
+        // Words that were typed and stayed in the field went to nobody.
+        val typed = showing().shows {
+            open("Chat")
+            tap("Anna")
+            type("hi")
+            back()
+        }
+        assertThat(typed.heard.last()).isEqualTo(question)
+        // With a message, or without a chat, there is nothing to ask.
+        val sent = showing().shows {
+            open("Chat")
+            tap("Anna")
+            send("hi")
+            back()
+        }
+        assertThat(sent.heard).doesNotContain(question)
+        assertThat(showing().shows { open("Taxi") }.heard).doesNotContain(question)
+    }
+
+    @Test
     fun `cut off in the middle, and the rest is shown later`() {
         val p = Phone(Lab(listOf("Anna", "Ben", "Cleo"))).ready().types("new").quiet().shows(ShowEnd.CALL) { open("Taxi") }
         assertThat(p.heard).containsExactly("GOT_IT(1)", "steps: open Taxi", "CUT_OFF [SHOW_REST] [KEEP_SO_FAR] [THROW_AWAY]").inOrder()
