@@ -679,7 +679,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // Whoever goes back is only quicker than the page.
         if (!leadsAway) carried.removeAll { it.didNothing }
         val picked = whose(before)
-        val isUnnamed = picked != null && isUnnamed(step, before, picked, hasText = true)
+        val isUnnamed = (picked ?: openedByName(before))?.let { isUnnamed(step, before, it, hasText = true) } == true
         carriers[step.id] = if (isUnnamed) null else picked ?: leftOpen(before)
         if (carriers[step.id] == null && !isUnnamed && !isOnlyTheApp(before) && !isAddressed(step, before)) nobodyKnows += step.id
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway)
@@ -687,7 +687,27 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     private fun leftOpen(before: Look): String? = context.appName(before.screen.packageName).let { app ->
         // The app is nobody. Whoever was led here has the name of the page as the first title, or none.
-        if (asLeft) Persons.leftOpen(before, app) else Persons.leftOpen(before)?.takeUnless { Compare.names(it, app) }
+        if (asLeft) Persons.leftOpen(before, app) else calledLikeOpener(before) ?: Persons.leftOpen(before)?.takeUnless { Compare.names(it, app) }
+    }
+
+    /** "Anna" was pressed, in no list that anybody knows as one, and the page that came is called "Anna". A word beside it in the bar is nobody. */
+    private fun calledLikeOpener(before: Look): String? = done.takeLastWhile { it.kind !in opens && !it.onlyLeaves }.asReversed().asSequence()
+        .filter { it.expected.newScreen && it.kind in pressing && it.person == null && it.mark?.row?.whole != false }
+        .mapNotNull { s -> s.mark?.let { it.row?.name ?: it.title ?: it.text ?: it.description } }
+        .filter { Label(it).reading.meanings.isEmpty() }.firstOrNull { Persons.isCalled(before, it) }
+
+    /** The one on whose page the last thing was done, when that page was opened by something that is called like him. */
+    private fun openedByName(before: Look): String? {
+        // The page of the next one.
+        if (calledLikeOpener(before) != null) return null
+        val here = steps.takeLastWhile { it.kind !in opens && !it.onlyLeaves }
+        val name = here.lastOrNull { it.person != null }?.person ?: return null
+        return name.takeIf {
+            here.any { s ->
+                s.kind in pressing && s.person == null && s.expected.newScreen &&
+                    (s.mark?.title ?: s.mark?.text ?: s.mark?.description) == name
+            }
+        }
     }
 
     /** The show led here, and the page is only called like the app. Or it begins with the name of its first field, like the form for a new note. */
@@ -711,7 +731,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
     private fun forPerson(step: Step, before: Look, hasText: Boolean): Step {
         val picked = whose(before)
-        if (picked != null && isUnnamed(step, before, picked, hasText)) return step
+        (picked ?: openedByName(before))?.let { if (isUnnamed(step, before, it, hasText)) return step }
         // Above a list with a button for everybody stands "Chats", and that is nobody.
         val m = step.mark
         if (m?.row?.let { it.name != null && !it.whole } == true && picked == null && !Persons.isChat(before)) {
@@ -905,7 +925,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val new = mark.copy(
             heading = if (asLeft && !step.onlyLeaves) hash.line(Persons.heading(before)) else null,
             filled = filled,
-            checks = if (step.once && hasChecked) before.checks(hash) else null,
+            checks = if (step.once && hasChecked || !step.once && step.kind == StepKind.PRESS && before.ticked().isNotEmpty()) before.checks(hash) else null,
             chips = if (step.once) Persons.chips(before).mapTo(HashSet()) { hash.of(Clean.text(it)) } else null,
             account = hash.exactly(Persons.account(before)),
             // Whoever is quick presses "OK" before anybody could see what he chose. Then nothing is known.
@@ -941,7 +961,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             }
         }
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
-        val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now)
+        val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now) || isOtherChatBeside(mark, before, now)
         val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
@@ -953,6 +973,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 title = if (newScreen) hash.line(now.screen.title) else null,
             ),
         )
+        if (newScreen && !s.once && s.kind == StepKind.PRESS) {
+            val way = done.takeLastWhile { it.kind !in opens }.mapNotNull { it.mark?.screen }
+            // Whoever leaves can do that in anybody's chat.
+            if (s.mark?.leadsBack(now.print(hash), way) == true) s = s.copy(mark = s.mark?.copy(ledBack = true), person = null)
+        }
         val state = after?.checked
         if (s.kind == StepKind.SET_SWITCH && state != null) s = s.copy(values = s.values.copy(switchOn = state))
         open = Open(s, o.at, o.before, o.node, o.fieldKey)
@@ -966,6 +991,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val all = a.ids.union(b.ids).size + a.texts.union(b.texts).size
         val same = a.ids.intersect(b.ids).size + a.texts.intersect(b.texts).size
         return all > 0 && same * 2 < all
+    }
+
+    /** On a wide page the list stays, and the chat beside it is his now. */
+    private fun isOtherChatBeside(mark: Mark, before: Look, now: Look): Boolean {
+        val called = (mark.title ?: mark.text ?: mark.description)?.takeIf { mark.row == null && Label(it).reading.meanings.isEmpty() }
+        val name = mark.row?.takeIf { it.whole }?.name ?: called ?: return false
+        return mark.after?.checked == null && Persons.isChat(now) && Persons.isOpen(now, name) && !Persons.isOpen(before, name)
     }
 
     private fun appWindows(l: Look): Int = l.screen.windows.count { it.kind == WindowKind.APP }

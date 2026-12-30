@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -85,6 +86,9 @@ class Finger(private val activity: Activity) {
     /** One of several things that can be chosen has the thick line. */
     fun isChosen(word: String, under: String? = null): Boolean = reach(word, under).config.getOrNull(SemanticsProperties.Selected) == true
 
+    /** Where something that can be pressed is on the screen, after it was scrolled there. */
+    fun place(word: String): Rect = reach(word, null).boundsInWindow
+
     fun press(word: String, under: String? = null) {
         // What has just come up doesn't feel fingers yet.
         pass()
@@ -98,9 +102,10 @@ class Finger(private val activity: Activity) {
         }
     }
 
-    /** @param hint what stands on the line while it is empty. */
+    /** @param hint what stands on the line while it is empty. With text on it the line has no other name than its text. */
     fun write(hint: String, text: String) {
-        val line = nodes.first { hint in words(it) && it.config.getOrNull(SemanticsActions.SetText) != null }
+        val lines = nodes.filter { it.config.getOrNull(SemanticsActions.SetText) != null }
+        val line = lines.firstOrNull { hint in words(it) } ?: lines.single()
         line.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text))
         pass()
     }
@@ -112,21 +117,25 @@ class Finger(private val activity: Activity) {
         return read.toList()
     }
 
-    private fun page(): SemanticsNode? = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
+    /** What is scrolled to get to [n], or the first thing on the page that can be scrolled. */
+    private fun page(n: SemanticsNode? = null): SemanticsNode? = generateSequence(n?.parent) { it.parent }.firstOrNull(::scrolls) ?: nodes.firstOrNull(::scrolls)
+
+    private fun scrolls(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
 
     /** @return false when nothing moved, because this is the end. */
-    private fun scroll(by: Float): Boolean {
-        val before = page()?.config?.get(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
-        page()?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, by)
+    private fun scroll(by: Float, page: SemanticsNode? = page()): Boolean {
+        fun at() = nodes.firstOrNull { it.id == page?.id }?.config?.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke()
+        val before = at()
+        page?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, by)
         repeat(SCROLL_PICTURES) { pass(LOOK_MILLIS) }
-        return page()?.config?.get(SemanticsProperties.VerticalScrollAxisRange)?.value?.invoke() != before
+        return at() != before
     }
 
     /** The whole word has to be on the screen before a finger can hit it. */
     private fun reach(word: String, under: String?): SemanticsNode {
         repeat(MOST_PIECES) {
             val n = find(word, under)
-            val page = page()
+            val page = page(n)
             val isOnPage = n != null && generateSequence(n.parent) { it.parent }.any { it.id == page?.id }
             if (n != null && (page == null || !isOnPage)) return n
             checkNotNull(page) { "there is no \"$word\". On the page: $texts" }
@@ -138,7 +147,7 @@ class Finger(private val activity: Activity) {
                 n.positionInWindow.y + n.size.height > bottom -> n.positionInWindow.y + n.size.height - bottom
                 else -> return n
             }
-            check(scroll(by)) { "there is no \"$word\", or nobody can reach it, $by further. On the page: $texts" }
+            check(scroll(by, page)) { "there is no \"$word\", or nobody can reach it, $by further. On the page: $texts" }
         }
         error("there is no \"$word\". On the page: $texts")
     }

@@ -69,7 +69,7 @@ class TaskPagesTest {
         assertThat(finger.sees("Streaks")).isTrue()
         assertThat(finger.sees("Morning")).isFalse()
         finger.press("Streaks")
-        finger.press(say(R.string.more))
+        finger.press(activity.getString(R.string.more_of, "Streaks"))
         assertThat(done).containsExactly("run t1", "open t1").inOrder()
 
         finger.write(say(R.string.tasks_search), "xyz")

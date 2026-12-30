@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.Look.Companion.usable
 import com.zqh7y.showonce.brain.run.PostSign
 import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Mark
@@ -25,6 +26,9 @@ internal object SentText {
 
     /** At most so many lines are new at the end: "Today", the message, "Sent". */
     private const val NEW = 3
+
+    /** "Seen just now" may still be a word for how far it is, but such words are known. */
+    private const val SENTENCE = 3
 
     /** The same heart is written with this sign and without it. */
     private const val AS_PICTURE = "\uFE0F"
@@ -137,6 +141,9 @@ internal object SentText {
         /** A word or a sign that no other message has. It may still change. */
         NEW,
 
+        /** Even a whole sentence, "It will be shown after somebody has looked at it", and not only a word for how far it is. */
+        SENTENCE,
+
         /** Something to press that no other message has: the app wants something for this one. */
         BUTTON,
     }
@@ -151,22 +158,86 @@ internal object SentText {
         val places = message?.placesOn(now)
             ?: nodes.indices.filter { i -> now.visible(i) && isAmongOthers(now, i) && nodes[i].text?.let { hash.line(words(it)) in came } == true }
         val own = ownPlaces(now).toSet()
-        val here = places.filter { it in own }.ifEmpty { places }.maxByOrNull { nodes[it].box.bottom } ?: return Beside.AS_ALWAYS
+        // A sticker that is there every day has nothing that is new. It is the lowest thing of his own, and there are more of them now.
+        val lowest = own.takeIf { message == null && places.isEmpty() && before.isNotEmpty() && it.size > ownPlaces(before.first()).size }.orEmpty()
+        val here = (places.filter { it in own }.ifEmpty { places }.ifEmpty { lowest }).maxByOrNull { nodes[it].box.bottom } ?: return Beside.AS_ALWAYS
         val box = nodes[here].box
         val known = before.flatMapTo(HashSet()) { l -> l.screen.nodes.indices.flatMap { signsOf(l, it) } }
+        // In the browser "You 9:05" stands above the words, and beside it what became of them.
+        val head = nodes.indices.firstOrNull { i ->
+            val b = nodes[i].box
+            i != here && now.visible(i) && b.bottom in box.top - box.height / 2..box.top + EDGE && b.left < box.right && b.right > box.left &&
+                nodes[i].text.orEmpty().let { hour.containsMatchIn(it) && it.any(Char::isLetter) }
+        }?.let { nodes[it].box }
         val near = nodes.indices.filter { i ->
             val b = nodes[i].box
+            if (head != null && b.centerY in head.top..head.bottom && b != head) return@filter now.visible(i) && !nodes[i].clickable && isAmongOthers(now, i)
             i != here && now.visible(i) && !nodes[i].editable && nodes[i].window == nodes[here].window && !now.screen.isAbove(i, here) &&
                 b.height <= box.height * 2 && b.centerY >= box.top && b.centerY <= box.bottom + box.height * 3 / 2 && isAmongOthers(now, i)
         }
-        val inside = Clean.text(nodes[here].text ?: nodes[here].description).split(apart).filterNot { message?.isIn(it) ?: (hash.line(it) in came) }
+        val inside = withoutHour(Clean.text(nodes[here].text ?: nodes[here].description), text).split(apart).filterNot {
+            message?.isIn(it)
+                ?: (hash.line(it) in came)
+        }
         val new = near.filter { i -> signsOf(now, i).any { it !in known } }
+        val sentences = new.filter {
+            !nodes[it].clickable && belongsTo(now, it, here, own) && !isAnotherMessage(now, it, here, message == null)
+        }.flatMap { signsOf(now, it) }.plus(inside.filter(::says))
+            .filter { it !in known && isSentence(it) }
         return when {
             new.any { i -> nodes[i].clickable && isOdd(now.face(i).name) } -> Beside.BUTTON
+            sentences.isNotEmpty() -> Beside.SENTENCE
             new.any { !nodes[it].clickable } || inside.any { says(it) && it !in known } -> Beside.NEW
             else -> Beside.AS_ALWAYS
         }
     }
+
+    /** "Good morning 9:05 Sent" in one piece: what stands behind the hour. */
+    private fun withoutHour(said: String, text: String?): String {
+        val m = text?.let(Clean::text)?.takeIf { it.isNotEmpty() && said.startsWith("$it ") } ?: return said
+        return hourBehind.matchEntire(said)?.takeIf { it.groupValues[1] == m }?.groupValues?.get(2) ?: said
+    }
+
+    /** The app writes something at his message: the hour, "Sent", or a word nobody knows. */
+    fun isMoreThanWords(l: Look, text: String): Boolean {
+        val nodes = l.screen.nodes
+        val message = Message(text)
+        val here = message.placesOn(l).maxByOrNull { nodes[it].box.bottom } ?: return true
+        val box = nodes[here].box
+        return Clean.text(nodes[here].text ?: nodes[here].description).split(apart).any { !message.isIn(it) && it.isNotBlank() } ||
+            nodes.indices.any { i ->
+                val b = nodes[i].box
+                i != here && l.visible(i) && !nodes[i].editable && !l.screen.isAbove(i, here) && (nodes[i].text ?: nodes[i].description) != null &&
+                    b.centerY >= box.top - box.height * 2 && b.centerY <= box.bottom + box.height * 3 / 2 && isAmongOthers(l, i) &&
+                    !message.isIn(l.face(i).name)
+            }
+    }
+
+    /** Words in a row of their own, with an hour of their own below them: somebody wrote that. */
+    private fun isAnotherMessage(l: Look, i: Int, here: Int, isWordless: Boolean): Boolean {
+        val row = l.rowOf(i) ?: return false
+        if (!isWordless && row.second == l.rowOf(here)?.second) return false
+        val nodes = l.screen.nodes
+        return nodes.indices.any { k ->
+            k != i && l.visible(k) && l.rowOf(k)?.second == row.second && nodes[k].text?.let { hourAlone.matches(Clean.text(it)) } == true &&
+                nodes[i].box.top < nodes[k].box.top
+        }
+    }
+
+    /** It stands at this message, and it isn't the answer of a friend that came right after it. */
+    private fun belongsTo(l: Look, i: Int, message: Int, own: Set<Int>): Boolean {
+        val s = l.screen
+        if (i in own || l.rowOf(i).let { it != null && it.second == l.rowOf(message)?.second }) return true
+        val a = s.nodes[i].box
+        val b = s.nodes[message].box
+        return abs(if (s.rtl) a.left - b.left else a.right - b.right) < s.width * CLEARLY
+    }
+
+    /** "Is being sent…": whatever it says, it isn't over. */
+    private fun goesOn(piece: String): Boolean = piece.trimEnd().let { it.endsWith("…") || it.endsWith("...") }
+
+    private fun isSentence(piece: String): Boolean =
+        PostSigns.read(piece) == null && !isMessage(piece) && !goesOn(piece) && Clean.words(piece).count { w -> w.any(Char::isLetter) } >= SENTENCE
 
     /** "Reply" and "Copy" are offered at every message. */
     private fun isOdd(name: String?): Boolean =
@@ -208,26 +279,53 @@ internal object SentText {
             (isOnHisSide(l, it) || isBelowYou(l, it))
     }
 
+    /** From where to where the chat goes. On a wide page the list of all chats stands beside it. */
+    private fun pageOf(l: Look): IntRange {
+        val list = Persons.beside(l) ?: return 0..l.screen.width
+        return if (list.centerX * 2 < l.screen.width) list.right..l.screen.width else 0..list.left
+    }
+
     private fun isOnHisSide(l: Look, i: Int): Boolean {
         val s = l.screen
         val n = s.nodes[i]
-        val before = if (s.rtl) s.width - n.box.right else n.box.left
-        val behind = if (s.rtl) n.box.left else s.width - n.box.right
+        val page = pageOf(l)
+        if (n.box.centerX !in page) return false
+        val before = if (s.rtl) page.last - n.box.right else n.box.left - page.first
+        val behind = if (s.rtl) n.box.left - page.first else page.last - n.box.right
         // Only what stands among the messages counts, and no button there.
         return before > behind + s.width * CLEARLY && if (n.clickable) l.rowOf(i)?.second == i else isAmongOthers(l, i)
     }
 
     /** In something that moves by itself: a message, and nothing that belongs to the page. */
-    private fun isAmongOthers(l: Look, i: Int): Boolean = l.screen.upwards(i).drop(1).any { l.screen.nodes[it].role.holdsRows || l.screen.nodes[it].scrollable }
+    private fun isAmongOthers(l: Look, i: Int): Boolean =
+        l.screen.upwards(i).drop(1).any { l.screen.nodes[it].role.holdsRows || l.screen.nodes[it].scrollable } || isLoose(l, i)
+
+    /** A list lies above or below it. The list of all chats at the side doesn't matter. */
+    private fun isBesideList(l: Look, i: Int): Boolean = l.screen.nodes.let { all ->
+        all.indices.any {
+            l.visible(it) && (all[it].role.holdsRows || all[it].scrollable) && all[it].role != Role.WEB &&
+                all[i].box.centerX in all[it].box.left..all[it].box.right
+        }
+    }
+
+    /** A page in the browser says nothing about where its messages are. Then they are what stands between the title and the field, and is no button. */
+    private fun isLoose(l: Look, i: Int): Boolean {
+        val nodes = l.screen.nodes
+        if (l.pressable(i) != null || nodes[i].box.top < l.screen.height * TOP_PART || isBesideList(l, i)) return false
+        val field = nodes.indices.filter { nodes[it].editable && l.visible(it) && !isSearch(l, it) }.maxOfOrNull { nodes[it].box.top } ?: return false
+        return nodes[i].box.bottom <= field
+    }
 
     /** "You: nice picture". Below a picture there are no sides, so only this says that it was him. */
     fun isFromYou(l: Look, text: String): Boolean {
         val wanted = Clean.text(text).ifEmpty { return false }
+        val list = Persons.beside(l)
         return l.screen.nodes.indices.any { i ->
             val n = l.screen.nodes[i]
-            l.visible(i) && !n.editable && listOfNotNull(n.text, n.description).map(Clean::text).any { t ->
-                t.substringBefore(':', "").trim() in youWords && words(t.substringAfter(':')).trim() == wanted
-            }
+            l.visible(i) && !n.editable && (list == null || n.box.centerX !in list.left..list.right) &&
+                listOfNotNull(n.text, n.description).map(Clean::text).any { t ->
+                    t.substringBefore(':', "").trim() in youWords && words(t.substringAfter(':')).trim() == wanted
+                }
         }
     }
 
@@ -265,9 +363,10 @@ internal object SentText {
         val parent = s.nodes[i].parent.takeIf { it >= 0 } ?: return false
         // The box of one message: "You" at its top, and nobody else's name in it.
         val box = s.children(parent).filter(l::visible)
-        return box.size in 2..MOST_IN_BOX && box.first() != i && Clean.text(s.nodes[box.first()].text).trimEnd(':') in youWords
+        return box.size in 2..MOST_IN_BOX && box.first() != i && Clean.text(s.nodes[box.first()].text).replace(hour, "").trimEnd(':', ',', ' ') in youWords
     }
 
+    private val hour = Regex("[ ,·•|]+\\d{1,2}[:.]\\d{2}$")
     private val youWords = setOf(
         "you", "me", "вы", "ты", "я", "אתה", "את", "אני", "ви", "ти", "tú", "yo", "du", "ich", "vous", "moi", "tu", "io", "sen", "siz", "ben", "ty", "ja",
         "você", "eu", "jij", "ik", "jag",
@@ -318,14 +417,45 @@ internal object SentText {
         val wanted = Clean.text(text).ifEmpty { return false }
         val s = l.screen
         fun lines(i: Int) = listOfNotNull(s.nodes[i].text, s.nodes[i].description)
-        val seen = s.nodes.indices.filter { l.visible(it) && !s.nodes[it].editable }
+        // On a wide page the list of all chats says the same words, and "Today" as well.
+        val page = pageOf(l)
+        val seen = s.nodes.indices.filter { l.visible(it) && !s.nodes[it].editable && s.nodes[it].box.centerX in page }
         val day = seen.filter { i -> lines(i).any { Clean.text(it) in todayWords } }.minOfOrNull { s.nodes[it].box.bottom } ?: return false
         return seen.any { i ->
             val box = s.nodes[i].box
-            val gap = if (s.rtl) box.left else s.width - box.right
-            box.top >= day && box.bottom <= above && lines(i).any { Clean.text(it) == wanted || words(it) == wanted } && gap < s.width * THEIRS
+            val gap = if (s.rtl) box.left - page.first else page.last - box.right
+            val away = if (s.rtl) page.last - box.right else box.left - page.first
+            box.top >= day && box.bottom <= above && lines(i).any { isOnly(it, wanted, isShort = away > gap + s.width * CLEARLY) } &&
+                gap < (page.last - page.first) * THEIRS
         }
     }
+
+    /** These words, and beside them at most "You", the hour and how far the message is. Some apps read all of it aloud in one piece. */
+    private fun isOnly(raw: String, wanted: String, isShort: Boolean = false): Boolean {
+        if (Clean.text(raw) == wanted || words(raw) == wanted) return true
+        val pieces = raw.split(pieces).map(Clean::text).filter { it.isNotEmpty() }.let { if (it.firstOrNull() in youWords) it.drop(1) else it }
+        fun isBeside(t: String) = t.any(Char::isDigit) && t.none(Char::isLetter) || PostSigns.read(t) != null
+        if (pieces.size > 1 && pieces[0] == wanted && pieces.drop(1).all(::isBeside)) return true
+        // "You, good morning, 8:32, Sent", whatever "you" is called: the message stands on his side.
+        if (isShort && pieces.size > 2 && pieces[1] == wanted && pieces[0].any(Char::isLetter) && hourAlone.matches(pieces[2]) &&
+            pieces.drop(2).all(::isBeside)
+        ) {
+            return true
+        }
+        return hourBehind.matchEntire(pieces.joinToString(" "))?.let { m ->
+            m.groupValues[1] == wanted && m.groupValues[2].let { it.isEmpty() || isBeside(it) }
+        } ==
+            true
+    }
+
+    private val pieces = Regex("\\s*[,;·•|/]\\s+|\\n")
+
+    /** "Not today 14:16 Sent": a message, the hour, and what became of it. Whatever it says, it was said in the chat. */
+    fun isMessage(line: String): Boolean =
+        hourBehind.matchEntire(line)?.groupValues?.get(2)?.let { it.isNotEmpty() && PostSigns.read(it) == PostSign.OUT } == true
+
+    private val hourAlone = Regex("\\d{1,2}[:.]\\d{2}")
+    private val hourBehind = Regex("(.+?) \\d{1,2}[:.]\\d{2} ?(.*)")
 
     /**
      * Did he write exactly this into this chat himself, on any day? Then it is the chat from the show, and not the one of somebody else with
@@ -341,6 +471,7 @@ internal object SentText {
         }
     }
 
+    private const val TOP_PART = 0.1f
     private const val CLEARLY = 0.02f
 
     /** Some apps read the time and "You" aloud together with the words. Shorter words could be a part of others. */
@@ -351,8 +482,12 @@ internal object SentText {
 
     private fun chat(l: Look, places: List<Int>): Chat? {
         val s = l.screen
-        val newest = places.maxBy { s.nodes[it].box.bottom }
-        var list = s.upwards(newest).firstOrNull { it != newest && (s.nodes[it].scrollable || s.nodes[it].role.holdsRows) } ?: return null
+        fun listOf(i: Int) = s.upwards(i).firstOrNull { it != i && (s.nodes[it].scrollable || s.nodes[it].role.holdsRows) }
+        // On a wide page the list of all chats stands beside it, and it says the same words. The messages are those above the field.
+        val field = s.nodes.indices.filter { s.nodes[it].editable && l.visible(it) && !isSearch(l, it) }.maxByOrNull { s.nodes[it].box.bottom }
+        val above = field?.let { f -> places.filter { p -> s.nodes[f].box.centerX in (listOf(p) ?: p).let { s.nodes[it].box.left..s.nodes[it].box.right } } }
+        val newest = above.orEmpty().ifEmpty { places }.maxBy { s.nodes[it].box.bottom }
+        var list = listOf(newest) ?: return field?.let { looseChat(l, it) }
         val height = s.nodes[list].box.height
         fun rows() = s.children(list).filter(l::visible)
         while (true) list = rows().singleOrNull()?.takeIf { s.children(it).isNotEmpty() } ?: break
@@ -362,13 +497,34 @@ internal object SentText {
         return Chat(all, height)
     }
 
+    /** A page in the browser has no list for its messages. Then every line above the field is one, and nothing that can be pressed. */
+    private fun looseChat(l: Look, field: Int): Chat {
+        val nodes = l.screen.nodes
+        val bar = nodes[field].box
+        val lines = nodes.indices.filter { i ->
+            l.visible(i) && !nodes[i].editable && nodes[i].window == nodes[field].window && nodes[i].box.bottom <= bar.top && l.pressable(i) == null &&
+                (nodes[i].text.usable() ?: nodes[i].description.usable()) != null
+        }.sortedBy { nodes[it].box.centerY }
+        val rows = ArrayList<ArrayList<Int>>()
+        for (i in lines) {
+            val same = rows.lastOrNull()?.takeIf { nodes[i].box.centerY < nodes[it[0]].box.bottom }
+            if (same != null) same += i else rows += arrayListOf(i)
+        }
+        return Chat(
+            rows.map { r ->
+                r.sortedBy { nodes[it].box.left }.joinToString(" ") { nodes[it].text.usable() ?: nodes[it].description.usable().orEmpty() }
+            },
+            bar.top,
+        )
+    }
+
     /**
      * "Edit message" or "Reply to Anna" stands right above the field, with a cross to get out of it, and in the show it didn't. "Send" would
      * change an old message then. "Anna is typing" stands there too, but nobody can close it.
      * @param button what sends
      * @param known the page of the show, right before it was pressed
      */
-    fun isInOtherMode(l: Look, button: Int, known: ScreenPrint, hash: WordHash): Boolean {
+    fun isInOtherMode(l: Look, button: Int, known: ScreenPrint, hash: WordHash, his: List<String> = emptyList(), all: List<String> = emptyList()): Boolean {
         val nodes = l.screen.nodes
         val field = nodes.indices.filter { nodes[it].editable && !nodes[it].password && l.visible(it) && !isSearch(l, it) }
             .minByOrNull { abs(nodes[it].box.centerY - nodes[button].box.centerY) } ?: return false
@@ -392,8 +548,16 @@ internal object SentText {
         return crosses.isNotEmpty() && above.any { t ->
             val says = nodes[t].text
             says?.any(Char::isLetterOrDigit) == true && l.pressable(t).let { it == null || it !in crosses } &&
-                crosses.any { abs(nodes[it].box.centerY - nodes[t].box.centerY) <= bar.height } && hash.line(says)?.let { it !in known.texts } == true
+                crosses.any { abs(nodes[it].box.centerY - nodes[t].box.centerY) <= bar.height } && isNews(says, known, hash, his, all)
         }
+    }
+
+    /** "In reply to Anna" is the same line as "In reply to Ben" in the show, while it is Anna's chat. */
+    private fun isNews(says: String, known: ScreenPrint, hash: WordHash, his: List<String>, all: List<String>): Boolean {
+        val line = hash.line(says) ?: return false
+        if (line in known.texts) return false
+        val text = Clean.text(says)
+        return his.none { h -> h.isNotEmpty() && h in text && all.any { hash.line(text.replace(h, it))?.let { l -> l in known.texts } == true } }
     }
 
     /**

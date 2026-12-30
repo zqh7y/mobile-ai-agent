@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -133,7 +134,8 @@ internal sealed interface Scene {
 @Composable
 internal fun HelloScene(scene: Scene.Hello, words: ChatWords, today: LocalDate, modifier: Modifier, seat: (Seat?) -> Unit, tell: (Event) -> Unit) {
     val m = scene.message
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    // In a low window it can be scrolled. As long as everything fits it fills the page.
+    Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
         Middle(seat)
         Air(28.dp)
@@ -150,10 +152,12 @@ internal fun HelloScene(scene: Scene.Hello, words: ChatWords, today: LocalDate, 
 @Composable
 private fun Middle(seat: (Seat?) -> Unit) {
     val density = LocalDensity.current
+    val isLow = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < LOW
+    val size = if (isLow) BIG / 2 else BIG
     Spacer(
-        Modifier.padding(top = BIG * 0.36f).size(BIG).onGloballyPositioned {
-            val half = with(density) { BIG.toPx() } / 2
-            seat(Seat(it.positionInRoot() + Offset(half, half), BIG))
+        Modifier.padding(top = size * 0.36f).size(size).onGloballyPositioned {
+            val half = with(density) { size.toPx() } / 2
+            seat(Seat(it.positionInRoot() + Offset(half, half), size))
         },
     )
 }
@@ -392,6 +396,9 @@ internal fun TopBar(menu: Boolean, head: Head?, tell: (Event) -> Unit) {
 internal val FIELD_SIDE = 14.dp
 
 private val BIG = 116.dp
+
+/** A phone on its side, or half of a screen. */
+private val LOW = 480.dp
 private val SMALL = 46.dp
 
 /** So deep the slime sits behind the writing field. */

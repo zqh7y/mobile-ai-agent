@@ -199,6 +199,26 @@ class BubbleViewTest {
         for (word in listOf("Yes", "No", "Stop")) assertThat(button(word).height).isAtLeast((48 * page.resources.displayMetrics.density).toInt())
     }
 
+    /** A keyboard takes half of a small screen. What is asked can still be read, and every answer can be scrolled to. */
+    @Test
+    @Config(sdk = [26, 36], fontScale = 2f)
+    fun `above a keyboard a line of the question and the answers are still there`() {
+        val one = page.resources.displayMetrics.density
+        bubble.most = (250 * one).toInt()
+        shows(Bubble.Asking("Я не увидел нажатия. Что вы нажали?", listOf("Заказы", "Доставка на сегодня", "Настройки", "Другое").map { a -> Answer(a) { done += a } }, stop = {}))
+        assertThat(bubble.height).isAtMost(bubble.most)
+        val question = all().single { it.isShown && (it as? android.widget.TextView)?.text?.startsWith("Я не увидел") == true } as android.widget.TextView
+        val seen = android.graphics.Rect().also { assertThat(question.getGlobalVisibleRect(it)).isTrue() }
+        assertThat(seen.height()).isAtLeast(question.lineHeight.coerceAtMost((48 * one).toInt()))
+        assertThat(seen.width()).isAtLeast((100 * one).toInt())
+        later(500)
+        val last = button("Другое")
+        last.requestRectangleOnScreen(android.graphics.Rect(0, 0, last.width, last.height), true)
+        assertThat(android.graphics.Rect().also(last::getGlobalVisibleRect).height()).isEqualTo(last.height)
+        last.performClick()
+        assertThat(done).contains("Другое")
+    }
+
     @Test
     @Config(sdk = [36], fontScale = 2f)
     fun `a long question in very big letters leaves half of the screen and all answers`() {

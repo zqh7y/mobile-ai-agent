@@ -4,6 +4,7 @@ import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 
@@ -33,12 +34,26 @@ internal fun Step.onlyOpens(hash: WordHash): Boolean {
 /** By its name, in any language the app knows. An arrow without a name is one when it is in the corner where pages are left. */
 private val Mark.isWayBack: Boolean get() {
     if (row != null || place.centerY > TOP) return false
+    if (ledBack) return true
     val names = listOfNotNull(text, description).map(::Label).filterNot { it.isEmpty }
     if (names.isNotEmpty()) return names.all { it.reading.rest.isEmpty() && it.reading.meanings.singleOrNull() in ways }
     val corner = if (rtl) Direction.RIGHT else Direction.LEFT
     return role in small && corner in place.sticksTo
 }
 
+/**
+ * "Hinterher" in the corner where pages are left, and the page that came after it was one of those that led here. No list of words knows
+ * how all apps in all languages call it. A word that is known and means something else is no way back.
+ * @param before the pages from the start of the app until now
+ */
+internal fun Mark.leadsBack(now: ScreenPrint, before: List<ScreenPrint>): Boolean {
+    if (row != null || place.centerY > TOP || role !in small && role != Role.TEXT || place.right - place.left > NARROW) return false
+    if ((if (rtl) Direction.RIGHT else Direction.LEFT) !in place.sticksTo) return false
+    val isWord = listOfNotNull(text, description).map(::Label).all { l -> l.reading.meanings.all { it in ways } }
+    return isWord && !Reach.isSame(screen, now) && before.any { Reach.isSame(it, now) }
+}
+
+private const val NARROW = 0.35f
 private val ways = setOf(Meaning.BACK, Meaning.CLOSE)
 private val small = setOf(Role.IMAGE, Role.BUTTON)
 private const val TOP = 0.2f

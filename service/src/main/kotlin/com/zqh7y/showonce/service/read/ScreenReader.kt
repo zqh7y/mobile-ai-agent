@@ -119,13 +119,16 @@ class ScreenReader(
         }
         val seen = wholeScreen(all)
         // Between two apps only the thin bars are there. Measured by them alone, a bar would look like a question that fills the screen.
-        val whole = if (seen != null && active != null) {
+        // Android 13 also tells no size at all for an app that is just opening.
+        val whole = if (seen != null && active != null && hasSize(active)) {
             seen
         } else {
             Box(0, 0, maxOf(metrics.widthPixels, seen?.right ?: 0), maxOf(metrics.heightPixels, seen?.bottom ?: 0))
         }
         return out.done(whole, split, service.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
     }
+
+    private fun hasSize(w: AccessibilityWindowInfo): Boolean = Rect().also(w::getBoundsInScreen).let { it.width() > 0 && it.height() > 0 }
 
     private fun wholeScreen(all: List<AccessibilityWindowInfo>): Box? {
         val r = Rect()

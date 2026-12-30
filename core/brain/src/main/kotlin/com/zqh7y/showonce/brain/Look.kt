@@ -982,6 +982,10 @@ class Look(private val raw: Screen) {
         hash.line(row ?: face(i).run { name ?: label })
     }.toSet()
 
+    /** What has a tick and stands in no list, by its name. */
+    fun ticked(): List<String> = nodes.indices.filter { nodes[it].checkable && nodes[it].checked == true && visible(it) && rowOf(it) == null }
+        .mapNotNull { i -> face(i).run { name ?: label } }
+
     /**
      * The short words and pictures in a thing that may say how it is: "On", "Selected", a tick. Numbers and longer lines are news. So are
      * those with a colon, like "Last: tea".

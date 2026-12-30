@@ -60,6 +60,7 @@
     <string name="show_new">Show something new</string>
     <string name="all_tasks">All tasks</string>
     <string name="more">more</string>
+    <string name="more_of">More: %1$s</string>
     <plurals name="your_tasks">
         <item quantity="one">You have %1$s task:</item>
         <item quantity="other">You have %1$s tasks:</item>

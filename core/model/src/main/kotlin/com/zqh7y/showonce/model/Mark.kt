@@ -159,6 +159,8 @@ data class Mark(
     val own: Set<Long>? = null,
     /** For what goes out as soon as it is pressed: what stood there afterwards, like a sticker or "Voice message", as hashes. */
     val came: Set<Long>? = null,
+    /** A small button in the corner, and the page that came was one of those before: it led back, whatever it is called. */
+    val ledBack: Boolean = false,
 ) {
     /** How a person would call this button, if it has any name at all. */
     val name: String? get() = title ?: text ?: description ?: label ?: hint ?: row?.name

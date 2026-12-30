@@ -5,6 +5,7 @@ import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Network
 import com.zqh7y.showonce.brain.Persons
+import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.WordList
 import com.zqh7y.showonce.model.Role
 
@@ -306,7 +307,7 @@ internal class Post {
         val open = (letters.flatMapTo(LinkedHashSet()) { it.names } + listOfNotNull(here)).firstOrNull { Persons.isChat(look) && Persons.isOpen(look, it) }
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
         // Only what the app says now counts, but "not sent" stays said.
-        val seen = if (open != null) mine else mine.filter { l -> rowNames(look).any { n -> l.names.any { isHim(n, it) } } }
+        val seen = if (open != null) mine else mine.filter { l -> rowNames(look).ifEmpty { looseNames(look) }.any { n -> l.names.any { isHim(n, it) } } }
         val lines = read(look)
         for (l in mine) {
             val asBefore = l.button?.isAsBefore(look) ?: continue
@@ -382,6 +383,15 @@ internal class Post {
     private fun rowNames(look: Look): List<String> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
         .flatMap { l -> look.rows(l) }.mapNotNull { it.name }
 
+    /** A page in the browser has no list that says it is one. */
+    private fun looseNames(look: Look): List<String> {
+        val all = look.screen.nodes
+        // His own page has his name as well, and it doesn't tell what became of anything.
+        val heading = Persons.heading(look)
+        return all.indices.filter { look.visible(it) && !all[it].editable && look.rowOf(it) == null }
+            .mapNotNull { all[it].text ?: all[it].description }.filter { heading == null || !isHim(it, heading) }
+    }
+
     /** Is it about one of these? */
     private fun judge(look: Look, line: Line, mine: List<Letter>, isChat: Boolean, now: Long): Boolean {
         // "Not sent" at the bottom of the page behind it is about the last thing that went out, and that may be for several.
@@ -424,11 +434,22 @@ internal class Post {
         for (i in s.nodes.indices) {
             val n = s.nodes[i]
             if (n.editable || n.role == Role.TAB || !look.visible(i)) continue
-            val said = listOfNotNull(n.text, n.description).flatMap { t -> listOf(t) + t.split(parts) }.distinct()
+            // "9:05 Not sent" is one text in some apps.
+            val said = listOfNotNull(n.text, n.description).flatMap { t -> listOf(t) + t.split(parts) + hour.split(t).drop(1) }.distinct()
             val sign = said.firstNotNullOfOrNull(PostSigns::read) ?: continue
             val place = look.rowOf(i)
             if (place == null) {
-                out += Line(sign, "$sign", null, emptyList(), isLast = true)
+                // A row or a message that is read aloud in one piece, on a page that has no list.
+                val alone = alone(look, i)
+                if (alone == null) {
+                    out += Line(sign, "$sign", null, emptyList(), isLast = true)
+                } else {
+                    val isLast = s.nodes.indices.none { k ->
+                        s.nodes[k].box.top >= n.box.bottom && look.visible(k) && look.rowOf(k) == null &&
+                            alone(look, k) != null
+                    }
+                    out += Line(sign, alone.joinToString(" ") { Clean.text(it) }, alone.joinToString(" ") { Clean.text(it) }, alone, isLast)
+                }
                 continue
             }
             val (list, row) = place
@@ -440,10 +461,25 @@ internal class Post {
         return out
     }
 
+    private val hour = Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?!\\d)\\s+")
+
+    /** "Anna, 9:05, Not sent": a name or a message, the hour, and what became of it. */
+    private fun alone(look: Look, i: Int): List<String>? = look.screen.nodes[i].let { it.description ?: it.text }?.split(parts)?.map(String::trim)
+        ?.filter { it.isNotEmpty() }?.takeIf { all -> all.size > 2 && all.any { p -> p.any(Char::isDigit) && p.none(Char::isLetter) } }
+
     /** The app still says that it is on its way, and it may be about to say more. */
     fun isOnItsWay(now: Long): Boolean = letters.lastOrNull()?.let { last ->
         now - last.at < MOST_MILLIS && letters.any { it.step == last.step && it.sign == PostSign.ON_ITS_WAY }
     } == true
+
+    /** Some apps say "Sent" first and "Not sent" a moment later, and some forget what is still on its way when its page is left. */
+    fun mustStay(look: Look, now: Long): Boolean {
+        val l = letters.lastOrNull() ?: return false
+        if (l.app != look.screen.packageName || l.sign == PostSign.LOST || l.sign == PostSign.WAITING || isOffline) return false
+        if (now - l.at >= if (l.sign == PostSign.ON_ITS_WAY) MOST_MILLIS else STAYS_MILLIS) return false
+        // Where nothing but the words stands in a chat, the app won't say it in the next second either.
+        return Persons.isChat(look) && l.names.any { Persons.isOpen(look, it) } && (l.text == null || SentText.isMoreThanWords(look, l.text))
+    }
 
     /** Nothing comes after the last one, so nobody would see what becomes of it. It gets a few seconds. */
     fun isOpen(look: Look, now: Long): Boolean {
@@ -469,6 +505,9 @@ internal class Post {
 
         /** So long the last message of a task is watched. */
         const val LAST_MILLIS = 3_000L
+
+        /** So long nobody leaves a chat in which something has just gone out. */
+        const val STAYS_MILLIS = 1_600L
 
         /** So long an app may say "Sending…". */
         const val MOST_MILLIS = 7_000L

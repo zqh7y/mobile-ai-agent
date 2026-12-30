@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,8 @@ fun TaskPage(
         Air(Look.near)
         val pictures = film?.takeIf { it.tiles.size == steps.size && LocalDensity.current.fontScale <= MOST_LETTERS }
         if (pictures != null) {
-            Strip(pictures, plays = line == null)
+            // The tiles below say the same words, and those can be pressed.
+            Strip(pictures, plays = line == null, Modifier.clearAndSetSemantics {})
             Air()
             Steps(pictures.tiles, steps, line) { line = if (line == it) null else it }
         }

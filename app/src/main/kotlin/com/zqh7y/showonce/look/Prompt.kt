@@ -124,7 +124,7 @@ fun Prompt(
         Column(card.fillMaxWidth().flowing(focused)) {
             BasicTextField(
                 text,
-                Modifier.fillMaxWidth().semantics { contentDescription = hint }.onPreviewKeyEvent {
+                Modifier.fillMaxWidth().semantics { if (text.text.isEmpty()) contentDescription = hint }.onPreviewKeyEvent {
                     val sends = it.key == Key.Enter && !it.isShiftPressed && does == Sends.TEXT
                     if (sends && it.type == KeyEventType.KeyDown) press()
                     sends

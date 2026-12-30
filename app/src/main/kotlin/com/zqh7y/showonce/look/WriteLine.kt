@@ -47,7 +47,7 @@ fun WriteLine(
     val focused by touch.collectIsFocusedAsState()
     BasicTextField(
         text,
-        modifier.fillMaxWidth().semantics { contentDescription = hint },
+        modifier.fillMaxWidth().semantics { if (text.text.isEmpty()) contentDescription = hint },
         inputTransformation = InputTransformation.maxLengthTrim(most),
         textStyle = Type.WROTE.style(Color(ink.ink)),
         keyboardOptions = KeyboardOptions(

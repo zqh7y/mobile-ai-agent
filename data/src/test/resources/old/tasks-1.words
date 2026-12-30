@@ -115,6 +115,7 @@ Mark.account: Long?
 Mark.chosen: [[Long]]?
 Mark.own: [Long]?
 Mark.came: [Long]?
+Mark.ledBack: Boolean
 Step.learned: [LearnedMark]
 LearnedMark.mark: Mark
 LearnedMark.learnedAt: Long

@@ -34,7 +34,6 @@ fun TasksPage(tasks: List<TaskFace>, search: String = "", run: (String) -> Unit,
     val wanted = rememberTextFieldState(search)
     val found = tasks.filter { plain(wanted.text.toString()) in plain(it.name) }
     val runs = stringResource(ServiceR.string.choice_run)
-    val more = stringResource(R.string.more)
     Column(Modifier.fillMaxSize().imePadding()) {
         LazyColumn(Modifier.weight(1f).fillMaxWidth().softEdges(), contentPadding = PaddingValues(bottom = Look.between)) {
             item {
@@ -46,7 +45,9 @@ fun TasksPage(tasks: List<TaskFace>, search: String = "", run: (String) -> Unit,
             }
             if (found.isEmpty()) item { Says(stringResource(if (tasks.isEmpty()) R.string.home_empty else R.string.tasks_none_found)) }
             items(found, key = { it.id }) { t ->
-                Stripe(t, runs, Modifier.padding(bottom = Look.gap), more = more, run = { run(t.id) }, open = { open(t.id) })
+                Stripe(t, runs, Modifier.padding(bottom = Look.gap), more = stringResource(R.string.more_of, t.name), run = {
+                    run(t.id)
+                }, open = { open(t.id) })
             }
         }
         Column(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding()) {

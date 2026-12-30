@@ -63,7 +63,7 @@ internal class Reach private constructor(
                         s = s.copy(person = null)
                     }
                 }
-                if (pick >= 0 && isNextRow(flat[pick].step, s)) pick = -1
+                if (pick >= 0 && (isNextRow(flat[pick].step, s) || opensNext(flat, pick, i))) pick = -1
                 val isByName = !s.once && opensByName(flat, i)
                 if (isByName) pick = -1
                 opener[i] = pick
@@ -180,7 +180,22 @@ internal class Reach private constructor(
             return s.kind == pick.kind && now.name != null && now.whole == was.whole && was.listId == now.listId && isSame(pick.mark?.screen, s.mark?.screen)
         }
 
-        private fun isSame(a: ScreenPrint?, b: ScreenPrint?): Boolean =
+        /** The same list, and what comes next is done in the chat of somebody else. */
+        private fun opensNext(steps: List<FlatStep>, pick: Int, i: Int): Boolean {
+            val s = steps[i].step
+            val was = steps[pick].step.mark?.row ?: return false
+            val now = s.mark?.row ?: return false
+            val name = now.name ?: return false
+            if (s.kind != StepKind.PICK_IN_LIST || !s.expected.newScreen || !now.whole || !was.whole || now.listId != was.listId ||
+                name == was.name
+            ) {
+                return false
+            }
+            val next = (i + 1 until steps.size).takeWhile { steps[it].step.kind !in leaving }.firstNotNullOfOrNull { steps[it].step.person }
+            return next != null && Compare.names(next, name)
+        }
+
+        internal fun isSame(a: ScreenPrint?, b: ScreenPrint?): Boolean =
             a != null && b != null && !(a.isEmpty && b.isEmpty) && isAlike(a.texts, b.texts) && isAlike(a.ids, b.ids)
 
         /** "Wave", "Congratulate", "Send streak" at the end of a row: nothing opens, so it happened to the one in the row. */
