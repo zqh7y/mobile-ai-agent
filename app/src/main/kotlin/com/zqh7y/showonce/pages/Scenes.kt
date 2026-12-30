@@ -2,6 +2,7 @@ package com.zqh7y.showonce.pages
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -130,19 +131,39 @@ internal sealed interface Scene {
     }
 }
 
-/** The slime in the middle, what it says, and one thing to press. */
+/**
+ * The slime in the middle, what it says, and what to press.
+ * @param seat null with big letters. Then the slime sits on the writing field, and the words begin at the top.
+ */
 @Composable
-internal fun HelloScene(scene: Scene.Hello, words: ChatWords, today: LocalDate, modifier: Modifier, seat: (Seat?) -> Unit, tell: (Event) -> Unit) {
+internal fun HelloScene(scene: Scene.Hello, words: ChatWords, today: LocalDate, modifier: Modifier, seat: ((Seat?) -> Unit)?, tell: (Event) -> Unit) {
     val m = scene.message
+    val scroll = rememberScrollState()
     // In a low window it can be scrolled. As long as everything fits it fills the page.
-    Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fadesBelow(scroll).verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.weight(1f))
-        Middle(seat)
-        Air(28.dp)
+        if (seat != null) {
+            Middle(seat)
+            Air(28.dp)
+        }
         val said = words.say((m.body as Body.Said).words, today)
-        Writing(said, Type.TITLE, Modifier.padding(Look.sides).padding(horizontal = 8.dp).semantics { heading() }, align = TextAlign.Center)
+        Writing(
+            said,
+            if (seat ==
+                null
+            ) {
+                Type.SAYS
+            } else {
+                Type.TITLE
+            },
+            Modifier.padding(Look.sides).padding(horizontal = 8.dp).semantics { heading() },
+            align = TextAlign.Center,
+        )
         Air(Look.near)
-        m.choices.forEachIndexed { i, c -> Circled(words.say(c.word, today), acts = i == 0) { tell(Event.Chose(m.id, i)) } }
+        Column(Modifier.padding(Look.sides), horizontalAlignment = Alignment.CenterHorizontally) {
+            m.choices.forEachIndexed { i, c -> Circled(words.say(c.word, today), acts = i == 0) { tell(Event.Chose(m.id, i)) } }
+        }
+        Air(Look.near)
         Spacer(Modifier.weight(1.2f))
         if (scene.small != null) Said(scene.small, words, today, Modifier, tell, TextAlign.Center)
     }
@@ -189,7 +210,8 @@ internal fun HomeScene(
         at[t.id]?.let { eats(t, it) }
         tell(Event.PressedTask(t.id))
     }
-    Column(modifier.verticalScroll(rememberScrollState()).padding(Look.sides), Arrangement.Center, Alignment.CenterHorizontally) {
+    val scroll = rememberScrollState()
+    Column(modifier.fadesBelow(scroll).verticalScroll(scroll).padding(Look.sides), Arrangement.Center, Alignment.CenterHorizontally) {
         if (!awake) {
             Middle(seat)
             Air(26.dp)
@@ -221,6 +243,10 @@ internal fun HomeScene(
         }
     }
 }
+
+/** Tells that there is more below, as long as there is. */
+@Composable
+private fun Modifier.fadesBelow(scroll: ScrollState): Modifier = if (scroll.canScrollForward) fades(Color(Look.ink.page)) else this
 
 /** "mor", "run morning" and "morning at 8" all mean Morning. */
 private fun fits(name: String, said: String): Boolean = said in name || name in said || said.split(' ').any { it.length > 2 && name.startsWith(it) }
@@ -414,8 +440,8 @@ internal val FIELD_SIDE = 14.dp
 
 private val BIG = 116.dp
 
-/** A phone on its side, or half of a screen. */
-private val LOW = 480.dp
+/** A small phone, a phone on its side, or half of a screen. */
+private val LOW = 640.dp
 private val SMALL = 46.dp
 
 /** So deep the slime sits behind the writing field. */

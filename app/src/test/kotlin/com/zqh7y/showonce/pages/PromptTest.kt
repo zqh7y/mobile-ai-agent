@@ -67,6 +67,20 @@ class PromptTest {
         assertThat(told).hasSize(1)
     }
 
+    @Test
+    @Config(sdk = [36], qualifiers = "ru-w320dp-h568dp-mdpi", fontScale = 2f)
+    fun `with very big letters the first page begins with its first words, and both buttons can be reached`() {
+        phone.get().setContent {
+            Paper(Ink.LIGHT) { ChatPage(talks(true).getValue("chat-hello"), Talks(true).today, ChatWords(phone.get(), hours24 = true), { null }) { told += it } }
+        }
+        finger.pass()
+        val first = finger.place(say(R.string.try_it))
+        assertThat(first.top).isGreaterThan(100f)
+        finger.press(say(R.string.try_it))
+        finger.press(say(R.string.in_my_apps))
+        assertThat(told).containsExactly(Event.Chose(1, 0), Event.Chose(1, 1)).inOrder()
+    }
+
     /** The task flies into the slime, but nobody has to wait for that. */
     @Test
     fun `a pressed task runs once, and what was done is told in the same chat`() {

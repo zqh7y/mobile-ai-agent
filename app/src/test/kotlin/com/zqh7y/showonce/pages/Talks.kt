@@ -55,7 +55,7 @@ internal fun talks(ru: Boolean): Map<String, List<Message>> {
     val accept = Words(Text.ACCEPT, Arg.Link(Text.TERMS, Page.TERMS), Arg.Link(Text.PRIVACY_POLICY, Page.PRIVACY))
     val fiveHours = 1_798_207_200_000L
     return mapOf(
-        "chat-hello" to t().app(Text.HELLO, choice(Text.TRY_IT)).app(accept, small = true).all,
+        "chat-hello" to t().app(Text.HELLO, choice(Text.TRY_IT), choice(Text.IN_MY_APPS)).app(accept, small = true).all,
         "chat-empty" to t().app(Text.HOME_EMPTY, choice(Text.SHOW_NEW)).all,
         "chat-home-1" to t().app(Text.HOME).tasks(1, *home).all,
         "chat-home-4" to t().app(Text.HOME).tasks(4, *home).all,

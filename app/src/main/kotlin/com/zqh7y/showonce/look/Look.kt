@@ -155,7 +155,9 @@ fun Writing(
     align: TextAlign = TextAlign.Start,
 ) {
     val style = type.style(Color(color), align)
-    BasicText(text, modifier, splitting(if (apart) style.copy(lineHeight = APART) else style))
+    // A finger doesn't grow with the letters.
+    val finger = with(LocalDensity.current) { APART.toSp() }
+    BasicText(text, modifier, splitting(if (apart && finger > style.lineHeight) style.copy(lineHeight = finger) else style))
 }
 
 /** In very big letters a long word may not fit into one line of a small phone. Then it is split where it may be split. */
@@ -167,4 +169,4 @@ private fun splitting(style: TextStyle, always: Boolean = false): TextStyle {
 }
 
 private const val BIG_LETTERS = 1.3f
-private val APART = 34.sp
+private val APART = 34.dp
