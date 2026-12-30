@@ -1,24 +1,35 @@
 package com.zqh7y.showonce.pages
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.chat.Page
 import com.zqh7y.showonce.look.Air
+import com.zqh7y.showonce.look.Between
+import com.zqh7y.showonce.look.Card
 import com.zqh7y.showonce.look.Choices
 import com.zqh7y.showonce.look.Circled
+import com.zqh7y.showonce.look.Icon
+import com.zqh7y.showonce.look.LinkLine
 import com.zqh7y.showonce.look.Look
+import com.zqh7y.showonce.look.Mood
 import com.zqh7y.showonce.look.Note
 import com.zqh7y.showonce.look.Pick
 import com.zqh7y.showonce.look.Says
+import com.zqh7y.showonce.look.Segments
+import com.zqh7y.showonce.look.SlimeView
+import com.zqh7y.showonce.look.SwitchLine
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.WholePage
@@ -28,6 +39,7 @@ import com.zqh7y.showonce.model.Language
 import com.zqh7y.showonce.model.Settings
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Theme
+import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.R as ServiceR
 
 /**
@@ -54,95 +66,88 @@ fun SettingsPage(
     back: () -> Unit,
 ) {
     var asking by rememberSaveable { mutableStateOf(asks) }
-    val yes = stringResource(R.string.settings_on)
-    val no = stringResource(R.string.settings_off)
     WholePage(bottom = { Circled(stringResource(R.string.page_back), press = back) }) {
         Title(stringResource(R.string.settings_title))
-        Setting(R.string.settings_works, R.string.settings_works_note) { Pick(listOf(true to yes, false to no), isOn, choose = turn) }
-        Setting(R.string.settings_language) {
-            // Every language in its own words, so that everybody finds the way back.
-            val all = listOf(
-                Language.PHONE to stringResource(R.string.settings_like_phone),
-                Language.ENGLISH to stringResource(R.string.settings_english),
-                Language.RUSSIAN to stringResource(R.string.settings_russian),
-            )
-            Pick(all, now.language) { change(now.copy(language = it)) }
+        Air(18.dp)
+        Card {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                SlimeView(if (isOn) Mood.LOOKS else Mood.SLEEPS, 58.dp, bare = true, color = if (isOn) Look.ink.slime else Ink.SOFT_NIGHT)
+                SwitchLine(null, stringResource(R.string.settings_works), stringResource(R.string.settings_works_note), isOn, change = turn)
+            }
         }
-        Setting(R.string.settings_look) {
-            val all = listOf(
-                Theme.PHONE to stringResource(R.string.settings_like_phone),
+        Card {
+            val phone = stringResource(R.string.settings_like_phone)
+            val looks = listOf(
+                Theme.PHONE to phone,
                 Theme.LIGHT to stringResource(R.string.settings_light),
                 Theme.DARK to stringResource(R.string.settings_dark),
             )
-            Pick(all, now.theme) { change(now.copy(theme = it)) }
+            Segments(Icon.LOOK, stringResource(R.string.settings_look), looks, now.theme) { change(now.copy(theme = it)) }
+            // Every language in its own words, so that everybody finds the way back.
+            val all = listOf(
+                Language.PHONE to phone,
+                Language.ENGLISH to stringResource(R.string.settings_english),
+                Language.RUSSIAN to stringResource(R.string.settings_russian),
+            )
+            Segments(Icon.LANGUAGE, stringResource(R.string.settings_language), all, now.language) { change(now.copy(language = it)) }
         }
-        Setting(R.string.settings_speed) {
+        Card {
             val all = listOf(
                 Speed.CAREFUL to stringResource(R.string.settings_careful),
                 Speed.NORMAL to stringResource(R.string.settings_normal),
                 Speed.FAST to stringResource(R.string.settings_fast),
             )
-            Pick(all, now.speed) { change(now.copy(speed = it)) }
+            Segments(Icon.SPEED, stringResource(R.string.settings_speed), all, now.speed) { change(now.copy(speed = it)) }
+            Between()
+            SwitchLine(Icon.BUZZ, stringResource(R.string.settings_vibration), null, now.vibrate) { change(now.copy(vibrate = it)) }
         }
-        Setting(R.string.settings_vibration) { Pick(listOf(true to yes, false to no), now.vibrate) { change(now.copy(vibrate = it)) } }
-        if (canLock || now.appLock) {
-            Setting(R.string.settings_lock, R.string.settings_lock_note) {
-                Pick(listOf(true to yes, false to no), now.appLock) { change(now.copy(appLock = it)) }
+        Card {
+            if (canLock || now.appLock) {
+                SwitchLine(Icon.LOCK, stringResource(R.string.settings_lock), stringResource(R.string.settings_lock_note), now.appLock) {
+                    change(now.copy(appLock = it))
+                }
+                Between()
             }
+            LinkLine(Icon.NEVER, stringResource(R.string.settings_no_touch), stringResource(R.string.settings_no_touch_note)) { go(Page.NO_TOUCH) }
         }
-        Setting(R.string.settings_no_touch, R.string.settings_no_touch_note) {
-            Choices { Circled(stringResource(R.string.settings_choose)) { go(Page.NO_TOUCH) } }
+        Card {
+            LinkLine(Icon.SAVE, stringResource(R.string.settings_save)) { go(Page.SAVE) }
+            Between()
+            LinkLine(Icon.LOAD, stringResource(R.string.settings_load)) { go(Page.LOAD) }
         }
-        Setting(R.string.settings_file, R.string.settings_file_note) {
-            Choices {
-                Circled(stringResource(R.string.settings_save)) { go(Page.SAVE) }
-                Circled(stringResource(R.string.settings_load)) { go(Page.LOAD) }
-            }
+        Card {
+            LinkLine(Icon.EYE, stringResource(R.string.settings_what_i_see)) { go(Page.WHAT_I_SEE) }
+            Between()
+            LinkLine(Icon.LOCK, stringResource(R.string.settings_privacy)) { go(Page.PRIVACY) }
+            Between()
+            LinkLine(Icon.PAPER, stringResource(R.string.settings_terms)) { go(Page.TERMS) }
+            Between()
+            LinkLine(Icon.PERSON, stringResource(R.string.settings_accessibility)) { go(Page.ACCESSIBILITY) }
+            Between()
+            LinkLine(Icon.PAPER, stringResource(R.string.settings_licences)) { go(Page.LICENCES) }
         }
-        Setting(R.string.settings_read) {
-            Choices {
-                Circled(stringResource(R.string.settings_what_i_see)) { go(Page.WHAT_I_SEE) }
-                Circled(stringResource(R.string.settings_privacy)) { go(Page.PRIVACY) }
-                Circled(stringResource(R.string.settings_terms)) { go(Page.TERMS) }
-                Circled(stringResource(R.string.settings_accessibility)) { go(Page.ACCESSIBILITY) }
-                Circled(stringResource(R.string.settings_licences)) { go(Page.LICENCES) }
-            }
+        Card {
+            LinkLine(Icon.LETTER, stringResource(R.string.settings_contact)) { go(Page.CONTACT) }
+            Between()
+            LinkLine(Icon.WRONG, stringResource(R.string.settings_report)) { go(Page.REPORT) }
         }
-        Setting(R.string.settings_help) {
-            Choices {
-                Circled(stringResource(R.string.settings_contact)) { go(Page.CONTACT) }
-                Circled(stringResource(R.string.settings_report)) { go(Page.REPORT) }
-            }
-        }
-        Setting(R.string.settings_delete, R.string.settings_delete_note) {
-            if (notDeleted) Says(stringResource(R.string.settings_delete_not), Modifier.comesIntoSight().padding(bottom = Look.near))
+        Card {
+            LinkLine(Icon.BIN, stringResource(R.string.settings_delete), stringResource(R.string.settings_delete_note)) { asking = !asking }
+            if (notDeleted) Writing(stringResource(R.string.settings_delete_not), Type.SAYS, Modifier.comesIntoSight().padding(bottom = Look.near))
             if (asking) {
-                Says(stringResource(R.string.settings_delete_q), Modifier.padding(bottom = Look.near))
-                Choices {
-                    Circled(stringResource(R.string.settings_delete_yes)) {
+                Writing(stringResource(R.string.settings_delete_q), Type.SAYS, Modifier.padding(bottom = 4.dp))
+                Choices(Modifier.comesIntoSight().padding(bottom = 6.dp)) {
+                    Circled(stringResource(R.string.settings_delete_yes), acts = true) {
                         asking = false
                         deleteAll()
                     }
                     Circled(stringResource(ServiceR.string.choice_no)) { asking = false }
                 }
-            } else {
-                Choices { Circled(stringResource(R.string.settings_delete_word)) { asking = true } }
             }
         }
         Air()
         Note(stringResource(R.string.settings_version, stringResource(R.string.app_name), version))
         Air(4.dp)
         Note(rights)
-    }
-}
-
-@Composable
-private fun Setting(name: Int, note: Int? = null, what: @Composable () -> Unit) {
-    Air()
-    Column(Modifier.padding(Look.sides)) {
-        Writing(stringResource(name), Type.SAYS)
-        if (note != null) Writing(stringResource(note), Type.NOTE, color = Look.ink.soft)
-        Air(Look.gap)
-        what()
     }
 }

@@ -3,6 +3,8 @@ package com.zqh7y.showonce.look
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.pen.Ink
 import kotlin.math.absoluteValue
@@ -236,11 +239,13 @@ private fun Initial(words: String, inside: Int) =
 @Composable
 internal fun Switch(on: Boolean, modifier: Modifier = Modifier) {
     val ink = Look.ink
+    val at by animateFloatAsState(if (on) 1f else 0f, if (LocalStill.current) snap() else spring(dampingRatio = 0.6f, stiffness = 500f))
     Spacer(
         modifier.size(28.dp, 16.dp).drawBehind {
-            drawRoundRect(Color(if (on) ink.accent else ink.pale), cornerRadius = CornerRadius(size.height / 2))
+            drawRoundRect(Color(Ink.mix(ink.pale, ink.accent, at.coerceIn(0f, 1f))), cornerRadius = CornerRadius(size.height / 2))
             val r = size.height / 2
-            drawCircle(Color.White, r - 2.dp.toPx(), Offset(if (on) size.width - r else r, r))
+            val part = if (layoutDirection == LayoutDirection.Rtl) 1 - at else at
+            drawCircle(Color(Ink.WHITE), r * 0.76f, Offset(r + (size.width - 2 * r) * part, r))
         },
     )
 }

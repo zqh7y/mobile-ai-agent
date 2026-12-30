@@ -139,8 +139,8 @@ class CoveredTest {
                 isOn = it
             }, change = {}, go = {}, deleteAll = {}, back = {})
         }
-        press(activity.getString(R.string.settings_off), isCovered = false)
-        press(activity.getString(R.string.settings_on), isCovered = false)
+        press(activity.getString(R.string.settings_works), isCovered = false)
+        press(activity.getString(R.string.settings_works), isCovered = false)
         assertThat(turned).containsExactly(false, true).inOrder()
     }
 }
