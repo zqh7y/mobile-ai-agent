@@ -6,6 +6,9 @@ import android.os.Build
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RawRes
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +72,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The page that is open, in the colours and the language the user chose. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Front(graph: AppGraph, activity: MainActivity) {
     val settings by graph.store.settings.collectAsStateWithLifecycle()
@@ -152,7 +156,8 @@ private fun Shown(graph: AppGraph, activity: MainActivity, place: Place, words: 
             val all = chat ?: return
             val here = all.memory.open
             val messages = remember(all) { Chats.messages(all, here) }
-            BackHandler(here != GENERAL) { graph.chats.open(GENERAL) }
+            // Back closes the keyboard first. The chat may have changed while it was open, and the phone asks the newest one first.
+            BackHandler(here != GENERAL && !WindowInsets.isImeVisible) { graph.chats.open(GENERAL) }
             val lines by graph.chats.all.collectAsStateWithLifecycle()
             val asks by graph.chats.asks.collectAsStateWithLifecycle()
             val deleted by graph.chats.deleted.collectAsStateWithLifecycle()
