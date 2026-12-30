@@ -2,9 +2,11 @@ package com.zqh7y.showonce.service.words
 
 import android.content.res.Configuration
 import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Say
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.TaskLine
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Member
@@ -18,6 +20,7 @@ import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
+import com.zqh7y.showonce.model.screen
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -172,5 +175,29 @@ class StepWordsTest {
             val at = StepValues(x = (i % 3 * 2 + 1) / 6f, y = (i / 3 * 2 + 1) / 6f)
             check(step(StepKind.PRESS_PLACE, values = at), "Press the button $english", "Нажать кнопку $russian")
         }
+    }
+
+    /** Read aloud, "1" and "2" alone say nothing. */
+    @Test
+    fun `the numbers of a question say what they stand for`() {
+        val chats = screen("com.chat") {
+            list {
+                for (last in listOf("See you", "The keys")) {
+                    row {
+                        text("Anna")
+                        text(last)
+                    }
+                }
+            }
+        }
+        val rows = chats.nodes.indices.filter { chats.nodes[it].clickable }
+        assertThat(words("en").choices(Look(chats), rows)).containsExactly("1: Anna, See you", "2: Anna, The keys").inOrder()
+        fun page(vararg boxes: Box) = Look(screen("com.shop") { boxes.forEach { button("Add", box = it) } })
+        val far = page(Box(0, 100, 200, 200), Box(800, 2_000, 1_000, 2_100))
+        assertThat(words("en").choices(far, listOf(0, 1).map { far.screen.nodes.indices.filter { n -> far.screen.nodes[n].clickable }[it] }))
+            .containsExactly("1: Add, at the top left", "2: Add, at the bottom right").inOrder()
+        val near = page(Box(0, 100, 200, 200), Box(0, 210, 200, 310))
+        assertThat(words("ru").choices(near, near.screen.nodes.indices.filter { near.screen.nodes[it].clickable }))
+            .containsExactly("1: Add, 1-я сверху", "2: Add, 2-я сверху").inOrder()
     }
 }

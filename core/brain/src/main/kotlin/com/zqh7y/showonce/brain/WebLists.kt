@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import kotlin.math.abs
@@ -13,7 +14,7 @@ internal object WebLists {
     private const val ROWS = 3
 
     fun named(raw: Screen): Screen {
-        val s = gathered(raw)
+        val s = gathered(worded(raw))
         if (s.nodes.none { it.role == Role.WEB || it.scrollable && it.role in plain }) return s
         val inWeb = BooleanArray(s.nodes.size)
         val kids = HashMap<Int, MutableList<Int>>()
@@ -28,6 +29,31 @@ internal object WebLists {
         }.keys
         return if (lists.isEmpty()) s else s.copy(nodes = s.nodes.mapIndexed { i, n -> if (i in lists) n.copy(role = Role.LIST) else n })
     }
+
+    /**
+     * In some rows the part that takes the press is empty, and the words lie beside it and on top of it. They take no press of their own, so
+     * a finger on them lands in the row, and they belong to it.
+     */
+    private fun worded(s: Screen): Screen {
+        val moved = HashMap<Int, Int>()
+        for (i in 0 until s.nodes.size - 1) {
+            val n = s.nodes[i]
+            val w = s.nodes[i + 1]
+            // What comes right after it and isn't in it has the same parent. So the order stays as it was.
+            if (!n.clickable || n.editable || !n.visible || w.parent != n.parent || n.box.height * ROWS >= s.height || !saysNothing(n)) continue
+            if (n.box.intersect(w.box) != w.box || w.box.area * 2 < n.box.area) continue
+            val all = sequenceOf(i + 1) + s.below(i + 1)
+            if (all.none { !s.nodes[it].text.isNullOrBlank() } ||
+                all.any { k -> s.nodes[k].let { it.clickable || it.checkable || it.editable || it.scrollable } }
+            ) {
+                continue
+            }
+            moved[i + 1] = i
+        }
+        return if (moved.isEmpty()) s else s.copy(nodes = s.nodes.mapIndexed { i, n -> moved[i]?.let { n.copy(parent = it) } ?: n })
+    }
+
+    private fun saysNothing(n: Node): Boolean = n.text.isNullOrBlank() && n.description.isNullOrBlank()
 
     /** A few toolkits lay the rows beside the box they are scrolled in, and not into it. They go where they are seen. */
     private fun gathered(s: Screen): Screen {

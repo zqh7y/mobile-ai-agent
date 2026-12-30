@@ -657,7 +657,7 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
     }
 
     private companion object {
-        val time = Regex("\\d{1,2}(?:[:.]\\d{2})?")
+        val time = Regex("\\d{1,2}(?:[.:]\\d{2})?")
         const val MOST_MINUTES = 24 * 60
         const val MOST_DAYS = 365L
     }

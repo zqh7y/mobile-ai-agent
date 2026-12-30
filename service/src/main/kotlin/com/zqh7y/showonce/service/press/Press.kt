@@ -67,6 +67,8 @@ class Press(
     private val noTouch: () -> Set<String>,
     /** Moves our own bar out of the way of a finger. */
     private val makeRoom: (Box) -> Unit,
+    /** Is the screen read aloud? Then a drawn finger only explores the page, and Android says all the same that it was done. */
+    private val explores: () -> Boolean = { false },
 ) {
     /** How many things were pressed since the service started. */
     @Volatile
@@ -297,6 +299,7 @@ class Press(
     private fun meetsNotice(look: Look, way: List<Pair<Float, Float>>): Boolean = way.any { (x, y) -> look.noticeAt(x.toInt(), y.toInt()) != null }
 
     private fun fingers(tracks: List<Track>, reason: Reason): Outcome {
+        if (reason == Reason.RUN && explores()) return Outcome.HIS
         if (reason == Reason.RUN) {
             tracks.forEach { t -> t.points.first().let { (x, y) -> makeRoom(Box(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1)) } }
         }

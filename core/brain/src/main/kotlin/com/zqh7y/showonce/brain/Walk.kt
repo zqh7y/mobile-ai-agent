@@ -90,7 +90,7 @@ class Walk {
             val known = free.filter { it.name == names[k] && it.at + (if (isMoving) NEAR else 0) >= at }.minByOrNull { abs(it.at - at) }
             if (known == null) {
                 // Of a row that is only read aloud nobody knows where the name ends: "Mum, You: Home safe, 15:39".
-                entries += Entry(names[k], if (r.spoken == null) listOf(names[k]) else CalledToday.namesIn(r.spoken).map(Clean::text) + names[k], part, at)
+                entries += Entry(names[k], if (r.spoken == null) listOf(names[k]) else CalledToday.namesOf(r).map(Clean::text) + names[k], part, at)
             } else {
                 free -= known
                 known.at = at
@@ -99,7 +99,7 @@ class Walk {
     }
 
     /** Many a row has no name of its own and is only read aloud. What stands at its beginning is the name then. */
-    private fun called(r: Row): String = Clean.text(r.name?.ifBlank { null } ?: CalledToday.namesIn(r.spoken).minByOrNull { it.length })
+    private fun called(r: Row): String = Clean.text(r.name?.ifBlank { null } ?: CalledToday.namesOf(r).minByOrNull { it.length })
 
     /** By how many rows the list was moved. Those who stand on both pages tell it. */
     private fun moved(here: List<String>): Int {

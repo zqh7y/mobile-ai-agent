@@ -21,6 +21,8 @@
     </plurals>
 
     <string name="go">Показывайте, я смотрю. В конце нажмите квадрат.</string>
+    <!-- The same, read aloud: there the square is called "Done". -->
+    <string name="go_spoken">Показывайте, я смотрю. В конце нажмите «Готово».</string>
     <plurals name="so_far">
         <item quantity="one">Пока %1$d шаг.</item>
         <item quantity="few">Пока %1$d шага.</item>
@@ -48,6 +50,10 @@
     <string name="touched">Вы коснулись экрана. Пауза.</string>
     <string name="where">Где «%1$s»? Одна из этих кнопок?</string>
     <string name="where_nameless">Где нужная кнопка? Одна из этих?</string>
+    <!-- The answers "1" and "2", read aloud: number, name of the button, what tells it apart -->
+    <string name="choice_spoken">%1$s: %2$s, %3$s</string>
+    <string name="choice_nameless">%1$s: кнопка, %2$s</string>
+    <string name="from_top">%1$d-я сверху</string>
     <string name="show_me">Нажмите сами нужную кнопку вместо «%1$s». Я запомню.</string>
     <string name="show_me_nameless">Нажмите нужную кнопку сами. Я запомню.</string>
     <string name="show_field">Нажмите поле для этого текста. Я запомню его и напишу.</string>
@@ -61,6 +67,8 @@
     <string name="other_place">Сейчас открыто «%1$s». В прошлый раз было что-то другое. Продолжить здесь?</string>
     <string name="your_turn">Ваш ход: нажмите «%1$s». Потом я продолжу.</string>
     <string name="your_turn_nameless">Ваш ход: нажмите следующую кнопку сами. Потом я продолжу.</string>
+    <!-- Read aloud. A step like "Swipe up" -->
+    <string name="your_turn_step">Ваш ход: %1$s. Пока экран читается вслух, у меня это не получается. Потом нажмите «Продолжить».</string>
     <!-- A sentence that stands beside the button today and not in the show -->
     <string name="your_turn_news">Новое на странице: «%1$s». Ваш ход: нажмите кнопку, если это подходит.</string>
     <string name="your_password">Ваш ход: введите пароль.</string>

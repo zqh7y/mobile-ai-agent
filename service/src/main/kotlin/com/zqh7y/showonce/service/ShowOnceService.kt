@@ -50,6 +50,7 @@ class ShowOnceService : AccessibilityService() {
     private lateinit var kinds: AppKinds
     private lateinit var reader: ScreenReader
     private lateinit var press: Press
+    private lateinit var aloud: Aloud
     private var awake = false
 
     @Volatile
@@ -95,6 +96,7 @@ class ShowOnceService : AccessibilityService() {
         clock = PhoneClock(this)
         worker = Worker(main) { e -> main.post { broken(e) } }
         phone = Phone(this)
+        aloud = Aloud(this)
         Guard.ownName = applicationInfo.loadLabel(packageManager).toString()
         kinds = AppKinds(packageManager)
         reader = ScreenReader(this, clock::running, ::forgetPages)
@@ -105,6 +107,7 @@ class ShowOnceService : AccessibilityService() {
             mayPress = { runner?.mayPress == true && !phone.isDark() },
             noTouch = { noTouch },
             makeRoom = ::makeRoom,
+            explores = aloud::isOn,
         )
         notice = Notice(this, ::stop)
         listen(Events.NONE)
@@ -171,7 +174,7 @@ class ShowOnceService : AccessibilityService() {
     private fun announce(answer: (TimeAnswer?) -> Unit, how: (Announcement) -> Unit): Boolean {
         if (!awake || doing != Doing.NOTHING || announcement != null) return false
         val o = body(null).overlays
-        Announcement(o, Link.host?.texts() ?: this, main, phone::isDark, ::isBusy) { a ->
+        Announcement(o, Link.host?.texts() ?: this, main, phone::isDark, ::isBusy, { aloud.time(it, withButtons = true) }) { a ->
             announcement = null
             if (overlays === o) overlays = null
             answer(a)
@@ -298,7 +301,7 @@ class ShowOnceService : AccessibilityService() {
         val words = StepWords(Link.host?.texts() ?: this)
         val o = Overlays(this, Paper(words.context, settings.ink))
         overlays = o
-        return Body(main, worker, clock, phone, kinds, reader::read, press, o, words, Buzz(this, settings.vibrate), settings, ::listen, listener)
+        return Body(main, worker, clock, phone, kinds, reader::read, press, o, words, Buzz(this, settings.vibrate), settings, ::listen, listener, aloud)
     }
 
     /** A finger on the screen makes the run pause. So the run begins only when fingers are noticed. */

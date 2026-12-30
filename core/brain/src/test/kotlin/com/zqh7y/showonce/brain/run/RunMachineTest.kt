@@ -13,6 +13,7 @@ import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
+import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
@@ -1244,5 +1245,27 @@ class RunMachineTest {
         val w = Taxi()
         val phone = FakePhone(w).apply { outcome = { a -> if (a is Action.Open) Outcome.DONE else null } }
         assertThat((phone.run(task(open, go)) as RunResult.Failed).reason).isEqualTo(FailReason.NOT_OPENED)
+    }
+
+    /** While the screen is read aloud nothing of ours can touch the glass. */
+    @Test
+    fun `what only a real finger can do is the user's turn, and never counts as done before he did it`() {
+        val swipe = Step("up", StepKind.SWIPE, values = StepValues(appPackage = "com.taxi", swipe = Swipe.UP, x = 0.9f, y = 0.6f))
+        for (step in listOf(swipe, go.copy(byFinger = true))) {
+            val w = Taxi()
+            var answers = false
+            val phone = FakePhone(w).apply {
+                outcome = { a -> Outcome.HIS.takeIf { a is Action.SwipeOver || a is Action.Press && a.byFinger } }
+                onTurn = { _, p ->
+                    answers = true
+                    listOf(if (step === swipe) RunEvent.GoOn(now) else p.user("Go online"))
+                }
+            }
+            assertThat(phone.run(task(open, step))).isInstanceOf(RunResult.Done::class.java)
+            assertThat(answers).isTrue()
+            assertThat(phone.turns).hasSize(1)
+            assertThat(phone.questions).isEmpty()
+            assertThat(w.log.filterNot { it.startsWith("user:") }).containsExactly("open")
+        }
     }
 }

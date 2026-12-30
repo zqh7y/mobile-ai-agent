@@ -6,11 +6,13 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams
 import android.widget.TextView
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.pen.Ink
+import com.zqh7y.showonce.service.Aloud
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.R
 import kotlin.math.hypot
@@ -26,6 +28,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     /** Said by TalkBack when it comes to one of these windows. */
     private val name = service.applicationInfo.loadLabel(service.packageManager)
 
+    private val aloud = Aloud(service)
     private var frame: FrameView? = null
 
     /** What watches, works and asks. One view in one window for all of it, so that a finger on "Stop" never loses it. */
@@ -72,6 +75,12 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
 
     /** Somebody is about to press something on the bubble. */
     val isHeld: Boolean get() = bubble?.isHeld == true
+
+    /** Something on the bubble is just being read aloud, or a finger that explores the screen is on it. */
+    val isRead: Boolean get() = aloud.isOn && bubble?.parts().orEmpty().any { it.isAccessibilityFocused || it.isHovered }
+
+    private fun View.parts(): Sequence<View> =
+        sequenceOf(this) + if (this is ViewGroup) (0 until childCount).asSequence().flatMap { getChildAt(it).parts() } else emptySequence()
 
     private val finger = object : Hand {
         override fun down() {
@@ -138,6 +147,11 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         late = false
         val b = bubble ?: BubbleView(paper, finger, ::toEnd, ::drag).also { bubble = it }
         b.show(new)
+        if (new is Bubble.Asking) {
+            b.parts().filterIsInstance<PillView>().zip(new.answers.asSequence()).forEach { (pill, a) ->
+                pill.contentDescription = a.spoken
+            }
+        }
         val isFirst = b !in shown
         place(fresh = isFirst || asked != new is Bubble.Asking, wanted = if (isFirst) wanted else emptyList())
     }
@@ -152,7 +166,7 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
     /** An answer counts only for the question that he saw. */
     private fun asking(text: String, answers: List<Answer>, works: Boolean, aloud: Boolean, stop: (() -> Unit)?): Bubble {
         var mine: Bubble? = null
-        val safe = answers.map { a -> Answer(a.word, a.acts) { if (now === mine || (now as? Bubble.Asking)?.aloud == false) a.pressed() } }
+        val safe = answers.map { a -> Answer(a.word, a.acts, a.spoken) { if (now === mine || (now as? Bubble.Asking)?.aloud == false) a.pressed() } }
         return Bubble.Asking(text, safe, works, aloud, stop).also { mine = it }
     }
 
@@ -394,11 +408,15 @@ class Overlays(private val service: AccessibilityService, private val paper: Pap
         take(b)
     }
 
-    /** Some words nobody has to answer. The finger goes through them. */
-    fun note(text: String) {
+    /**
+     * Some words nobody has to answer. The finger goes through them.
+     * @param spoken is read aloud in their place.
+     */
+    fun note(text: String, spoken: String? = null) {
         unnote()
         note = paper.text(16f, 23f, bold = false, color = Ink.ON_NIGHT).also {
             it.text = text
+            it.contentDescription = spoken
             it.background = GradientDrawable().apply {
                 setColor(Ink.NIGHT)
                 cornerRadius = paper.dp(20f)

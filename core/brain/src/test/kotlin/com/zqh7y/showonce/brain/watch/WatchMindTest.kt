@@ -495,6 +495,31 @@ class WatchMindTest {
     }
 
     @Test
+    fun `the page below shines through between two pages`() {
+        val m = mind()
+        m.see(list)
+        m.click(settings, options)
+        // Something on the second page was pressed in silence. It closed, and the next one took its time.
+        m.silent(list)
+        assertThat(orders).doesNotContain(Order.Missed)
+        now += 900
+        m.see(tools)
+        assertThat(m.kinds()).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
+        assertThat(orders).contains(Order.Missed)
+    }
+
+    @Test
+    fun `gone back, and much later another page came by itself`() {
+        val m = mind()
+        m.see(list)
+        m.click(settings, options)
+        m.silent(list)
+        now += 5_000
+        m.see(tools)
+        assertThat(m.kinds()).containsExactly(StepKind.OPEN_APP, StepKind.PRESS, StepKind.BACK).inOrder()
+    }
+
+    @Test
     fun `back with a gesture on the glass`() {
         val m = mind(hiding = setOf(APP))
         m.see(list)

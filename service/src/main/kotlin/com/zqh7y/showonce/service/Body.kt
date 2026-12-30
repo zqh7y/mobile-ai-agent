@@ -30,6 +30,7 @@ internal class Body(
     val listen: (Int) -> Unit,
     /** Only for tests: hears what the watcher notices and what the runner is told. Null in the finished app. */
     val listener: ((Any) -> Unit)? = null,
+    val aloud: Aloud = Aloud(words.context),
 ) {
     val eyes = Eyes(read, clock::running)
 }

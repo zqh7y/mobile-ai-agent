@@ -67,7 +67,7 @@ object Persons {
     }
 
     /** Nothing but a day or a greeting. "Good Vibes" is a chat, and Shani is called like a day in Hebrew. */
-    private fun isOnlyChanging(t: String): Boolean {
+    internal fun isOnlyChanging(t: String): Boolean {
         val words = Clean.words(Clean.text(t))
         if (words.isEmpty() || t.count(Char::isDigit) >= PHONE_DIGITS || words.singleOrNull()?.let { it in ordinals } == true) return false
         if (words[0] in goodDay && words.getOrNull(1) in partsOfDay) return true
@@ -142,6 +142,11 @@ object Persons {
     fun isCalledElse(look: Look, heading: Long, hash: WordHash): Boolean {
         heading(look) ?: return false
         return titles(look).none { hash.line(it) == heading } && heading !in look.print(hash).texts
+    }
+
+    /** What the page says right below the name about who that is. "Online" and the like say only what he does. */
+    fun about(look: Look, name: String): List<String> = names(look, windows = false).flatMap(String::lines).map(String::trim).filterNot {
+        it.isEmpty() || Compare.names(it, name) || holds(it, name) || States.isState(it) || Network.isMissing(it)
     }
 
     /** Messages are written here: a text field in the lower half of the page, or right above the keyboard. */
@@ -260,6 +265,16 @@ object Persons {
         }
     }
 
+    /** A word or two at the top beside the title, that is no button with a known word and doesn't tell the time, a number or how things are going. */
+    fun linesOnTop(look: Look): Set<String> = look.screen.nodes.let { nodes ->
+        nodes.indices.filter { i ->
+            nodes[i].role != Role.TAB && !nodes[i].editable && look.visible(i) && look.rowOf(i) == null && nodes[i].box.top < look.screen.height * TITLE_PART
+        }.mapNotNull { nodes[it].text.usable() ?: nodes[it].description.usable() }.filterTo(LinkedHashSet()) { t ->
+            Clean.words(Clean.text(t)).size in 1..MOST_LINES && t.any(Char::isLetter) && t.none(Char::isDigit) && !isVerb(t) && !Network.isMissing(t) &&
+                !t.trimEnd().let { it.endsWith("…") || it.endsWith("...") } && !isOnlyChanging(t) && !onlyStatus(Clean.text(t))
+        }
+    }
+
     private fun isVerb(t: String?): Boolean = Label(t).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
 
     /** What a person would read as the title of this page. */
@@ -353,6 +368,9 @@ object Persons {
         if (t == n) return true
         // "Anna, is recording a message…", in whatever language the app speaks.
         States.cut(title)?.let { bare -> if (Label(bare).name == n) return true }
+        // Some apps draw the name and what she is doing as one text with two lines. The first of them is the name, as it would be alone.
+        val rows = title.trim().lines().map(String::trim)
+        if (rows.size == 2 && isSubtitle(rows[1]) && Label(rows[0]).name == n) return true
         // "Anna 🔥46" is Anna, and she was "Anna 🔥45" yesterday.
         CalledToday.withoutStreak(title)?.let { bare -> return holds(bare, CalledToday.withoutStreak(name) ?: name) }
         val at = t.indexOf(n)
@@ -364,6 +382,12 @@ object Persons {
         // "Anna, online" is Anna. "Anna, Ben" is a group and "Anna (work)" is somebody else.
         return isApart(before.reversed()) && isApart(after) && onlyStatus(before) && onlyStatus(after) && !isPartOfName(after)
     }
+
+    /** A few words, and no other names and no number of members. */
+    internal fun isSubtitle(line: String): Boolean =
+        line.none { it.isDigit() || it in ",;&+" } && Clean.words(Clean.text(line)).size in 1..SUBTITLE &&
+            // "Friend of Karim": whoever is named inside of a line is written with a big letter.
+            line.trim().split(' ').dropWhile { w -> w.none(Char::isLetter) }.drop(1).none { w -> w.firstOrNull()?.isUpperCase() == true }
 
     /** "Anna Photo" is somebody who is called Photo. Apps set such words apart: "Anna, profile photo". */
     private fun isPartOfName(after: String): Boolean {
@@ -419,6 +443,7 @@ object Persons {
 
     private const val LINE = 0.12f
     private const val MOST_LINES = 3
+    private const val SUBTITLE = 4
     private const val PHONE_DIGITS = 7
 
     /** In Hebrew the days are only numbered, and these are names of people as well. */

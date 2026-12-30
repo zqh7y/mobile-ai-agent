@@ -119,7 +119,7 @@ internal object Emergency {
 
     /** "Call 112", "Police: 100", "112 anrufen", "Call an ambulance" */
     private fun saysIt(clean: String): Boolean {
-        val w = joined(Clean.words(Numbers.withoutCounter(clean)))
+        val w = joined(Clean.words(undated(Numbers.withoutCounter(clean))))
         return w.indices.any { i ->
             val who = comes.lengthAt(w, i)
             if (who == 0 && !(isAlmostNumber(w[i]) && !countsSomething(w, i))) return@any false
@@ -135,6 +135,11 @@ internal object Emergency {
         w[i] !in always && i < w.lastIndex && w[i + 1] !in small && callingBehind.lengthAt(w, i + 1) == 0
 
     private fun WordList.endsAt(w: List<String>, last: Int): Boolean = (maxOf(0, last - 4)..last).any { lengthAt(w, it) == last - it + 1 }
+
+    /** "10.4" above the messages of a chat is a day in April, and "11/2" one in February or in November. Nobody writes 104 or 112 like that. */
+    private val date = Regex("(?<![\\d./])\\d{1,2}([./])\\d{1,2}(?:\\1(?:\\d{4}|\\d{2}))?(?![./]?\\d)")
+
+    private fun undated(clean: String): String = date.replace(clean, " / ")
 
     /** "9-1-1" is read aloud number by number. And some alphabets have digits of their own. */
     private fun joined(words: List<String>): List<String> {
@@ -154,7 +159,7 @@ internal object Emergency {
 
     /** "112", "9 1 1", "1-1-2" and nothing else. */
     private fun isNumber(text: String?): Boolean =
-        text != null && text.length <= 12 && joined(Clean.words(Clean.text(text))).let { it.size == 1 && it[0] in numbers }
+        text != null && text.length <= 12 && joined(Clean.words(undated(Clean.text(text)))).let { it.size == 1 && it[0] in numbers }
 
     /** The things in this window that show such a number, except the one that is pressed. */
     private fun shown(look: Look, node: Int): List<Int> = look.screen.nodes.let { all ->

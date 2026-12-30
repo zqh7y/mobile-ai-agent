@@ -182,6 +182,9 @@ enum class Outcome {
 
     /** The user touched the screen at the same time. */
     CANCELLED,
+
+    /** Only a real finger can do it at the moment. Nothing was pressed, and it is the user's turn. */
+    HIS,
 }
 
 /** The only things a run can do in other apps. */

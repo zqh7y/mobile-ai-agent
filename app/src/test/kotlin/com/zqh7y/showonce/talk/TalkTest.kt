@@ -60,7 +60,7 @@ class TalkTest {
         val scope = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
         val store = Store(app, safe)
         val done = ArrayList<Effect>()
-        val talk = Talk(scope, store, ::world, Conversation::on, { line, chat -> Conversation.typed(line, chat) { it.text.name } }, undoMillis) { e, _ -> done += e }
+        val talk = Talk(scope, store, ::world, Conversation::on, { line, chat -> Conversation.typed(line, chat) { it.text.name } }, { undoMillis }) { e, _ -> done += e }
 
         init {
             talk.start()

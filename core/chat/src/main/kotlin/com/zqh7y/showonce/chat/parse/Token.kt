@@ -12,7 +12,7 @@ internal class Token(val word: String, val start: Int, val end: Int) {
         /** «Запусти-ка» is «запусти». */
         private const val SOFT = "-ка(?!\\p{L})"
         private const val DATE = "\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}\\.\\d{1,2}\\.\\d{4}"
-        private const val NUMBER = "\\d{1,2}[:.]\\d{2}(?!\\d)|\\d+[.,]\\d+|\\d+"
+        private const val NUMBER = "\\d{1,2}[.:]\\d{2}(?!\\d)|\\d+[.,]\\d+|\\d+"
         private const val AM_PM = "[ap]\\.\\s?m(?!\\p{L})\\.?"
         private const val WORD = "[\\p{L}\\p{M}\\p{Cf}]+(?:['’ʼ`][\\p{L}\\p{M}\\p{Cf}]+)*"
         private val pieces = Regex("$SOFT|$DATE|$NUMBER|$AM_PM|$WORD|[-–—]", RegexOption.IGNORE_CASE)

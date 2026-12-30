@@ -3,6 +3,7 @@ package com.zqh7y.showonce.service.run
 import android.view.accessibility.AccessibilityEvent
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.Outcome
@@ -152,7 +153,8 @@ internal class Runner(
             }
             give(RunEvent.Touched(now(), onPage))
             // This page never tells what was pressed. Perhaps it was the button that sends.
-            if (onPage && isSilent()) give(RunEvent.Missed(now()))
+            // Not when a question listens to a double tap: then the watcher tells what became of it.
+            if (onPage && isSilent() && !(helper != null && body.aloud.isOn)) give(RunEvent.Missed(now()))
         }
     }
 
@@ -418,7 +420,8 @@ internal class Runner(
                 val name = body.words.name(q.step)
                 val text = if (name != null) words.getString(R.string.where, name) else words.getString(R.string.where_nameless)
                 val boxes = q.nodes.map { q.look.screen.nodes[it].box }
-                val numbers = q.nodes.indices.map { i -> Answer("${i + 1}", acts = true) { answer(RunEvent.Chosen(i, now())) } }
+                val spoken = body.words.choices(q.look, q.nodes)
+                val numbers = q.nodes.indices.map { i -> Answer("${i + 1}", acts = true, spoken[i]) { answer(RunEvent.Chosen(i, now())) } }
                 val none = Answer(words.getString(R.string.choice_none)) { answer(RunEvent.Chosen(null, now())) }
                 // "Is it one of these?" can also be answered by pressing it.
                 watchOnePress(Way.GLASS) { body.overlays.ask(text, numbers + none, ::stopped, boxes, watches = true, onPage = true) }
@@ -502,6 +505,9 @@ internal class Runner(
 
             else -> if (e.news != null) {
                 words.getString(R.string.your_turn_news, e.news.orEmpty().let { if (it.length > NEWS) it.take(NEWS).trim() + "…" else it })
+            } else if (body.aloud.isOn && (e.step.kind == StepKind.SWIPE || e.step.kind == StepKind.PRESS_PLACE)) {
+                // A drawn finger doesn't work now, and there is no button to name.
+                words.getString(R.string.your_turn_step, body.words.of(Sentences.of(e.step)).replaceFirstChar(Char::lowercaseChar))
             } else if (name != null) {
                 words.getString(R.string.your_turn, name)
             } else {
@@ -552,7 +558,7 @@ internal class Runner(
      */
     private fun watchOnePress(way: Way, ask: () -> Unit) {
         stopWatching()
-        val mind = WatchMind(Show.context(body), WordHash(request.task.salt), body.settings.hiding, way, onlyOne = true)
+        val mind = WatchMind(Show.context(body), WordHash(request.task.salt), body.settings.hiding, way, onlyOne = true, body.aloud::isOn)
         val w = Watcher(body, mind) { o ->
             when (o) {
                 is Order.Pressed -> {

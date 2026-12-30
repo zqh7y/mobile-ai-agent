@@ -8,5 +8,8 @@ interface Hand {
     fun up(chose: Boolean)
 }
 
-/** A word that can be pressed, and what happens then. [acts]: the phone goes on pressing. */
-class Answer(val word: String, val acts: Boolean = false, val pressed: () -> Unit)
+/**
+ * A word that can be pressed, and what happens then. [acts]: the phone goes on pressing. [spoken] is read aloud in its place, when the
+ * word alone doesn't say enough.
+ */
+class Answer(val word: String, val acts: Boolean = false, val spoken: String? = null, val pressed: () -> Unit)

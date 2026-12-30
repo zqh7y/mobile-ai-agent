@@ -25,10 +25,13 @@ internal class Announcement(
     private val isDark: () -> Boolean,
     /** Does the user write, speak on the phone, drive by a map? The answer comes on the main thread. */
     private val isBusy: ((Boolean) -> Unit) -> Unit = { it(false) },
+    /** So long the user wants for something that should take this long. */
+    private val time: (Long) -> Long = { it },
     private val answered: (TimeAnswer?) -> Unit,
 ) {
     private var over = false
     private var name = ""
+    private val seconds by lazy { maxOf(SECONDS, (time(SECONDS * SECOND) / SECOND).toInt()) }
     private var left = SECONDS
     private val next = Runnable(::count)
     private val notToday = Answer(words.getString(R.string.choice_not_today)) { end(TimeAnswer.NOT_TODAY) }
@@ -36,6 +39,7 @@ internal class Announcement(
     /** Runs by itself when nobody says anything. */
     fun countDown(name: String) {
         this.name = name
+        left = seconds
         count()
     }
 
@@ -53,14 +57,14 @@ internal class Announcement(
     }
 
     private fun countOn() {
-        // Whoever has a finger on it is just answering, so the time stands still.
-        if (overlays.isHeld) {
+        // Whoever has a finger on it, or has it read aloud, is just answering, so the time stands still.
+        if (overlays.isHeld || overlays.isRead) {
             main.postDelayed(next, HELD)
             return
         }
         if (left == 0) return end(TimeAnswer.RAN_OUT)
         val now = Answer(words.getString(R.string.choice_now)) { end(TimeAnswer.RUN) }
-        overlays.bar(words.getString(R.string.starts_in, name, left), listOf(now, notToday), works = false, aloud = left == SECONDS, stop = notToday.pressed)
+        overlays.bar(words.getString(R.string.starts_in, name, left), listOf(now, notToday), works = false, aloud = left == seconds, stop = notToday.pressed)
         left--
         main.postDelayed(next, SECOND)
     }
