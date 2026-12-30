@@ -24,7 +24,7 @@ internal object Accounts {
         "wechseln", "değiştir",
         "cambia", "zmień", "przełącz",
     )
-    private val card = Regex("^(?:sim|esim|sim card|сим|сим карта|сімка|סים|כרטיס סים)\\s*[:#-]?\\s*(\\d)$")
+    private val card = Regex("^(?:sim|esim|sim card|сим|сим карта|сімка|סים|כרטיס סים)\\s*[#:-]?\\s*(\\d)$")
 
     fun named(raw: String?): String? {
         val clean = Clean.text(raw)

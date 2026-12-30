@@ -472,7 +472,7 @@ internal class Post {
         return out
     }
 
-    private val hour = Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?!\\d)\\s+")
+    private val hour = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)\\s+")
 
     /** "Anna, 9:05, Not sent": a name or a message, the hour, and what became of it. */
     private fun alone(look: Look, i: Int): List<String>? = look.screen.nodes[i].let { it.description ?: it.text }?.split(parts)?.map(String::trim)

@@ -33,6 +33,12 @@ object CodeRules {
             "core/ is plain Kotlin without Android.",
         ),
         CodeRule(
+            "patterns a phone can read",
+            finished,
+            Regex("""\[\^?:"""),
+            "On a phone \"[:\" begins the name of a group, and the app crashes. Write the \":\" further back, as in [.:].",
+        ),
+        CodeRule(
             "no Material",
             Regex("^(app|service|data|billing|core/[a-z]+)/src/"),
             Regex("""androidx\.compose\.material|com\.google\.android\.material"""),

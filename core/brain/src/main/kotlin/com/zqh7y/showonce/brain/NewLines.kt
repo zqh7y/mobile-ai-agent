@@ -19,7 +19,7 @@ object NewLines {
     /** His first yes to a new sentence, and the one on another day. After that this page simply says something else each time. */
     private val yes = listOf("new line 1", "new line 2")
 
-    private val atHour = Regex("(?:[^·•|]{1,40}\\s*[·•|]\\s*)?\\d{1,2}[:.]\\d{2}(?:\\s+[\\p{L}✓✔]+){0,2}")
+    private val atHour = Regex("(?:[^·•|]{1,40}\\s*[·•|]\\s*)?\\d{1,2}[.:]\\d{2}(?:\\s+[\\p{L}✓✔]+){0,2}")
 
     /** So many of them stand on a page before it counts as a talk. */
     private const val FEWEST_HOURS = 3

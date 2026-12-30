@@ -138,7 +138,7 @@ object Compare {
         "(?<!\\p{L})(?:sim|sim card|sim karte|sim-karte|e?sim|carte sim|tarjeta sim|line|slot|number|сим|сим карта|сим-карта|" +
             "сімка|сімкарта|линия|линии|линию|" +
             "лінія|лінії|номер|номера|слот|סים|כרטיס סים|קו|מספר|línea|linea|número|numero|ligne|numéro|leitung|nummer|hat|numara|numer|linia)" +
-            "\\s*[:№#-]?\\s*(\\d)(?![\\d.,:/]*\\d)(?!\\s*(?:of|from|из|з|מתוך|מ-|de|di|von|/|z)(?!\\p{L}))",
+            "\\s*[№#:-]?\\s*(\\d)(?![\\d.,:/]*\\d)(?!\\s*(?:of|from|из|з|מתוך|מ-|de|di|von|/|z)(?!\\p{L}))",
     )
 
     internal fun which(clean: String): String? = if (clean.none(Char::isDigit)) null else numbered.find(clean)?.groupValues?.get(1)

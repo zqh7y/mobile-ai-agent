@@ -67,7 +67,7 @@ internal object States {
     /** "anna, ben, carl…" is a group. So nothing else may be listed there. */
     private fun isBusy(rest: String): Boolean = (rest.endsWith(DOTS) || rest.endsWith("...")) && cut.find(rest) == null
 
-    private val clock = Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?!\\d)")
+    private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)")
     private val behind =
         setOf(
             "now", "recently", "today", "yesterday", "недавно", "сегодня", "вчера", "сейчас", "а", "היום", "אתמול", "עכשיו", "הודעה", "קולית",

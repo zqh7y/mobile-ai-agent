@@ -235,9 +235,9 @@ internal object SentText {
 
     private fun minutes(hour: String): Int? = hour.split(':', '.').mapNotNull(String::toIntOrNull).takeIf { it.size == 2 }?.let { (h, m) -> h * 60 + m }
 
-    private val anHour = Regex("(?<![\\d.:])\\d{1,2}[:.]\\d{2}(?![\\d.:])")
+    private val anHour = Regex("(?<![\\d.:])\\d{1,2}[.:]\\d{2}(?![\\d.:])")
 
-    private val ownHour = Regex("^(\\d{1,2}[:.]\\d{2}) +(?=\\S)")
+    private val ownHour = Regex("^(\\d{1,2}[.:]\\d{2}) +(?=\\S)")
 
     /** The app writes "Seen at 9:06" right after "9:05". */
     private const val A_MOMENT = 3
@@ -405,7 +405,7 @@ internal object SentText {
         return short == all || cut.length < short.length && cut.length >= SURE_WORDS && all.startsWith(cut)
     }
 
-    private val clock = Regex("\\d{1,2}[:.]\\d{2}(\\s?[AaPp]\\.?[Mm]\\.?)?")
+    private val clock = Regex("\\d{1,2}[.:]\\d{2}(\\s?[AaPp]\\.?[Mm]\\.?)?")
 
     private fun isBelowYou(l: Look, i: Int): Boolean {
         val s = l.screen
@@ -416,7 +416,7 @@ internal object SentText {
         return box.size in 2..MOST_IN_BOX && box.first() != i && Clean.text(s.nodes[box.first()].text).replace(hour, "").trimEnd(':', ',', ' ') in youWords
     }
 
-    private val hour = Regex("[ ,·•|]+\\d{1,2}[:.]\\d{2}$")
+    private val hour = Regex("[ ,·•|]+\\d{1,2}[.:]\\d{2}$")
     private val youWords = setOf(
         "you", "me", "вы", "ты", "я", "אתה", "את", "אני", "ви", "ти", "tú", "yo", "du", "ich", "vous", "moi", "tu", "io", "sen", "siz", "ben", "ty", "ja",
         "você", "eu", "jij", "ik", "jag",
@@ -549,10 +549,10 @@ internal object SentText {
         hourBehind.matchEntire(line)?.groupValues?.get(2)?.let { it.isNotEmpty() && PostSigns.read(it) == PostSign.OUT } == true
 
     /** The hour, and at most three words behind it. */
-    private val aboutIt = Regex("[\\s,;·•|]+\\d{1,2}[:.]\\d{2}(?:[\\s,;·•|]+\\p{L}+){0,3}")
+    private val aboutIt = Regex("[\\s,;·•|]+\\d{1,2}[.:]\\d{2}(?:[\\s,;·•|]+\\p{L}+){0,3}")
 
-    private val hourAlone = Regex("\\d{1,2}[:.]\\d{2}")
-    private val hourBehind = Regex("(.+?) \\d{1,2}[:.]\\d{2} ?(.*)")
+    private val hourAlone = Regex("\\d{1,2}[.:]\\d{2}")
+    private val hourBehind = Regex("(.+?) \\d{1,2}[.:]\\d{2} ?(.*)")
 
     /**
      * Did he write exactly this into this chat himself, on any day? Then it is the chat from the show, and not the one of somebody else with
