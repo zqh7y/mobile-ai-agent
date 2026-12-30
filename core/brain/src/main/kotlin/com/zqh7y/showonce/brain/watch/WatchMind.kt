@@ -156,6 +156,8 @@ open class WatchMind(
     private val way: Way = Way.BOTH,
     /** Wait for one press only and tell it, instead of making steps. */
     private val onlyOne: Boolean = false,
+    /** Is the screen read aloud? Then a double tap reaches an app without a finger, and to us it looks like a touch beside the glass. */
+    private val explores: () -> Boolean = { false },
 ) {
     private val maker = StepMaker(context, hash)
     private var look: Look? = null
@@ -234,6 +236,9 @@ open class WatchMind(
     /** The last press that nobody could see. */
     private var miss: Miss? = null
 
+    /** He seems to have gone back, and nothing but the page said so. */
+    private var guessed: Guess? = null
+
     /** An app said that something was pressed, and before anybody could say what, the next finger came. */
     private var unknown: Touch? = null
 
@@ -263,6 +268,8 @@ open class WatchMind(
         val beside: Boolean = false,
         /** And the glass had already made room for the keyboard. */
         val onKeys: Boolean = false,
+        /** The glass was there, or on its way, and the screen is read aloud: it may have been anywhere. */
+        val anywhere: Boolean = false,
     ) {
         /** This stood in a text field, and all of it went away with this touch. */
         var emptied: String? = null
@@ -288,6 +295,9 @@ open class WatchMind(
         /** The page moved. If nothing was pressed, the finger did that and nothing else. */
         var scrolled = false
     }
+
+    /** @property on the page he was on. @property steps so many were there before. */
+    private class Guess(val at: Long, val on: Look, val steps: Int)
 
     /**
      * A press that was missed. The user goes back and presses again, and that way back isn't part of the task.
@@ -479,15 +489,18 @@ open class WatchMind(
         val last = open?.takeIf { s.at - it.at < LATE && !it.onlyScrolled }
         forget(open)
         val gap = look?.let(::gap) ?: 0
+        val anywhere = glass && explores()
         open = Touch(
             s.at,
             look,
             fromEdge = false,
             number = (last?.number ?: 0) + 1,
             inside = s.inside,
-            beside = covered && gap <= 0,
-            onKeys = covered && coveredAt > keysAt && gap == 0,
+            beside = covered && gap <= 0 && !anywhere,
+            onKeys = covered && coveredAt > keysAt && gap == 0 && !anywhere,
+            anywhere = anywhere,
         )
+        guessed = null
         make(RawTouch(s.at, TouchKind.OUTSIDE))
     }
 
@@ -571,6 +584,7 @@ open class WatchMind(
     }
 
     private fun clicked(s: Sign.Clicked, out: MutableList<Order>) {
+        guessed = null
         if (s.packageName == context.ownPackage) return
         pressedAt = s.at
         if (s.packageName != SYSTEM_UI) isExplained(out)
@@ -592,7 +606,7 @@ open class WatchMind(
         val finger = touch ?: slow
         val late = finger?.takeIf { s.at - it.at > StepMaker.FINGER_MILLIS }
         when {
-            onlyOne -> if (!covered && s.node != null) out += Order.Pressed(l, l.pressable(s.node) ?: s.node)
+            onlyOne -> if (s.node != null && isHis(touch, s)) out += Order.Pressed(l, l.pressable(s.node) ?: s.node)
 
             s.node != null && late == null -> make(RawClick(s.at, s.packageName, s.node, s.hold))
 
@@ -608,6 +622,13 @@ open class WatchMind(
         }
     }
 
+    /**
+     * The one press he was asked for. With a screen reader a double tap has to come right before it. Without that it would be a press of
+     * ours that is told late, or one the app made itself.
+     */
+    private fun isHis(t: Touch?, s: Sign.Clicked): Boolean =
+        if (glass && explores()) t != null && s.at - t.at in 0..StepMaker.FINGER_MILLIS else !covered
+
     /** A press. Whatever vanishes from now on went with it, and what we couldn't place until now is lost. */
     private fun isExplained(out: MutableList<Order>) {
         pressedSince = true
@@ -617,6 +638,7 @@ open class WatchMind(
     }
 
     private fun typed(s: Sign.Typed, out: MutableList<Order>) {
+        guessed = null
         if (s.packageName == context.ownPackage) return
         // The list scrolls to the new message first, and then the app tells that the field is empty.
         val emptiedNow = s.text.isNullOrEmpty() && !s.password && written.isNotEmpty()
@@ -654,6 +676,7 @@ open class WatchMind(
     }
 
     private fun systemKey(s: Sign.SystemKey) {
+        guessed = null
         open = null
         pressedSince = true
         vanished = null
@@ -700,6 +723,7 @@ open class WatchMind(
             if (did) out += Order.Missed
             if (did || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
         }
+        wasNoWayBack(s, now, out)
         val touch = open
         // The finger was quicker than our first look at this app.
         var tooQuick = false
@@ -867,7 +891,8 @@ open class WatchMind(
             open = null
             return
         }
-        if (!t.inside && wentBack(t, s, here, was)) return
+        // The back button of the phone tells its own press, and nothing else proves here that he went back.
+        if (!t.inside && !t.anywhere && wentBack(t, s, here, was)) return
         // Not every app tells that it emptied the field. The page shows it.
         if (t.emptied == null) seeEmptied(t, before, now)
         val keyboardWent = before.screen.keyboard != null && now.screen.keyboard == null
@@ -879,7 +904,8 @@ open class WatchMind(
         }
         if (isSentWithButton(t, before, now, out)) return
         // With an open keyboard the finger was on its keys. "Search" is found by the step maker.
-        if (t.beside || before.screen.keyboard != null && t.emptied == null && !t.keeps) {
+        val isOnKeys = before.screen.keyboard != null && t.emptied == null && !t.keeps && (!t.anywhere || same && !keyboardWent)
+        if (t.beside || isOnKeys) {
             open = null
             return
         }
@@ -924,9 +950,30 @@ open class WatchMind(
         }
         open = null
         val pages = (trail.lastIndex - back).coerceAtMost(t.number)
+        val steps = maker.steps.size
         // The way back to a page where a press was missed isn't part of the task.
         if (miss?.on?.let { it.like(here) >= KNOWN_PAGE } != true) repeat(pages) { key(s.at, Key.BACK) }
+        if (!t.fromEdge && maker.steps.size > steps) t.before?.let { guessed = Guess(s.at, it, steps) }
         return true
+    }
+
+    /**
+     * One page closed and the one below it shone through, until the next one was ready. So nobody went back: something was pressed on the
+     * page that closed, and the app didn't tell.
+     */
+    private fun wasNoWayBack(s: Sign.Seen, now: Look, out: MutableList<Order>) {
+        val g = guessed ?: return
+        if (s.at - g.at > SHINES_THROUGH || open != null) {
+            guessed = null
+            return
+        }
+        val here = page(now)
+        val from = look?.let(::page)
+        if (now.screen.packageName != g.on.screen.packageName || from == null || from.isPartOf(here) || trail.any { it.like(here) >= KNOWN_PAGE }) return
+        guessed = null
+        while (maker.steps.size > g.steps) maker.undo()
+        missed(g.on)
+        out += Order.Missed
     }
 
     /**
@@ -1141,6 +1188,9 @@ open class WatchMind(
 
         /** A page that changes later than this has its own reasons. */
         const val LATE = 3_000L
+
+        /** So long the page below may be seen between two others. */
+        const val SHINES_THROUGH = 3_000L
 
         /** So long a row may take to slide away after a swipe. */
         const val SLIDES_AWAY = 2_000L

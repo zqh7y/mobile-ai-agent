@@ -20,6 +20,8 @@
 
     <!-- Watching -->
     <string name="go">Go ahead, I’m watching. Press the square when you’re done.</string>
+    <!-- The same, read aloud: there the square is called "Done". -->
+    <string name="go_spoken">Go ahead, I’m watching. Press Done when you’re finished.</string>
     <plurals name="so_far">
         <item quantity="one">%1$d step so far.</item>
         <item quantity="other">%1$d steps so far.</item>
@@ -46,6 +48,10 @@
     <string name="touched">You touched the screen, so I paused.</string>
     <string name="where">Where is “%1$s”? Is it one of these?</string>
     <string name="where_nameless">Where is the right button? Is it one of these?</string>
+    <!-- The answers "1" and "2", read aloud: number, name of the button, what tells it apart -->
+    <string name="choice_spoken">%1$s: %2$s, %3$s</string>
+    <string name="choice_nameless">%1$s: button %2$s</string>
+    <string name="from_top">number %1$d from the top</string>
     <string name="show_me">Press the right button for “%1$s” yourself. I’ll remember.</string>
     <string name="show_me_nameless">Press the right one yourself. I’ll remember.</string>
     <string name="show_field">Press the field for this text. I’ll remember it and type.</string>
@@ -59,6 +65,8 @@
     <string name="other_place">“%1$s” is open now. Last time it was another one. Go on here?</string>
     <string name="your_turn">Your turn: press “%1$s”. Then I’ll go on.</string>
     <string name="your_turn_nameless">Your turn: press the next button yourself. Then I’ll go on.</string>
+    <!-- Read aloud. A step like "Swipe up" -->
+    <string name="your_turn_step">Your turn: %1$s. I can’t do that while the screen is read aloud. Then press Go on.</string>
     <!-- A sentence that stands beside the button today and not in the show -->
     <string name="your_turn_news">New here: “%1$s”. Your turn: press the button if that’s fine.</string>
     <string name="your_password">Your turn: type the password.</string>

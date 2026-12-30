@@ -11,6 +11,8 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -34,10 +36,12 @@ import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
+import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.YourTurnReason
 import com.zqh7y.showonce.model.screen
 import com.zqh7y.showonce.pen.Ink
+import com.zqh7y.showonce.service.Aloud
 import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Buzz
 import com.zqh7y.showonce.service.Clock
@@ -54,10 +58,12 @@ import com.zqh7y.showonce.service.over.Paper
 import com.zqh7y.showonce.service.over.bubbles
 import com.zqh7y.showonce.service.over.button
 import com.zqh7y.showonce.service.over.placeOf
+import com.zqh7y.showonce.service.over.said
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
 import com.zqh7y.showonce.service.read.Snapshot
 import com.zqh7y.showonce.service.watch.Glass
+import com.zqh7y.showonce.service.watch.Sensor
 import com.zqh7y.showonce.service.words.StepWords
 import org.junit.After
 import org.junit.Before
@@ -137,6 +143,9 @@ class RunnerTest {
             done += what
             old.forEach { shadowOf(it).setRefreshReturnValue(false) }
         }
+
+        /** The user pressed it himself. */
+        fun byUser(what: String) = synchronized(done) { next(what) }
 
         private fun page(k: Int, other: Boolean = false, twice: Boolean = false): Screen = screen(APP, title = "Page $k", width = 720, height = 1280) {
             text("Page $k")
@@ -224,6 +233,7 @@ class RunnerTest {
         private val here: ZonedDateTime = TestClock().here(),
         counted: Boolean = true,
         beforeStart: (Runner) -> Unit = {},
+        task: Task = app.task,
         val goesOut: (SoFar, () -> Unit) -> Unit = { _, saved -> saved() },
     ) {
         private val clock = object : Clock by TestClock() {
@@ -232,14 +242,14 @@ class RunnerTest {
         }
         val overlays = Overlays(service, Paper(service, Ink.LIGHT))
         val worker = Worker(main) { e -> main.post { throw e } }
-        val press = Press(service, main, clock, { runner.mayPress }, { emptySet() }, {})
+        val press = Press(service, main, clock, { runner.mayPress }, { emptySet() }, {}, Aloud(service)::isOn)
         val heard = ArrayList<Any>()
         var result: RunResult? = null
         private val body = Body(
             main, worker, clock, Phone(service), AppKinds(service.packageManager), app::read, press, overlays, StepWords(service),
             Buzz(service, false), ServiceSettings(speed = speed), {}, { synchronized(heard) { heard += it } },
         )
-        val runner: Runner = Runner(body, RunRequest(app.task, counted = counted), {}, {}, { far, saved -> goesOut(far, saved) }) { result = it }
+        val runner: Runner = Runner(body, RunRequest(task, counted = counted), {}, {}, { far, saved -> goesOut(far, saved) }) { result = it }
 
         init {
             works += this
@@ -538,10 +548,68 @@ class RunnerTest {
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WATCHES)
         assertThat((frame.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON).isNotEqualTo(0)
         assertThat(app.twins.map { it.intersect(place(w, w.sheet()!!)) }).containsExactly(null, null)
+        val spoken = listOf("1", "2").map { w.overlays.bubbles.single().button(it)?.contentDescription?.toString().orEmpty() }
+        assertThat(spoken.toSet()).hasSize(2)
+        spoken.forEachIndexed { i, s -> assertThat(s).startsWith("${i + 1}: Next, ") }
         checkNotNull(w.overlays.bubbles.single().button("1")).performClick()
         w.pass(60_000) { app.pressed.size == 2 }
         assertThat(app.pressed).containsExactly("Open", "Next").inOrder()
         assertThat(frame.kind).isEqualTo(FrameView.Kind.WORKS)
+    }
+
+    private fun readAloud() = shadowOf(service.getSystemService(AccessibilityManager::class.java)).run {
+        setEnabled(true)
+        setTouchExplorationEnabled(true)
+    }
+
+    /** The app says that its button was pressed. */
+    @Suppress("DEPRECATION")
+    private fun Work.clicked(name: String) = runner.event(
+        AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_CLICKED).apply {
+            packageName = APP
+            className = "android.widget.Button"
+            eventTime = SystemClock.uptimeMillis()
+            text += name
+        },
+    )
+
+    /** With a screen reader the press goes past the clear window, right to the button. */
+    @Test
+    fun `a double tap answers the question to press it himself, and a press the app makes itself doesn't`() {
+        readAloud()
+        val app = Taxi("Open", "Next", "Save").apply { renamed = 1 }
+        val w = Work(app)
+        w.pass(60_000) { w.sheet() != null }
+        assertThat(w.sheet()).isNotNull()
+        w.clicked(OTHER)
+        w.pass(3_000) { false }
+        assertThat(w.heard { it is RunEvent.UserPressed }).isEqualTo(0)
+        assertThat(w.sheet()).isNotNull()
+
+        val now = SystemClock.uptimeMillis()
+        val touch = MotionEvent.obtain(now, now, MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0)
+        w.overlays.views.filterIsInstance<Sensor>().forEach { it.onTouchEvent(touch) }
+        w.pass(50) { false }
+        w.clicked(OTHER)
+        app.byUser(OTHER)
+        w.pass(60_000)
+        assertThat(w.heard { it is RunEvent.UserPressed }).isEqualTo(1)
+        assertThat(app.pressed).containsExactly("Open", OTHER, "Save").inOrder()
+        assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
+    }
+
+    @Test
+    fun `a swipe is the user's turn while the screen is read aloud`() {
+        readAloud()
+        val app = Taxi("Open", "Save")
+        val swipe = Step("up", StepKind.SWIPE, values = StepValues(appPackage = APP, swipe = Swipe.UP, x = 0.9f, y = 0.6f))
+        val w = Work(app, task = app.task.let { it.copy(steps = listOf(it.steps[0], swipe, it.steps[1])) }).pass(10_000) { false }
+        assertThat(shadowOf(service).gesturesDispatched).isEmpty()
+        assertThat(w.overlays.bubbles.single().said().single { "Your turn" in it }).contains("swipe up")
+        assertThat(app.pressed).containsExactly("Open")
+        w.goOn()
+        w.pass(60_000)
+        assertThat(app.pressed).containsExactly("Open", "Save").inOrder()
     }
 
     private fun place(w: Work, v: View): Box = w.overlays.placeOf(v)

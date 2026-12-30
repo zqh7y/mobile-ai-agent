@@ -166,6 +166,7 @@ private fun Middle(seat: (Seat?) -> Unit) {
  * The main screen: the slime, one sentence, and what was used last. Nothing here has to do with the time of day.
  * @param recent the tasks, the one that was used last first.
  * @param awake somebody writes below. Then the slime sits there, and its place goes to the words.
+ * @param eats a task was pressed, and its picture is there, from the top left of the window.
  */
 @Composable
 internal fun HomeScene(
@@ -175,15 +176,17 @@ internal fun HomeScene(
     awake: Boolean,
     modifier: Modifier,
     seat: (Seat?) -> Unit,
-    eats: () -> Unit,
+    eats: (TaskFace, Offset) -> Unit,
     tell: (Event) -> Unit,
 ) {
     val m = scene.message
     val runs = stringResource(ServiceR.string.choice_run)
     val said = typed.trim().lowercase()
     val found = remember(recent, said) { if (said.length < 2) null else recent.firstOrNull { fits(it.name.lowercase(), said) } }
+    val at = remember { HashMap<String, Offset>() }
+    val drop = { t: TaskFace -> Modifier.onGloballyPositioned { at[t.id] = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f) } }
     val run = { t: TaskFace ->
-        eats()
+        at[t.id]?.let { eats(t, it) }
         tell(Event.PressedTask(t.id))
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(Look.sides), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -204,12 +207,12 @@ internal fun HomeScene(
         Air(22.dp)
         val first = found ?: recent.firstOrNull()
         if (first != null) {
-            BigTask(first, runs) { run(first) }
+            BigTask(first, runs, drop) { run(first) }
             Air(Look.near)
         }
         val next = if (found == null) recent.drop(1).take(2) else emptyList()
         if (next.isNotEmpty()) {
-            SmallTasks(next, runs, run)
+            SmallTasks(next, runs, drop, run)
             Air(Look.near)
         }
         BigRecord(stringResource(R.string.home_record), stands = first == null) {
@@ -238,12 +241,19 @@ internal class Places {
     var top by mutableFloatStateOf(0f)
         private set
 
+    /** Where the slime is right now. Only read while something is drawn. */
+    var slime = Offset.Zero
+
+    /** And how high it is. */
+    var high = 0f
+
     /** Where the next letter comes, from the top left of the text. */
     var caret by mutableStateOf(Offset.Zero)
 
     /** Somebody has said where the middle is, or that there is none. */
     var known by mutableStateOf(false)
         private set
+    val page: Offset get() = root
     val hasSeat by derivedStateOf { here != null }
     val seat: Offset get() = (here?.at ?: root) - root
     val size: Dp get() = here?.size ?: SMALL
@@ -268,10 +278,10 @@ internal class Places {
  * along with the letters.
  * It stands in the column of the page, right above the writing field, so that the field hides its feet.
  * @param middle it belongs to the middle now, if there is one.
- * @param letters how many are written.
+ * @param letters how many are written. @param glad something has worked.
  */
 @Composable
-internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes: Int, letters: Int, poke: () -> Unit) {
+internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes: Int, letters: Int, glad: Boolean = false, poke: () -> Unit) {
     // On a new page nobody knows yet where the middle is. Without waiting it would jump there from the field.
     if (middle && !places.known) return
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -305,6 +315,8 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes:
             layout(0, 0) { slime.place(0, 0) }
         }.graphicsLayer {
             val at = if (places.hasSeat) lerp(onField(walk), places.seat, up) else onField(walk)
+            places.slime = at
+            places.high = small * (1 + (places.size / SMALL - 1) * up)
             translationX = at.x - small / 2
             translationY = at.y - places.top - small / 2
             scaleX = 1 + (places.size / SMALL - 1) * up
@@ -314,7 +326,12 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes:
     ) {
         // In the middle it falls asleep when nobody has touched the page for a while.
         val sleeps = !awake && !(middle && LocalLife.current.moves)
-        SlimeView(if (sleeps) Mood.SLEEPS else Mood.LOOKS, SMALL, at = { look }, pokes = pokes, nods = letters)
+        val mood = when {
+            glad -> Mood.HAPPY
+            sleeps -> Mood.SLEEPS
+            else -> Mood.LOOKS
+        }
+        SlimeView(mood, SMALL, at = { look }, pokes = pokes, nods = letters)
     }
 }
 

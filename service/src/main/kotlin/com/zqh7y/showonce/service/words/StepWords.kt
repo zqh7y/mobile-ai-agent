@@ -2,10 +2,12 @@ package com.zqh7y.showonce.service.words
 
 import android.content.Context
 import com.zqh7y.showonce.brain.Corner
+import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Say
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.brain.StepLine
 import com.zqh7y.showonce.brain.TaskLine
+import com.zqh7y.showonce.model.Place
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.service.R
 import java.time.LocalDate
@@ -78,6 +80,43 @@ class StepWords(val context: Context) {
             else -> line.x ?: s.mark?.name
         }
         return name?.let { Sentences.short(it, MAX_NAME) }
+    }
+
+    /**
+     * The numbers of "Is it one of these?" for somebody who can't see where they stand: "2: Reply, Sunday at the lake". What else stands in
+     * the row tells them apart, or the place on the screen.
+     */
+    fun choices(look: Look, nodes: List<Int>): List<String> {
+        val s = look.screen
+        val lines = nodes.map { linesBeside(look, it) }
+        val rows = lines.mapIndexed { i, mine ->
+            mine.firstOrNull { l -> lines.withIndex().none { (k, o) -> k != i && l in o } }?.let { Sentences.short(it, MAX_TYPED) }
+        }
+        val corners = nodes.map { s.nodes[it].box }.map { b ->
+            at(Sentences.corner(Place(b.left.toFloat() / s.width, b.top.toFloat() / s.height, b.right.toFloat() / s.width, b.bottom.toFloat() / s.height)))
+        }
+        val fromTop = nodes.sortedWith(compareBy({ s.nodes[it].box.top }, { s.nodes[it].box.left }))
+        val apart = listOf(rows, corners).firstOrNull { all -> all.none { it == null } && all.distinct().size == nodes.size }
+            ?: nodes.map { context.getString(R.string.from_top, fromTop.indexOf(it) + 1) }
+        return nodes.mapIndexed { i, n ->
+            val name = look.face(n).name?.let { Sentences.short(it, MAX_NAME) }
+            val number = "${i + 1}"
+            if (name ==
+                null
+            ) {
+                context.getString(R.string.choice_nameless, number, apart[i])
+            } else {
+                context.getString(R.string.choice_spoken, number, name, apart[i])
+            }
+        }
+    }
+
+    /** Everything that can be read in the row of this button, from the top. */
+    private fun linesBeside(look: Look, node: Int): List<String> {
+        val s = look.screen
+        val row = look.rowOf(node)?.second ?: return emptyList()
+        return s.nodes.indices.filter { (it == row || s.isAbove(row, it)) && look.visible(it) && !s.nodes[it].password && !s.nodes[it].editable }
+            .mapNotNull { s.nodes[it].text ?: s.nodes[it].description }.filter { it.isNotBlank() }
     }
 
     /** "Anna, Ben and Mia" */

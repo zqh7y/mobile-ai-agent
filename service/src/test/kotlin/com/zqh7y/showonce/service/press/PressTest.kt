@@ -412,4 +412,27 @@ class PressTest {
         shadowOf(Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
         assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue()
     }
+
+    /** A drawn finger only explores the page then, and Android would say that it was done. */
+    @Test
+    fun `while the screen is read aloud no finger is drawn, and nobody claims that it was`() {
+        var explores = true
+        val careful = Press(service, Handler(Looper.getMainLooper()), clock, { running }, { noTouch }, {}, { explores })
+        val up = listOf(Track(listOf(500f to 1_500f, 500f to 700f), 0, 180))
+        val drawn = listOf(
+            Target.Place(shift.look, 500f, 1_500f),
+            Target.Fingers(up, shift.look),
+            Target.Thing(shift.snapshot, shift.look, go, byFinger = true),
+        )
+        for (t in drawn) assertThat(careful.press(t, Reason.RUN)).isEqualTo(Outcome.HIS)
+        assertThat(fingers).isEmpty()
+        assertThat(careful.count).isEqualTo(0)
+        // Everything that needs no finger stays.
+        assertThat(careful.press(Target.Thing(shift.snapshot, shift.look, go), Reason.RUN)).isEqualTo(Outcome.DONE)
+        assertThat(careful.press(Target.Scroller(shift.snapshot, shift.look, go, true), Reason.RUN)).isEqualTo(Outcome.DONE)
+        assertThat(fingers).isEmpty()
+        explores = false
+        drawn.forEach { careful.press(it, Reason.RUN) }
+        assertThat(fingers).hasSize(3)
+    }
 }

@@ -17,6 +17,7 @@ import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.data.StoredMessage
 import com.zqh7y.showonce.model.RunRecord
 import com.zqh7y.showonce.model.SoFar
+import com.zqh7y.showonce.service.Aloud
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -35,6 +36,7 @@ import kotlinx.serialization.json.Json
  * kept, and then the rest of the app does what it says. All of it on the main thread, only the file is read and written
  * elsewhere.
  * @param typed what a typed line is in this chat: a word of the question at the bottom, or something new.
+ * @param undoMillis so long something that was deleted can be brought back.
  * @param does everything that is not about data. It also hears what happened before.
  */
 class Talk(
@@ -43,7 +45,7 @@ class Talk(
     private val facts: suspend (List<RunRecord>) -> World,
     private val answer: (Event, Chat, World) -> Reply,
     private val typed: (String, Chat) -> Event,
-    private val undoMillis: Long = UNDO_MILLIS,
+    private val undoMillis: () -> Long = { UNDO_MILLIS },
     private val does: (Effect, Event) -> Unit,
 ) {
     private val jobs = Channel<suspend () -> Unit>(Channel.UNLIMITED)
@@ -167,7 +169,7 @@ class Talk(
         val undo = Undo(back, removed, gone)
         _undo.value = undo
         scope.launch {
-            delay(undoMillis)
+            delay(undoMillis())
             then { if (_undo.value === undo) handle(Event.DeletedForGood) }
         }
     }
@@ -239,14 +241,19 @@ class Talk(
         null
     }
 
-    private companion object {
-        val json = Json { ignoreUnknownKeys = true }
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
 
         /** Thirty days of chat are rarely more. */
-        const val MOST_MESSAGES = 500
+        private const val MOST_MESSAGES = 500
 
         /** Long enough to see what was deleted, and to want it back. */
-        const val UNDO_MILLIS = 10_000L
-        const val MOST_RUNS = 2_000
+        private const val UNDO_MILLIS = 10_000L
+        private const val MOST_RUNS = 2_000
+
+        /** Whoever has the screen read aloud hears of "Undo" late, and has to find it first. */
+        private const val UNDO_ALOUD = 30_000L
+
+        fun undoTime(aloud: Aloud): Long = maxOf(aloud.time(UNDO_MILLIS, withButtons = true), if (aloud.isOn) UNDO_ALOUD else UNDO_MILLIS)
     }
 }

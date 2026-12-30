@@ -4,11 +4,13 @@ import android.app.Activity
 import android.graphics.Canvas
 import android.os.Looper
 import android.os.SystemClock
+import android.view.Choreographer
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -18,6 +20,7 @@ import androidx.core.graphics.createBitmap
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowChoreographer
 import java.time.Duration
+import kotlin.coroutines.ContinuationInterceptor
 
 /** What would have ended the app. */
 @Volatile
@@ -31,6 +34,17 @@ class Finger(private val activity: Activity) {
         // On the phone this would end the app. Here it would only be written down, and the test would stay green.
         Thread.setDefaultUncaughtExceptionHandler { _, e -> crash = e }
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(PICTURE_MILLIS))
+        goesOn()
+    }
+
+    /**
+     * Whatever changes a page goes through one place that lives as long as the process. It calls for its turn once and then waits for it.
+     * Between two tests all that waits is thrown away, and then no page of a later test would ever change. A phone never throws it away.
+     */
+    private fun goesOn() {
+        val all = AndroidUiDispatcher.Main[ContinuationInterceptor]
+        val turn = AndroidUiDispatcher::class.java.getDeclaredField("dispatchCallback").apply { isAccessible = true }.get(all)
+        (turn as Choreographer.FrameCallback).doFrame(SystemClock.uptimeMillis() * 1_000_000)
     }
 
     /** Time goes by, and the page is drawn. Before that nothing new has a place on it, and no finger could hit it. */

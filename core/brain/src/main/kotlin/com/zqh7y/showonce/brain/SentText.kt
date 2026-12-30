@@ -108,8 +108,15 @@ internal object SentText {
             val n = minOf(LAST, old.messages.size, known.size)
             if (n == 0 || known.takeLast(n) != old.messages.takeLast(n)) continue
             if (k > 0) return new.messages.takeLast(k).any(message::isIn)
-            // Nothing but these words again and again, without a time. Then only one line more tells.
-            return new.messages.size > old.messages.size && new.height <= old.height
+            if (new.height > old.height) return false
+            // The page is as it was and goes on below, as with "Hey, Delivered" again and again.
+            if (new.messages.size > old.messages.size && new.messages.take(old.messages.size) == old.messages) return true
+            // The same words again and again. Below the last other line, like an hour, there is one more of them now.
+            val a = old.messages.indexOfLast { !message.isIn(it) }
+            val b = new.messages.indexOfLast { !message.isIn(it) }
+            if (a >= 0 && b >= 0 && old.messages[a] == new.messages[b]) return new.messages.size - b > old.messages.size - a
+            // Nothing but these words. Then only one line more tells.
+            return new.messages.size > old.messages.size
         }
         // "Delivered" became "Read" as well.
         return new.messages.takeLast(2).any(message::isIn)

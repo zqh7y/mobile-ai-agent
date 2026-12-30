@@ -4,6 +4,8 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.TestService
@@ -136,5 +138,39 @@ class AnnouncementTest {
         assertThat(answers).containsExactly(null)
         assertThat(windows).isEmpty()
         assertThat(shadowOf(Looper.getMainLooper()).isIdle).isTrue()
+    }
+
+    /** TalkBack is on "Not today", or a finger is on its way there. */
+    @Test
+    fun `the time stands still while the bubble is read aloud`() {
+        val manager = shadowOf(service.getSystemService(AccessibilityManager::class.java))
+        manager.setEnabled(true)
+        manager.setTouchExplorationEnabled(true)
+        it.countDown("Morning")
+        later(3)
+        val word = checkNotNull(overlays.bubbles.single().button("Not today"))
+        for (action in listOf(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS)) {
+            word.performAccessibilityAction(action, null)
+            assertThat(overlays.isRead).isEqualTo(action == AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)
+            if (overlays.isRead) later(30)
+            assertThat(answers).isEmpty()
+        }
+        word.isHovered = true
+        later(30)
+        assertThat(answers).isEmpty()
+        word.isHovered = false
+        later(10)
+        assertThat(answers).containsExactly(TimeAnswer.RAN_OUT)
+    }
+
+    @Test
+    fun `whoever told the phone to wait longer gets more seconds`() {
+        val slow = Announcement(overlays, service, Handler(Looper.getMainLooper()), { dark }, time = { 30_000L }) { answers += it }
+        slow.countDown("Morning")
+        assertThat(words()).contains("“Morning” starts in 30")
+        later(25)
+        assertThat(answers).isEmpty()
+        later(6)
+        assertThat(answers).containsExactly(TimeAnswer.RAN_OUT)
     }
 }

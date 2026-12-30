@@ -233,7 +233,7 @@ private fun Modifier.flowing(focused: Boolean): Modifier {
     val shape = RoundedCornerShape(28.dp)
     val at = swinging(FLOWS)
     val plain = background(Color(ink.paper), shape)
-    if (!focused) return plain.border(1.dp, Color(ink.pale), shape)
+    if (!focused) return plain.border(1.dp, Color(ink.edge), shape)
     val colours = listOf(Color(ink.accent), Color(Ink.DARK.slime), Color(Ink.WORKS_NIGHT), Color(ink.accent))
     return plain.drawBehind {
         val from = -size.width * at.value

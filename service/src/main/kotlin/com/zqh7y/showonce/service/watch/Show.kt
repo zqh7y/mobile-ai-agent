@@ -29,7 +29,7 @@ internal class Show(
     private val body: Body,
     private val request: ShowRequest,
     private val way: Way = Way.BOTH,
-    mind: WatchMind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way),
+    mind: WatchMind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way, explores = body.aloud::isOn),
     private val over: (Shown) -> Unit,
 ) {
     private val words = body.words.context
@@ -66,11 +66,14 @@ internal class Show(
     private fun begin() {
         if (request.fromHome) {
             body.press.press(Target.Home, Reason.ASKED)
-            body.worker.later(UNTIL_HOME, BEGIN) { watch { note(R.string.go, LONG) } }
+            body.worker.later(UNTIL_HOME, BEGIN) { watch(::go) }
         } else {
-            watch { note(R.string.go, LONG) }
+            watch(::go)
         }
     }
+
+    /** "The square" is called "Done" when it is read aloud. */
+    private fun go() = note(words.getString(R.string.go), LONG, spoken = words.getString(R.string.go_spoken))
 
     /** The red frame is a promise: what is pressed now is seen. So it comes only when that is true. */
     private fun watch(then: () -> Unit = {}) {
@@ -173,7 +176,7 @@ internal class Show(
         if (ended) return
         body.main.removeCallbacks(unnote)
         // From here on the old one is a stranger.
-        mind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way)
+        mind = WatchMind(context(body, request.inMiddle), WordHash(request.salt), body.settings.hiding, way, explores = body.aloud::isOn)
         count = 0
         paused = false
         menu = false
@@ -266,11 +269,11 @@ internal class Show(
 
     private fun note(text: Int, millis: Long) = note(words.getString(text), millis)
 
-    private fun note(text: String, millis: Long) {
+    private fun note(text: String, millis: Long, spoken: String? = null) {
         if (menu) return
-        body.overlays.note(text)
+        body.overlays.note(text, spoken)
         body.main.removeCallbacks(unnote)
-        body.main.postDelayed(unnote, millis)
+        body.main.postDelayed(unnote, body.aloud.time(millis))
     }
 
     private val unnote = Runnable { body.overlays.unnote() }

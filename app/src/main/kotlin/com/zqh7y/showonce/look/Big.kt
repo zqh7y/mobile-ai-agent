@@ -30,12 +30,12 @@ import androidx.compose.ui.unit.dp
 /** Where the slime sits on the main screen. @property at its middle, from the top left of the window. @property size how wide it is. */
 class Seat(val at: Offset, val size: Dp)
 
-/** The task that was used last: the one button that stands out. @param runs what pressing it does. */
+/** The task that was used last: the one button that stands out. @param runs what pressing it does. @param drop for its picture. */
 @Composable
-fun BigTask(task: TaskFace, runs: String, press: () -> Unit) {
+fun BigTask(task: TaskFace, runs: String, drop: (TaskFace) -> Modifier = { Modifier }, press: () -> Unit) {
     val ink = Look.ink
     Big("$runs: ${task.name}", ink.ink, press) {
-        Drop(task, 34.dp)
+        Drop(task, 34.dp, drop(task))
         Writing(task.name, Type.TASK, Modifier.weight(1f), color = ink.page, most = 2)
         Spacer(
             Modifier.size(15.dp, 17.dp).drawBehind {
@@ -65,7 +65,7 @@ fun BigRecord(says: String, stands: Boolean, press: () -> Unit) {
 
 /** Two smaller ones next to each other. */
 @Composable
-fun SmallTasks(tasks: List<TaskFace>, runs: String, press: (TaskFace) -> Unit) {
+fun SmallTasks(tasks: List<TaskFace>, runs: String, drop: (TaskFace) -> Modifier = { Modifier }, press: (TaskFace) -> Unit) {
     val ink = Look.ink
     Row(Modifier.widthIn(max = WIDE).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (t in tasks) {
@@ -77,7 +77,7 @@ fun SmallTasks(tasks: List<TaskFace>, runs: String, press: (TaskFace) -> Unit) {
                 Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 Alignment.CenterVertically,
             ) {
-                Drop(t, 28.dp)
+                Drop(t, 28.dp, drop(t))
                 Writing(t.name, Type.CHOICE, Modifier.weight(1f, fill = false), most = 1)
             }
         }

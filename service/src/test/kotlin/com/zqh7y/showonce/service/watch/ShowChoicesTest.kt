@@ -2,6 +2,7 @@ package com.zqh7y.showonce.service.watch
 
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.widget.TextView
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.watch.ShowEnd
@@ -225,5 +226,14 @@ class ShowChoicesTest {
         stage.press()
         stage.choose("Done")
         assertThat(stage.steps).containsExactly(ShowStage.APP, "Next", "More").inOrder()
+    }
+
+    @Test
+    fun `whoever hears the screen is told of Done, and not of a square`() {
+        val note = stage.overlays.views.filterIsInstance<TextView>().single()
+        assertThat(note.text.toString()).contains("the square")
+        assertThat(note.contentDescription.toString()).contains("Press Done")
+        stage.pass(3_000)
+        assertThat(stage.overlays.views.filterIsInstance<TextView>()).isEmpty()
     }
 }

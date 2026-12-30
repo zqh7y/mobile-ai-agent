@@ -25,6 +25,7 @@ import com.zqh7y.showonce.chat.Event
 import com.zqh7y.showonce.data.Store
 import com.zqh7y.showonce.model.PhoneNow
 import com.zqh7y.showonce.phone.PhoneFacts
+import com.zqh7y.showonce.service.Aloud
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.over.TimeAnswer
 import com.zqh7y.showonce.time.TimeNotice
@@ -45,6 +46,7 @@ class Hands(
     private val phone: suspend () -> PhoneNow,
     /** The tasks whose time has come and that nobody has taken care of, as the chat knows it now. */
     private val due: () -> Set<String>,
+    private val aloud: Aloud,
     private val tell: (Event) -> Unit,
 ) {
     /** While our own page is in front. For everything that needs a page to come from. */
@@ -169,7 +171,7 @@ class Hands(
     private fun openAccessibilitySoon() {
         opening?.cancel()
         opening = scope.launch {
-            delay(READ_MILLIS)
+            delay(readMillis(aloud, app.resources.configuration.fontScale))
             if (isInFront && Link.service.value == null) openAccessibility()
         }
     }
@@ -204,10 +206,15 @@ class Hands(
         false
     }
 
-    private companion object {
-        const val LOOK_MILLIS = 1_400L
-        const val READ_MILLIS = 2_000L
-        const val LINE = ":settings:fragment_args_key"
-        const val LINE_TOO = ":settings:show_fragment_args"
+    internal companion object {
+        private const val LOOK_MILLIS = 1_400L
+        private const val READ_MILLIS = 2_000L
+        private const val HEAR_MILLIS = 6_000L
+        private const val BIG_LETTERS = 1.5f
+        private const val LINE = ":settings:fragment_args_key"
+        private const val LINE_TOO = ":settings:show_fragment_args"
+
+        /** Android's settings cover the sentence. Hearing it, or reading it in big letters, takes longer. */
+        fun readMillis(aloud: Aloud, letters: Float): Long = if (aloud.isOn || letters >= BIG_LETTERS) HEAR_MILLIS else READ_MILLIS
     }
 }

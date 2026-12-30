@@ -1660,7 +1660,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (s is RunState.Finding && acting) {
             acting = false
             if (how == Outcome.CHANGED || how == Outcome.CANCELLED) closing = null
-            if (how == Outcome.CHANGED || how == Outcome.REFUSED) seeker?.missed(isRefused = how == Outcome.REFUSED)
+            if (how == Outcome.CHANGED || how == Outcome.REFUSED || how == Outcome.HIS) seeker?.missed(isRefused = how != Outcome.CHANGED)
             return if (how == Outcome.CANCELLED) pause(s, now) else listOf(RunEffect.LookIn(patience.fast))
         }
         if (s is RunState.Paused && s.resume is RunState.Pressing && mayBeOut(how, step(s.resume.i))) {
@@ -1681,6 +1681,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         return when (how) {
             Outcome.CANCELLED -> pause(RunState.Finding(i), now)
+
+            Outcome.HIS -> yourTurn(i, YourTurnReason.CHOSEN, node, before, now, blocks = false)
 
             Outcome.CHANGED -> {
                 // The page moved in the last moment. Look again, as if nothing had happened.
@@ -1750,7 +1752,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // Older phones have no Enter key for us, and a finger that wasn't let go touched nothing. That "no" is a sure one.
         Outcome.REFUSED -> (step.once || mayTakeText(step)) && step.kind !in sureNo && !byFinger
 
-        Outcome.CHANGED, Outcome.CANCELLED -> false
+        Outcome.CHANGED, Outcome.CANCELLED, Outcome.HIS -> false
     }
 
     /** Something stands in a text field, and nobody knows if this button takes it along. The show may have been too quick to see it. */
