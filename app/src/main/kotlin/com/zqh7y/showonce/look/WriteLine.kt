@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.zqh7y.showonce.pen.Ink
 
 /**
  * A place to write one line. [hint] stands there until something is written.
@@ -75,10 +76,13 @@ internal fun Modifier.field(focused: Boolean): Modifier {
     val shape = RoundedCornerShape(FIELD / 2)
     return defaultMinSize(
         minHeight = FIELD,
-    ).background(Color(ink.paper), shape).border(if (focused) 2.dp else 1.dp, Color(if (focused) ink.accent else ink.pale), shape)
+    ).background(Color(ink.paper), shape).border(if (focused) 2.dp else 1.dp, Color(if (focused) ink.accent else ink.edge), shape)
 }
 
 internal val FIELD = 54.dp
 
 /** Nobody writes longer commands. */
 internal const val MOST = 500
+
+/** Around everything to write on: clear enough to be seen on the page and on the field, 3 to 1. */
+internal val Ink.edge: Int get() = Ink.mix(pale, soft, 0.6f)

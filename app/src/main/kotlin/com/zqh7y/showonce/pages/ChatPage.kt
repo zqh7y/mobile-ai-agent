@@ -80,6 +80,7 @@ import com.zqh7y.showonce.look.Tick
 import com.zqh7y.showonce.look.Tiles
 import com.zqh7y.showonce.look.Type
 import com.zqh7y.showonce.look.Writing
+import com.zqh7y.showonce.look.pause
 import com.zqh7y.showonce.tokens.TokensNow
 import java.time.LocalDate
 import com.zqh7y.showonce.service.R as ServiceR
@@ -135,6 +136,25 @@ fun ChatPage(
     val places = remember { Places() }
     var writes by remember { mutableStateOf(false) }
     var pokes by remember { mutableIntStateOf(0) }
+    var bite by remember { mutableStateOf<Bite?>(null) }
+    var cheers by remember { mutableIntStateOf(0) }
+    var glad by remember { mutableStateOf(false) }
+    val before = remember { mutableStateOf(newest) }
+    LaunchedEffect(newest) {
+        val last = messages.lastOrNull()
+        // Only what comes while somebody is in this chat, not what was there already when it was opened.
+        val isNews = before.value != newest && messages.any { it.id == before.value }
+        before.value = newest
+        if (last == null || !isNews || !last.isGood) return@LaunchedEffect
+        cheers++
+        pokes++
+        glad = true
+        try {
+            pause(GLAD)
+        } finally {
+            glad = false
+        }
+    }
     val awake = writes || text.text.isNotEmpty()
     Box(Modifier.fillMaxSize().imePadding().onGloballyPositioned(places::page)) {
         Column(Modifier.fillMaxSize()) {
@@ -153,7 +173,10 @@ fun ChatPage(
 
                     is Scene.Home -> item(key = "home") {
                         val tasks = (recent.ifEmpty { scene.tasks }).mapNotNull(face)
-                        HomeScene(scene, tasks, text.text.toString(), awake, Modifier.fillParentMaxSize(), places::sits, { pokes++ }, tell)
+                        HomeScene(scene, tasks, text.text.toString(), awake, Modifier.fillParentMaxSize(), places::sits, { t, at ->
+                            bite =
+                                Bite(t, at - places.page)
+                        }, tell)
                     }
                 }
                 items(told, key = { messages[told - 1 - it].id }) { i ->
@@ -168,7 +191,7 @@ fun ChatPage(
                     }
                 }
             }
-            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, pokes, letters = text.text.length) { pokes++ }
+            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, pokes, letters = text.text.length, glad) { pokes++ }
             val does = when {
                 text.text.isNotBlank() -> Sends.TEXT
                 watches -> Sends.STOP
@@ -211,6 +234,11 @@ fun ChatPage(
             }
         }
         TopBar(menu = now !is Scene.Hello, head, tell)
+        Sparks(cheers, places)
+        Flies(bite, places) {
+            bite = null
+            pokes++
+        }
     }
 }
 
@@ -341,6 +369,9 @@ private fun List<Piece>.annotated(open: (Page) -> Unit): AnnotatedString = build
 
 private val underlined = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
 private const val MOST_WIDE = 0.82f
+
+/** So long the slime is glad. */
+private const val GLAD = 2_200L
 
 /** So much room the bar at the top needs, and the slime on the writing field. */
 private val TOP = 52.dp

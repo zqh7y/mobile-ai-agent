@@ -3,12 +3,18 @@ package com.zqh7y.showonce.pages
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.Finger
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.chat.Act
+import com.zqh7y.showonce.chat.Arg
 import com.zqh7y.showonce.chat.ChatWords
 import com.zqh7y.showonce.chat.Event
+import com.zqh7y.showonce.chat.Text
+import com.zqh7y.showonce.chat.Words
 import com.zqh7y.showonce.look.Paper
 import com.zqh7y.showonce.pen.Ink
 import org.junit.After
@@ -19,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.Duration
+import com.zqh7y.showonce.service.R as ServiceR
 
 /** Everything around the writing field, pressed word by word. */
 @RunWith(RobolectricTestRunner::class)
@@ -58,6 +65,24 @@ class PromptTest {
         assertThat(finger.place(say(R.string.try_it)).height).isAtLeast(40f)
         finger.press(say(R.string.try_it))
         assertThat(told).hasSize(1)
+    }
+
+    /** The task flies into the slime, but nobody has to wait for that. */
+    @Test
+    fun `a pressed task runs once, and what was done is told in the same chat`() {
+        var chat by mutableStateOf(talks(false).getValue("chat-home-4"))
+        val faces = Samples.tasks(false).associateBy { it.id }
+        phone.get().setContent {
+            Paper(Ink.LIGHT) { ChatPage(chat, Talks(false).today, ChatWords(phone.get(), hours24 = true), { faces[it.id] }) { told += it } }
+        }
+        finger.pass()
+        finger.press(say(ServiceR.string.choice_run) + ": Morning")
+        assertThat(told).containsExactly(Event.PressedTask("t0"))
+        finger.pass(1_000)
+        chat = Talks(false).app(Text.HOME).tasks(4).me("Morning", "").app(Words(Text.FINISHED, Arg.Count(9))).all
+        finger.pass(4_000)
+        assertThat(told).hasSize(1)
+        assertThat(finger.sees("Morning")).isTrue()
     }
 
     @Test
