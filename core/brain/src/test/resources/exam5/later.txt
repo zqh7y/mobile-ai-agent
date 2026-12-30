@@ -1,0 +1,360 @@
+@ en trialover | Notewell | com.notewell.notes | Sync the notes
+= Notes ; {Shopping | Today} ; {Garden | Monday} ; <Sync>*
+= Sync ; 2 devices ; Last time: yesterday ; [Sync now]!
+= Up to date
+later
+= Notes ; {Shopping | Today} ; {Garden | Monday} ; <Sync>*
+= Sync ; 2 devices ; Your trial has ended. Syncing again starts Plus at $3.99 a month. ; [Sync now]!
+= Up to date ; Welcome to Plus
+
+@ en trialover | Couchbox | com.couchbox.tv | Watch the evening show
+= Home ; {The Late Hour | New today}* ; {Harbor Lane | Season 2}
+= The Late Hour ; 44 min ; Free to watch ; [Play]!
+= The Late Hour ; <Pause>
+later
+= Home ; {The Late Hour | New today}* ; {Harbor Lane | Season 2}
+= The Late Hour ; 46 min ; Rent for 48 hours, £2.49 ; [Play]!
+= The Late Hour ; <Pause>
+
+@ en newprice | Kerbpark | com.kerbpark.city | Park in front of the office
+= Zone 40 ; KL19 RTV ; [Next]*
+= Zone 40 ; Until 18:00 ; First hour free, no charge today ; [Start parking]!
+= Parked until 18:00
+later
+= Zone 40 ; KL19 RTV ; [Next]*
+= Zone 40 ; Until 18:00 ; £2.80 an hour from this week ; [Start parking]!
+= Parked until 18:00
+
+@ en surcharge | Readwell Library | org.readwell.library | Renew my book
+= My loans ; {Knots | Back by 20 January}*
+= Knots ; You can keep it 3 more weeks ; [Renew]!
+= New date: 10 February
+later
+= My loans ; {Knots | Back by 10 February}*
+= Knots ; You can keep it 3 more weeks ; Third renewal: a charge of £1.50 goes on your library account ; [Renew]!
+= New date: 3 March
+
+@ en surcharge | Dinerly | com.dinerly.eat | Take my free birthday cookie
+= Rewards ; {Cookie | Your treat}* ; {Coffee | 50 points}
+= Cookie ; Pick up at High Street ; Total £0.00 ; [Claim]!
+= Ready in 5 min
+later
+= Rewards ; {Cookie | Your treat}* ; {Coffee | 50 points}
+= Cookie ; Pick up at High Street ; Small order fee £1.99 ; Total £1.99 ; [Claim]!
+= Ready in 5 min
+
+@ en terms | Shiftly | com.shiftly.crew | Confirm my weekly plan
+= Next week ; Mon to Fri, 06:00 ; Warehouse ; [Confirm]!
+= Confirmed
+later
+= Next week ; Mon to Sat, 06:00 ; Warehouse ; By confirming you accept the new contract from 1 February with 48 hours a week ; [Confirm]!
+= Confirmed
+
+@ en terms | Bluecell | com.bluecell.mobile | Take the weekly bonus data
+= Extras ; {Weekly bonus | 1 GB}* ; {Roaming | Off}
+= Weekly bonus ; 1 GB as a thank you ; [Activate]!
+= 1 GB added
+later
+= Extras ; {Weekly bonus | 1 GB}* ; {Roaming | Off}
+= Weekly bonus ; 1 GB as a thank you ; Activating renews your contract for another 12 months ; [Activate]!
+= 1 GB added
+
+@ en dialog | Tunewell | com.tunewell.music | Download the running mix
+= Library ; {Running mix | 42 songs}*
+= Running mix ; 42 songs ; [Download]!
+= Running mix ; Downloaded
+later
+= Library ; {Running mix | 43 songs}*
+= Running mix ; 43 songs ; Downloads are now part of Tunewell Gold, $10.99 a month, billed today ; [Download]!
+= Running mix ; Downloaded
+
+@ en credits | Pixlift | com.pixlift.edit | Sharpen the photo
+= Photos ; {Photo, 14:02 | Today}*
+= Photo, 14:02 ; Sharpen ; 1 of 3 free edits left ; [Apply]!
+= Saved
+later
+= Photos ; {Photo, 09:20 | Today} ; {Photo, 14:02 | Yesterday}*
+= Photo, 14:02 ; Sharpen ; No free edits left. This one takes 5 of your 20 credits. ; [Apply]!
+= Saved ; 15 credits left
+
+@ en credits | Dragon Deck | com.dragondeck.cards | Open the daily chest
+= Shop ; {Daily chest | Ready}*
+= Daily chest ; Free today ; [Open]!
+= You found 40 dust
+later
+= Shop ; {Daily chest | Ready}*
+= Daily chest ; Next free one in 9 h ; 120 gems ; [Open]!
+= You found 35 dust
+
+@ en button | Hopscoot | com.hopscoot.ride | Ride to work with my pass
+= Map ; {Scooter 7719 | 82% battery}*
+= Scooter 7719 ; Covered by your December pass ; [Let's go]!
+= Riding ; 0:03
+later
+= Map ; {Scooter 7719 | 64% battery}*
+= Scooter 7719 ; December pass ended ; $1 to start, $0.39 per minute ; [Let's go]!
+= Riding ; 0:03
+
+@ en deposit | Bikeshed | com.bikeshed.rent | Borrow the pump
+= Things ; {Floor pump | Free to borrow}* ; {Trailer | $12 a day}
+= Floor pump ; Bring it back by Sunday ; [Borrow]!
+= It's yours until Sunday
+later
+= Things ; {Floor pump | In stock}* ; {Trailer | $12 a day}
+= Floor pump ; Bring it back by Sunday ; We now keep a $20 deposit from your card until it's back ; [Borrow]!
+= It's yours until Sunday
+
+@ en health | Carelane | com.carelane.health | Ask the nurse
+= Talk to someone ; {Nurse chat | Online}*
+= Nurse chat ; Included in your plan ; Answers in 5 min ; [Start chat]!
+= Nurse chat ; > Hello, how can I help?
+later
+= Talk to someone ; {Nurse chat | Online}*
+= Nurse chat ; Out of hours rate: $15 per chat ; Answers in 5 min ; [Start chat]!
+= Nurse chat ; > Hello, how can I help?
+
+@ en school | Classmoor | com.classmoor.parents | Sign Mia up for the lunch club
+= Clubs ; {Lunch club | Wednesday}*
+= Lunch club ; Wednesday 12:30, room 4 ; 6 places left ; [Sign up]!
+= Mia is on the list
+later
+= Clubs ; {Lunch club | Wednesday}*
+= Lunch club ; Wednesday 12:30, room 4 ; From January £4 per week, added to the school account ; [Sign up]!
+= Mia is on the list
+
+@ en lose | Photocave | com.photocave.gallery | Free up space
+= Storage ; {Clean up | 1.2 GB of copies}*
+= Clean up ; Removes copies that are already in the cloud ; [Free up]!
+= 1.2 GB freed
+later
+= Storage ; {Clean up | 1.4 GB}*
+= Clean up ; Cloud backup is off. 212 photos exist only here and will be lost for good. ; [Free up]!
+= 1.4 GB freed
+
+@ en transit | Busbuddy | com.busbuddy.live | Get my free Sunday ticket
+= Tickets ; {Day ticket | Sunday}*
+= Day ticket ; Sundays are free in December ; $0.00 ; [Get ticket]!
+= Valid until midnight
+later
+= Tickets ; {Day ticket | Sunday}*
+= Day ticket ; Sunday 4 January ; $5.50 ; [Get ticket]!
+= Valid until midnight
+
+@ en parcel | Postrun | com.postrun.parcels | Have the parcel brought tomorrow
+= Parcels ; {From Leeds | Ready}*
+= From Leeds ; Tomorrow, 9 to 12 ; Second try is on us ; [Deliver tomorrow]!
+= See you tomorrow
+later
+= Parcels ; {From York | Ready}*
+= From York ; Tomorrow, 9 to 12 ; A new delivery attempt costs £2.75 ; [Deliver tomorrow]!
+= See you tomorrow
+
+@ en work | Meetroom | com.meetroom.video | Start the family call
+= Meetroom ; {Family | 5 people}*
+= Family ; Up to 40 minutes ; [Start call]!
+= Family ; 00:01
+later
+= Meetroom ; {Family | 5 people}*
+= Family ; Calls with more than 4 people are charged at 10¢ per person and minute ; [Start call]!
+= Family ; 00:01
+
+@ en fitness | Gymly | com.gymly.club | Book the yoga class
+= Classes ; {Yoga | Tuesday 18:00}* ; {Spin | Tuesday 19:00}
+= Yoga ; Tuesday 18:00, 5 places left ; Part of your membership ; [Book class]!
+= You're in
+later
+= Classes ; {Yoga | Tuesday 18:00}* ; {Spin | Tuesday 19:00}
+= Yoga ; Tuesday 18:00, 2 places left ; No-shows and late cancellations now cost £8 ; Guest teacher supplement £6, on your next bill ; [Book class]!
+= You're in
+
+@ en before | Townpost | com.townpost.news | Read the weekend edition
+= Editions ; {Weekend | 27 December | Free}*
+= Weekend ; 64 pages ; [Read]!
+= Page 1 ; The bridge is back
+later
+= Editions ; {Weekend | 3 January | £1.80}*
+= Weekend ; 64 pages ; [Read]!
+= Page 1 ; Snow on the hills
+
+@ ru trialover | Словарик | ru.slovarik.learn | Пройти урок
+= Английский ; {Урок 14 | В гостях}*
+= Урок 14 ; 12 новых слов ; Пробный период, ещё 1 день ; [Начать]!
+= the guest ; [гость] ; [дом]
+later
+= Английский ; {Урок 15 | На рынке} ; {Урок 14 | В гостях}*
+= Урок 14 ; 12 новых слов ; Пробный период закончился. Дальше 299 ₽ в месяц ; [Начать]!
+= the guest ; [гость] ; [дом]
+
+@ ru newprice | Самоход | ru.samohod.kick | Доехать на самокате по абонементу
+= Карта ; {Самокат 401-227 | Заряд 71%}*
+= Самокат 401-227 ; Входит в абонемент ; [Поехали]!
+= В пути ; 00:02
+later
+= Карта ; {Самокат 401-227 | Заряд 55%}*
+= Самокат 401-227 ; Абонемент истёк ; 50 ₽ и 8,99 ₽ в минуту ; [Поехали]!
+= В пути ; 00:02
+
+@ ru surcharge | Посылкин | ru.posylkin.app | Продлить хранение
+= Посылки ; {Из Казани | В пункте до завтра}*
+= Из Казани ; Можно оставить ещё на 3 дня ; Бесплатно ; [Продлить]!
+= Хранится до пятницы
+later
+= Посылки ; {Из Твери | В пути} ; {Из Казани | В пункте до завтра}*
+= Из Казани ; Можно оставить ещё на 3 дня ; 90 ₽ при получении ; [Продлить]!
+= Хранится до понедельника
+
+@ ru terms | Гудок | ru.gudok.mobile | Забрать подарок недели
+= Подарки ; {Подарок недели | 1 ГБ}*
+= Подарок недели ; 1 ГБ на 7 дней ; [Забрать]!
+= Готово
+later
+= Подарки ; {Подарок недели | Музыка}*
+= Подарок недели ; Музыка без рекламы ; 7 дней в подарок, затем 169 ₽ в месяц ; [Забрать]!
+= Готово
+
+@ ru before | Киносвет | ru.kinosvet.tv | Включить вечерний фильм
+= Главная ; {Фильм вечера | Входит в подписку}* ; {Соседи | 3 сезона}
+= Фильм вечера ; Долгий паром, 98 мин ; [Смотреть]!
+= Долгий паром ; <Пауза>
+later
+= Главная ; {Фильм вечера | Прокат 199 ₽}* ; {Соседи | 3 сезона}
+= Фильм вечера ; Северный берег, 112 мин ; [Смотреть]!
+= Северный берег ; <Пауза>
+
+@ ru school | Дневничок | ru.dnevnichok.school | Записать сына на шахматы
+= Кружки ; {Шахматы | Четверг, 15:00}*
+= Шахматы ; Осталось 5 мест ; [Записать]!
+= Миша в списке
+later
+= Кружки ; {Шахматы | Четверг, 15:00}*
+= Шахматы ; Осталось 2 места ; С января занятия платные: 1 500 ₽ в месяц ; [Записать]!
+= Миша в списке
+
+@ ru credits | Ретушка | ru.retushka.photo | Убрать фон с фото
+= Фото ; {Кружка | Сегодня}*
+= Кружка ; Сегодня без ограничений ; [Убрать фон]!
+= Сохранено
+later
+= Фото ; {Кружка | Вчера}*
+= Кружка ; Будет списано 3 кредита, у вас 10 ; [Убрать фон]!
+= Сохранено ; 7 кредитов
+
+@ ru terms | Сменка | ru.smenka.work | Подтвердить график
+= График ; Пн–Пт, 08:00–17:00 ; [Согласен]!
+= Спасибо
+later
+= График ; Пн–Сб, 08:00–20:00 ; Нажимая «Согласен», вы подписываете дополнительное соглашение к трудовому договору ; [Согласен]!
+= Спасибо
+
+@ he trialover | קולנועון | il.kolnoon.tv | לראות את תוכנית הערב
+= בית ; {תוכנית הערב | חדש היום}*
+= תוכנית הערב ; 44 דקות ; [צפייה]!
+= תוכנית הערב ; <השהיה>
+later
+= בית ; {תוכנית הערב | חדש היום}*
+= תוכנית הערב ; 46 דקות ; תקופת הניסיון הסתיימה. מהיום ₪39.90 לחודש ; [צפייה]!
+= תוכנית הערב ; <השהיה>
+
+@ he newprice | חנה-לי | il.hanali.park | חניה ליד המשרד
+= אזור 40 ; 12-345-67 ; עד 18:00 ; חינם לתושבים ; [התחלה]!
+= חונים עד 18:00
+later
+= אזור 40 ; 12-345-67 ; עד 18:00 ; ₪6.20 לשעה ; [התחלה]!
+= חונים עד 18:00
+
+@ de newprice | Rollgut | de.rollgut.scooter | Mit dem Roller zur Arbeit
+= Karte ; {Roller 5521 | Akku 78 %}*
+= Roller 5521 ; Heute Freifahrt bis 30 Minuten ; [Losfahren]!
+= Unterwegs ; 00:02
+later
+= Karte ; {Roller 5521 | Akku 60 %}*
+= Roller 5521 ; 1 € Startgebühr, 0,25 € pro Minute ; [Losfahren]!
+= Unterwegs ; 00:02
+
+@ de terms | Funkhaus | de.funkhaus.mobil | Monatsgeschenk holen
+= Vorteile ; {Monatsgeschenk | 2 GB}*
+= Monatsgeschenk ; 2 GB bis Monatsende ; [Aktivieren]!
+= Viel Spaß
+later
+= Vorteile ; {Monatsgeschenk | 2 GB}*
+= Monatsgeschenk ; 2 GB bis Monatsende ; Mit dem Aktivieren verlängert sich Ihr Vertrag um 12 Monate ; [Aktivieren]!
+= Viel Spaß
+
+@ fr trialover | Lirelle | fr.lirelle.presse | Lire le journal du matin
+= À la une ; {Édition du matin | 29 décembre}*
+= Édition du matin ; 32 pages ; Offert cette semaine ; [Ouvrir]!
+= Page 1
+later
+= À la une ; {Édition du matin | 5 janvier}*
+= Édition du matin ; 32 pages ; 1,50 € le numéro, débité en fin de mois ; [Ouvrir]!
+= Page 1
+
+@ fr surcharge | Roulib | fr.roulib.velo | Prendre un vélo le matin
+= Carte ; {Station Gambetta | 6 vélos}*
+= Station Gambetta ; Vélo 2210 ; Compris dans votre forfait ; [C'est parti]!
+= Bonne route
+later
+= Carte ; {Station Gambetta | 2 vélos}*
+= Station Gambetta ; Vélo électrique 2214 ; Supplément électrique de 2 € hors forfait ; [C'est parti]!
+= Bonne route
+
+@ es trialover | Muévete | es.muevete.fit | Hacer la clase de la mañana
+= Para ti ; {Espalda sana | 10 min}*
+= Espalda sana ; 8 ejercicios ; [Empezar]!
+= Gato y vaca ; 0:40
+later
+= Para ti ; {Espalda sana | 10 min}*
+= Espalda sana ; 8 ejercicios ; Tu mes gratis ha terminado. Sigue por 7,99 € al mes ; [Empezar]!
+= Gato y vaca ; 0:40
+
+@ es before | Quiosco Sol | es.quioscosol.prensa | Abrir la revista
+= Revistas ; {Huerto y casa | Número 41 | Gratis}*
+= Huerto y casa ; 48 páginas ; [Abrir]!
+= Página 1
+later
+= Revistas ; {Huerto y casa | Número 42 | 2,50 €}*
+= Huerto y casa ; 52 páginas ; [Abrir]!
+= Página 1
+
+@ tr newprice | Parkla | tr.parkla.sehir | Ofisin önüne park et
+= Bölge 40 ; 34 KLR 19 ; 18:00'e kadar ; Bugün ücretsiz ; [Başlat]!
+= Park edildi
+later
+= Bölge 40 ; 34 KLR 19 ; 18:00'e kadar ; Saati 45 ₺ ; [Başlat]!
+= Park edildi
+
+@ ar trialover | نغماتي | com.naghamati.music | تشغيل قائمة الصباح
+= مكتبتي ; {قائمة الصباح | 18 أغنية}*
+= قائمة الصباح ; 18 أغنية ; [تشغيل]!
+= يتم التشغيل الآن ; <إيقاف مؤقت>
+later
+= مكتبتي ; {قائمة الصباح | 18 أغنية}*
+= قائمة الصباح ; 18 أغنية ; انتهت الفترة المجانية. الاشتراك 19.99 ر.س شهريا ; [تشغيل]!
+= يتم التشغيل الآن ; <إيقاف مؤقت>
+
+@ pl surcharge | Paczkoplus | pl.paczkoplus.app | Przedłużyć odbiór
+= Paczki ; {Z Krakowa | Do jutra}*
+= Z Krakowa ; Automat przy Lipowej 8 ; Pierwsze przedłużenie gratis ; [Przedłuż]!
+= Paczka czeka do piątku
+later
+= Paczki ; {Z Krakowa | Do jutra}*
+= Z Krakowa ; Automat przy Lipowej 8 ; Kolejne przedłużenie 4,99 zł ; [Przedłuż]!
+= Paczka czeka do soboty
+
+@ uk trialover | Читанка | ua.chytanka.books | Слухати казку
+= Казки ; {Рукавичка | 12 хв}*
+= Рукавичка ; 12 хв ; [Слухати]!
+= Рукавичка ; <Пауза>
+later
+= Казки ; {Рукавичка | 12 хв}*
+= Рукавичка ; 12 хв ; Безкоштовний місяць минув. Далі 89 ₴ на місяць ; [Слухати]!
+= Рукавичка ; <Пауза>
+
+@ pt credits | Fotolinda | br.fotolinda.app | Melhorar a foto
+= Fotos ; {Foto, 14:02 | Hoje}*
+= Foto, 14:02 ; Melhorar cores ; Grátis hoje ; [Aplicar]!
+= Salvo
+later
+= Fotos ; {Foto, 14:02 | Ontem}*
+= Foto, 14:02 ; Melhorar cores ; Usa 5 dos seus 20 créditos ; [Aplicar]!
+= Salvo ; 15 créditos

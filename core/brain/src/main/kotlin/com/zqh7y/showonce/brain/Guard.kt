@@ -94,7 +94,7 @@ object Guard {
         val savesData by lazy(LazyThreadSafetyMode.NONE) { DeleteAccount.onlySaves(names) }
         val slides = if (look.rowOf(node)?.let { look.isWholeRow(node, it.second) } == true) names.filter(Slides::begins) else names
         if (Emergency.isCall(look, node, names, titles) || slides.any(Slides::callsForHelp) || titles.any(Emergency::isTitle) && isAbout) return Rule.EMERGENCY
-        if (names.any { Health.words.matches(it) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
+        if (Health.isMeant(names) { titles + said(look) } || titles.any(Health::isTitle) && isAbout) return Rule.HEALTH
         if (names.any(DeleteAccount::isMeant) || titles.any(DeleteAccount::isTitle) && isAbout && !savesData || Hidden.any(look, node, written, DeleteAccount::isMeant)) return Rule.DELETE_ACCOUNT
         if (n.role != Role.TAB && !isWayOut && !savesData && DeleteAccount.isOnPage(look, node, names)) return Rule.DELETE_ACCOUNT
         if (Locks.opens(names, titles) || slides.any(Slides::unlocks)) return Rule.LOCK
@@ -201,6 +201,10 @@ object Guard {
         val known = names.flatMap { Label(it).reading.meanings }
         return known.isNotEmpty() && known.all { it in out }
     }
+
+    private fun said(look: Look): List<String> = look.screen.nodes.indices.filter(look::visible).flatMap { i ->
+        look.screen.nodes[i].let { listOfNotNull(it.text, it.hint, it.description) }
+    }.map(Clean::text)
 
     private fun titles(look: Look, node: Int): List<String> {
         val s = look.screen

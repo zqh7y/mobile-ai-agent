@@ -374,6 +374,7 @@ internal object Harmless {
     /** It opens something, changes a choice or goes back. The sentences of the page aren't about that. */
     private fun isWay(s: Step, proof: LastPress.Proof): Boolean = s.onlyLeaves || proof.onlyLeaves || proof.isTab || s.mark?.role == Role.TAB || s.mark?.role?.hasState == true ||
         s.kind == StepKind.PICK_IN_LIST || s.mark?.row?.whole == true || proof.entry != null || proof.isReacting ||
+        LastPress.namesOf(s).let { all -> all.isNotEmpty() && all.all(::onlyForLater) } ||
         LastPress.namesOf(s).let { all -> all.isNotEmpty() && all.all { WayOut.isWhole(it) } }
 
     private fun isKnown(s: Step, proof: LastPress.Proof?, offers: Boolean, isCalm: Boolean, isSwitched: Boolean, takes: Boolean): Boolean {
@@ -388,6 +389,7 @@ internal object Harmless {
         if (isQuiet && proof.sendsToTicked && names.isNotEmpty() && names.all(::onlySends)) return true
         if (isQuiet && (proof.isInPlace && !proof.offersHere || !offers && proof.isWritten && !proof.onChat)) return true
         if (isQuiet && proof.isTab && s.expected.newScreen) return true
+        if (proof != null && !takes && !proof.isAgainst && !proof.asksHere && !proof.pricesHere && !proof.isTaken && names.isNotEmpty() && names.all(::onlyForLater)) return true
         // "New note" opened a page that says "Welcome".
         val isDaily = isCalm && !proof.let { it?.isTold == true } && names.isNotEmpty() && names.all(::isEveryday)
         if (proof?.isTaken == true && !isDaily && s.mark?.role != Role.TAB && !names.all(WayOut::isWhole)) return false
@@ -513,6 +515,10 @@ internal object Harmless {
         "в обране", "до списку", "merkliste", "wunschliste", "wunschzettel", "favoriten", "favoritos", "mi lista", "lista de deseos", "ma liste", "favoris", "à mes envies", "preferiti", "lista dei desideri", "alla lista", "minha lista", "ulubionych", "listy życzeń",
         "favorilere", "istek listesi", "listeme", "المفضلة", "قائمتي", loose = true,
     )
+
+    /** "My list" and "Add to favourites" only put it aside. */
+    private fun onlyForLater(name: String): Boolean = forLater.matches(name) && forLater.cut(name).none(Char::isDigit) &&
+        Label(forLater.cut(name).ifBlank { return true }).reading.let { r -> r.rest.isEmpty() && r.meanings.all { it == Meaning.ADD || it == Meaning.SAVE } }
 
     /** They only begin what the page is about. */
     private val begins = WordList(

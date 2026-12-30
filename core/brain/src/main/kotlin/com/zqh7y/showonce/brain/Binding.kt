@@ -39,7 +39,7 @@ internal object Binding {
         val names = look.namesOf(node).map(Clean::text)
         val isWeak = names.any { Meaning.SEND in Label(it).reading.meanings } || names.isNotEmpty() && ButtonKind.of(names) == ButtonKind.CALM
         val least = if (isWeak) SENTENCE + 1 else SENTENCE
-        val spoken = lines.filter { isSentence(it) && NewLines.size(it) >= least && !it.endsWith('?') && !Prices.has(it) }
+        val spoken = lines.filter { isSentence(it) && NewLines.size(it) >= least && !it.endsWith('?') && !Prices.has(it) && !isHowMuch(it) }
             .takeUnless { look.namesOf(node).any { n -> WayOut.isWhole(Clean.text(n)) } }.orEmpty()
         return spoken.isNotEmpty() && spoken.size < READING && Clean.text(s.title).let { t -> !Lessons.isPage(t) } ||
             lines.any { countsSomething(it) && !saysHowMany(it, ticked) }
@@ -86,12 +86,19 @@ internal object Binding {
     }
 
     /** "Hurry it with 8 acorns", "Uses 1 Super Note", but not "3 of 8 glasses", "12 minutes" or "14 comments". */
-    private fun countsSomething(line: String): Boolean {
-        if (NewLines.size(line) < COUNTING || Numbers.hasTime(line) || inTime.containsMatchIn(line)) return false
+    fun countsSomething(line: String): Boolean {
+        if (NewLines.size(line) < COUNTING || Numbers.hasTime(line) || inTime.containsMatchIn(line) || isHowMuch(line)) return false
         return many.findAll(Numbers.withoutChanging("x $line")).any { m ->
             !Numbers.isAmount(m.value) && !Numbers.isCounted(m.value) &&
                 isThing(m.value.substringAfterLast(' '))
         }
+    }
+
+    /** "20 words, about 4 minutes" is how much there is to do, and "250 g flour, 4 eggs, 50 cl milk" what is in it. Coins stay coins. */
+    private fun isHowMuch(line: String): Boolean {
+        val parts = line.split(", ", " · ")
+        if (Words.counted(line) || Prices.has(line)) return false
+        return parts.size == 2 && howMany.matches(parts[0]) && Numbers.isHowLong(parts[1]) || parts.size >= LIST && parts.all { it.first().isDigit() }
     }
 
     /** "4 selected" below four ticks. */
@@ -141,12 +148,14 @@ internal object Binding {
     /** "90 beats per minute" is how fast. */
     private val inTime =
         Regex("\\d+ \\p{L}+ (?:per|a|par|pro|por|al|в|за) (?:second|minute|hour|секунду|минуту|час|seconde|heure|sekunde|stunde|segundo|minuto|hora)")
+    private val howMany = Regex("\\d{1,3} \\p{L}+")
     private val digits = Regex("\\d+")
     private val number = Regex("(?<![\\d.,:/])\\d{3,}(?![\\d.,:/]*\\d)")
 
     /** A kilometre, a percent or a counted thing. */
     private val behind = Regex(" ?(?:%|°|\\p{L})")
     private const val SENTENCE = 5
+    private const val LIST = 3
     private const val CONSENT = 4
     private const val COUNTING = 3
     private const val READING = 3

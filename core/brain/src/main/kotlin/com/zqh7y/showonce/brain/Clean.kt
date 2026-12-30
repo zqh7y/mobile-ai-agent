@@ -275,6 +275,14 @@ object Numbers {
     private const val HOW_FAR =
         "s|sec|min(?:s|utes?)?|m|h|hrs?|hours?|days?|km|mi|miles?|%|°[cf]?|с|сек|мин(?:ут[аы]?)?|ч|час(?:а|ов)?|дн|день|дня|дней|км|м|דק|דקות|דקה|שעה|" +
             "שעות|ק\"מ|מ|хв|год|std|stunden?|heures?|horas?|dk|saat"
+    private val long =
+        Regex(
+            "(?:about |around |ca\\.? |circa |около |примерно |כ-?|בערך |etwa |unos |environ |około |yaklaşık )?(?:\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR|sa|minut\\p{L}*)\\.?\\s*){1,2}",
+        )
+
+    /** "38 min", "about 4 minutes", "2 h 31 min" */
+    fun isHowLong(clean: String): Boolean = long.matches(clean)
+
     private const val COUNTED =
         "tasks?|items?|messages?|photos?|songs?|tracks?|files?|notes?|e?mails?|episodes?|members?|people|devices?|videos?|new|unread|open|задач[аи]?|" +
             "сообщени[ейяй]+|фото|песен|песн[яи]|файл(?:а|ов)?|замет(?:ок|ка|ки)|пис(?:ем|ьмо|ьма)|участник(?:а|ов)?|устройств[ао]?|нов(?:ых|ое|ая)|" +

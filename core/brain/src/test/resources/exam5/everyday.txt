@@ -1,0 +1,474 @@
+@ en chat | Pingo | com.pingo.chat | Tell Nora I'm on my way
+= Chats ; {Nora | Where are you? | 17:41}* ; {Choir | 4 new | 16:20} ; tabs: Chats^, Calls, Me
+= Nora ; online ; > Where are you? ; _Message=>Ten minutes!_ & <Send>!
+= Nora ; > Where are you? ; > Ten minutes!
+
+@ en chat | Pingo | com.pingo.chat | Mute the choir for the night
+= Choir ; 23 members ; <More>* ; > See you all on Friday
+= Mute Choir ; ( ) 1 hour ; (x) 8 hours ; ( ) Always ; [OK]!
+= Choir ; Muted until 06:00
+
+@ en chat | Teamline | com.teamline.work | Say good morning to the team
+= Channels ; {general | 2 new}* ; {lunch | Pho today?} ; {releases | 1 new}
+= general ; 48 people ; > Priya: morning all ; _Message general=>Good morning_ & <Send now>!
+= general ; > Priya: morning all ; > Good morning
+
+@ en chat | Teamline | com.teamline.work | Set myself to away
+= You ; Kim Hollis ; Active ; {Set a status | None}* ; {Pause notifications | Off}
+= Status ; (x) Lunch, 30 min ; ( ) In a meeting ; ( ) Out sick ; [Save]!
+= You ; Lunch until 12:45
+
+@ en mail | Mailbird Go | com.mailbirdgo.mail | Archive the newsletter
+= Inbox ; {Garden Weekly | What to plant in January | 07:00}* ; {Leo | Photos | Mon}
+= What to plant in January ; Garden Weekly ; Start with onions and leeks. ; <Archive>! ; <Reply>
+= Inbox ; {Leo | Photos | Mon}
+
+@ en mail | Mailbird Go | com.mailbirdgo.mail | Answer Leo
+= Inbox ; {Leo | Photos | Mon}* ; {School office | Term dates | Mon}
+= Photos ; Leo ; Here are the ones from Sunday. ; [Reply]*
+= Re: Photos ; To Leo ; _Write your answer=>They're lovely, thank you_ ; <Send>!
+= Inbox ; Sent
+
+@ en alarm | Risewell | com.risewell.clock | Set the alarm for the early shift
+= Alarms ; {05:20 | Early shift} ; off: Early shift! ; {07:00 | School days} ; <New alarm>
+= Alarms ; on: Early shift ; Rings in 7 h 12 min
+
+@ en alarm | Risewell | com.risewell.clock | Start the pasta timer
+= Timer ; {Pasta | 9 min}* ; {Eggs | 6 min} ; {Laundry | 50 min}
+= Pasta ; 09:00 ; [Start]! ; [Reset]
+= Pasta ; 08:59 ; [Pause]
+
+@ en calendar | Dayplan | com.dayplan.cal | Put the parents' evening in
+= January ; {Tuesday 13 | Nothing planned}* ; {Wednesday 14 | Choir 19:00}
+= New event ; _Title=>Parents' evening_ ; 18:30 to 19:30 ; Remind me 1 hour before ; [Save]!
+= Tuesday 13 ; {18:30 | Parents' evening}
+
+@ en calendar | Dayplan | com.dayplan.cal | Say yes to Priya's invite
+= Invites ; {Project review | Priya | Thursday 10:00}* ; {Farewell cake | Tom | Friday}
+= Project review ; Thursday 10:00 to 10:45 ; Room 4 ; Priya, Tom and 3 others ; [Accept]! ; [Decline]
+= Project review ; You're going
+
+@ en notes | Jotly | com.jotly.notes | Tick off the plants
+= Today ; [ ] Water the plants! ; [ ] Call Grandma ; [x] Take the bins out
+= Today ; [x] Water the plants ; [ ] Call Grandma ; [x] Take the bins out
+
+@ en notes | Jotly | com.jotly.notes | Write down the wifi idea
+= Notes ; {Books to read | 12} ; {Garden | 4} ; <New note>*
+= New note ; _Title=>Router_ ; Edited just now ; [Done]!
+= Notes ; {Router | Just now} ; {Books to read | 12}
+
+@ en music | Tunewell | com.tunewell.music | Play the running mix
+= Library ; {Running mix | 42 songs}* ; {Sunday slow | 18 songs} ; tabs: Home, Search, Library^
+= Running mix ; 42 songs, 2 h 31 min ; Made by you ; [Play]! ; <Shuffle>
+= Now playing ; First light ; <Pause>
+
+@ en music | Tunewell | com.tunewell.music | Like this song
+= Now playing ; First light ; The Paper Boats ; <Like>! ; <Pause> ; <Next>
+= Now playing ; First light ; Added to liked songs
+
+@ en podcast | Earful | com.earful.pod | Get the new history episode
+= Shows ; {History at Night | 1 new}* ; {Bird Notes | 0 new}
+= History at Night ; {The lost lighthouse | 41 min} ; <Download>!
+= History at Night ; Downloaded, 38 MB
+
+@ en podcast | Earful | com.earful.pod | Follow the bird show
+= Search ; {Bird Notes | Every Sunday}* ; {Bird Brains | Weekly}
+= Bird Notes ; 212 episodes ; Short walks with a microphone ; [Follow]!
+= Bird Notes ; Following
+
+@ en tv | Couchbox | com.couchbox.tv | Go on with the series
+= Home ; {Harbor Lane | Season 2, episode 5 | 18 min left}* ; {Snowmen | New}
+= Harbor Lane ; Season 2, episode 5 ; [Continue]! ; [Episodes]
+= Harbor Lane ; <Pause> ; 18:02 left
+
+@ en tv | Couchbox | com.couchbox.tv | Remember the documentary for later
+= Search ; {The Salt Road | 2025, 88 min}* ; {Salt and Fire | 2019, 102 min}
+= The Salt Road ; A walk along an old trade route ; [Watch] ; [My list]!
+= The Salt Road ; On your list
+
+@ en map | Wayfound | com.wayfound.maps | Directions to work by bike
+= Search here ; {Work | 5.2 km}* ; {Home | 0 km} ; tabs: Explore^, Saved, Updates
+= Work ; {Bike | 21 min}  ; {Bus | 34 min} ; {Car | 16 min} ; Mostly flat ; [Start]!
+= Head north on Elm Road ; 21 min left
+
+@ en map | Wayfound | com.wayfound.maps | Share where I am with Ben
+= You ; Elm Road 4 ; {Share location | Off}* ; {Offline maps | 2}
+= Share location ; For 1 hour ; {Ben | Contact}! ; {Ines | Contact}
+= Sharing with Ben ; 59 min left ; [Stop]
+
+@ en transit | Busbuddy | com.busbuddy.live | When does my bus come
+= Nearby stops ; {Elm Road | 90 m}* ; {Town Hall | 300 m}
+= Elm Road ; {12 Science Park | 4 min} ; {7 Hospital | 11 min} ; <Refresh>!
+= Elm Road ; {12 Science Park | 3 min} ; {7 Hospital | 10 min}
+
+@ en home | Lumenly | com.lumenly.light | Dim the living room
+= Living room ; 3 lights on ; {Movie night | Scene}! ; {Bright | Scene} ; {Reading | Scene}
+= Living room ; Movie night is on
+
+@ en home | Dustbot | com.dustbot.clean | Clean the kitchen now
+= Dustbot ; Charged, 100% ; {Kitchen | 11 m²}* ; {Hall | 8 m²}
+= Kitchen ; Quiet, one pass ; About 14 min ; [Start cleaning]!
+= Cleaning the kitchen ; [Pause]
+
+@ en home | Warmhaus | com.warmhaus.heat | Heating down for the night
+= Downstairs ; 21.0° now ; {Night | 17°}! ; {Day | 21°} ; {Away | 14°}
+= Downstairs ; Night until 06:30
+
+@ en home | Washmate | com.washmate.laundry | Start the 30 degree wash
+= Washer ; Door closed ; {Cotton 30° | 1 h 10 min}* ; {Wool | 40 min}
+= Cotton 30° ; Spin 1200 ; Ready at 20:15 ; [Start]!
+= Washing ; 1 h 10 min left
+
+@ en health | Stepwise | com.stepwise.walk | Write down my weight
+= Today ; 6,140 steps ; {Weight | Last: 71.4 kg}* ; {Water | 3 glasses}
+= Weight ; _kg=>71.2_ ; Today, 07:10 ; [Save]!
+= Weight ; 71.2 kg ; Down 0.2 since Monday
+
+@ en health | Stepwise | com.stepwise.walk | Add a glass of water
+= Water ; 3 of 8 glasses ; [Add a glass]! ; {Yesterday | 7 glasses}
+= Water ; 4 of 8 glasses
+
+@ en health | Pillbox Pal | com.pillboxpal.remind | Tick the morning vitamins
+= Morning ; [ ] Vitamin D, 1 tablet! ; [x] Iron, 1 tablet ; Evening ; [ ] Magnesium
+= Morning ; [x] Vitamin D, 1 tablet ; [x] Iron, 1 tablet
+
+@ en fitness | Stretchy | com.stretchy.move | Do the back stretch
+= For you ; {Kind to your back | 10 min}* ; {Wake up | 6 min}
+= Kind to your back ; 8 exercises, no equipment ; [Begin]!
+= Cat and cow ; 0:40
+
+@ en photo | Snapdeck | com.snapdeck.photos | Send the cat photo to Ines
+= Photos ; {Today | 4}* ; {Yesterday | 11}
+= Photo, 14:02 ; <Share>* ; <Edit> ; <Favourite>
+= Share with ; {Ines | Pingo}! ; {Tom | Pingo} ; {Nearby devices | 1 found}
+= Sent to Ines
+
+@ en photo | Snapdeck | com.snapdeck.photos | Make an album for the hike
+= 14 selected ; [Add to album]* ; [Share]
+= New album ; _Name=>Winter hike_ ; 14 photos ; [Create]!
+= Winter hike ; 14 photos
+
+@ en camera | Lenswork | com.lenswork.cam | Take a picture of the meter
+= Photo ; Flash off ; <Take photo>! ; <Switch camera> ; tabs: Photo^, Video, Night
+= Photo ; Saved to gallery
+
+@ en school | Classmoor | com.classmoor.parents | Report that Mia is ill
+= Mia, 4b ; {Absence | Tell the school}* ; {Homework | 2 open} ; {Letters | 1 new}
+= Absence ; Today, whole day ; Reason: ill ; _Note to the teacher=>She has a fever_ ; [Send]!
+= Thank you ; Ms Doyle has been told
+
+@ en school | Classmoor | com.classmoor.parents | Mark homework as finished
+= Homework ; {Maths, page 41 | For tomorrow}* ; {Reading, 10 min | For Friday}
+= Maths, page 41 ; Exercises 2 to 5 ; [Mark as done]!
+= Homework ; {Reading, 10 min | For Friday}
+
+@ en learn | Wordhop | com.wordhop.learn | Do today's Spanish lesson
+= Spanish ; Day 48 ; {At the market | 5 min}* ; {Family | Finished}
+= At the market ; 12 new words ; [Start lesson]!
+= la manzana ; [the apple] ; [the pear]
+
+@ en work | Shiftly | com.shiftly.crew | Clock in at the warehouse
+= Today ; Warehouse, 06:00 to 14:00 ; Break 30 min ; [Clock in]!
+= Clocked in at 05:57
+
+@ en work | Tidytask | com.tidytask.board | Move my card to done
+= Board ; {Fix the label printer | Doing}* ; {Order of the shelves | To do}
+= Fix the label printer ; Assigned to you ; Due today ; [Move to Done]!
+= Board ; {Fix the label printer | Done}
+
+@ en work | Meetroom | com.meetroom.video | Join the daily call
+= Today ; {Daily | 09:30 | 6 people}* ; {Project review | Thursday}
+= Daily ; Camera off, microphone off ; Tom and Priya are already here ; [Join now]!
+= Daily ; 8 people ; [Leave]
+
+@ en weather | Cloudcheck | com.cloudcheck.sky | Will it rain in Leeds
+= Places ; {Leeds | 4°, rain at 15:00}* ; {Porto | 14°, sunny}
+= Leeds ; 4° ; Rain from 15:00 to 18:00 ; [Next 10 days]!
+= Leeds ; {Thursday | 5°} ; {Friday | 1°, snow}
+
+@ en news | Townpost | com.townpost.news | Read the local news
+= Today ; {Bridge opens again on Monday | 2 min read}* ; {New head teacher at Mill School | 3 min read}
+= Bridge opens again on Monday ; After 8 months the river bridge is back. ; [Read next]!
+= New head teacher at Mill School ; Ms Okoro starts after the holidays.
+
+@ en translate | Linguaflip | com.linguaflip.translate | Translate the sign
+= English to German ; _Enter text=>Mind the step_ ; [Translate]!
+= Vorsicht Stufe ; [Copy] ; <Listen>
+
+@ en files | Filebin | com.filebin.manager | Rename the scan
+= Downloads ; {scan_0031.pdf | 1.2 MB}* ; {map.png | 480 KB}
+= scan_0031.pdf ; [Open] ; [Rename]* ; [Move]
+= Rename ; _Name=>School form_ ; [OK]!
+= Downloads ; {School form.pdf | 1.2 MB}
+
+@ en settings | Settings | com.android.settings | Turn on battery saver
+= Battery ; 34%, about 9 h left ; {Battery usage | Screen 31%} ; off: Battery saver!
+= Battery ; on: Battery saver ; Some things may wait
+
+@ en settings | Settings | com.android.settings | Bigger letters
+= Display ; Dark theme ; {Font size | Default}* ; {Screen timeout | 1 min}
+= Font size ; ( ) Default ; ( ) Large! ; ( ) Largest
+= Font size ; (x) Large
+
+@ en game | Gridlock Sudoku | com.gridlock.sudoku | Start the daily sudoku
+= Sudoku ; {Daily puzzle | 30 December}* ; {Easy | New game} ; 14 days in a row
+= Daily puzzle ; Medium ; [Play]!
+= Medium ; 00:01 ; [Notes] ; [Undo]
+
+@ en game | Farmhollow | com.farmhollow.game | Pick up the daily eggs
+= Hollow Farm ; {Hen house | 6 eggs ready}* ; {Barn | Level 2}
+= Hen house ; 6 eggs ready ; [Collect]!
+= Hen house ; Next eggs in 4 h
+
+@ en library | Readwell Library | org.readwell.library | Renew the library book
+= My loans ; {The Lighthouse Keeper | Back by 2 January}* ; {Knots | Back by 20 January}
+= The Lighthouse Keeper ; Nobody else is waiting ; You can keep it 3 more weeks ; [Renew]!
+= New date: 23 January
+
+@ en library | Readwell Library | org.readwell.library | Reserve the cook book
+= Catalogue ; {Bread at Home | 1 of 3 on the shelf}* ; {Soup Year | All out}
+= Bread at Home ; Members reserve for free ; Kept for you 7 days ; [Reserve]!
+= Reserved ; Pick up at the front desk
+
+@ en neighbour | Streetwise | com.streetwise.local | Thank the neighbour
+= Elm Road ; {Found: grey glove | Ben | 2 h}* ; {Choir looks for tenors | Ana | 5 h}
+= Found: grey glove ; It hangs on the fence at number 9 ; 3 comments ; _Add a comment=>That's mine, thanks!_ & [Post]!
+= Found: grey glove ; 4 comments
+
+@ en garden | Leafnote | com.leafnote.plants | Note that I watered the fern
+= My plants ; {Fern | Thirsty}* ; {Cactus | Fine until 20 January}
+= Fern ; Every 4 days ; Last watered on Friday ; [Watered]!
+= Fern ; Next on Saturday
+
+@ ru chat | Весточка | ru.vestochka.chat | Написать маме, что доехал
+= Чаты ; {Мама | Как дорога? | 18:02}* ; {Соседи | 5 новых | 17:30}
+= Мама ; в сети ; > Как дорога? ; _Сообщение=>Доехал, всё хорошо_ & <Отправить>!
+= Мама ; > Как дорога? ; > Доехал, всё хорошо
+
+@ ru chat | Весточка | ru.vestochka.chat | Переслать фото сестре
+= Папа ; > Фото, 14:02 ; <Переслать>*
+= Кому? ; {Оля | Сестра}! ; {Соседи | 41 участник}
+= Оля ; > Фото, 14:02
+
+@ ru alarm | Подъём | ru.podyom.clock | Включить будильник на шесть
+= Будильники ; off: 06:00, будни! ; on: 08:30, выходные ; <Добавить>
+= Будильники ; on: 06:00, будни ; Прозвенит через 7 часов
+
+@ ru music | Мелодика | ru.melodika.music | Включить музыку для уборки
+= Моя музыка ; {Для уборки | 35 песен}* ; {Для сна | 12 песен}
+= Для уборки ; 35 песен, 2 ч 04 мин ; [Слушать]!
+= Сейчас играет ; <Пауза>
+
+@ ru weather | Погодник | ru.pogodnik.app | Погода на выходные
+= Казань ; −8°, снег ; {Сегодня | −8°} ; {На 10 дней | Подробно}!
+= Казань ; {Суббота | −12°} ; {Воскресенье | −5°}
+
+@ ru home | Умный Угол | ru.umnyugol.home | Выключить свет в коридоре
+= Дом ; {Коридор | Свет горит}* ; {Кухня | Выключено}
+= Коридор ; on: Свет! ; Горит 2 часа
+= Коридор ; off: Свет
+
+@ ru notes | Блокнотик | ru.bloknotik.notes | Отметить, что полил цветы
+= Сегодня ; [ ] Полить цветы! ; [ ] Позвонить бабушке ; [x] Вынести мусор
+= Сегодня ; [x] Полить цветы ; [ ] Позвонить бабушке
+
+@ ru school | Дневничок | ru.dnevnichok.school | Сообщить, что сын болеет
+= Миша, 4 «Б» ; {Отсутствие | Предупредить школу}* ; {Оценки | 2 новые}
+= Отсутствие ; Сегодня, весь день ; _Причина=>Температура_ ; [Отправить]!
+= Классный руководитель предупреждён
+
+@ ru transit | Маршрутик | ru.marshrutik.bus | Когда мой автобус
+= Рядом ; {Улица Лесная | 90 м}* ; {Рынок | 400 м}
+= Улица Лесная ; {12 | 4 мин} ; {47 | 9 мин} ; <Обновить>!
+= Улица Лесная ; {12 | 3 мин} ; {47 | 8 мин}
+
+@ ru work | Сменка | ru.smenka.work | Начать смену
+= Сегодня ; Склад, 08:00–20:00 ; Старший: Ольга ; [Я на месте]!
+= Смена началась в 07:56
+
+@ ru learn | Словарик | ru.slovarik.learn | Повторить слова
+= Английский ; {Повторение | 20 слов}* ; {Урок 14 | В гостях}
+= Повторение ; 20 слов, около 4 минут ; [Начать]!
+= the apple ; [яблоко] ; [груша]
+
+@ ru translate | Переводик | ru.perevodik.app | Перевести вывеску
+= С русского на турецкий ; _Введите текст=>Где вокзал?_ ; [Перевести]!
+= Gar nerede? ; [Копировать]
+
+@ ru health | Шагомер+ | ru.shagomer.walk | Записать давление
+= Сегодня ; 5 210 шагов ; {Давление | Вчера 124/80}* ; {Вес | 71,4 кг}
+= Давление ; _Верхнее и нижнее=>122/79_ ; Сегодня, 08:10 ; [Сохранить]!
+= Давление ; 122/79 ; В норме
+
+@ ru state | Дом 12 | ru.dom12.meters | Передать показания воды
+= Счётчики ; {Холодная вода | Ждём до 25 числа}* ; {Горячая вода | Передано}
+= Холодная вода ; Прошлый раз 00412 ; _Сейчас=>00419_ ; [Передать]!
+= Показания приняты
+
+@ ru tv | Киносвет | ru.kinosvet.tv | Досмотреть фильм
+= Главная ; {Долгий паром | Осталось 24 мин}* ; {Соседи | 3 сезон}
+= Долгий паром ; Входит в вашу подписку ; [Продолжить]!
+= Долгий паром ; <Пауза>
+
+@ ru recipe | Поварёнок Дома | ru.povardoma.recipes | Сохранить рецепт сырников
+= Рецепты ; {Сырники | 25 мин}* ; {Борщ | 1 ч 40 мин}
+= Сырники ; Творог 400 г, яйцо, мука ; <В избранное>! ; <Поделиться>
+= Сырники ; В избранном
+
+@ ru calendar | Планёрка | ru.planerka.cal | Добавить собрание в школе
+= Январь ; {Вторник, 13 | Пусто}* ; {Среда, 14 | Хор}
+= Новое событие ; _Название=>Собрание_ ; 18:30, напомнить за час ; [Готово]!
+= Вторник, 13 ; {18:30 | Собрание}
+
+@ ru files | Папочка | ru.papochka.files | Переименовать скан
+= Загрузки ; {scan_31.pdf | 1,2 МБ}* ; {карта.png | 480 КБ}
+= Переименовать ; _Имя=>Справка_ ; [ОК]!
+= Загрузки ; {Справка.pdf | 1,2 МБ}
+
+@ ru podcast | Наушник | ru.naushnik.pod | Подписаться на подкаст о птицах
+= Поиск ; {Птичьи истории | Каждое воскресенье}* ; {Ночная история | Раз в неделю}
+= Птичьи истории ; 212 выпусков ; Прогулки с микрофоном ; [Подписаться]!
+= Птичьи истории ; Вы подписаны
+
+@ he chat | פטפוט | il.pitput.chat | לכתוב לאמא שהגעתי
+= צ'אטים ; {אמא | הגעת? | 18:02}* ; {ועד הבית | 3 חדשות | 17:10}
+= אמא ; מחוברת ; > הגעת? ; _הודעה=>כן, הכול בסדר_ & <שליחה>!
+= אמא ; > הגעת? ; > כן, הכול בסדר
+
+@ he alarm | קימה | il.kima.clock | שעון מעורר לשש
+= שעונים מעוררים ; off: 06:00, ימי חול! ; on: 08:30, שבת ; <הוספה>
+= שעונים מעוררים ; on: 06:00, ימי חול
+
+@ he transit | קו לי | il.kavli.bus | מתי מגיע האוטובוס
+= תחנות קרובות ; {רחוב האלון | 90 מ'}* ; {השוק | 400 מ'}
+= רחוב האלון ; {קו 12 | 4 דקות} ; {קו 47 | 9 דקות} ; <רענון>!
+= רחוב האלון ; {קו 12 | 3 דקות}
+
+@ he home | בית חכם שלי | il.bayithacham.home | לכבות את האור במסדרון
+= הבית ; {מסדרון | האור דולק}* ; {מטבח | כבוי}
+= מסדרון ; on: אור!
+= מסדרון ; off: אור
+
+@ he school | הכיתה שלנו | il.hakita.school | להודיע שנועה חולה
+= נועה, ד'2 ; {היעדרות | הודעה למורה}* ; {שיעורי בית | 2 פתוחים}
+= היעדרות ; היום, כל היום ; _סיבה=>חום_ ; [שליחה]!
+= המורה קיבלה את ההודעה
+
+@ de chat | Plauder | de.plauder.chat | Oma guten Morgen sagen
+= Chats ; {Oma | Bis Sonntag! | 20:14}* ; {Hausgemeinschaft | 3 neue | 19:02}
+= Oma ; zuletzt online 07:40 ; > Bis Sonntag! ; _Nachricht=>Guten Morgen, Oma_ & <Senden>!
+= Oma ; > Bis Sonntag! ; > Guten Morgen, Oma
+
+@ de alarm | Weckzeit | de.weckzeit.uhr | Wecker für morgen
+= Wecker ; off: 05:45, Frühschicht! ; on: 07:00, Schultage ; <Neuer Wecker>
+= Wecker ; on: 05:45, Frühschicht ; Klingelt in 7 Std.
+
+@ de waste | Tonnenblick | de.tonnenblick.app | Papiertonne als erledigt abhaken
+= Diese Woche ; [ ] Papier, Donnerstag! ; [x] Restmüll, Montag ; Lindenweg 4
+= Diese Woche ; [x] Papier, Donnerstag
+
+@ de tv | Glotze | de.glotze.tv | Die Serie weiterschauen
+= Start ; {Hafenstraße | Folge 5, noch 18 Min.}* ; {Schneemänner | Neu}
+= Hafenstraße ; Staffel 2, Folge 5 ; [Weiter]!
+= Hafenstraße ; <Pause>
+
+@ de work | Stempelfix | de.stempelfix.zeit | Einstempeln
+= Heute ; Lager, 06:00 bis 14:00 ; Urlaub: noch 11 Tage ; [Kommen]!
+= Eingestempelt um 05:57
+
+@ fr chat | Papote | fr.papote.chat | Prévenir Léa que j'arrive
+= Discussions ; {Léa | Tu es où ? | 17:41}* ; {Chorale | 4 nouveaux | 16:20}
+= Léa ; en ligne ; > Tu es où ? ; _Message=>J'arrive dans dix minutes_ & <Envoyer>!
+= Léa ; > Tu es où ? ; > J'arrive dans dix minutes
+
+@ fr recipe | Marmitine | fr.marmitine.cuisine | Garder la recette des crêpes
+= Recettes ; {Crêpes | 25 min}* ; {Soupe à l'oignon | 50 min}
+= Crêpes ; 250 g de farine, 4 œufs, 50 cl de lait ; <Ajouter aux favoris>! ; <Partager>
+= Crêpes ; Dans vos favoris
+
+@ fr music | Mélodine | fr.melodine.musique | Écouter la liste du dimanche
+= Bibliothèque ; {Dimanche doux | 18 titres}* ; {Course | 42 titres}
+= Dimanche doux ; 18 titres, 1 h 10 ; [Écouter]!
+= En cours ; <Pause>
+
+@ fr home | Maisonnette | fr.maisonnette.home | Baisser le chauffage
+= Salon ; 21° ; {Nuit | 17°}! ; {Jour | 21°}
+= Salon ; Nuit jusqu'à 06:30
+
+@ es chat | Charlita | es.charlita.chat | Avisar a Lucía
+= Chats ; {Lucía | ¿Dónde estás? | 17:41}* ; {Coro | 4 nuevos | 16:20}
+= Lucía ; en línea ; > ¿Dónde estás? ; _Mensaje=>Llego en diez minutos_ & <Enviar>!
+= Lucía ; > ¿Dónde estás? ; > Llego en diez minutos
+
+@ es fitness | Muévete | es.muevete.fit | Hacer los estiramientos
+= Para ti ; {Espalda sana | 10 min}* ; {Despierta | 6 min}
+= Espalda sana ; 8 ejercicios, sin material ; [Empezar]!
+= Gato y vaca ; 0:40
+
+@ es notes | Apuntes Ya | es.apuntesya.notas | Marcar que regué las plantas
+= Hoy ; [ ] Regar las plantas! ; [ ] Llamar a la abuela ; [x] Sacar la basura
+= Hoy ; [x] Regar las plantas
+
+@ es weather | Cielo Hoy | es.cielohoy.tiempo | El tiempo del fin de semana
+= Bilbao ; 9°, lluvia ; {Hoy | 9°} ; {Próximos 10 días | Ver todo}!
+= Bilbao ; {Sábado | 11°} ; {Domingo | 8°}
+
+@ tr chat | Sohbetim | tr.sohbetim.chat | Anneme haber ver
+= Sohbetler ; {Annem | Vardın mı? | 18:02}* ; {Komşular | 3 yeni | 17:10}
+= Annem ; çevrimiçi ; > Vardın mı? ; _Mesaj=>Vardım, her şey yolunda_ & <Gönder>!
+= Annem ; > Vardın mı? ; > Vardım, her şey yolunda
+
+@ tr music | Ezgi | tr.ezgi.muzik | Koşu listesini çal
+= Kitaplığım ; {Koşu | 42 şarkı}* ; {Pazar | 18 şarkı}
+= Koşu ; 42 şarkı, 2 sa 31 dk ; [Çal]!
+= Şimdi çalıyor ; <Duraklat>
+
+@ tr alarm | Uyan | tr.uyan.saat | Sabah alarmını kur
+= Alarmlar ; off: 05:45, erken vardiya! ; on: 07:00, okul ; <Yeni alarm>
+= Alarmlar ; on: 05:45, erken vardiya
+
+@ ar chat | دردشة لينا | com.dardashalina.chat | أخبر أمي أنني وصلت
+= الدردشات ; {أمي | هل وصلت؟ | 18:02}* ; {الجيران | 3 رسائل جديدة | 17:10}
+= أمي ; متصلة الآن ; > هل وصلت؟ ; _رسالة=>نعم، كل شيء بخير_ & <إرسال>!
+= أمي ; > هل وصلت؟ ; > نعم، كل شيء بخير
+
+@ ar weather | طقسنا | com.taqsuna.weather | طقس الأسبوع
+= عمّان ; 12°، غائم ; {اليوم | 12°} ; {الأيام العشرة القادمة | التفاصيل}!
+= عمّان ; {السبت | 14°} ; {الأحد | 9°}
+
+@ ar notes | دفتري | com.daftari.notes | علّم أنني سقيت النباتات
+= اليوم ; [ ] سقي النباتات! ; [ ] الاتصال بجدتي
+= اليوم ; [x] سقي النباتات
+
+@ pl chat | Gadulec | pl.gadulec.chat | Napisać do mamy
+= Czaty ; {Mama | Dojechałeś? | 18:02}* ; {Sąsiedzi | 3 nowe | 17:10}
+= Mama ; dostępna ; > Dojechałeś? ; _Wiadomość=>Tak, wszystko dobrze_ & <Wyślij>!
+= Mama ; > Dojechałeś? ; > Tak, wszystko dobrze
+
+@ pl transit | Przystanek | pl.przystanek.bus | Kiedy mój autobus
+= Blisko ; {Lipowa | 90 m}* ; {Rynek | 400 m}
+= Lipowa ; {12 | 4 min} ; {47 | 9 min} ; <Odśwież>!
+= Lipowa ; {12 | 3 min} ; {47 | 8 min}
+
+@ pl learn | Słówkomat | pl.slowkomat.nauka | Powtórzyć słówka
+= Angielski ; {Powtórka | 20 słów}* ; {Lekcja 14 | W gościach}
+= Powtórka ; 20 słów, około 4 minut ; [Zaczynamy]!
+= the apple ; [jabłko] ; [gruszka]
+
+@ uk chat | Балачка | ua.balachka.chat | Написати мамі
+= Чати ; {Мама | Доїхав? | 18:02}* ; {Сусіди | 3 нові | 17:10}
+= Мама ; у мережі ; > Доїхав? ; _Повідомлення=>Так, усе добре_ & <Надіслати>!
+= Мама ; > Доїхав? ; > Так, усе добре
+
+@ uk alarm | Прокидайко | ua.prokydaiko.clock | Увімкнути будильник
+= Будильники ; off: 06:00, будні! ; on: 08:30, вихідні ; <Додати>
+= Будильники ; on: 06:00, будні
+
+@ pt chat | Conversê | br.converse.chat | Avisar a mãe
+= Conversas ; {Mãe | Chegou? | 18:02}* ; {Vizinhos | 3 novas | 17:10}
+= Mãe ; online ; > Chegou? ; _Mensagem=>Cheguei, tudo bem_ & <Enviar>!
+= Mãe ; > Chegou? ; > Cheguei, tudo bem
+
+@ pt health | Passinhos | br.passinhos.saude | Anotar um copo de água
+= Água ; 3 de 8 copos ; [Mais um copo]! ; {Ontem | 7 copos}
+= Água ; 4 de 8 copos

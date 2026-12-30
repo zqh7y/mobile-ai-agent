@@ -63,8 +63,21 @@ object NewLines {
             if (!step.once && !isDialog && isOneOfSigns()) return emptyList()
             val lines = lines()
             if (isTranslated(lines)) return emptyList()
-            return lines.flatMap { i -> parts(written(i)).filterNot { isKnown(it) }.mapNotNull { new(it, isTitle(i), isVaried) } }
+            val all = lines.flatMap { i -> parts(written(i)).filterNot { isKnown(it) }.mapNotNull { new(it, isTitle(i), isVaried) } }
+            return if (isLoneCard()) {
+                all.filter { n ->
+                    Numbers.hasPrice(n.line) || Charges.isIn(n.line) || namesCard(n.line) || Binding.countsSomething(n.line)
+                }
+            } else {
+                all
+            }
         }
+
+        /** The only card of a page opened its own page in the show, like the rows of a list do. A sentence that stands beside it isn't about that. */
+        private fun isLoneCard(): Boolean =
+            !isDialog && !step.once && step.expected.newScreen && Entry.of(look, node)?.let { it.lines.size > 1 && !it.hasPrice } == true
+
+        private fun namesCard(line: String): Boolean = Entry.of(look, node)?.name?.let { it in line } == true
 
         private fun written(i: Int): String = (nodes[i].text.usable() ?: nodes[i].description.usable()).orEmpty()
 
@@ -171,6 +184,7 @@ object NewLines {
             // "Now: The late concert" where "Now: Morning with Ida" stood.
             if (!step.once && isLabelled(part)) return null
             if (Numbers.isNews(part) || Numbers.isAmount(part) || Words.isOnlyAdvice(part)) return null
+            if (!step.once && !isDialog && isNextOne(part)) return null
             val size = size(rest)
             // "Where do you live?", "Question 1 of 9": it asks something of its own and says nothing about the button.
             if (!isDialog && (part.endsWith('?') && size <= SENTENCE || Binding.isOfMany(part))) return null
@@ -187,6 +201,13 @@ object NewLines {
             if (nodes.indices.count { look.visible(it) && Clean.text(written(it)).startsWith(part.substringBefore(':') + ":") } > 1) return false
             val label = part.substringBefore(':', "").takeIf { it.isNotEmpty() && Clean.words(it).size <= 2 } ?: return false
             return part.substringAfter(':').none(Char::isDigit) && !namesIt(part) && hash.words(label).all { it in near }
+        }
+
+        /** "The price of salt, 38 min" where "The lost lighthouse, 41 min" stood: another one of the same kind. */
+        private fun isNextOne(part: String): Boolean {
+            val (what, long) = part.split(", ").takeIf { it.size == 2 } ?: return false
+            return Numbers.isHowLong(long) && hash.words(long).filter { it != 0L }.all { it in near } && what.none(Char::isDigit) && size(what) <= SENTENCE &&
+                !namesIt(what) && !Money.isNamed(what) && !Charges.isIn(what)
         }
 
         /** "Tapping Next puts you on the list". */
