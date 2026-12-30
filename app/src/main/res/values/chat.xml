@@ -24,6 +24,7 @@
     <string name="disclosure_stays">I never save passwords. Everything stays on this phone. %1$s has no internet access, so it can’t send your data to anyone.</string>
     <string name="agree">Agree and turn on</string>
     <string name="not_now">Not now</string>
+    <string name="agree_next">Next Android opens its list. Press %1$s, turn the switch on, then press Allow.</string>
 
     <!-- Switching on and off -->
     <string name="wait_for_switch">Find %1$s in the list and switch it on. I’ll wait here.</string>

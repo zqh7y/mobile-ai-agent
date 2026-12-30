@@ -24,6 +24,7 @@
     <string name="disclosure_stays">Пароли я никогда не сохраняю. Всё остаётся на этом телефоне. У %1$s нет доступа в интернет, поэтому передать ваши данные кому-либо невозможно.</string>
     <string name="agree">Разрешаю, включить</string>
     <string name="not_now">Не сейчас</string>
+    <string name="agree_next">Сейчас Android откроет список. Нажмите %1$s, включите переключатель и нажмите «Разрешить».</string>
 
     <!-- Switching on and off -->
     <string name="wait_for_switch">Найдите %1$s в списке и включите. Я жду здесь.</string>
