@@ -8,6 +8,7 @@ import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Say
 import com.zqh7y.showonce.brain.Sentences
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.Task
@@ -34,7 +35,7 @@ internal class FirstRowTest {
                     }
                 }
             }
-            if (isLoading) node(com.zqh7y.showonce.model.Node(role = Role.PROGRESS, viewId = "com.chat:id/loading", box = Box(490, 1500, 590, 1600)))
+            if (isLoading) node(Node(role = Role.PROGRESS, viewId = "com.chat:id/loading", box = Box(490, 1500, 590, 1600)))
         }
         page("item", "Radio") {
             text(this@Made["who"] ?: "", id = "contact_name", box = Box(180, 90, 900, 160))
@@ -116,6 +117,36 @@ internal class FirstRowTest {
             assertThat(back.item.first).isNull()
         }
         assertThat(run(app(3), checkNotNull(Learner.undoLast(button, 99)), null).asked).isEqualTo(1)
+    }
+
+    /** A list of episodes as some apps show it: the title is only read aloud, and beside the day stands how big the file is. */
+    private fun files(n: Int, titles: Map<Int, String>) = Made(Day(n)) {
+        page("home", "Radio") {
+            bar("Garden radio")
+            list(id = "all", box = Box(0, 300, 1080, 300 + titles.size * 200)) {
+                titles.entries.sortedByDescending { it.key }.forEachIndexed { k, (day, title) ->
+                    val y = 300 + k * 200
+                    row(id = "item", clickable = true, box = Box(0, y, 1080, y + 190)) {
+                        node(Node(viewId = "com.chat:id/padding", description = title, box = Box(32, y + 5, 43, y + 185)))
+                        text("Dec $day", id = "published", box = Box(230, y + 60, 330, y + 100))
+                        text("1.4 MB", id = "size", box = Box(360, y + 60, 460, y + 100))
+                        icon("Play", id = "go", box = Box(900, y + 30, 1040, y + 150))
+                    }
+                }
+            }
+        }
+        press { _, row -> got += row.orEmpty() }
+    }
+
+    @Test
+    fun `how big a file is doesn't say which one it is, so a newer one above it is asked about`() {
+        val old = mapOf(21 to "Bees in winter", 14 to "Planting bulbs", 7 to "The first frost")
+        val t = shown(files(0, old)) { touch("newest", false) { l, i -> l.face(i).name == "Play" } }
+        assertThat(t.item.mark?.row?.name).isEqualTo("Dec 21")
+        assertThat(run(files(1, old), t, null).asked).isEqualTo(0)
+        val now = run(files(1, old + (22 to "Snow in the garden")), t, null)
+        assertThat(now.got).isEmpty()
+        assertThat(now.asked).isEqualTo(1)
     }
 
     @Test

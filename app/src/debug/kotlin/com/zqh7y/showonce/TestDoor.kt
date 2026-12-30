@@ -19,9 +19,12 @@ import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.chat.Act
+import com.zqh7y.showonce.chat.Answer
 import com.zqh7y.showonce.chat.Choice
+import com.zqh7y.showonce.chat.Edits
 import com.zqh7y.showonce.chat.Event
 import com.zqh7y.showonce.chat.Page
+import com.zqh7y.showonce.chat.Questions
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.Speed
 import com.zqh7y.showonce.model.Task
@@ -227,11 +230,18 @@ private class Inside(private val graph: AppGraph, private val intent: Intent, pr
         val state = if (intent.getBooleanExtra("ran", true)) TaskState.WORKS else TaskState.UNTESTED
         val t = shown.copy(id = word("id"), name = word("name"), created = now, changed = now, hasRun = state == TaskState.WORKS, state = state)
         graph.store.change {
-            keep(t)
+            keep(free(t, now))
             // Whoever comes through this door has read the page about it.
             settings { if (it.agreedAt > 0) it else it.copy(agreedAt = now) }
             tokens { TokenState() }
         }
+    }
+
+    /** After a show the chat asks once if a button costs something. No task of a test pays, so the answer is no. */
+    private fun free(t: Task, now: Long): Task {
+        val open = Questions.doubts(t, t.steps.mapTo(HashSet()) { it.id })
+        val ask = open.ask.firstOrNull() ?: return t
+        return Edits.answer(open.task, ask.stepId, Answer.COSTS_NOTHING, now) ?: t
     }
 
     private suspend fun tell() {

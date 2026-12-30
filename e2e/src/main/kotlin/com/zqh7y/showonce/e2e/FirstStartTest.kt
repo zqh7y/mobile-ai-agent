@@ -15,6 +15,9 @@ class FirstStartTest {
     private val lang = Phone.args.getString("lang", "en")
     private val user = User(lang)
 
+    /** way=straight: without the practice and without a "Not now". */
+    private val isStraight = Phone.args.getString("way") == "straight"
+
     @Test
     fun fromHelloToTheFirstTask() {
         val began = SystemClock.uptimeMillis()
@@ -23,21 +26,25 @@ class FirstStartTest {
             opensTheApp()
             sees(text("hello"))
             picture("hello")
-            presses(text("try_it"))
-            sees(text("practice_ask"))
-            for (i in listOf(2, 3, 1)) presses(text("page_dot", i))
-            picture("practice")
-            sees(text("practice_done"))
-            picture("practised")
-            presses(text("in_my_apps"))
+            if (isStraight) {
+                presses(text("in_my_apps"))
+            } else {
+                presses(text("try_it"))
+                sees(text("practice_ask"))
+                for (i in listOf(2, 3, 1)) presses(text("page_dot", i))
+                picture("practice")
+                sees(text("practice_done"))
+                picture("practised")
+                presses(text("in_my_apps"))
 
-            // Saying no is fine, and then the page comes once more.
-            sees(text("disclosure_title"))
-            picture("disclosure")
-            presses(text("not_now"))
-            sees(text("declined"))
-            picture("declined")
-            presses(text("turn_on"))
+                // Saying no is fine, and then the page comes once more.
+                sees(text("disclosure_title"))
+                picture("disclosure")
+                presses(text("not_now"))
+                sees(text("declined"))
+                picture("declined")
+                presses(text("turn_on"))
+            }
             sees(text("disclosure_title"))
             presses(text("agree"))
             // The app says what to do and opens the settings itself. On a slow phone they cover the words before anybody

@@ -159,7 +159,7 @@ class SmallTalkTest {
         val p = Phone().ready().withTask("Morning")
         // The app starts with nothing in its hands, also without the yes to the disclosure.
         val q = Phone(now = p.now).also { it.on = true }.tell(Event.Lost(all = true)).tell(Event.Opened)
-        assertThat(q.heard).containsExactly("LOST_ALL [LOAD_WORD]", "HELLO [TRY_IT]", "ACCEPT(TERMS, PRIVACY_POLICY)").inOrder()
+        assertThat(q.heard).containsExactly("LOST_ALL [LOAD_WORD]", "HELLO [TRY_IT] [IN_MY_APPS]", "ACCEPT(TERMS, PRIVACY_POLICY)").inOrder()
         q.presses(Text.LOAD_WORD)
         assertThat(q.page).isEqualTo(Page.LOAD)
         // Nothing is watched or done before that yes, though the switch is still on.

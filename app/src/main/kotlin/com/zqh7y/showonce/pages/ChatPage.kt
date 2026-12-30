@@ -130,7 +130,8 @@ fun ChatPage(
     }
     val plain = LocalDensity.current.fontScale > MOST_LETTERS
     val now = remember(messages, isNew) { Scene.of(messages, isNew) }
-    val scene = if (plain) Scene.Talk else now
+    // The first page begins at its beginning, however big the letters are.
+    val scene = if (plain && now !is Scene.Hello) Scene.Talk else now
     val told = messages.size - scene.folded
     val lastSteps = remember(messages) { messages.lastOrNull { it.body is Body.Steps }?.id }
     val places = remember { Places() }
@@ -168,7 +169,7 @@ fun ChatPage(
                     Scene.Talk -> Unit
 
                     is Scene.Hello -> item(key = "hello") {
-                        HelloScene(scene, words, today, Modifier.fillParentMaxSize(), places::sits, tell)
+                        HelloScene(scene, words, today, Modifier.fillParentMaxSize(), if (plain) null else places::sits, tell)
                     }
 
                     is Scene.Home -> item(key = "home") {
@@ -191,7 +192,7 @@ fun ChatPage(
                     }
                 }
             }
-            SlimeInPage(places, middle = scene !is Scene.Talk && !awake, awake, pokes, letters = text.text.length, glad) { pokes++ }
+            SlimeInPage(places, middle = scene !is Scene.Talk && !plain && !awake, awake, pokes, letters = text.text.length, glad) { pokes++ }
             val does = when {
                 text.text.isNotBlank() -> Sends.TEXT
                 watches -> Sends.STOP
@@ -243,7 +244,7 @@ fun ChatPage(
 }
 
 /** What goes away at the bottom does so softly. */
-private fun Modifier.fades(page: Color) = drawWithContent {
+internal fun Modifier.fades(page: Color) = drawWithContent {
     drawContent()
     val high = 24.dp.toPx()
     drawRect(Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), size.height - high, size.height), Offset(0f, size.height - high))

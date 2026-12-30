@@ -15,8 +15,8 @@ class SameWordsTest {
                 val seen = lines.toList().takeLast(room)
                 seen.forEachIndexed { i, l ->
                     val top = 2200 - (seen.size - i) * 150
-                    val box = if (l.first().isDigit()) Box(480, top, 600, top + 60) else Box(900, top, 1040, top + 120)
-                    group(id = "line", box = Box(0, top, 1080, top + 140)) { text(l, box = box) }
+                    val box = if (l.firstOrNull()?.isDigit() == true) Box(480, top, 600, top + 60) else Box(900, top, 1040, top + 120)
+                    group(id = "line", box = Box(0, top, 1080, top + 140)) { if (l.isNotEmpty()) text(l, box = box) }
                 }
             }
             field(hint = "Message", id = "field", box = Box(150, 2210, 930, 2330))
@@ -35,6 +35,16 @@ class SameWordsTest {
         assertThat(SentText.wentOut(chat(*before), chat(*before), "hey")).isFalse()
         // Only older ones came at the top.
         assertThat(SentText.wentOut(chat(*before, room = 9), chat(*before, room = 12), "hey")).isFalse()
+    }
+
+    @Test
+    fun `an empty line below the newest message changes nothing about that`() {
+        assertThat(SentText.wentOut(chat(*before, ""), chat(*before, "hey", ""), "hey")).isTrue()
+        assertThat(SentText.wentOut(chat(*before, ""), chat(*before, ""), "hey")).isFalse()
+        assertThat(SentText.wentOut(chat(*before, "", room = 9), chat(*before, "", room = 12), "hey")).isFalse()
+        // The line at the end was a picture of hers, and only now something stands below it.
+        assertThat(SentText.wentOut(chat(*before, ""), chat(*before, "", "hey"), "hey")).isTrue()
+        assertThat(SentText.wentOut(chat(*before), chat(*before, ""), "hey")).isFalse()
     }
 
     @Test

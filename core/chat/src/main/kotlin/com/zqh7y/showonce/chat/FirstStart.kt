@@ -78,7 +78,12 @@ private fun Talk.hello() {
     val knowsIt = Text.PRACTICE_DONE in memory.told
     say(
         Text.HELLO,
-        choices = if (knowsIt) listOf(choice(Text.IN_MY_APPS, Act.GoReal), choice(Text.PRACTISE, practice)) else listOf(choice(Text.TRY_IT, practice)),
+        // Whoever doesn't want to practise first saves four presses.
+        choices = if (knowsIt) {
+            listOf(choice(Text.IN_MY_APPS, Act.GoReal), choice(Text.PRACTISE, practice))
+        } else {
+            listOf(choice(Text.TRY_IT, practice), choice(Text.IN_MY_APPS, Act.GoReal))
+        },
     )
     if (memory.terms == 0) say(Text.ACCEPT, Arg.Link(Text.TERMS, Page.TERMS), Arg.Link(Text.PRIVACY_POLICY, Page.PRIVACY), small = true)
 }

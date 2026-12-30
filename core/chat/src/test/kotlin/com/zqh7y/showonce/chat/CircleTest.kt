@@ -52,9 +52,17 @@ class CircleTest {
     }
 
     @Test
+    fun `whoever skips the practice and then says no can still practise`() {
+        val p = Phone().opens().presses(Text.IN_MY_APPS).tell(Event.Decided(agreed = false))
+        assertThat(p.circled).containsExactly("HELLO: IN_MY_APPS")
+        assertThat(p.open).containsExactly("DECLINED [TURN_ON] [PRACTISE]")
+        assertThat(p.presses(Text.PRACTISE).page).isEqualTo(Page.PRACTICE)
+    }
+
+    @Test
     fun `two words lead to the practice, and only the one that was pressed is marked`() {
-        fun both() = Phone().opens().tell(Event.Did(Act.GoReal)).tell(Event.Decided(agreed = false))
-        assertThat(both().open).containsExactly("HELLO [TRY_IT]", "DECLINED [TURN_ON] [PRACTISE]").inOrder()
+        fun both() = Phone().opens().tell(Event.Did(Act.TurnOn)).tell(Event.Decided(agreed = false))
+        assertThat(both().open).containsExactly("HELLO [TRY_IT] [IN_MY_APPS]", "DECLINED [TURN_ON] [PRACTISE]").inOrder()
 
         val done = "PRACTICE_DONE [IN_MY_APPS] [AGAIN]"
         for ((word, circled) in listOf(Text.TRY_IT to "HELLO: TRY_IT", Text.PRACTISE to "DECLINED: PRACTISE")) {

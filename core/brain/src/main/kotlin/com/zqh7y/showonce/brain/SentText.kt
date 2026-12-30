@@ -93,7 +93,12 @@ internal object SentText {
     }
 
     /** The messages around one of them, the newest at the end, and how much room there is for them. */
-    private class Chat(val messages: List<String>, val height: Int)
+    private class Chat(val messages: List<String>, val height: Int) {
+        /** Some apps keep an empty line below the newest message, for a little sign. */
+        val foot = messages.takeLastWhile(String::isBlank).size
+
+        fun without(foot: Int): Chat = if (foot == 0) this else Chat(messages.dropLast(foot), height)
+    }
 
     /** Did [text] go out between these two looks? Whoever writes the same every day finds yesterday's words on the page, too. */
     fun wentOut(before: Look, now: Look, text: String): Boolean {
@@ -103,6 +108,11 @@ internal object SentText {
         if (here.isEmpty() || was.isEmpty()) return here.isNotEmpty()
         val old = chat(before, was) ?: return false
         val new = chat(now, here) ?: return false
+        val foot = minOf(old.foot, new.foot)
+        return hasOneMore(old.without(foot), new.without(foot), message)
+    }
+
+    private fun hasOneMore(old: Chat, new: Chat, message: Message): Boolean {
         for (k in 0..NEW) {
             val known = new.messages.dropLast(k)
             val n = minOf(LAST, old.messages.size, known.size)

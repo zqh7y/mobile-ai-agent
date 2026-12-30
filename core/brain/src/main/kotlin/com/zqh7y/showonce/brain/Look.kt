@@ -832,9 +832,12 @@ class Look(private val raw: Screen) {
         fun said(i: Int) = whens.getOrPut(i) { Clean.text(nodes[i].text) }
         fun isTime(i: Int) = said(i).let { Numbers.isWeekday(it) || Numbers.isNews(it) && (Numbers.hasTime(it) || shortDay.matches(it)) }
         fun isCount(i: Int) = said(i).let { s -> s.any(Char::isDigit) && s.none(Char::isLetter) }
+
+        // "1.4 MB" and "20 min" beside "Dec 21" are no names. The day at least tells the rows apart.
+        fun isHowMuch(i: Int) = said(i).let { Numbers.isAmount(it) || Numbers.isNews(it) }
         if (texts.size < 2) return false
         return (isTime(t) || isCount(t) && texts.any(::isTime)) &&
-            texts.any { it != t && onLine(it, t) && !isTime(it) && !isCount(it) && said(it).any(Char::isLetter) }
+            texts.any { it != t && onLine(it, t) && !isTime(it) && !isCount(it) && !isHowMuch(it) && said(it).any(Char::isLetter) }
     }
 
     private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }

@@ -7,11 +7,20 @@ import org.junit.Test
 /** Whole conversations, from the first word to the last. */
 class ConversationTest {
     @Test
+    fun `whoever doesn't want to practise is two presses away from the settings, and the page about the permission still comes`() {
+        val p = Phone().opens().quiet().presses(Text.IN_MY_APPS)
+        assertThat(p.page).isEqualTo(Page.DISCLOSURE)
+        assertThat(p.did).doesNotContain(Effect.OpenAccessibility)
+        p.quiet().tell(Event.Decided(agreed = true))
+        assertThat(p.did).contains(Effect.OpenAccessibility)
+    }
+
+    @Test
     fun `the first minute, up to the first own task`() {
         val p = Phone()
 
         p.opens()
-        assertThat(p.heard).containsExactly("HELLO [TRY_IT]", "ACCEPT(TERMS, PRIVACY_POLICY)").inOrder()
+        assertThat(p.heard).containsExactly("HELLO [TRY_IT] [IN_MY_APPS]", "ACCEPT(TERMS, PRIVACY_POLICY)").inOrder()
 
         p.quiet().presses(Text.TRY_IT)
         assertThat(p.page).isEqualTo(Page.PRACTICE)
