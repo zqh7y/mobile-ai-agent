@@ -218,9 +218,13 @@ class ScreenReaderTest {
                 it.setBoundsInScreen(Rect(0, 0, 720, 48))
             }
         }
-        shadowOf(service).setWindows(listOf(bar))
-        val screen = reader.read().screen
-        assertThat(screen.height).isAtLeast(1_200)
-        assertThat(com.zqh7y.showonce.brain.Look(screen).isSystemAsking).isFalse()
+        // Android 13 tells no size for an app that is just opening.
+        val opening = window(page(3), 1, active = true).apply { shadowOf(this).setBoundsInScreen(Rect(0, 0, 0, 0)) }
+        for (windows in listOf(listOf(bar), listOf(bar, opening))) {
+            shadowOf(service).setWindows(windows)
+            val screen = reader.read().screen
+            assertThat(screen.height).isAtLeast(1_200)
+            assertThat(com.zqh7y.showonce.brain.Look(screen).isSystemAsking).isFalse()
+        }
     }
 }

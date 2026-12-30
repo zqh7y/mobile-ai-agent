@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.brain.Look.Companion.usable
+import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 
@@ -27,6 +29,11 @@ internal object Addressed {
         look.screen.nodes[i].let { !it.editable && !it.password } && look.inApp(i) && look.visible(i) && look.rowOf(i) == null
     }.mapNotNull { look.screen.nodes[it].text.usable()?.let(Clean::text) }
 
+    /** Some apps draw their words, and they are only read aloud. */
+    private fun spoken(look: Look): List<String> = look.screen.nodes.indices.filter { i ->
+        look.screen.nodes[i].let { !it.editable && !it.password && it.role != Role.IMAGE } && look.inApp(i) && look.visible(i) && look.rowOf(i) == null
+    }.mapNotNull { i -> look.screen.nodes[i].let { it.text.usable() ?: it.description.usable() }?.let(Clean::text) }
+
     /** What is kept as hashes with the step. */
     fun signs(line: String): Set<String> = setOf(KNOWN, "to: $line")
 
@@ -39,5 +46,33 @@ internal object Addressed {
         return all.firstOrNull { ':' in it || '@' in it } ?: all.drop(1).firstOrNull() ?: all.firstOrNull()
     }
 
+    /**
+     * A line of the page says something about somebody: "To: Ben". In the show the same line had the name of the one whose page was open, and
+     * the words around the name were the same.
+     * @param his what he is called today
+     * @param all who can have stood there in the show
+     */
+    fun isForAnother(look: Look, his: List<String>, all: List<String>, known: ScreenPrint, hash: WordHash): Boolean = spoken(look).distinct().any { l ->
+        val words = l.split(' ')
+        if (words.size !in 2..LONGEST || hash.line(l).let { it == null || it in known.texts } || isIn(words, his)) return@any false
+        words.indices.any { from ->
+            (from + 1..words.size).any { to ->
+                val around = words.take(from) + words.drop(to)
+                val name = words.subList(from, to).joinToString(" ")
+                around.any { w -> w.any(Char::isLetter) } && his.none { Compare.names(it, name) || CalledToday.isSameButStreak(it, name) } &&
+                    all.any { n -> hash.line((words.take(from) + n + words.drop(to)).joinToString(" "))?.let { it in known.texts } == true }
+            }
+        }
+    }
+
+    private fun isIn(words: List<String>, names: List<String>): Boolean = names.map { it.split(' ') }.any { n ->
+        words.windowed(n.size).any { w -> w.map { x -> x.trim(',', '.', ':', '(', ')') } == n || w == n || isGrown(w, n) }
+    }
+
+    /** In some languages "to" grows together with the name. */
+    private fun isGrown(words: List<String>, name: List<String>): Boolean = words.drop(1) == name.drop(1) && name[0].length > 2 &&
+        words[0].endsWith(name[0]) && words[0].length - name[0].length <= 2
+
+    private const val LONGEST = 8
     private const val KNOWN = "somebody is named"
 }

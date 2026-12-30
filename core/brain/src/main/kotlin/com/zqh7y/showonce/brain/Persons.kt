@@ -34,12 +34,26 @@ object Persons {
         return names(look).firstOrNull { t -> hash?.line(t).let { it == null || it !in page } }?.let(::withoutStatus) ?: name
     }
 
+    /** A small button in the bar, whatever its word means, and the title stands beside it as mere text. */
+    private fun isBesideTitle(look: Look, name: String, all: List<String>): Boolean {
+        val nodes = look.screen.nodes
+        val i = nodes.indices.firstOrNull { nodes[it].text == name && look.visible(it) } ?: return false
+        if (!nodes[i].clickable || nodes[i].box.width > look.screen.width * WIDE) return false
+        return nodes.indices.any { t ->
+            t != i && look.pressable(t) == null && look.visible(t) && nodes[t].text != name && nodes[t].text in all &&
+                nodes[t].box.top < look.screen.height * TITLE_PART && nodes[i].box.centerY in nodes[t].box.top..nodes[t].box.bottom
+        }
+    }
+
+    /** This very name is written at the top, and it isn't the button that was pressed before: that one is gone, or it stands in a list beside it. */
+    fun isCalled(look: Look, name: String): Boolean = names(look, windows = false).any { Clean.text(it) == Clean.text(name) }
+
     /**
      * Nobody was picked: the app was still in this chat, or a message at the top led to it. Another day another one can be open. So the
      * title of this page has to be the same then, whatever it says.
      */
     fun leftOpen(look: Look, appName: String? = null): String? =
-        names(look).firstOrNull {
+        names(look).let { all -> all.filterNot { isBesideTitle(look, it, all) }.ifEmpty { all } }.firstOrNull {
             appName == null || !Compare.names(it, appName)
         }?.takeUnless { Numbers.without(Clean.text(it)).trim(' ', ':').let { t -> t in everywhere || t in fields } || isOnlyChanging(it) }?.let(::withoutStatus)
 
@@ -260,7 +274,38 @@ object Persons {
         nodes.indices.filter { i ->
             look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null &&
                 !isBigPicture(look, i)
-        }.sortedBy { nodes[it].box.top / 40 }
+        }.let { all -> beside(look)?.let { list -> all.filter { nodes[it].box.centerX !in list.left..list.right }.ifEmpty { null } } ?: all }
+            .let { all -> all.filterNot { isStripAbove(look, it, all) } }
+            .sortedBy { nodes[it].box.top / 40 }
+    }
+
+    /**
+     * "Playing: Anna" in a thin strip on every page, above the bar with the arrow and the name. The bar is known by its buttons, and the
+     * strip has none.
+     */
+    private fun isStripAbove(look: Look, i: Int, all: List<Int>): Boolean {
+        val nodes = look.screen.nodes
+        val strip = nodes[i].box
+        fun buttons(line: Box) = nodes.indices.count { b ->
+            nodes[b].clickable && look.visible(b) && nodes[b].window == nodes[i].window && nodes[b].box.let {
+                it.centerY in line.top..line.bottom && it.width < look.screen.width * WIDE
+            }
+        }
+        if (look.pressable(i) != null || buttons(strip) > 0) return false
+        return all.any { t -> nodes[t].box.let { it.top >= strip.bottom - strip.height / 2 && it.height > strip.height && buttons(it) >= 2 } }
+    }
+
+    /** On a wide page the list of all chats stands beside the one that is open. What is written above the list is no name of that one. */
+    internal fun beside(look: Look): Box? {
+        val nodes = look.screen.nodes
+        val field = nodes.indices.filter {
+            nodes[it].editable && !nodes[it].password && look.visible(it) && nodes[it].box.centerY * 2 > look.screen.height && !SentText.isSearch(look, it)
+        }.maxByOrNull { nodes[it].box.bottom }?.let { nodes[it].box } ?: return null
+        return nodes.indices.filter { i ->
+            val b = nodes[i].box
+            (nodes[i].role.holdsRows || nodes[i].scrollable) && look.visible(i) && b.height * 2 > look.screen.height &&
+                (b.right <= field.left || b.left >= field.right)
+        }.map { nodes[it].box }.maxByOrNull { it.area }
     }
 
     /**

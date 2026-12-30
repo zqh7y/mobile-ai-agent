@@ -51,15 +51,18 @@ object Groups {
 
     private fun repeatsAt(steps: List<Step>, start: Int, size: Int): Found? {
         val rows = (0 until size).filter { steps[start + it].kind == StepKind.PICK_IN_LIST }
-        if (rows.isEmpty()) return null
+        if (rows.isEmpty() || start + size + rows[0] >= steps.size) return null
         // The show began in an open chat. A group from there on would mix what is done for one with the row of the next one.
         if (steps.take(start).none { it.kind == StepKind.PICK_IN_LIST } && (0 until rows[0]).any { steps[start + it].person != null }) return null
+        // The chat opens beside the list, so nothing has to come back. Then everything between two rows is done for the first of them.
+        val beside = rows.filter { k -> steps.getOrNull(start + size + k)?.let(::isBeside) == true }
+        if (beside.size > 1 || beside.isNotEmpty() && rows[0] != 0) return null
         // Sound, and on its page "Do not disturb": one lies inside the other. For several people the list has to come back.
         val part = steps.subList(start, start + size)
         if (part.none {
                 it.onlyLeaves || it.kind == StepKind.HOME || it.kind == StepKind.OPEN_APP || it.kind != StepKind.PICK_IN_LIST && it.expected.newScreen
             } &&
-            rows.any { part[it].expected.newScreen }
+            rows.any { part[it].expected.newScreen } && beside.isEmpty()
         ) {
             return null
         }
@@ -78,6 +81,14 @@ object Groups {
         }
         if (names.distinct().size != all || names.any { n -> n.any { it.isEmpty() } }) return null
         return Found(start, size, times, tail)
+    }
+
+    /** The page with the list was still there after the press, and only somebody else's chat stood on it. */
+    private fun isBeside(s: Step): Boolean {
+        if (s.kind != StepKind.PICK_IN_LIST || !s.expected.newScreen || s.mark?.row?.whole != true) return false
+        val a = s.mark?.screen ?: return false
+        val b = s.expected.screen ?: return false
+        return Reach.isSame(a, b)
     }
 
     /** The same step, apart from the row and the text. */
