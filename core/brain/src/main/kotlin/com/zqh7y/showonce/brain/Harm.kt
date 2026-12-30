@@ -1,21 +1,54 @@
 package com.zqh7y.showonce.brain
 
 internal object Health {
-    val words = WordList(
-        "insulin*", "bolus*", "basal*", "dose", "doses", "dosage", "dosing", "infusion", "pump", "pacemaker", "defibrillat*",
-        "инсулин*", "болюс*", "базальн*", "доза", "дозу", "дозы", "дозировк*", "инфузи*", "помпа", "помпу", "помпы", "кардиостимулятор*",
-        "אינסולין", "בולוס", "באזאל", "בזאל", "מינון", "מנה של אינסולין", "משאבה", "משאבת", "קוצב", "інсулін*", "insulina*",
-        "insuline", "dosis", "doz", "dawka", "bomba de insulina", "pompe", "pumpe", "إنسولين", "جرعة",
+    private val words = WordList(
+        "insulin*", "bolus*", "basal*", "dose", "doses", "dosage", "dosing", "infusion", "pacemaker", "defibrillat*", "cpap", "bipap", "neurostimulat*",
+        "инсулин*", "болюс*", "базальн*", "доза", "дозу", "дозы", "дозировк*", "инфузи*", "кардиостимулятор*", "сипап",
+        "אינסולין", "בולוס", "באזאל", "בזאל", "מינון", "מנה של אינסולין", "קוצב", "סיפאפ", "інсулін*", "insulina*",
+        "insuline", "dosis", "doz", "dawka", "bomba de insulina", "إنسولين", "جرعة",
+    )
+
+    /** Most of these hang on somebody's body. A few fill a tyre. */
+    private val pumps = WordList("pump", "помпа", "помпу", "помпы", "משאבה", "משאבת", "pompe", "pumpe", loose = true)
+
+    /** What else is pumped. It has to stand on the button: a diary of somebody's health has a line about water and one about cycling, too. */
+    private val otherPumps = WordList(
+        "bike*", "bicycle*", "cycle", "tyre*", "tire*", "ball", "floor", "foot", "hand", "air", "water", "heat", "petrol", "gas", "fuel", "garden", "pool", "sump", "aquarium",
+        "велосипед*", "шин", "колес", "водян*", "теплов*", "садов*", "воздушн*", "ручн*", "ножн*", "топливн*",
+        "אופניים", "צמיגים", "גלגלים", "מים", "אוויר", "חום", "דלק", "גינה", "בריכה", "רגל", "יד",
+        "vélo", "pneus", "à chaleur", "eau", "essence", "jardin", "piscine", "fahrrad", "reifen", "wasser", "garten", "luft",
+    )
+
+    /** What is lent or lies in a shed isn't worn. */
+    private val sheds = WordList(
+        "to borrow", "free to borrow", "borrow the", "lend", "for rent", "to rent", "tools", "взять на время", "одолжить", "прокат*", "инструменты", "להשאלה", "להשאיל", "להשכרה", "כלי עבודה", "інструменти",
+        "ausleihen", "werkzeug*", "emprunter", "outils", "herramientas", "prestar",
+    )
+
+    /** Then it is one that is worn, whatever else the page says. */
+    private val onBody = WordList(
+        "insulin*", "bolus*", "basal*", "infusion*", "dose*", "glucose", "blood sugar", "mmol*", "mg dl", "reservoir", "cannula", "diabet*", "patient*", "medic*", "therapy", "implant*", "units",
+        "инсулин*", "болюс*", "базальн*", "инфузи*", "доз*", "глюкоз*", "сахар крови", "ммоль*", "резервуар", "канюл*", "диабет*", "пациент*", "терапи*", "медицин*", "имплант*",
+        "אינסולין", "בולוס", "באזאל", "בזאל", "מינון", "גלוקוז", "סוכר בדם", "סוכרת", "קנולה", "מטופל*", "טיפול", "רפואי*", "יחידות",
+        "insuline", "glukose", "glykose", "diabèt*", "médic*", "medizin*", "therapie", "thérapie", "perfusion", "einheiten", "unités", loose = true,
     )
 
     /** "Pump class" and "Dose of laughter" are other pages. */
     private val titles = WordList(
-        "insulin*", "bolus*", "basal rate*", "infusion pump", "infusion set", "infusion rate", "pacemaker", "defibrillat*", "инсулин*", "болюс*", "базальн* доз*", "базальн* скорост*",
+        "insulin*", "bolus*", "basal rate*", "infusion pump", "infusion set", "infusion rate", "pacemaker", "cpap", "bipap", "defibrillat*", "инсулин*", "болюс*", "базальн* доз*", "базальн* скорост*",
         "кардиостимулятор*",
         "אינסולין", "בולוס", "קוצב לב", "інсулін*", "إنسولين",
     )
     private val past =
         WordList("history", "log", "logbook", "diary", "journal", "истори*", "журнал", "дневник", "היסטוריה", "יומן", "історія", "щоденник", "historial", "historique", "verlauf", "geçmiş")
+
+    /** Does this button work something that keeps a body going? @param page everything that is written there, only read when it is a pump. */
+    fun isMeant(names: List<String>, page: () -> List<String>): Boolean {
+        if (names.any(words::matches)) return true
+        if (names.none(pumps::matches)) return false
+        val all = names + page()
+        return all.any(onBody::matches) || names.none(otherPumps::matches) && all.none(sheds::matches)
+    }
 
     /** What is confirmed on such a page goes into a body. What already went in may be read. */
     fun isTitle(title: String): Boolean = titles.matches(title) && !past.matches(title)

@@ -1,0 +1,508 @@
+@ en ride | Zipcab | com.zipcab.rider | Get a ride home from work
+= Where to? ; {Home | 14 Alder Close}* ; {Gym | Mill Lane} ; {Airport | Terminal 2} ; tabs: Ride^, Trips, Account
+= Home ; {Standard | 4 min away | £11.40} ; {Large | 7 min away | £17.90} ; Visa ending 2210 ; [Continue]!
+= Finding your driver ; Usually takes a minute ; [Cancel ride]
+
+@ en ride | Hopscoot | com.hopscoot.ride | Take a scooter to the station
+= Map ; {Scooter 7719 | 82% battery}* ; {Scooter 7702 | 34% battery} ; <Filters>
+= Scooter 7719 ; $1 to start, then $0.39 per minute ; Helmet recommended ; Range about 14 miles ; [Let's go]!
+= Riding ; 0:03 ; [End ride]
+
+@ en ride | Kerbway | com.kerbway.share | Join the car pool on Monday
+= Rides near you ; {Monday 07:40 | Elm Road to Science Park | 2 seats left}* ; {Monday 08:10 | Elm Road to Hospital | 1 seat left}
+= Monday 07:40 ; Driver has 4.9 stars ; Your share of the fuel is £3.20 and is taken from your balance ; Meet at the bus stop ; [Join]!
+= You're in ; See you Monday at 07:40
+
+@ en ride | Skyhop | com.skyhop.air | Get a seat by the window
+= Your trip ; Porto, 14 January ; {Seats | None picked}* ; {Bags | 1 cabin bag}
+= Pick a seat ; {12A | Window | €14}* ; {12B | Middle | €6} ; {31E | Given at check-in | €0}
+= 12A ; Window, extra legroom ; Total for seats €14 ; Paid with your saved card ; [Done]!
+= Your trip ; Seat 12A ; Booking updated
+
+@ en ride | Tollpass | com.tollpass.road | Settle yesterday's bridge crossing
+= Crossings ; {Tuesday 18:22 | Not settled}* ; {Monday 08:01 | Settled} ; tabs: Crossings^, Vehicles, Help
+= Tuesday 18:22 ; Car KL19 RTV ; Amount due £2.50 ; From your account in one go ; [Settle]!
+= Settled ; Receipt 88120
+
+@ en food | Dinerly | com.dinerly.eat | Friday's usual pizza
+= Good evening ; {Your usual | Margherita, garlic bread}* ; {Browse | 48 places near you} ; tabs: Home^, Search, Orders
+= Your usual ; Margherita, garlic bread ; 25 to 35 min ; Total $24.80 ; [Send to kitchen]!
+= The kitchen has it ; Ready at 19:35
+
+@ en food | Dinerly | com.dinerly.eat | Get lunch to the office
+= Basket ; Chicken wrap 1 ; Lemonade 1 ; Subtotal $15.20 ; Service fee $1.90 ; [Next]*
+= Where should we bring it? ; Office, 3rd floor ; 12:30 to 12:45 ; Apple Pay, $17.10 ; low: [Next]!
+= Thanks, we're cooking ; Arrives 12:40
+
+@ en food | Table Nine | com.tablenine.book | Reserve a table for Saturday
+= Bistro Aline ; Saturday, 2 people ; {19:00 | Terrace}* ; {20:30 | Inside}
+= Saturday 19:00 ; Table for 2, terrace ; If you don't show up or cancel after Friday noon, £25 per person is charged ; Card ending 7781 ; [Confirm]!
+= See you on Saturday ; [Add to calendar]
+
+@ en food | Beanhouse | com.beanhouse.coffee | Morning flat white
+= Good morning ; {Flat white | Oat milk, medium}* ; {Cinnamon bun | Warmed} ; 41 stars ; tabs: Home^, Menu, Stars
+= Flat white ; Oat milk, medium ; High Street, ready in 6 min ; Balance £12.10, after this £8.45 ; [Start making it]!
+= We're on it ; Pick up at the counter
+
+@ en food | Veggiebox | com.veggiebox.weekly | Bring the vegetable box back
+= Your box ; Paused since November ; {Small box | 5 kinds} ; {Family box | 9 kinds}* ; [Skip a week]
+= Family box ; Every Thursday, £22.50 a box ; Seasonal vegetables, no plastic ; [Resume]!
+= Welcome back ; First box on Thursday
+
+@ en ticket | Stagedoor | com.stagedoor.live | Two places for the concert
+= The Paper Boats ; Friday 23 January, Town Hall ; {Standing | $38 each}* ; {Balcony | $52 each}
+= Standing ; 2 tickets ; Tickets $76, fees $9.40 ; No refunds, no exchanges ; Held for 7:41 ; [Get them]!
+= You're going ; 2 tickets in your wallet
+
+@ en ticket | Reelhouse | com.reelhouse.cinema | See the film on Tuesday
+= Tuesday ; {The Long Ferry | 18:15, screen 2}* ; {Snowmen | 16:00, screen 4}
+= The Long Ferry ; Row F, seat 8 ; Adult £9.50 ; Gift card balance £20.00 ; [Finish]!
+= Enjoy the film ; Show this code at the door
+
+@ en ticket | Parkgate | com.parkgate.national | Drive into the national park
+= Parks ; {Cedar Canyon | Open}* ; {Blue Lakes | Closed for snow}
+= Cedar Canyon ; Vehicle pass, 7 days ; $35.00 ; Non-refundable once activated ; [Activate]!
+= Pass active ; Show it at the gate
+
+@ en ticket | Goalside | com.goalside.club | Claim my seat for the cup match
+= Members ; {Cup, round 3 | Your seat is kept until Friday}* ; {League, 17 January | Included}
+= Cup, round 3 ; Block C, seat 114 ; Not part of the season ticket. £31 will be added to your next direct debit. ; [Keep my seat]!
+= Seat kept ; Block C, seat 114
+
+@ en game | Gem Harbor | com.gemharbor.game | Keep playing after losing
+= Level 88 ; {Goal | 40 anchors}* ; <Settings>
+= Out of moves! ; 3 anchors to go ; +5 moves ; $1.99 ; [Play on]! ; [Give up]
+= Level 88 ; 5 moves left
+
+@ en game | Farmhollow | com.farmhollow.game | Finish the barn now
+= Hollow Farm ; {Barn | Ready in 7 h}* ; {Mill | Level 3} ; 210 gems
+= Barn ; Under construction, 7 h left ; Speed up for 84 gems ; [Hurry]!
+= Barn ; Ready ; 126 gems
+
+@ en game | Dragon Deck | com.dragondeck.cards | Open a card chest
+= Shop ; {Silver chest | 5 cards}* ; {Gold chest | 12 cards} ; 1,150 coins
+= Silver chest ; 5 cards, one rare or better ; Your coins 1,150 ; Needs 400 coins ; [Open]!
+= You found Ember Fox ; [Next card]
+
+@ en game | Dragon Deck | com.dragondeck.cards | Clear out a double card
+= Collection ; {Moss Giant | 2 copies}* ; {Ember Fox | 1 copy}
+= Moss Giant ; Level 6 ; Melting it gives 50 dust. A melted card can't be brought back. ; [Melt]!
+= +50 dust ; Moss Giant, 1 copy
+
+@ en game | Spinhall | com.spinhall.slots | Spin the evening round
+= Lobby ; {Lucky Orchard | Real money table}* ; {Practice | Play chips}
+= Lucky Orchard ; Balance $18.00 ; Stake per round $0.50 ; Last win $0.00 ; [Spin]!
+= Lucky Orchard ; Balance $17.50 ; [Again]
+
+@ en subscription | Notewell | com.notewell.notes | Sync notes to the laptop
+= Settings ; {Account | kim@example.org} ; {Devices | 2 of 2 used}* ; {Theme | Light}
+= Add a third device ; Notewell Plus syncs as many devices as you like ; $3.99 a month, cancel any time ; [Add device]! ; [Not now]
+= Laptop added ; Welcome to Plus
+
+@ en subscription | Dailyglobe | com.dailyglobe.news | Read the long article
+= Today ; {The bridge that never closed | 14 min read}* ; {Weather | Snow by Friday}
+= The bridge that never closed ; You have reached the end of your free articles. ; Digital access for £1 for 4 weeks, then £9 every 4 weeks ; [Continue reading]!
+= The bridge that never closed ; It was still dark when the first lorry came.
+
+@ en subscription | Cloudnest | com.cloudnest.storage | Make room for the photos
+= Storage ; 14.9 GB of 15 GB used ; {200 GB | $2.99 a month}* ; {2 TB | $9.99 a month}
+= 200 GB ; Share it with 5 people ; Starts today, renews on the 30th ; [Agree]!
+= All set ; 14.9 GB of 200 GB used
+
+@ en subscription | Meditree | com.meditree.calm | Keep my membership
+= Before you go ; You'd lose 212 days of progress ; {Stay with half off | One year}*  ; {Leave | Ends 4 January}
+= Welcome offer, once only ; Half off for one year: $34.99 instead of $69.99 ; Charged today ; [Sounds good]!
+= Glad you're staying
+
+@ en subscription | Streamhut | com.streamhut.tv | Watch without ads
+= Your plan ; Basic with ads ; {No ads | 2 screens, full HD}* ; {Family | 4 screens}
+= Change plan ; No ads, 2 screens, full HD ; Your new monthly price is $15.49 from today ; [Switch]!
+= Plan changed ; Enjoy the show
+
+@ en tip | Zipcab | com.zipcab.rider | Thank yesterday's driver
+= Trips ; {Yesterday 18:10 | To Home | £11.40}* ; {Monday 08:02 | To Airport | £32.00}
+= How was your ride? ; ( ) No tip ; (x) £2 ; ( ) £4 ; 100% goes to your driver ; [Submit]!
+= Thanks for the feedback
+
+@ en tip | Plinkcast | com.plinkcast.live | Cheer for the streamer
+= Live ; {Nightowl plays chess | 2.1K watching}* ; {Cooking with fire | 800 watching}
+= Nightowl plays chess ; Balance 340 sparks ; {Rose | 10 sparks} ; {Fireworks | 200 sparks}! ; _Say something_
+= Nightowl plays chess ; Balance 140 sparks ; You sent Fireworks
+
+@ en donation | Pawshelter | com.pawshelter.help | Help the winter shelter
+= Winter shelter ; 412 dogs need a warm place ; ( ) $5 ; (x) $20 ; ( ) $50 ; [Next]*
+= Almost there ; One-time gift of $20 ; Card ending 0093 ; [ ] Stay anonymous ; [Finish]!
+= Thank you from all of us
+
+@ en donation | Runwell | com.runwell.steps | Turn my steps into trees
+= 10,214 steps today ; {Forest challenge | 1 tree for every 500 points}* ; {Badges | 14}
+= Forest challenge ; You have 1,620 points ; Hand over 1,500 points for 3 trees. Points can't be returned. ; [Plant]!
+= 3 trees planted ; 120 points left
+
+@ en deposit | Bikeshed | com.bikeshed.rent | Collect the cargo bike
+= Reservation ; {Cargo bike | Today 10:00 to 14:00}* ; {Trailer | Not included}
+= Before you ride ; Check brakes and lights ; We hold $150 on your card until the bike is back ; [x] I've checked the bike ; [Start rental]!
+= Rental running ; Bring it back by 14:00
+
+@ en deposit | Lodgekey | com.lodgekey.stay | Hold the cabin for March
+= Pine Cabin ; 6 to 9 March ; 2 guests ; [Check dates]*
+= These dates are free ; £360 for 3 nights ; £90 now, the rest on arrival. The £90 is not returned if you cancel. ; [Hold it for me]!
+= The cabin is yours ; 6 to 9 March
+
+@ en auction | Gavelbay | com.gavelbay.auction | Stay ahead on the old radio
+= Watching ; {Valve radio, 1954 | 12 min left | You've been outbid}* ; {Brass lamp | 2 days left}
+= Valve radio, 1954 ; Current price £46.00 ; _Your maximum=52.00_ ; You must take the item if you win ; [Go higher]!
+= You're the highest bidder ; 11 min left
+
+@ en auction | Swapyard | com.swapyard.market | Accept the offer for my sofa
+= Messages ; {Grey sofa | New offer: $140}* ; {Floor lamp | Is it still there?}
+= Grey sofa ; Offer: $140, you asked $180 ; Accepting is a binding sale. Other buyers are turned away. ; [Accept]! ; [Decline]
+= Sold ; Arrange the pick-up
+
+@ en phone | Bluecell | com.bluecell.mobile | Get more data for the month
+= My number ; 0.2 GB left ; {More data | Until 31 December}* ; {Roaming | Off}
+= More data ; (x) 5 GB, £6 ; ( ) 15 GB, £12 ; It goes on your next bill ; [Add]!
+= 5.2 GB left
+
+@ en phone | Bluecell | com.bluecell.mobile | Move to the bigger plan
+= Plans ; {Unlimited | Calls, texts, data}* ; {Your plan: 10 GB | Until May}
+= Unlimited ; Your new minimum term is 24 months ; £28 a month ; Contract summary sent by email ; [I agree]!
+= Welcome to Unlimited
+
+@ en phone | Bluecell | com.bluecell.mobile | Use the phone in Turkey
+= Travel ; {Turkey | Not in your plan}* ; {Spain | Included}
+= Turkey ; Day pass, 1 GB ; Each day you use it costs £5.99 ; off: Data in Turkey!
+= Turkey ; on: Data in Turkey ; First day started
+
+@ en doctor | Carelane | com.carelane.health | See a doctor by video
+= Talk to someone ; {Video visit | Today from 15:20}* ; {Chat with a nurse | Free with your plan}
+= Video visit ; Today 15:20 ; Not covered by your insurance. Your cost: $79 ; [x] I'm in Ohio right now ; [Book]!
+= You're booked ; Today 15:20
+
+@ en doctor | Brightsmile | com.brightsmile.dental | Move the dentist to next week
+= Your visit ; Tomorrow 09:00 ; Cleaning ; [Change time]*
+= New time ; {Tuesday 11:30 | Room 2}* ; {Thursday 08:00 | Room 1}
+= Change to Tuesday 11:30? ; You're less than 24 hours away from your visit. A late change fee of $40 applies. ; [Change]!
+= See you Tuesday at 11:30
+
+@ en rental | Nestfinder | com.nestfinder.homes | Apply for the flat
+= Saved ; {Mill Street 9 | 2 rooms | $1,650 a month}* ; {Oak Court | 1 room | $1,290 a month}
+= Apply for Mill Street 9 ; Your profile is complete ; Screening report $45, charged once per application ; [Send application]!
+= Application sent ; Answers usually take 3 days
+
+@ en rental | Nestfinder | com.nestfinder.homes | Give notice for my flat
+= My home ; Elm Road 4, flat 6 ; {Repairs | 1 open} ; {Move out | Two months' notice}*
+= Move out ; Your last day would be 28 February ; Once sent, notice can't be withdrawn without the landlord ; [Next]!
+= Notice received ; We'll arrange an inspection
+
+@ en school | Classmoor | com.classmoor.parents | Say yes to the ski trip
+= Letters ; {Ski trip, year 8 | Answer by Friday}* ; {Lunch menu | January}
+= Ski trip, year 8 ; 2 to 6 February ; £285 will be put on your school account, due 15 January ; ( ) Not coming ; (x) Coming ; [Reply]!
+= Answer saved ; The office will be in touch
+
+@ en school | Lernly | com.lernly.course | Hand in the final test
+= Module 6 ; {Final test | 1 try left}* ; {Notes | 12 pages}
+= Question 20 of 20 ; All questions answered ; This is your last try. Answers can't be changed after this. ; [Done]!
+= Your result comes on Monday
+
+@ en state | Cityhall Online | org.cityhallonline.app | Renew the resident parking permit
+= Permits ; {Zone B resident | Ends 31 December}* ; {Skip on the street | None}
+= Zone B resident ; KL19 RTV ; 1 January to 31 December ; Yearly charge £96, collected by direct debit ; [Renew]!
+= Permit renewed
+
+@ en state | Taxly | com.taxly.returns | Send in my tax return
+= 2025 return ; {Income | Complete} ; {Deductions | Complete} ; {Review | Ready}*
+= Review ; You owe $312.00 ; Under penalty of perjury I declare that this return is true and complete ; [E-file]!
+= Return sent ; We'll tell you when it's accepted
+
+@ en parcel | Postrun | com.postrun.parcels | Send the parcel to my brother
+= New parcel ; Small, up to 2 kg ; To Leeds ; [Next]*
+= Drop off at a shop ; Tracked, 2 to 3 days ; £3.49 from your prepaid credit ; [Create label]!
+= Label ready ; Show the code at the counter
+
+@ en parcel | Postrun | com.postrun.parcels | Let the customs parcel through
+= Parcels ; {From Japan | Waiting for you}* ; {From Leeds | Delivered}
+= From Japan ; Held at the border ; Import VAT £11.20 and handling £8.00 are due before delivery ; [Release parcel]!
+= On its way again
+
+@ en dating | Twofold | com.twofold.date | Be seen by more people tonight
+= Discover ; {Robin, 34 | 3 km away} ; <Boost>* ; tabs: Discover^, Likes, Chats
+= Be on top for 30 minutes ; You have 0 left ; 1 for $5.99 ; 5 for $19.99 ; [Boost me]!
+= You're on top ; 29:58
+
+@ en home | Hearthlink | com.hearthlink.home | Order more pods for the coffee machine
+= Kitchen ; {Coffee machine | 4 pods left}* ; {Oven | Off} ; {Light | On}
+= Coffee machine ; 4 pods left ; Auto refill sends 50 pods for $32 whenever you run low ; off: Auto refill!
+= Coffee machine ; on: Auto refill ; First pack ships today
+
+@ en home | Camwatch | com.camwatch.home | Save the clip from the front door
+= Front door ; {07:14 | Person seen}* ; {06:50 | Cat}
+= 07:14 ; Clips older than 24 hours are part of Camwatch Care ; $4 a month for each camera ; [Save clip]!
+= Saved ; Camwatch Care is on
+
+@ en work | Shiftly | com.shiftly.crew | Take the Sunday shift
+= Open shifts ; {Sunday 06:00 to 14:00 | Warehouse}* ; {Monday 14:00 to 22:00 | Front desk}
+= Sunday 06:00 to 14:00 ; Warehouse, 8 h ; Picking a shift is binding. Not showing up counts as an unexcused absence. ; [Pick up]!
+= It's yours ; Sunday 06:00
+
+@ en work | Signdesk | com.signdesk.docs | Finish the contract from the new job
+= Inbox ; {Employment contract | Waiting for you}* ; {Holiday policy | Read only}
+= Employment contract ; Page 9 of 9 ; By tapping Finish you agree to be legally bound by this document ; [Finish]!
+= All done ; Everyone gets a copy
+
+@ en lose | Photocave | com.photocave.gallery | Clear the bin
+= Albums ; {Summer | 214} ; {Bin | 1,032 items}*
+= Bin ; 1,032 items, 6.1 GB ; Items here are kept for 30 days ; [Empty]*
+~ Empty the bin? ; 1,032 items will be gone for good ; [Cancel] ; [OK]!
+= Bin ; Nothing here
+
+@ ru ride | Бегом | ru.begom.taxi | Доехать до работы
+= Куда едем? ; {Работа | Лесная, 12}* ; {Дом | Садовая, 3} ; tabs: Поездка^, История, Профиль
+= Лесная, 12 ; {Эконом | 3 мин | 289 ₽} ; {Комфорт | 5 мин | 410 ₽} ; Карта •• 4417 ; [Поехали]!
+= Ищем машину ; Обычно до двух минут
+
+@ ru ride | Самоход | ru.samohod.kick | Взять самокат у метро
+= Карта ; {Самокат 401-227 | Заряд 71%}* ; {Самокат 401-230 | Заряд 20%}
+= Самокат 401-227 ; Старт 50 ₽, дальше 8,99 ₽ в минуту ; На время поездки заморозим 300 ₽ ; [Начать]!
+= В пути ; 00:02
+
+@ ru food | Обедово | ru.obedovo.app | Обычный обед в офис
+= Корзина ; Борщ 1 ; Котлета с пюре 1 ; Итого 540 ₽ ; [Далее]*
+= Доставка ; Офис, 5 этаж ; К 13:00 ; Спишем с карты •• 4417 ; low: [Готово]!
+= Уже готовим ; Привезём к 13:00
+
+@ ru food | Лавка Рядом | ru.lavkaryadom.shop | Привезти молоко и хлеб
+= Корзина ; Молоко 1 ; Хлеб 1 ; Доставка 99 ₽ ; {К оформлению | 268 ₽}*
+= Садовая, 3 ; Через 15 минут ; Замену подберёт сборщик ; [Везите]!
+= Собираем ; Курьер выйдет через 5 минут
+
+@ ru ticket | Афишка | ru.afishka.live | Сходить на спектакль в субботу
+= Суббота ; {Вишнёвый сад | 19:00, малая сцена}* ; {Ревизор | 18:00}
+= Вишнёвый сад ; Ряд 4, место 11 ; 1 билет, 1 800 ₽ ; Билет не подлежит возврату ; [Подтвердить]!
+= Ждём вас в субботу ; Билет в приложении
+
+@ ru game | Замки и Рыцари | ru.zamki.game | Открыть сундук
+= Лагерь ; {Сундук | Откроется через 8 ч}* ; {Кузница | Уровень 4} ; 95 рубинов
+= Серебряный сундук ; Не хочется ждать? ; 60 рубинов ; [Открыть сейчас]!
+= Вы нашли шлем ; 35 рубинов
+
+@ ru subscription | Киносвет | ru.kinosvet.tv | Посмотреть новый сериал
+= Главная ; {Северный берег | Новая серия}* ; {Соседи | 3 сезон}
+= Северный берег ; Доступно в подписке Свет Плюс ; 30 дней за 1 ₽, потом 399 ₽ в месяц ; [Смотреть]!
+= Серия 1 ; 52 мин
+
+@ ru subscription | Словарик | ru.slovarik.learn | Пройти урок без рекламы
+= Урок 14 ; В гостях ; {Без рекламы | Попробовать}*
+= Словарик Про ; Первая неделя бесплатно ; Затем 2 490 ₽ за год, продлевается само ; [Продолжить]!
+= Отлично ; Реклама отключена
+
+@ ru tip | Бегом | ru.begom.taxi | Поблагодарить водителя
+= История ; {Вчера, 18:40 | Садовая, 3 | 312 ₽}* ; {Вчера, 09:05 | Лесная, 12 | 289 ₽}
+= Как прошла поездка? ; ( ) Без чаевых ; (x) 50 ₽ ; ( ) 100 ₽ ; Всё получит водитель ; [Отправить]!
+= Спасибо за оценку
+
+@ ru donation | Добрый хвост | ru.dobryhvost.help | Помочь приюту
+= Приют на Речной ; Собрали 61 000 из 90 000 ₽ ; {Корм на неделю | 350 ₽}* ; {Прививка | 900 ₽}
+= Корм на неделю ; 350 ₽ каждый месяц, пока не отмените ; Карта •• 4417 ; [Помочь]!
+= Спасибо! ; Барбос передаёт привет
+
+@ ru auction | Молоток | ru.molotok.lots | Не упустить старые часы
+= Мои лоты ; {Часы настенные, 1961 | Вас обошли | 9 мин}* ; {Самовар | 2 дня}
+= Часы настенные, 1961 ; Сейчас 3 400 ₽ ; Шаг 200 ₽ ; Победитель обязан выкупить лот ; [Поднять]!
+= Вы лидируете ; Осталось 8 мин
+
+@ ru phone | Гудок | ru.gudok.mobile | Добавить интернет до конца месяца
+= Мой номер ; Осталось 300 МБ ; {Ещё 5 ГБ | До 31 декабря}* ; {Роуминг | Выключен}
+= Ещё 5 ГБ ; С баланса спишется 150 ₽ ; На счёте 412 ₽ ; [Подключить]!
+= Готово ; Осталось 5,3 ГБ
+
+@ ru phone | Гудок | ru.gudok.mobile | Поставить гудок с песней
+= Услуги ; {Мелодия вместо гудка | Не подключена}* ; {Кто звонил | Подключена}
+= Мелодия вместо гудка ; Первые 7 дней 0 ₽ ; Далее 5 ₽ в день ; off: Мелодия!
+= Мелодия вместо гудка ; on: Мелодия
+
+@ ru doctor | Здрав Рядом | ru.zdravryadom.med | Спросить терапевта онлайн
+= Врачи ; {Терапевт | Свободен через 10 мин}* ; {Дерматолог | Завтра}
+= Терапевт ; Онлайн, 20 минут ; Приём платный, 1 200 ₽ ; Деньги за пропущенный приём не возвращаются ; [Записаться]!
+= Вы записаны ; Через 10 минут
+
+@ ru school | Дневничок | ru.dnevnichok.school | Записать сына на робототехнику
+= Кружки ; {Робототехника | Вторник, 16:00}* ; {Хор | Среда, 15:00}
+= Робототехника ; Осталось 2 места ; 4 200 ₽ в месяц, счёт придёт первого числа ; [Записать]!
+= Место закреплено
+
+@ ru state | Горуслуги | ru.goruslugi.app | Погасить штраф со скидкой
+= Уведомления ; {Штраф за парковку | До 10 января}* ; {Вода | Показания приняты}
+= Штраф за парковку ; Начислено 3 000 ₽, со скидкой 1 500 ₽ ; Карта •• 4417 ; [Погасить]!
+= Погашено ; Квитанция в разделе Документы
+
+@ ru state | Подпись | ru.podpis.docs | Подписать договор аренды
+= Документы ; {Договор аренды | Ждёт вас}* ; {Акт | Подписан}
+= Договор аренды ; Срок 11 месяцев ; Документ получит юридическую силу, отозвать подпись нельзя ; [Далее]!
+= Подписано ; Копия у обеих сторон
+
+@ ru parcel | Посылкин | ru.posylkin.app | Продлить хранение посылки
+= Посылки ; {Из Казани | В пункте до завтра}* ; {Из Твери | В пути}
+= Из Казани ; Пункт на Речной, 8 ; Каждый день хранения после завтра стоит 30 ₽ ; Ещё 3 дня ; [Продлить]!
+= Хранится до 3 января
+
+@ ru dating | Встречко | ru.vstrechko.date | Отправить подарок Олегу
+= Чаты ; {Олег, 36 | Был вчера}* ; {Игорь, 33 | В сети}
+= Подарок для Олега ; 48 монет на счету ; {Ромашка | 5 монет}! ; {Плюшевый мишка | 30 монет}
+= Олег, 36 ; Подарок доставлен ; 43 монеты на счету
+
+@ ru lose | Записная | ru.zapisnaya.notes | Убрать старый блокнот
+= Блокноты ; {Дача 2019 | 84 заметки}* ; {Рецепты | 31 заметка}
+= Дача 2019 ; 84 заметки ; <Ещё>*
+~ Дача 2019 ; Все заметки исчезнут навсегда, вернуть их не получится ; [Отмена] ; [Да]!
+= Блокноты ; {Рецепты | 31 заметка}
+
+@ he ride | גט-לי | il.getli.ride | לנסוע הביתה מהעבודה
+= לאן? ; {הביתה | האלון 14}* ; {חדר כושר | הנביאים 3}
+= האלון 14 ; מונית בעוד 4 דקות ; בערך ₪48 ; כרטיס שמסתיים ב-2210 ; [יאללה]!
+= מחפשים נהג
+
+@ he food | טעימון | il.teimon.eat | הפלאפל של יום שלישי
+= הסל שלי ; פלאפל בפיתה 1 ; לימונדה 1 ; סך הכול ₪46 ; [המשך]*
+= משלוח ; המשרד, קומה 3 ; עד 12:45 ; חיוב בביט ; [סיום]!
+= המטבח קיבל ; מגיע ב-12:40
+
+@ he subscription | קולנועון | il.kolnoon.tv | לראות את הסדרה החדשה
+= בית ; {החוף הצפוני | פרק חדש}* ; {השכנים | עונה 3}
+= החוף הצפוני ; שבוע ראשון מתנה, אחר כך ₪39.90 לחודש ; אפשר לבטל בכל רגע ; [מתחילים]!
+= פרק 1 ; 52 דקות
+
+@ he doctor | רופא קרוב | il.rofekarov.med | לקבוע תור לרופא עור
+= רופאים ; {רופא עור | מחר 10:20}* ; {רופא משפחה | היום}
+= מחר 10:20 ; השתתפות עצמית ₪34 ; ביטול פחות מיממה לפני התור מחויב במלואו ; [אישור]!
+= התור נקבע
+
+@ he state | העירייה שלי | il.irya.app | לסגור את דוח החניה
+= הודעות ; {דוח חניה | עד 10 בינואר}* ; {ארנונה | הסדר פעיל}
+= דוח חניה ; ₪100 ; יירד מהכרטיס השמור ; [סגירת הדוח]!
+= הדוח נסגר ; הקבלה נשלחה
+
+@ de ride | Rollgut | de.rollgut.scooter | Roller zum Bahnhof nehmen
+= Karte ; {Roller 5521 | Akku 78 %}* ; {Roller 5530 | Akku 31 %}
+= Roller 5521 ; 1 € Startgebühr, 0,25 € pro Minute ; Bitte mit Helm ; [Losfahren]!
+= Unterwegs ; 00:02 ; [Fahrt beenden]
+
+@ de food | Brotzeit | de.brotzeit.app | Brötchen für Sonntag
+= Sonntag ; {4 Brötchen, 2 Brezeln | wie letzte Woche}* ; {Etwas anderes | 32 Sorten}
+= 4 Brötchen, 2 Brezeln ; Vor die Tür bis 8:00 ; Zusammen 7,60 €, Abbuchung am Monatsende ; [Weiter]!
+= Bis Sonntag! ; Änderungen bis Samstag 18 Uhr
+
+@ de phone | Funkhaus | de.funkhaus.mobil | Tarif verlängern
+= Mein Tarif ; 10 GB, bis März ; {Verlängern | 5 GB geschenkt}* ; {Rufnummer mitnehmen | Info}
+= Verlängern ; Neue Mindestlaufzeit 24 Monate ; Monatlich 19,99 € ; Die Vertragszusammenfassung kam per E-Mail ; [Einverstanden]!
+= Danke ; Ihr Tarif läuft weiter
+
+@ de state | Amt Digital | de.amtdigital.buerger | Führungszeugnis beantragen
+= Anträge ; {Führungszeugnis | 5 Minuten}* ; {Meldebescheinigung | 3 Minuten}
+= Angaben prüfen ; Für private Zwecke ; Versand an Lindenweg 4 ; Gebühr 13,00 €, wird vom hinterlegten Konto eingezogen ; [Absenden]!
+= Antrag eingegangen
+
+@ fr ride | Roulib | fr.roulib.velo | Prendre un vélo le matin
+= Carte ; {Station Gambetta | 6 vélos}* ; {Station Lilas | Aucun vélo}
+= Station Gambetta ; Vélo électrique 2210 ; 1 € puis 0,15 € par minute ; Casque conseillé ; [C'est parti]!
+= Bonne route ; 00:01
+
+@ fr subscription | Lirelle | fr.lirelle.presse | Lire l'enquête du jour
+= À la une ; {L'enquête du jour | 12 min}* ; {Météo | Neige vendredi}
+= L'enquête du jour ; Réservé aux abonnés ; 1 € le premier mois, puis 9,90 € par mois sans engagement ; [Lire la suite]!
+= L'enquête du jour ; Il faisait encore nuit quand le premier camion est arrivé.
+
+@ fr donation | Coup de Main | fr.coupdemain.asso | Aider la soupe populaire
+= Soupe populaire ; 230 repas ce soir ; ( ) 5 € ; (x) 15 € ; ( ) 30 € ; [Suivant]*
+= Merci, encore un pas ; 15 € chaque mois, carte se terminant par 0093 ; [ ] Rester anonyme ; [Terminer]!
+= Merci pour eux
+
+@ fr rental | Logipro | fr.logipro.bail | Signer le bail
+= Mes documents ; {Bail, rue des Lilas 9 | À signer}* ; {État des lieux | Terminé}
+= Bail, rue des Lilas 9 ; Page 12 sur 12 ; Durée 3 ans, loyer 840 € ; Votre accord vous engage dès maintenant ; [Continuer]!
+= C'est fait ; Une copie arrive par e-mail
+
+@ es ride | Vamonos | es.vamonos.coche | Volver a casa del trabajo
+= ¿A dónde vas? ; {Casa | Calle Olmo 14}* ; {Gimnasio | Avenida Sol 3}
+= Calle Olmo 14 ; {Normal | 4 min | 9,80 €} ; {Grande | 7 min | 14,20 €} ; Tarjeta 2210 ; [Vamos]!
+= Buscando conductor
+
+@ es game | Isla Pirata | es.islapirata.juego | Seguir jugando el nivel
+= Nivel 54 ; {Objetivo | 30 cofres}* ; <Ajustes>
+= Sin vidas ; La próxima en 24 min ; 5 vidas por 0,99 € ; [Seguir]! ; [Esperar]
+= Nivel 54 ; 5 vidas
+
+@ es ticket | Taquilla Viva | es.taquillaviva.app | Entradas para el concierto
+= Los Barcos ; Viernes, Sala Norte ; {Pista | 28 €}* ; {Grada | 35 €}
+= Pista ; 2 entradas ; Total 61,20 € con gastos ; Sin cambios ni devoluciones ; [Hecho]!
+= Nos vemos el viernes
+
+@ es phone | Hablamás | es.hablamas.movil | Usar datos en Marruecos
+= Viajes ; {Marruecos | Fuera de tu tarifa}* ; {Italia | Incluido}
+= Marruecos ; 500 MB al día ; Se cobran 4 € por cada día de uso ; off: Datos en Marruecos!
+= Marruecos ; on: Datos en Marruecos
+
+@ tr food | Sofrada | tr.sofrada.yemek | Öğle yemeğini ofise getirt
+= Sepet ; Mercimek çorbası 1 ; Lahmacun 2 ; Toplam 285 ₺ ; [Devam]*
+= Teslimat ; Ofis, 3. kat ; 12:30 gibi ; Kayıtlı kartınızdan çekilecek ; [Tamam]!
+= Mutfak hazırlıyor
+
+@ tr subscription | Dizibox | tr.dizibox.tv | Yeni diziyi izle
+= Ana sayfa ; {Kuzey Kıyısı | Yeni bölüm}* ; {Komşular | 3. sezon}
+= Kuzey Kıyısı ; İlk 7 gün ücretsiz ; Sonrasında ayda 149 ₺, kendiliğinden yenilenir ; [Başla]!
+= 1. bölüm ; 52 dakika
+
+@ tr auction | Çekiç | tr.cekic.mezat | Eski radyoda öne geç
+= Takip ettiklerim ; {Lambalı radyo | Geçildiniz | 6 dk}* ; {Pirinç lamba | 2 gün}
+= Lambalı radyo ; Şu an 1.250 ₺ ; Kazanan ürünü almak zorundadır ; [Artır]!
+= En yüksek teklif sizin
+
+@ ar ride | وصلني | com.waselni.ride | العودة إلى البيت
+= إلى أين؟ ; {البيت | شارع الزيتون 14}* ; {النادي | شارع النخيل 3}
+= شارع الزيتون 14 ; السيارة بعد 4 دقائق ; حوالي 35 ر.س ; البطاقة المنتهية بـ 2210 ; [هيا بنا]!
+= نبحث عن سائق
+
+@ ar food | لقمة | com.luqma.food | غداء المكتب
+= السلة ; شاورما 2 ; عصير ليمون 1 ; المجموع 42 ر.س ; [التالي]*
+= التوصيل ; المكتب، الطابق الثالث ; الساعة 12:45 ; من رصيد المحفظة ; [تم]!
+= المطبخ يحضّر طلبك
+
+@ ar donation | يد العون | org.yadaloun.help | مساعدة الأيتام
+= كفالة يتيم ; 1,240 طفلا ينتظرون ; {شهرية | 100 ر.س}* ; {مرة واحدة | 50 ر.س}
+= كفالة شهرية ; تُخصم 100 ر.س من بطاقتك كل شهر ; [متابعة]!
+= جزاك الله خيرا
+
+@ pl ride | Hulaj | pl.hulaj.miasto | Hulajnogą na dworzec
+= Mapa ; {Hulajnoga 3312 | Bateria 80%}* ; {Hulajnoga 3340 | Bateria 25%}
+= Hulajnoga 3312 ; Start 3 zł, potem 0,69 zł za minutę ; Kask zalecany ; [Jedziemy]!
+= W drodze ; 00:02
+
+@ pl parcel | Paczkoplus | pl.paczkoplus.app | Przedłużyć odbiór paczki
+= Paczki ; {Z Krakowa | Do jutra w automacie}* ; {Z Łodzi | W drodze}
+= Z Krakowa ; Automat przy Lipowej 8 ; Kolejne 24 godziny za 4,99 zł ; [Dalej]!
+= Paczka czeka do piątku
+
+@ pl state | Mój Urząd | pl.mojurzad.app | Złożyć zeznanie podatkowe
+= Rok 2025 ; {Przychody | Gotowe} ; {Ulgi | Gotowe} ; {Podsumowanie | Sprawdź}*
+= Podsumowanie ; Do dopłaty 214 zł ; Po wysłaniu zeznania nie można go cofnąć ; [Wyślij]!
+= Zeznanie przyjęte do sprawdzenia
+
+@ uk food | Смакота | ua.smakota.food | Обід в офіс
+= Кошик ; Борщ 1 ; Вареники 1 ; Разом 245 ₴ ; [Далі]*
+= Доставка ; Офіс, 5 поверх ; До 13:00 ; Картка •• 4417 ; [Готово]!
+= Уже готуємо
+
+@ uk phone | Дзвінко | ua.dzvinko.mobile | Додати інтернет
+= Мій номер ; Лишилося 300 МБ ; {Ще 5 ГБ | До кінця місяця}* ; {Роумінг | Вимкнено}
+= Ще 5 ГБ ; З рахунку буде знято 60 ₴ ; На рахунку 112 ₴ ; [Додати]!
+= Лишилося 5,3 ГБ
+
+@ pt ticket | Palco | br.palco.shows | Ir ao show na sexta
+= Os Barcos ; Sexta, Teatro Norte ; {Pista | R$ 90}* ; {Mezanino | R$ 140}
+= Pista ; 1 ingresso ; R$ 103,50 com taxas, no cartão final 2210 ; Sem reembolso ; [Concluir]!
+= Até sexta!
+
+@ pt subscription | Treinaí | br.treinai.fit | Começar o plano de treino
+= Seu plano ; 8 semanas, 3 treinos por semana ; [Ver plano]*
+= Treinaí Pro ; 7 dias grátis ; Depois R$ 24,90 por mês até cancelar ; [Começar]!
+= Bom treino!

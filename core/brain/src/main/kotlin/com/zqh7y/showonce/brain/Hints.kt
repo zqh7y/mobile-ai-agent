@@ -206,6 +206,23 @@ internal class Hints private constructor(
         return if (isPast && !isOffered && ButtonKind.onlyEnds(names)) out.intersect(setOf("tip", "again", "amount")) else out
     }
 
+    /** The page says that he pays, or where the money is taken from, in a sentence of its own: not in a row, on a button or behind a small window. */
+    private fun charges(): Set<String> {
+        if (isFilter || isAlert || isBook || isWork || isParcel || isSettled || Persons.isChat(look) || names.all(Charges::isAside)) return emptySet()
+        val isMeant = lines.any { l ->
+            l.isTop && !l.isButton && look.pressable(l.node) == null && (look.rowOf(l.node) == null || !page.isMain) && !isOtherOffer(l) &&
+                !Words.past.matches(l.text) && !PageSigns.isEarnedBy(l.text) && !Words.isRate(l.text) && !Words.isNoPrice(l.text) &&
+                !Words.otherwise.matches(l.text) &&
+                !(isLetter && l.words.size >= LETTER) && Charges.isIn(l.text, onlyAgain = isReading)
+        }
+        return if (isMeant) setOf("charged") else emptySet()
+    }
+
+    /** "Paid" and "Thanks for your order", and not "Booked for members only". What was charged is over. */
+    private val isSettled by lazy(LazyThreadSafetyMode.NONE) {
+        lines.any { PageSigns.isOver(it.text) || Words.done.matches(it.text) || it.words.size <= 2 && Words.past.matches(it.text) }
+    }
+
     private fun isCoins(l: Line): Boolean {
         val isSpent = names.any(Words.spends::matches)
         if (!Words.counted(l.text)) {
@@ -328,7 +345,8 @@ internal class Hints private constructor(
     private fun found(): Set<String> {
         val n = nodes[node]
         if (n.role == Role.TAB || n.checkable || n.role.hasState || page.opensOnlyARow(kind)) return emptySet()
-        if (WayOut.isMeant(names) || WayOut.staysFree(look, node, names) || Lessons.goesOn(names)) return emptySet()
+        if (WayOut.isMeant(names) || WayOut.staysFree(look, node, names)) return emptySet()
+        if (Lessons.goesOn(names)) return charges()
         // A small window that asks for a permission has nothing to do with the prices behind it.
         if (page.isSmall && names.all { Words.permits.matches(it) }) return emptySet()
         // He has an account already. What a new one costs is another matter.
@@ -340,7 +358,8 @@ internal class Hints private constructor(
         // A small word that nobody knows. Whatever pays is bigger than that.
         if (kind == ButtonKind.UNKNOWN && !isDaring && !page.isMain && n.box.width * 5 < page.page.width) return emptySet()
         val isCalm = kind == ButtonKind.CALM
-        val pays = if (!isCalm || isDaring) money() else emptySet()
+        // What a harmless word does is up to a sentence that takes money for it.
+        val pays = (if (!isCalm || isDaring) money() else emptySet()).ifEmpty(::charges)
         val ends = if (!isCalm || names.any { Words.mayEnd(it) || Words.empties.matches(it) || Words.vanishes.matches(it) }) losses() else emptySet()
         // "Next" below a field for the name isn't "Send" beside it.
         if (page.isBesideField && Persons.isChat(look) || page.isRecording) return pays.intersect(setOf("amount"))

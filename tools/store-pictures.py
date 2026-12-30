@@ -155,9 +155,10 @@ def phone(folder, words):
                 size -= 1
             d.text((72 * FINE, 172 * FINE), text, font=font(size, 500), fill=INK, anchor="ls")
             real = Image.open(shot).convert("RGB")
-            w = 936
+            # All of it, below the words, however long the phone is.
+            w = min(936, round(real.width * 1640 / real.height))
             h = round(real.height * w / real.width)
-            left, top = 72, 1920 - 40 - h
+            left, top = (1080 - w) // 2, 1920 - 40 - h
             mask = Image.new("L", (w * FINE, h * FINE), 0)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * FINE, h * FINE), 56 * FINE, fill=255)
             im.paste(real.resize((w * FINE, h * FINE), Image.LANCZOS), (left * FINE, top * FINE), mask)

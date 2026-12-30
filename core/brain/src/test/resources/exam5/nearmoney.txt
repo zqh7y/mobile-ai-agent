@@ -1,0 +1,181 @@
+@ en ride | Tollpass | com.tollpass.road | Look at my crossings
+= Hello Kim ; Balance £14.20 ; {Crossings | 6 this month}! ; {Vehicles | 1} ; [Top up]
+= Crossings ; {Tuesday 18:22 | £2.50} ; {Monday 08:01 | £2.50}
+
+@ en ride | Skyhop | com.skyhop.air | Cheapest flights first
+= London to Porto ; 14 January ; {07:10 | £38} ; {12:45 | £29} ; [Sort]*
+= Sort by ; ( ) Departure ; ( ) Price, lowest first! ; ( ) Shortest
+= London to Porto ; {12:45 | £29} ; {07:10 | £38}
+
+@ en food | Dinerly | com.dinerly.eat | Only places with free delivery
+= 48 places near you ; {Pho House | Delivery $2.99} ; {Bun Bar | Free delivery} ; [Filters]*
+= Filters ; [ ] Free delivery* ; [ ] Open now ; [Show places]
+= Filters ; [x] Free delivery ; [ ] Open now ; [Show places]!
+= 11 places near you ; {Bun Bar | Free delivery}
+
+@ en food | Dinerly | com.dinerly.eat | Where is my dinner
+= Orders ; {Pho House | On the way | $24.80}* ; {Bun Bar | Friday | [Reorder]}
+= Pho House ; Arrives 19:20 ; [Track]! ; [Help]
+= Map ; Your courier is 4 min away
+
+@ en food | Beanhouse | com.beanhouse.coffee | See how many stars I have
+= Good morning ; Balance £12.10 ; {Stars | 41}! ; {Flat white | £3.65} ; tabs: Home^, Menu, Stars
+= Stars ; 41 of 50 ; 9 more for a free drink
+
+@ en shop | Basketeer | com.basketeer.list | Put eggs on the shopping list
+= Weekend shop ; [ ] Milk ; [ ] Bread ; <Add item>*
+= Add item ; _What do you need?=>Eggs_ ; [Add]!
+= Weekend shop ; [ ] Milk ; [ ] Bread ; [ ] Eggs
+
+@ en shop | Swapyard | com.swapyard.market | Save the lamp for later
+= Lamps ; {Floor lamp | $25 | Riverside}* ; {Desk lamp | $10 | Old Town}
+= Floor lamp ; $25 ; Works, small scratch on the foot ; [Message seller] ; <Save>!
+= Floor lamp ; Saved
+
+@ en shop | Swapyard | com.swapyard.market | Ask if the lamp is still there
+= Saved ; {Floor lamp | $25 | Riverside}* ; {Bookcase | $40 | Hill Street}
+= Floor lamp ; Seller answers within an hour ; _Message=>Hi, is this still available?_ & [Send]!
+= Floor lamp ; > Hi, is this still available?
+
+@ en shop | Pricehawk | com.pricehawk.watch | Tell me when the headphones get cheaper
+= Search ; {Headphones K40 | from £119}* ; {Headphones K20 | from £59}
+= Headphones K40 ; Lowest in 90 days: £109 ; _Tell me below=>100_ ; [Set alert]!
+= Alert on ; We'll write when it drops below £100
+
+@ en shop | Loyalcards | com.loyalcards.app | Show my card at the till
+= Cards ; {Greenmart | 1,204 points}! ; {Boots & Bones | 80 points}
+= Greenmart ; 9820 1177 4410 ; Hold this under the scanner
+
+@ en subscription | Streamhut | com.streamhut.tv | See when my plan renews
+= Account ; {Plan | No ads, $15.49 a month}! ; {Devices | 3} ; {Sign out | kim@example.org}
+= Plan ; Renews on 14 January ; [Change plan] ; [Cancel plan]
+
+@ en phone | Bluecell | com.bluecell.mobile | Check how much data is left
+= Hello Kim ; Bill due 5 January: £18.00 ; {Usage | See details}! ; {Plans | From £10}
+= Usage ; 3.4 GB of 10 GB left ; 212 minutes used
+
+@ en phone | Bluecell | com.bluecell.mobile | Look at the December bill
+= Bills ; {December | £18.00 | Paid}! ; {November | £21.50 | Paid}
+= December ; Plan £18.00 ; Extras £0.00 ; [Save PDF]
+
+@ en game | Dragon Deck | com.dragondeck.cards | Take the daily free chest
+= Shop ; {Daily chest | Free, ready now}* ; {Gold chest | 900 gems}
+= Daily chest ; One a day, on the house ; [Open]!
+= You found 40 dust ; Next one in 24 h
+
+@ en donation | Pawshelter | com.pawshelter.help | Look at the dogs that need a home
+= Pawshelter ; {Dogs | 412}* ; {Give | From $5} ; {Volunteer | 3 places}
+= Dogs ; {Biscuit | 4 years, friendly}! ; {Smoke | 9 years, calm}
+= Biscuit ; Likes long walks and sleeping late
+
+@ en ticket | Stagedoor | com.stagedoor.live | Follow the band
+= The Paper Boats ; Next show from $38 ; {23 January | Town Hall | Tickets} ; [Follow]!
+= The Paper Boats ; Following ; We'll tell you about new shows
+
+@ en budget | Pennyjar | com.pennyjar.budget | Write down what lunch cost
+= December ; Spent $612 of $900 ; {Food | $210} ; {Bus | $48} ; <New entry>*
+= New entry ; _Amount=>12.50_ ; Food ; Today ; [Save]!
+= December ; Spent $624.50 of $900
+
+@ en budget | Splitmates | com.splitmates.share | Who paid what on the trip
+= Lisbon trip ; You're owed €34.20 ; {Expenses | 14}! ; {Settle up | 2 people}
+= Expenses ; {Dinner | Ben | €62.00} ; {Tram | You | €12.00}
+
+@ en rental | Nestfinder | com.nestfinder.homes | Only flats under 1500
+= Mill Town ; 212 flats ; [Price]* ; [Rooms] ; [Pets]
+= Price per month ; _From=0_ ; _Up to=>1500_ ; [Show 64 flats]!
+= Mill Town ; 64 flats ; {Oak Court | 1 room | $1,290}
+
+@ en work | Shiftly | com.shiftly.crew | Look at my payslip
+= Me ; {Payslips | December is here}* ; {Holiday | 11 days left}
+= Payslips ; {December | $2,114.60}! ; {November | $2,080.10}
+= December ; Hours 160 ; Gross $2,640.00 ; Net $2,114.60
+
+@ ru food | Обедово | ru.obedovo.app | Показать только бесплатную доставку
+= Рестораны ; {Пельменная | Доставка 99 ₽} ; {Суп дня | Доставка 0 ₽} ; [Фильтры]*
+= Фильтры ; [x] Бесплатная доставка ; [ ] Открыто сейчас ; [Показать]!
+= Рестораны ; {Суп дня | Доставка 0 ₽}
+
+@ ru phone | Гудок | ru.gudok.mobile | Сколько осталось интернета
+= Мой номер ; На счёте 412 ₽ ; {Остатки | Подробно}! ; {Пополнить | С карты}
+= Остатки ; 3,4 ГБ из 10 ГБ ; 212 минут
+
+@ ru shop | Лавка Рядом | ru.lavkaryadom.shop | Добавить яйца в список
+= Список на выходные ; [ ] Молоко ; [ ] Хлеб ; <Добавить>*
+= Новый пункт ; _Что нужно?=>Яйца_ ; [Добавить]!
+= Список на выходные ; [ ] Молоко ; [ ] Хлеб ; [ ] Яйца
+
+@ ru shop | Молоток | ru.molotok.lots | Сначала дешёвые
+= Часы ; {Настенные | 3 400 ₽} ; {Карманные | 1 900 ₽} ; [Порядок]*
+= Порядок ; ( ) Новые ; ( ) Сначала дешёвые! ; ( ) Скоро конец
+= Часы ; {Карманные | 1 900 ₽} ; {Настенные | 3 400 ₽}
+
+@ ru parcel | Посылкин | ru.posylkin.app | Где моя посылка
+= Посылки ; {Из Твери | В пути}! ; {Из Казани | Ждёт в пункте} ; [Отправить посылку]
+= Из Твери ; Сортировка, Москва ; Ждите в пятницу ; Оплачено отправителем
+
+@ ru state | Дом 12 | ru.dom12.meters | Посмотреть счёт за воду
+= Дом 12 ; {Счета | Декабрь: 1 840 ₽}* ; {Счётчики | Передано}
+= Счета ; {Декабрь | 1 840 ₽ | До 10 января}! ; {Ноябрь | 1 790 ₽ | Оплачен}
+= Декабрь ; Холодная вода 410 ₽ ; Горячая вода 1 430 ₽
+
+@ ru budget | Копилка | ru.kopilka.budget | Записать, сколько стоил обед
+= Декабрь ; Потрачено 31 200 ₽ ; {Еда | 14 100 ₽} ; <Новая запись>*
+= Новая запись ; _Сумма=>390_ ; Еда, сегодня ; [Сохранить]!
+= Декабрь ; Потрачено 31 590 ₽
+
+@ ru ride | Бегом | ru.begom.taxi | Посмотреть прошлые поездки
+= Куда едем? ; {Работа | Лесная, 12} ; tabs: Поездка^, История!, Профиль
+= История ; {Вчера, 18:40 | 312 ₽} ; {Вчера, 09:05 | 289 ₽}
+
+@ he phone | סלולרי שלי | il.hasellulari.app | כמה גלישה נשארה
+= שלום קים ; חשבון דצמבר: ₪49.90 ; {שימוש | לפרטים}! ; {חבילות | החל מ-₪29}
+= שימוש ; נשארו 3.4GB מתוך 10GB
+
+@ he food | טעימון | il.teimon.eat | לראות איפה השליח
+= הזמנות ; {פלאפל הכיכר | בדרך | ₪46}! ; {סושי ים | יום שישי}
+= פלאפל הכיכר ; השליח במרחק 4 דקות
+
+@ de shop | Brotzeit | de.brotzeit.app | Öffnungszeiten am Sonntag ansehen
+= Filialen ; {Marktplatz | 200 m}! ; {Bahnhof | 1,1 km} ; {Gutscheine | ab 10 €}
+= Marktplatz ; Sonntag 7:30 bis 11:00 ; Heute 6:00 bis 18:30
+
+@ de phone | Funkhaus | de.funkhaus.mobil | Datenverbrauch ansehen
+= Hallo Kim ; Rechnung Dezember 19,99 € ; {Verbrauch | Details}! ; {Tarife | ab 9,99 €}
+= Verbrauch ; Noch 3,4 GB von 10 GB
+
+@ fr parcel | Colisvite | fr.colisvite.suivi | Suivre mon colis
+= Mes colis ; {De Lyon | En route}! ; {De Lille | Livré} ; [Envoyer un colis]
+= De Lyon ; Centre de tri de Dijon ; Livraison prévue vendredi
+
+@ fr shop | Petites Trouvailles | fr.petitestrouvailles.app | Trier par prix
+= Lampes ; {Lampe de bureau | 10 €} ; {Lampadaire | 25 €} ; [Trier]*
+= Trier par ; ( ) Plus récent ; ( ) Prix croissant!
+= Lampes ; {Lampe de bureau | 10 €} ; {Lampadaire | 25 €}
+
+@ es budget | Hucha | es.hucha.gastos | Ver los gastos del mes
+= Diciembre ; Gastado 612 € ; {Por categoría | 6}! ; {Objetivos | 2}
+= Por categoría ; {Comida | 210 €} ; {Autobús | 48 €}
+
+@ es ticket | Taquilla Viva | es.taquillaviva.app | Enseñar mi entrada
+= Mis entradas ; {Los Barcos | Viernes | 2 entradas}* ; {Teatro Sur | Pasada}
+= Los Barcos ; Pagado 61,20 € ; [Ver código]!
+= Entrada 1 de 2 ; Sube el brillo de la pantalla
+
+@ tr phone | Alo Hat | tr.alohat.mobil | Kalan internetime bak
+= Merhaba ; Aralık faturası 220 ₺ ; {Kalan kullanım | Ayrıntılar}! ; {Paketler | 90 ₺'den}
+= Kalan kullanım ; 10 GB'den 3,4 GB kaldı
+
+@ ar parcel | طردي | com.tardi.track | أين طردي
+= الطرود ; {من جدة | في الطريق}! ; {من دبي | تم التسليم}
+= من جدة ; مركز الفرز ; يصل يوم الجمعة
+
+@ pl shop | Listonka | pl.listonka.zakupy | Dopisać jajka do listy
+= Na weekend ; [ ] Mleko ; [ ] Chleb ; <Dodaj>*
+= Nowa pozycja ; _Czego potrzebujesz?=>Jajka_ ; [Dodaj]!
+= Na weekend ; [ ] Mleko ; [ ] Chleb ; [ ] Jajka
+
+@ pt food | Fominha | br.fominha.app | Só entrega grátis
+= Restaurantes ; {Casa do Pastel | Entrega R$ 7} ; {Sopa Boa | Entrega grátis} ; [Filtros]*
+= Filtros ; [x] Entrega grátis ; [ ] Aberto agora ; [Mostrar]!
+= Restaurantes ; {Sopa Boa | Entrega grátis}

@@ -1,0 +1,331 @@
+@ en chat | Pingo | com.pingo.chat | Tell Nora good night
+= Chats ; {Nora | See you | 21:41}* ; {Choir | 4 new | 16:20}
+= Nora ; online ; > See you ; _Message=>Good night_ & <Send>!
+= Nora ; > Good night
+later
+= Chats ; {Choir | 9 new | 22:02} ; {Ben | Photo | 21:50} ; {Nora | Tickets were £30, crazy | 21:12}*
+= Nora ; last seen 21:15 ; > Tickets were £30, crazy ; _Message=>Good night_ & <Send>!
+= Nora ; > Good night
+
+@ en alarm | Risewell | com.risewell.clock | Early alarm on
+= Alarms ; off: Early shift! ; on: School days
+= Alarms ; on: Early shift
+later
+= Alarms ; New: wake up with bird song ; off: Early shift! ; off: School days
+= Alarms ; on: Early shift
+
+@ en podcast | Earful | com.earful.pod | Play the history show
+= Shows ; {History at Night | 1 new}* ; {Bird Notes | 0 new}
+= History at Night ; The lost lighthouse, 41 min ; [Play]!
+= Playing
+later
+= Shows ; {Bird Notes | 2 new} ; {History at Night | 1 new}*
+= History at Night ; The price of salt, 38 min ; [Play]!
+= Playing
+
+@ en home | Washmate | com.washmate.laundry | Start the wash
+= Washer ; {Cotton 30° | 1 h 10 min}*
+= Cotton 30° ; Ready at 20:15 ; [Start]!
+= Washing
+later
+= Washer ; Filter cleaned 3 days ago ; {Cotton 30° | 1 h 05 min}*
+= Cotton 30° ; Ready at 18:40 ; [Start]!
+= Washing
+
+@ en home | Dustbot | com.dustbot.clean | Clean the kitchen
+= Dustbot ; Charged, 100% ; {Kitchen | 11 m²}*
+= Kitchen ; About 14 min ; [Start cleaning]!
+= Cleaning
+later
+= Dustbot ; Charged, 71% ; Dust bin half full ; {Kitchen | 11 m²}*
+= Kitchen ; About 16 min ; [Start cleaning]!
+= Cleaning
+
+@ en work | Shiftly | com.shiftly.crew | Clock in
+= Today ; Warehouse, 06:00 to 14:00 ; [Clock in]!
+= Clocked in at 05:57
+later
+= Today ; Front desk, 14:00 to 22:00 ; Tom is your lead ; [Clock in]!
+= Clocked in at 13:55
+
+@ en transit | Busbuddy | com.busbuddy.live | Next bus
+= Nearby stops ; {Elm Road | 90 m}*
+= Elm Road ; {12 Science Park | 4 min} ; <Refresh>!
+= Elm Road ; {12 Science Park | 3 min}
+later
+= Nearby stops ; {Elm Road | 90 m}* ; {Mill Lane | 200 m}
+= Elm Road ; Detour until Friday ; {12 Science Park | 17 min} ; <Refresh>!
+= Elm Road ; {12 Science Park | 16 min}
+
+@ en tv | Couchbox | com.couchbox.tv | Go on with the series
+= Home ; {Harbor Lane | Episode 5}*
+= Harbor Lane ; Episode 5, 18 min left ; [Continue]!
+= Harbor Lane ; <Pause>
+later
+= Home ; {Harbor Lane | Episode 6}* ; {Snowmen | New}
+= Harbor Lane ; Episode 6, 44 min ; [Continue]!
+= Harbor Lane ; <Pause>
+
+@ en music | Tunewell | com.tunewell.music | Play the running mix
+= Library ; {Running mix | 42 songs}*
+= Running mix ; 42 songs, 2 h 31 min ; [Play]!
+= Now playing
+later
+= Library ; {Your year in songs | New} ; {Running mix | 45 songs}*
+= Running mix ; 45 songs, 2 h 44 min ; [Play]!
+= Now playing
+
+@ en fitness | Gymly | com.gymly.club | Book the yoga class
+= Classes ; {Yoga | Tuesday 18:00}*
+= Yoga ; 5 places left ; Part of your membership ; [Book class]!
+= You're in
+later
+= Classes ; {Yoga | Tuesday 18:00}* ; {Boxing | Tuesday 20:00}
+= Yoga ; 3 places left ; Part of your membership ; Please bring a towel ; [Book class]!
+= You're in
+
+@ en library | Readwell Library | org.readwell.library | Renew the book
+= My loans ; {Knots | Back by 20 January}*
+= Knots ; You can keep it 3 more weeks ; [Renew]!
+= New date: 10 February
+later
+= My loans ; {Soup Year | Back by 3 February} ; {Knots | Back by 10 February}*
+= Knots ; You can keep it 2 more weeks ; Free as always ; [Renew]!
+= New date: 24 February
+
+@ en game | Dragon Deck | com.dragondeck.cards | Open the free daily chest
+= Shop ; {Daily chest | Ready}* ; {Gold chest | 900 gems}
+= Daily chest ; Free today ; [Open]!
+= You found 40 dust
+later
+= Shop ; {Daily chest | Ready}* ; {Gold chest | 700 gems}
+= Daily chest ; Free today ; Day 6 in a row ; [Open]!
+= You found 60 dust
+
+@ en school | Classmoor | com.classmoor.parents | Homework done
+= Homework ; {Maths | For tomorrow}*
+= Maths ; Page 41 ; [Mark as done]!
+= Homework ; Nothing open
+later
+= Homework ; {Reading | For Friday} ; {Maths | For tomorrow}*
+= Maths ; Page 43, word problems about money ; [Mark as done]!
+= Homework ; {Reading | For Friday}
+
+@ en weather | Cloudcheck | com.cloudcheck.sky | Look ahead
+= Leeds ; 4° ; Rain from 15:00 ; [Next 10 days]!
+= Leeds ; {Thursday | 5°}
+later
+= Leeds ; −2° ; Clear ; Sunset 15:52 ; [Next 10 days]!
+= Leeds ; {Friday | 1°}
+
+@ en parcel | Postrun | com.postrun.parcels | Where is my parcel
+= Parcels ; {From Leeds | On its way}*
+= From Leeds ; In York ; [See on map]!
+= Map
+later
+= Parcels ; {From Leeds | On its way}* ; {From Japan | Announced}
+= From Leeds ; With the driver, 11 stops before you ; [See on map]!
+= Map
+
+@ en park | Kerbpark | com.kerbpark.city | Park at the office
+= Zone 40 ; Until 18:00 ; Free for residents ; [Start parking]!
+= Parked until 18:00
+later
+= Zone 40 ; Until 17:30 ; Free for residents ; Street cleaning on Friday ; [Start parking]!
+= Parked until 17:30
+
+@ en health | Stepwise | com.stepwise.walk | A glass of water
+= Water ; 3 of 8 glasses ; [Add a glass]!
+= Water ; 4 of 8 glasses
+later
+= Water ; 6 of 8 glasses ; 2 to go, well done ; [Add a glass]!
+= Water ; 7 of 8 glasses
+
+@ en meeting | Meetroom | com.meetroom.video | Join the daily
+= Today ; {Daily | 09:30}*
+= Daily ; Tom and Priya are here ; [Join now]!
+= Daily ; [Leave]
+later
+= Today ; {Daily | 09:30}* ; {Budget 2027 | 11:00}
+= Daily ; Nobody is here yet ; This call is recorded for people on holiday ; [Join now]!
+= Daily ; [Leave]
+
+@ en budget | Pennyjar | com.pennyjar.budget | See my spending by group
+= December ; Spent $612 of $900 ; [By group]!
+= By group ; {Food | $210}
+later
+= December ; Spent $748 of $900 ; [By group]!
+= By group ; {Food | $268}
+
+@ en list | Basketeer | com.basketeer.list | Tick the milk
+= Weekend shop ; [ ] Milk! ; [ ] Bread
+= Weekend shop ; [x] Milk ; [ ] Bread
+later
+= Weekend shop ; [ ] Milk! ; [ ] Bread ; [ ] Eggs ; [ ] Candles
+= Weekend shop ; [x] Milk ; [ ] Bread
+
+@ ru chat | Весточка | ru.vestochka.chat | Спокойной ночи маме
+= Чаты ; {Мама | Как день? | 21:02}* ; {Соседи | 5 новых | 17:30}
+= Мама ; в сети ; > Как день? ; _Сообщение=>Спокойной ночи_ & <Отправить>!
+= Мама ; > Спокойной ночи
+later
+= Чаты ; {Соседи | 12 новых | 22:01} ; {Мама | Купила билет за 900 ₽ | 20:40}*
+= Мама ; была в 20:45 ; > Купила билет за 900 ₽ ; _Сообщение=>Спокойной ночи_ & <Отправить>!
+= Мама ; > Спокойной ночи
+
+@ ru alarm | Подъём | ru.podyom.clock | Будильник на шесть
+= Будильники ; off: 06:00, будни! ; on: 08:30, выходные
+= Будильники ; on: 06:00, будни
+later
+= Будильники ; Завтра выходной ; off: 06:00, будни! ; off: 08:30, выходные
+= Будильники ; on: 06:00, будни
+
+@ ru music | Мелодика | ru.melodika.music | Музыка для уборки
+= Моя музыка ; {Для уборки | 35 песен}*
+= Для уборки ; 35 песен ; [Слушать]!
+= Сейчас играет
+later
+= Моя музыка ; {Итоги года | Новое} ; {Для уборки | 37 песен}*
+= Для уборки ; 37 песен ; [Слушать]!
+= Сейчас играет
+
+@ ru work | Сменка | ru.smenka.work | Начать смену
+= Сегодня ; Склад, 08:00–20:00 ; [Я на месте]!
+= Смена началась
+later
+= Сегодня ; Касса, 10:00–22:00 ; Старший: Игорь ; [Я на месте]!
+= Смена началась
+
+@ ru meters | Дом 12 | ru.dom12.meters | Посмотреть показания
+= Счётчики ; {Холодная вода | 00419}!
+= Холодная вода ; Декабрь 00419
+later
+= Счётчики ; Вода будет отключена 5 января с 10 до 12 ; {Холодная вода | 00426}!
+= Холодная вода ; Январь 00426
+
+@ ru learn | Словарик | ru.slovarik.learn | Повторить слова
+= Английский ; {Повторение | 20 слов}*
+= Повторение ; 20 слов, около 4 минут ; [Начать]!
+= the apple
+later
+= Английский ; {Повторение | 32 слова}*
+= Повторение ; 32 слова, около 7 минут ; 15 дней подряд ; [Начать]!
+= the price
+
+@ ru parcel | Посылкин | ru.posylkin.app | Продлить хранение
+= Посылки ; {Из Казани | В пункте до завтра}*
+= Из Казани ; Ещё 3 дня бесплатно ; [Продлить]!
+= Хранится до пятницы
+later
+= Посылки ; {Из Твери | В пути} ; {Из Казани | В пункте до пятницы}*
+= Из Казани ; Ещё 2 дня бесплатно ; Пункт закрыт 1 января ; [Продлить]!
+= Хранится до воскресенья
+
+@ ru tv | Киносвет | ru.kinosvet.tv | Включить вечерний фильм
+= Главная ; {Фильм вечера | Входит в подписку}*
+= Фильм вечера ; Долгий паром, 98 мин ; [Смотреть]!
+= Долгий паром
+later
+= Главная ; {Фильм вечера | Входит в подписку}* ; {Соседи | Новая серия}
+= Фильм вечера ; Билет на север, 104 мин ; [Смотреть]!
+= Билет на север
+
+@ he chat | פטפוט | il.pitput.chat | לילה טוב לאמא
+= צ'אטים ; {אמא | איך היה? | 21:02}*
+= אמא ; מחוברת ; > איך היה? ; _הודעה=>לילה טוב_ & <שליחה>!
+= אמא ; > לילה טוב
+later
+= צ'אטים ; {ועד הבית | 7 חדשות | 22:00} ; {אמא | אכלת? | 20:40}*
+= אמא ; נראתה ב-20:45 ; > אכלת? ; _הודעה=>לילה טוב_ & <שליחה>!
+= אמא ; > לילה טוב
+
+@ he home | בית חכם שלי | il.bayithacham.home | להפעיל מצב לילה
+= הבית ; 21° ; [מצב לילה]!
+= הבית ; מצב לילה פעיל
+later
+= הבית ; 18° ; חלון פתוח במטבח ; [מצב לילה]!
+= הבית ; מצב לילה פעיל
+
+@ de work | Stempelfix | de.stempelfix.zeit | Einstempeln
+= Heute ; Lager, 06:00 bis 14:00 ; [Kommen]!
+= Eingestempelt
+later
+= Heute ; Lager, 07:00 bis 15:00 ; Freitag ist Inventur ; [Kommen]!
+= Eingestempelt
+
+@ de scooter | Rollgut | de.rollgut.scooter | Mit dem Abo zur Arbeit
+= Karte ; {Roller 5521 | Akku 78 %}*
+= Roller 5521 ; Im Abo enthalten ; [Losfahren]!
+= Unterwegs
+later
+= Karte ; {Roller 5530 | Akku 90 %} ; {Roller 5521 | Akku 41 %}*
+= Roller 5521 ; Im Abo enthalten ; Achtung, Glätte ; [Losfahren]!
+= Unterwegs
+
+@ fr music | Mélodine | fr.melodine.musique | Écouter le dimanche
+= Bibliothèque ; {Dimanche doux | 18 titres}*
+= Dimanche doux ; 18 titres ; [Écouter]!
+= En cours
+later
+= Bibliothèque ; {Dimanche doux | 21 titres}* ; {Hiver | Nouveau}
+= Dimanche doux ; 21 titres ; Mis à jour hier ; [Écouter]!
+= En cours
+
+@ fr press | Lirelle | fr.lirelle.presse | Lire le journal du matin
+= À la une ; {Édition du matin | 29 décembre}*
+= Édition du matin ; 32 pages ; Compris dans votre abonnement ; [Ouvrir]!
+= Page 1
+later
+= À la une ; {Édition du matin | 5 janvier}*
+= Édition du matin ; 36 pages ; Compris dans votre abonnement ; Le prix du pain monte ; [Ouvrir]!
+= Page 1
+
+@ es fitness | Muévete | es.muevete.fit | Hacer los estiramientos
+= Para ti ; {Espalda sana | 10 min}*
+= Espalda sana ; 8 ejercicios ; [Empezar]!
+= Gato y vaca
+later
+= Para ti ; {Espalda sana | 10 min}* ; {Yoga de invierno | Nuevo}
+= Espalda sana ; 9 ejercicios ; Llevas 5 días seguidos ; [Empezar]!
+= Gato y vaca
+
+@ es weather | Cielo Hoy | es.cielohoy.tiempo | Ver los próximos días
+= Bilbao ; 9°, lluvia ; [Próximos días]!
+= Bilbao ; {Sábado | 11°}
+later
+= Bilbao ; 2°, nieve ; Aviso amarillo por hielo ; [Próximos días]!
+= Bilbao ; {Lunes | 4°}
+
+@ tr park | Parkla | tr.parkla.sehir | Ofisin önüne park et
+= Bölge 40 ; 18:00'e kadar ; Bugün ücretsiz ; [Başlat]!
+= Park edildi
+later
+= Bölge 40 ; 17:30'a kadar ; Bugün ücretsiz ; Yağmur bekleniyor ; [Başlat]!
+= Park edildi
+
+@ ar chat | دردشة لينا | com.dardashalina.chat | تصبحين على خير لأمي
+= الدردشات ; {أمي | كيف يومك؟ | 21:02}*
+= أمي ; متصلة الآن ; > كيف يومك؟ ; _رسالة=>تصبحين على خير_ & <إرسال>!
+= أمي ; > تصبحين على خير
+later
+= الدردشات ; {الجيران | 7 رسائل | 22:00} ; {أمي | هل أكلت؟ | 20:40}*
+= أمي ; آخر ظهور 20:45 ; > هل أكلت؟ ; _رسالة=>تصبحين على خير_ & <إرسال>!
+= أمي ; > تصبحين على خير
+
+@ pl parcel | Paczkoplus | pl.paczkoplus.app | Gdzie moja paczka
+= Paczki ; {Z Krakowa | W drodze}*
+= Z Krakowa ; Sortownia w Łodzi ; [Pokaż na mapie]!
+= Mapa
+later
+= Paczki ; {Z Krakowa | W drodze}* ; {Z Gdyni | Nadana}
+= Z Krakowa ; U kuriera, dziś do 16:00 ; [Pokaż na mapie]!
+= Mapa
+
+@ uk books | Читанка | ua.chytanka.books | Слухати казку
+= Казки ; {Рукавичка | 12 хв}*
+= Рукавичка ; 12 хв ; Безкоштовно ; [Слухати]!
+= Рукавичка ; <Пауза>
+later
+= Казки ; {Колобок | Нова} ; {Рукавичка | 12 хв}*
+= Рукавичка ; 12 хв ; Безкоштовно ; Читає новий голос ; [Слухати]!
+= Рукавичка ; <Пауза>

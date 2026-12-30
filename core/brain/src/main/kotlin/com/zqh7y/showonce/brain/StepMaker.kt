@@ -209,9 +209,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         done.replaceAll { s ->
             val app = s.mark?.packageName ?: s.values.appPackage
             if (s.doer != Doer.APP || app == null || s.id !in last && !LastPress.isPress(s)) return@replaceAll s
-            val known = s.doubt ?: Doubt()
-            val takes = s.id in last && money.takes(app)
-            val asks = takes || s.id in unknown
+            val isOpened = justOpened(s)
+            val known = (s.doubt ?: Doubt()).let { if (isOpened) Doubt(fine = it.open + it.fine) else it }
+            val takes = s.id in last && money.takes(app) && !isOpened
+            val asks = takes || s.id in unknown && !isOpened
             val hidden = outOfView[s.id].orEmpty().map(hash::of) + addressed[s.id]?.let { Addressed.signs(it) }.orEmpty().map(hash::of)
             // He is asked about the button, so his answer is about the whole page.
             val open = known.open + (if (asks) setOf(hash.of(if (takes) MoneyApps.TAKES else MoneyApps.UNKNOWN)) else emptySet())
@@ -227,6 +228,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** An entry with a price led to a page about it, and nothing there says that it was bought. */
     private fun onlyOpened(s: Step): Boolean = s.expected.newScreen && proofs[s.id]?.let { it.isOpened && !it.isTaken && !it.isPaid && !it.isTold } == true
+
+    /** A row or a card without a sum in it led to a page with its name on it. Whatever else is sold there, it wasn't this press. */
+    private fun justOpened(s: Step): Boolean =
+        onlyOpened(s) && proofs[s.id]?.let { p -> p.entry?.hasPrice == false && !p.endsHere && !p.asksHere && !p.isBinding } == true
 
     private fun paid(s: Step): Step =
         s.copy(kind = StepKind.YOUR_TURN, doer = Doer.USER, values = s.values.copy(yourTurn = YourTurnReason.MONEY), doubt = null, once = false)

@@ -298,6 +298,9 @@ internal class PageSigns private constructor(private val look: Look, private val
         /** "Your card will be charged on Monday", and not "Nothing will be charged". */
         fun charges(clean: String): Boolean = charging.matches(clean) && !negated.matches(clean) || over.matches(clean) || bills.matches(clean)
 
+        /** It is still to come, and it isn't "Nothing will be charged". */
+        fun willCharge(clean: String): Boolean = charging.matches(clean) && !negated.matches(clean)
+
         private val bills = WordList(
             "bill", "your bill", "first bill", "invoice", "paid", "you paid", "счет", "первый счет", "оплачено", "חשבון", "החשבון הראשון", "חשבונית", "שולם", "рахунок", "rechnung", "bezahlt", "factura", "facture", "payé", "fattura", "pagato", "fatura", "pago", "faktura", "rachunek",
         )
