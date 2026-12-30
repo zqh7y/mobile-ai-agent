@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zqh7y.showonce.R
 import com.zqh7y.showonce.look.Air
@@ -63,6 +64,7 @@ import com.zqh7y.showonce.look.pressed
 import com.zqh7y.showonce.pen.Dot
 import com.zqh7y.showonce.pen.Ink
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 /** How far the practice is. */
 enum class Practice { WATCHES, WORKS, DONE }
@@ -118,6 +120,7 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
                 val dots = places(round)
                 val wide = maxWidth
                 val high = maxHeight
+                val room = room(dots, wide, high)
                 dots.forEachIndexed { i, d ->
                     val name = stringResource(R.string.page_dot, i + 1)
                     val touch = remember { MutableInteractionSource() }
@@ -127,9 +130,9 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
                         if (order.size == dots.size) state = Practice.WORKS
                     }
                     Box(
-                        Modifier.offset(wide * d.x - TOUCH / 2, high * d.y - TOUCH / 2).size(TOUCH).then(if (state == Practice.WATCHES) can else Modifier),
+                        Modifier.offset(wide * d.x - room / 2, high * d.y - room / 2).size(room).then(if (state == Practice.WATCHES) can else Modifier),
                         contentAlignment = Alignment.Center,
-                    ) { Target(order.indexOf(i), touch, isPressed = now == i) }
+                    ) { Target(order.indexOf(i), touch, minOf(DOT, room - 8.dp), isPressed = now == i) }
                 }
                 if (state == Practice.WORKS) {
                     Spacer(
@@ -164,10 +167,10 @@ fun PracticePage(real: () -> Unit, tick: Boolean = true, done: () -> Unit = {}, 
 
 /** Something to press. Once it was pressed it says as which one. */
 @Composable
-private fun Target(which: Int, touch: MutableInteractionSource, isPressed: Boolean) {
+private fun Target(which: Int, touch: MutableInteractionSource, size: Dp, isPressed: Boolean) {
     val ink = Look.ink
     val done = which >= 0
-    Box(Modifier.pressed(touch, if (done) ink.ink else ink.paper, Blob).size(if (isPressed) DOT * 0.9f else DOT), contentAlignment = Alignment.Center) {
+    Box(Modifier.pressed(touch, if (done) ink.ink else ink.paper, Blob).size(if (isPressed) size * 0.9f else size), contentAlignment = Alignment.Center) {
         if (done) Writing((which + 1).toString(), Type.TASK, color = ink.page) else Spacer(Modifier.size(14.dp).background(Color(ink.pale), CircleShape))
     }
 }
@@ -187,6 +190,12 @@ private fun places(round: Int): List<Dot> = when (round % 3) {
     0 -> listOf(Dot(0.24f, 0.26f), Dot(0.77f, 0.45f), Dot(0.36f, 0.76f))
     1 -> listOf(Dot(0.72f, 0.2f), Dot(0.25f, 0.5f), Dot(0.7f, 0.8f))
     else -> listOf(Dot(0.5f, 0.18f), Dot(0.22f, 0.72f), Dot(0.8f, 0.62f))
+}
+
+/** So wide around every dot a finger is felt, and never where it could also mean the next one. */
+private fun room(dots: List<Dot>, wide: Dp, high: Dp): Dp {
+    val apart = dots.flatMapIndexed { i, a -> dots.drop(i + 1).map { b -> maxOf(wide * abs(a.x - b.x), high * abs(a.y - b.y)) } }
+    return apart.min().coerceIn(Look.finger, TOUCH)
 }
 
 private val DOT = 68.dp

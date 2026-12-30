@@ -320,7 +320,7 @@ private fun TaskInChat(t: TaskName, face: TaskFace?, tell: (Event) -> Unit) {
     Stripe(
         face,
         runs = stringResource(ServiceR.string.choice_run),
-        more = stringResource(R.string.more),
+        more = stringResource(R.string.more_of, t.name),
         run = { tell(Event.PressedTask(t.id)) },
         open = { tell(Event.Did(Act.Open(Page.TASK, t.id))) },
     )

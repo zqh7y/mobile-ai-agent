@@ -47,4 +47,15 @@ class PracticeTest {
         finger.waitsFor(say(R.string.practice_ask))
         assertThat(finger.sees(say(R.string.page_dot, 1))).isTrue()
     }
+
+    /** With a phone on its side the dots are close to each other. Then the finger is felt less far around them. */
+    @Test
+    @Config(sdk = [36], qualifiers = "en-w640dp-h360dp-land-mdpi")
+    fun `no dot takes the finger of the next one`() {
+        phone.get().setContent { Paper(Ink.LIGHT) { PracticePage(real = {}) } }
+        finger.pass()
+        val dots = (1..3).map { finger.place(say(R.string.page_dot, it)) }
+        for ((i, a) in dots.withIndex()) for (b in dots.drop(i + 1)) assertThat(a.overlaps(b)).isFalse()
+        for (d in dots) assertThat(d.width).isAtLeast(48f)
+    }
 }

@@ -258,7 +258,7 @@ private fun Line(c: ChatFace?, name: String, here: Boolean, type: Type, press: (
         Writing(name, type, Modifier.weight(1f, fill = false), color = ink.ink, most = 2)
         if (calls) {
             Spacer(Modifier.width(8.dp))
-            Spacer(Modifier.size(8.dp).background(Color(ink.accent), CircleShape))
+            Spacer(Modifier.size(8.dp).background(Color(Ink.mix(ink.accent, ink.ink, 0.25f)), CircleShape))
         }
     }
 }
@@ -297,7 +297,7 @@ private fun Gone(name: String, undo: () -> Unit, modifier: Modifier) {
             .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 18.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Writing(says, Type.CHOICE, Modifier.weight(1f, fill = false), color = Ink.ON_NIGHT, most = 2)
+        Writing(says, Type.CHOICE, Modifier.weight(1f, fill = false), color = Ink.ON_NIGHT, most = 3)
         Box(
             Modifier.defaultMinSize(Look.finger, Look.finger).clickable(
                 remember {

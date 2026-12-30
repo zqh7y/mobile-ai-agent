@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -65,6 +66,11 @@ class BubbleView(
     private val head = LinearLayout(paper.context)
     private val words = paper.text(16f, 23f, bold = false, color = Ink.ON_NIGHT)
     private val scroller = Scroller(paper.context)
+
+    /** The same words between the slime and "Stop", when the answers need all the room below. */
+    private val lead = paper.text(16f, 23f, bold = false, color = Ink.ON_NIGHT)
+    private val above = Scroller(paper.context)
+    private val pills = Scroller(paper.context)
     private val answers = Flow(paper, gap = 8f, under = 0f)
     private val card = LinearLayout(paper.context)
 
@@ -102,15 +108,23 @@ class BubbleView(
         head.addView(face, LayoutParams(big, big))
         head.addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, big))
         head.addView(going, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(first, LayoutParams(big, big))
+        head.addView(above, LayoutParams(0, big, 1f))
+        // "Show one more" and "Done" are too different to be mixed up.
+        head.addView(first, LayoutParams(big, big).apply { marginEnd = paper.px(8f) })
         head.addView(last, LayoutParams(big, big))
         addView(head, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         card.orientation = VERTICAL
         card.setPadding(paper.px(20f), 0, paper.px(16f), paper.px(12f))
-        words.accessibilityDelegate = Mover()
-        scroller.addView(words)
+        lead.gravity = Gravity.CENTER_VERTICAL
+        lead.minimumHeight = big
+        for ((text, place) in listOf(words to scroller, lead to above)) {
+            text.accessibilityDelegate = Mover()
+            place.addView(text)
+        }
+        pills.addView(answers)
+        above.visibility = GONE
         card.addView(scroller, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        card.addView(answers, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = paper.px(4f) })
+        card.addView(pills, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = paper.px(4f) })
         addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
@@ -125,6 +139,7 @@ class BubbleView(
         if (isOther) old.set(0f, 0f, width.toFloat(), height.toFloat())
         val asks = new is Bubble.Asking
         card.visibility = if (asks) VISIBLE else GONE
+        if (!asks) above.visibility = GONE
         head.setPaddingRelative(paper.px(if (asks) 9f else 4f), 0, paper.px(if (asks) 4f else 1f), 0)
         head.layoutParams = head.layoutParams.apply { width = if (asks) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT }
         when (new) {
@@ -196,13 +211,13 @@ class BubbleView(
         face.wear(if (b.works) Ink.WORKS_NIGHT else Ink.SOFT_NIGHT, awake = true, name = null, press = null)
         count.visibility = GONE
         first.visibility = GONE
-        going.visibility = INVISIBLE
+        going.visibility = GONE
         if (b.stop == null) last.visibility = GONE else stop()
-        words.accessibilityLiveRegion = if (b.aloud) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE
+        for (t in listOf(words, lead)) t.accessibilityLiveRegion = if (b.aloud) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE
         if (before != null && !b.aloud) {
             words.text = b.words
         } else if (before == null || before.words != b.words) {
-            scroller.scrollTo(0, 0)
+            for (s in listOf(scroller, above, pills)) s.scrollTo(0, 0)
             words.text = b.words
             isUnread = true
             removeCallbacks(read)
@@ -247,9 +262,16 @@ class BubbleView(
             answers.measure(inside, MeasureSpec.UNSPECIFIED)
             part -= 0.05f
         } while (part >= smallest && high - paper.px(FINGER + 16f) - answers.measuredHeight < line)
-        val rest = high - paper.px(FINGER + 16f) - answers.measuredHeight
-        // Above a keyboard there may be no room for the words. "Stop" and the answers are what he needs.
-        scroller.most = if (rest < words.lineHeight) 0 else minOf(maxOf(rest - maxOf(high - screen.heightPixels / 2, 0), line), rest)
+        val free = maxOf(high - paper.px(FINGER + 16f), paper.px(FINGER))
+        val rest = free - answers.measuredHeight
+        // Above a keyboard there may be no room for the words. Then they stand next to "Stop", at least one line of them.
+        val isTight = rest < words.lineHeight
+        above.visibility = if (isTight) VISIBLE else INVISIBLE
+        val short = if (isTight) words.text else ""
+        if (!TextUtils.equals(lead.text, short)) lead.text = short
+        scroller.visibility = if (isTight) GONE else VISIBLE
+        pills.most = free
+        if (!isTight) scroller.most = minOf(maxOf(rest - maxOf(high - screen.heightPixels / 2, 0), line), rest)
         super.onMeasure(MeasureSpec.makeMeasureSpec(widest, MeasureSpec.EXACTLY), heightMeasureSpec)
     }
 
@@ -311,7 +333,16 @@ class BubbleView(
         letGo()
     }
 
-    private val isLong: Boolean get() = scroller.canScrollVertically(1) || scroller.canScrollVertically(-1)
+    private fun isLong(s: Scroller) = s.isShown && (s.canScrollVertically(1) || s.canScrollVertically(-1))
+
+    /** Whether the finger is on something that is longer than its place. */
+    private fun scrolls(e: MotionEvent): Boolean = if (e.y >
+        head.bottom
+    ) {
+        isLong(scroller) || isLong(pills)
+    } else {
+        isLong(above) && e.x.toInt() in above.left..above.right
+    }
 
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
@@ -325,7 +356,7 @@ class BubbleView(
             }
 
             // Long words are moved up and down with the same finger.
-            MotionEvent.ACTION_MOVE -> if (!moving && hypot(e.rawX - fromX, e.rawY - fromY) > slop && !(e.y > head.bottom && isLong)) moving = true
+            MotionEvent.ACTION_MOVE -> if (!moving && hypot(e.rawX - fromX, e.rawY - fromY) > slop && !scrolls(e)) moving = true
         }
         return moving
     }

@@ -17,7 +17,7 @@ class TaskInTheAppTest : WholeAppTest() {
         opens()
         graph.places.open(Page.TASKS)
         finger.waitsFor("Evening")
-        finger.press(say(R.string.more), under = "Evening")
+        finger.press(say(R.string.more_of, "Evening"))
         finger.waitsFor("Press “New”")
         assertThat(finger.sees("Morning")).isFalse()
     }

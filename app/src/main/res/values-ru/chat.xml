@@ -60,6 +60,7 @@
     <string name="show_new">Показать новое</string>
     <string name="all_tasks">Все задачи</string>
     <string name="more">ещё</string>
+    <string name="more_of">Ещё: %1$s</string>
     <plurals name="your_tasks">
         <item quantity="one">У вас %1$s задача:</item>
         <item quantity="few">У вас %1$s задачи:</item>

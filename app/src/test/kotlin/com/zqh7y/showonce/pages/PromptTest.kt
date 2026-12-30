@@ -49,6 +49,18 @@ class PromptTest {
     }
 
     @Test
+    @Config(sdk = [36], qualifiers = "en-w640dp-h360dp-land-mdpi")
+    fun `the first button can be reached on a phone on its side`() {
+        phone.get().setContent {
+            Paper(Ink.LIGHT) { ChatPage(talks(false).getValue("chat-hello"), Talks(false).today, ChatWords(phone.get(), hours24 = true), { null }) { told += it } }
+        }
+        finger.pass()
+        assertThat(finger.place(say(R.string.try_it)).height).isAtLeast(40f)
+        finger.press(say(R.string.try_it))
+        assertThat(told).hasSize(1)
+    }
+
+    @Test
     fun `behind the plus is a new task and a schedule`() {
         home()
         assertThat(finger.sees(say(R.string.prompt_schedule))).isFalse()
