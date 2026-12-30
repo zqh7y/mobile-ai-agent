@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -114,6 +115,7 @@ fun WithMenu(
         ).value.coerceAtLeast(0f)
     }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val focus = LocalFocusManager.current
     fun then(what: () -> Unit) = {
         isOut = false
         what()
@@ -134,7 +136,11 @@ fun WithMenu(
                 shadowElevation = 14.dp.toPx() * shift
             }.background(Color(ink.page)),
         ) {
-            page { isOut = true }
+            page {
+                // The keyboard would lie over the menu, and "back" would close it first.
+                focus.clearFocus()
+                isOut = true
+            }
             if (isOut) {
                 val close = stringResource(R.string.menu_close)
                 Spacer(

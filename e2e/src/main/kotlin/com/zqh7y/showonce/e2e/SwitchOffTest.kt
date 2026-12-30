@@ -44,9 +44,8 @@ class SwitchOffTest {
     fun byFingerDuringAShow() {
         on()
         user.opensTheApp()
-        user.sees(user.text("show_new"))
         before = store.tasks.value.map { it.id }.toSet()
-        user.presses(user.text("show_new"))
+        user.records()
         check(Phone.until(60_000) { Link.doing.value == Doing.WATCHING }) { "the show doesn't begin" }
         check(Phone.until(30_000) { Phone.oursOnTop().isNotEmpty() }) { "the red frame doesn't come" }
         shows()

@@ -38,11 +38,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** A page to scroll. What has to be at hand all the time stands under it, next to the thumb. */
+/**
+ * A page to scroll. What has to be at hand all the time stands under it, next to the thumb.
+ * @param above what has to be seen before anything of the bottom is pressed.
+ */
 @Composable
-fun WholePage(bottom: @Composable () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
+fun WholePage(
+    bottom: @Composable () -> Unit,
+    scroll: ScrollState = rememberScrollState(),
+    above: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(Modifier.fillMaxSize().imePadding()) {
         Column(Modifier.weight(1f).fillMaxWidth().softEdges().verticalScroll(scroll).statusBarsPadding().padding(vertical = Look.between), content = content)
+        above()
         Choices(Modifier.padding(Look.sides).padding(vertical = Look.gap).navigationBarsPadding()) { bottom() }
     }
 }

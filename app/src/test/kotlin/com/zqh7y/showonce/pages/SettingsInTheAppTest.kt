@@ -43,6 +43,13 @@ class SettingsInTheAppTest : WholeAppTest() {
         finger.until("$now is shown") { finger.isChosen(say(word), under = say(line)) }
     }
 
+    /** A line with a switch. */
+    private fun turn(line: Int, now: Boolean, what: () -> Boolean) {
+        finger.press(say(line))
+        finger.until("$now") { what() == now }
+        finger.pass()
+    }
+
     @Test
     fun `the language counts for the pages and for what stands on top of other apps`() {
         settings()
@@ -73,20 +80,20 @@ class SettingsInTheAppTest : WholeAppTest() {
         choose(R.string.settings_speed, R.string.settings_careful, Speed.CAREFUL) { works.speed }
         choose(R.string.settings_speed, R.string.settings_fast, Speed.FAST) { works.speed }
         choose(R.string.settings_speed, R.string.settings_normal, Speed.NORMAL) { works.speed }
-        choose(R.string.settings_vibration, R.string.settings_off, false) { works.vibrate }
-        choose(R.string.settings_vibration, R.string.settings_on, true) { works.vibrate }
+        turn(R.string.settings_vibration, false) { works.vibrate }
+        turn(R.string.settings_vibration, true) { works.vibrate }
     }
 
     @Test
     fun `with the lock nobody sees the app before the phone said yes`() {
         shadowOf(app.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(true)
         settings()
-        finger.press(say(R.string.settings_on), under = say(R.string.settings_lock))
+        finger.press(say(R.string.settings_lock))
         finger.until("the lock") { saved.appLock }
         finger.until("no pictures of the app") { isSecret() }
         graph.lock.opened()
         finger.waitsFor(say(R.string.settings_title))
-        choose(R.string.settings_lock, R.string.settings_off, false) { saved.appLock }
+        turn(R.string.settings_lock, false) { saved.appLock }
         finger.until("pictures of the app") { !isSecret() }
     }
 
@@ -102,7 +109,7 @@ class SettingsInTheAppTest : WholeAppTest() {
     fun `an app that is never touched is chosen, and taken away again`() {
         for (name in listOf("Chess", "Notes")) install("com.example.${name.lowercase()}", name)
         settings()
-        finger.press(say(R.string.settings_choose))
+        finger.press(say(R.string.settings_no_touch))
         finger.waitsFor("Chess")
         finger.press("Chess")
         finger.until("chess is closed") { works.noTouch == setOf("com.example.chess") }
@@ -159,14 +166,14 @@ class SettingsInTheAppTest : WholeAppTest() {
     @Test
     fun `everything is deleted only after a yes`() {
         settings()
-        finger.press(say(R.string.settings_delete_word), under = say(R.string.settings_delete_note))
+        finger.press(say(R.string.settings_delete))
         assertThat(finger.sees(say(R.string.settings_delete_q))).isTrue()
         finger.press(say(ServiceR.string.choice_no))
         finger.pass()
         assertThat(finger.sees(say(R.string.settings_delete_q))).isFalse()
         assertThat(graph.store.tasks.value).hasSize(1)
 
-        finger.press(say(R.string.settings_delete_word), under = say(R.string.settings_delete_note))
+        finger.press(say(R.string.settings_delete))
         finger.press(say(R.string.settings_delete_yes), under = say(R.string.settings_delete_q))
         finger.until("nothing is left") { graph.store.tasks.value.isEmpty() && saved == Settings() }
         finger.until("the chat") { graph.places.now.page == Page.CHAT }

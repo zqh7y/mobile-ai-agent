@@ -24,6 +24,7 @@
     <string name="disclosure_stays">I never save passwords. Everything stays on this phone. %1$s has no internet access, so it can’t send your data to anyone.</string>
     <string name="agree">Agree and turn on</string>
     <string name="not_now">Not now</string>
+    <string name="agree_next">Next Android opens its list. Press %1$s, turn the switch on, then press Allow.</string>
 
     <!-- Switching on and off -->
     <string name="wait_for_switch">Find %1$s in the list and switch it on. I’ll wait here.</string>
@@ -63,7 +64,7 @@
         <item quantity="one">You have %1$s task:</item>
         <item quantity="other">You have %1$s tasks:</item>
     </plurals>
-    <string name="input_hint">Write or pick</string>
+    <string name="input_hint">Write what to do</string>
     <string name="unknown">I only know short commands. Pick one:</string>
     <string name="help">Show me something once, and I’ll do it again whenever you like.</string>
     <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>

@@ -99,6 +99,16 @@ class User(private val lang: String = Phone.args.getString("lang", "en")) {
         presses(text(button))
     }
 
+    /** Begins a show, wherever its button stands on the page that is open: in the chat, on the main screen or behind the plus. */
+    fun records() {
+        val inChat = text("show_new")
+        val onTheMainScreen = text("home_record")
+        Phone.until(PATIENT) { !seesNo(inChat) || !seesNo(onTheMainScreen) || !seesNo(text("prompt_more")) }
+        SystemClock.sleep(STILL)
+        if (seesNo(inChat) && seesNo(onTheMainScreen)) presses(text("prompt_more"))
+        presses(if (seesNo(inChat)) onTheMainScreen else inChat)
+    }
+
     fun picture(name: String) = Phone.picture("$lang-%02d-$name".format(pictures++))
 
     private fun clean(s: String) = s.replace(Regex("\\s+"), " ").replace(Regex("[\\u2066-\\u2069\\u200e\\u200f]"), "").trim().lowercase(Locale.ROOT)

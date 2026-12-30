@@ -102,7 +102,7 @@ class FirstStartTest {
 
     /** @return the secret id of the button that was pressed. */
     private fun showsOneTask(): String {
-        user.presses(user.text("show_new"))
+        user.records()
         // The sentence goes away after a few seconds. On a slow phone it is gone before a test can read it.
         user.sees(dot(0))
         user.picture("watching")

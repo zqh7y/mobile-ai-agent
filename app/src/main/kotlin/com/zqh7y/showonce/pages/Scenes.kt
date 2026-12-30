@@ -68,7 +68,6 @@ import com.zqh7y.showonce.look.Air
 import com.zqh7y.showonce.look.BigRecord
 import com.zqh7y.showonce.look.BigTask
 import com.zqh7y.showonce.look.Circled
-import com.zqh7y.showonce.look.FIELD
 import com.zqh7y.showonce.look.LocalLife
 import com.zqh7y.showonce.look.LocalStill
 import com.zqh7y.showonce.look.Look
@@ -275,11 +274,11 @@ internal fun SlimeInPage(places: Places, middle: Boolean, awake: Boolean, pokes:
     val density = LocalDensity.current
     val small = with(density) { SMALL.toPx() }
     val edge = with(density) { FIELD_SIDE.toPx() }
-    // The letters begin after the edge of the field. On the other side is the button.
-    val text = edge + with(density) { (if (rtl) FIELD else TEXT_SIDE).toPx() }
+    // The letters begin after the edge of the field.
+    val text = edge + with(density) { TEXT_SIDE.toPx() }
     val rest = edge + with(density) { 22.dp.toPx() } + small / 2
     val deep = with(density) { SITS.toPx() } - small / 2
-    val line = places.wide - 2 * edge - with(density) { (FIELD + TEXT_SIDE).toPx() }
+    val line = places.wide - 2 * edge - with(density) { (TEXT_SIDE * 2).toPx() }
     // Only these two take their time. Where the field and the middle are can change under the slime, and it stays on them.
     val up by springy(if (middle && places.hasSeat) 1f else 0f)
     val goes = if (!awake) 0f else (if (rtl) line - places.caret.x else places.caret.x) * WALKS

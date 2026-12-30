@@ -211,7 +211,7 @@ class TimeTest {
         Situation("somebody shows something at that time") {
             plan(at(8))
             user.opensTheApp()
-            user.presses(user.text("show_new"))
+            user.records()
             check(Phone.until(60_000) { Link.doing.value == Doing.WATCHING }) { "the show doesn't begin" }
             clock(at(7, 59, 55))
             SystemClock.sleep(20_000)
