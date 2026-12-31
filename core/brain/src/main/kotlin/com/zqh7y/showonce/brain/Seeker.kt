@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
@@ -714,7 +715,7 @@ class Seeker(
     /** This press only leads to another page, and that page is already open. */
     private fun alreadyThere(look: Look): Boolean {
         val e = step.expected
-        if (step.once || step.doer != com.zqh7y.showonce.model.Doer.APP) return false
+        if (step.once || step.doer != Doer.APP) return false
         // The pages behind two tabs can look so alike that the show didn't count it as a new one.
         if (!e.newScreen) return step.kind == StepKind.PRESS && isTabOpen(look)
         val there = sameAs(e.screen, look)
@@ -732,6 +733,20 @@ class Seeker(
 
             else -> false
         }
+    }
+
+    /**
+     * The app was opened anew and comes back to the page it was left on: the very page that the first step leads to. Its button isn't there, but
+     * where it leads the run is already. Only asked when nothing else is left to try.
+     */
+    fun isOnePageFurther(look: Look): Boolean {
+        val name = step.mark?.name?.let(Clean::text) ?: return false
+        if (!reopened || step.once || step.doer != Doer.APP || step.kind != StepKind.PRESS || !step.expected.newScreen) return false
+        if (step.person != null || step.mark?.row?.name != null || Compare.begins(name) || Persons.isChat(look) || look.isLoading) return false
+        // "Leo" on "Who is watching?" leads to a page that looks the same for everybody. Only a page that says whose it is counts.
+        if (look.screen.nodes.indices.none { i -> look.visible(i) && Clean.text(look.face(i).name) == name }) return false
+        val there = sameAs(step.expected.screen, look)
+        return there >= SURELY_THERE && sameAs(step.mark?.screen, look) < there - 0.3
     }
 
     /** Otherwise it may be the chat of somebody else with this name. That is what the list is looked through for. */

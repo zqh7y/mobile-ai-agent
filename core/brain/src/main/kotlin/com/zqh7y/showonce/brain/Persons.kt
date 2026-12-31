@@ -407,7 +407,7 @@ object Persons {
         States.cut(title)?.let { bare -> if (Label(bare).name == n) return true }
         // Some apps draw the name and what she is doing as one text with two lines. The first of them is the name, as it would be alone.
         val rows = title.trim().lines().map(String::trim)
-        if (rows.size == 2 && isSubtitle(rows[1]) && Label(rows[0]).name == n) return true
+        if (rows.size == 2 && (isSubtitle(rows[1]) || isWhenSeen(rows[1])) && Label(rows[0]).name == n) return true
         // "Anna 🔥46" is Anna, and she was "Anna 🔥45" yesterday.
         CalledToday.withoutStreak(title)?.let { bare -> return holds(bare, CalledToday.withoutStreak(name) ?: name) }
         val at = t.indexOf(n)
@@ -419,6 +419,10 @@ object Persons {
         // "Anna, online" is Anna. "Anna, Ben" is a group and "Anna (work)" is somebody else.
         return isApart(before.reversed()) && isApart(after) && onlyStatus(before) && onlyStatus(after) && !isPartOfName(after)
     }
+
+    /** "active 20 min ago". "6 members" isn't about when: that is a group. */
+    private fun isWhenSeen(line: String): Boolean = line.any(Char::isLetter) && Presence.isQuiet(line) ||
+        ago.containsMatchIn(line) && !Presence.warns(line) && isSubtitle(ago.replace(line, " "))
 
     /** A few words, and no other names and no number of members. */
     internal fun isSubtitle(line: String): Boolean =

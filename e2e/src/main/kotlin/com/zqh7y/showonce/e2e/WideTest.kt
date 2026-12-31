@@ -51,7 +51,7 @@ class WideTest {
     }
 
     /** @property inside the words that lie in a thing without a name, like the row around a switch */
-    private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "", val inside: Set<String> = emptySet()) {
+    private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "", var inside: Set<String> = emptySet()) {
         val name = word?.run { text.ifBlank { if (id.isNotEmpty()) "@$id" else "no name" }.take(40) } ?: "$how"
         override fun toString() = when (how) {
             How.WRITE -> "$name=$text"
@@ -290,9 +290,20 @@ class WideTest {
             for (s in way) {
                 quiet()
                 when (s.how) {
-                    How.PLACE -> finger.place(s.x, s.y)
+                    How.PLACE -> {
+                        // The page has its words by now. Tomorrow the same row may lie lower.
+                        val page = words()
+                        page.filter { it.pressable && it.box.contains(s.x, s.y) }.minByOrNull { it.box.width() * it.box.height() }?.let {
+                            s.inside =
+                                wordsIn(it, page)
+                        }
+                        finger.place(s.x, s.y)
+                    }
+
                     How.UP, How.SIDE -> finger.moves(across(s.how))
+
                     How.BACK -> finger.back()
+
                     else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
@@ -390,7 +401,7 @@ class WideTest {
                 val fits = way.any { s ->
                     val w = s.word
                     when {
-                        w == null -> s.how == How.PLACE && box.contains(s.x, s.y)
+                        w == null -> s.how == How.PLACE && (box.contains(s.x, s.y) || s.inside.isNotEmpty() && s.inside.all { it in inside })
                         w.text.isNotBlank() && w.text.lowercase(Locale.ROOT).trim() in inside -> true
                         s.inside.isNotEmpty() && s.inside.all { it in inside } -> true
                         else -> isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())

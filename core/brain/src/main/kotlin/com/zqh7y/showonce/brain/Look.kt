@@ -692,6 +692,15 @@ class Look(private val raw: Screen) {
         var position = 0
         val known = children.firstNotNullOfOrNull { c -> nodes[c].row?.let { c to it } }
         val invitations = Invitation.rowsOf(this, children)
+        val inOneLine = children.filter { rowName(it).let { n -> n != null && isInOneLine(it, n) } }.let {
+            if (it.size * 2 >
+                children.size
+            ) {
+                it
+            } else {
+                emptyList()
+            }
+        }
         return children.map { c ->
             val name = rowName(c)
             val ad = isAd(c) || c in invitations
@@ -707,10 +716,15 @@ class Look(private val raw: Screen) {
                 if (real) absoluteOr(absolute, here, list) else -1,
                 real,
                 ad,
-                spoken = if (name != null && nodes[name].text.usable() != null) null else spoken(c),
+                spoken = if (name != null && nodes[name].text.usable() != null) nodes[name].text.takeIf { c in inOneLine } else spoken(c),
             )
         }.let(CalledToday::withOwn)
     }
+
+    /** "Anna, see you, 8:15, 2 unread": everything about a chat is written in one text, and nothing else stands in the row. */
+    private fun isInOneLine(row: Int, name: Int): Boolean =
+        (sequenceOf(row) + screen.below(row)).none { it != name && nodes[it].visible && nodes[it].text.usable() != null } &&
+            nodes[name].text?.let(CalledToday::isWholeChat) == true
 
     /** The line above a row that belongs to all rows below it. Null when there is none, or when it is out of view. */
     fun headline(list: Int, row: Int): String? = rows(list).takeWhile { it.node != row }.lastOrNull { !it.ad && looksLikeHeader(it.node) }?.name
@@ -1112,7 +1126,17 @@ class Look(private val raw: Screen) {
         if (!field.editable || Clean.words(text).size > CHOICE_WORDS || text.lines().size > 1) return false
         // The number in the middle of a wheel lies in it as a field, too.
         return screen.upwards(i).any { nodes[it].role == Role.PICKER } ||
-            nodes.indices.any { nodes[it].role == Role.PICKER && visible(it) && nodes[it].box == field.box }
+            nodes.indices.any { nodes[it].role == Role.PICKER && visible(it) && nodes[it].box == field.box } || opensList(i)
+    }
+
+    /** The little arrow at the end of the box says it: "Show dropdown menu". */
+    private fun opensList(field: Int): Boolean {
+        val box = nodes[field].box
+        return nodes.indices.any { i ->
+            val b = nodes[i].box
+            i != field && nodes[i].clickable && !nodes[i].editable && visible(i) && b.centerY in box.top..box.bottom && b.width < box.width &&
+                b.left <= box.right + b.width && b.right >= box.left - b.width && dropdown.matches(Clean.text(nodes[i].description))
+        }
     }
 
     /** Everything with a check mark, by its name. */
@@ -1392,6 +1416,14 @@ class Look(private val raw: Screen) {
 
         /** About as high as one line of text. */
         private const val LINE = 60
+
+        private val dropdown = WordList(
+            "dropdown", "drop down", "раскрывающееся меню", "раскрывающийся список", "выпадающее меню", "выпадающий список", "תפריט נפתח", "רשימה נפתחת",
+            "спадне меню", "розкривне меню", "menú desplegable", "lista desplegable", "dropdown menü", "drop down menü", "menu déroulant", "liste déroulante",
+            "menu a discesa", "elenco a discesa", "menu suspenso", "lista suspensa", "menu pendente", "açılır menü*", "açılır liste*",
+            "menu rozwijane", "listę rozwijaną",
+            "vervolgkeuzemenu", "rullgardinsmeny*", "القائمة المنسدلة", "قائمة منسدلة",
+        )
         private const val TABS = 3
         private const val SIGN_WORDS = 3
 

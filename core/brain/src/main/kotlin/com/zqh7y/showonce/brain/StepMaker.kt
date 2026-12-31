@@ -332,11 +332,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val l = look ?: return
         // An app can press its own buttons. Only a press with a finger shortly before counts.
         val touch = lastTouch
+        // The glass gives a long press on only when the finger is gone, and then it takes its time once more.
+        if (touch?.kind == TouchKind.HOLD && !e.hold && wasShort(e, l, HOLD_AGAIN_MILLIS)) return
         if (touch == null || e.at - touch.at > FINGER_MILLIS) return
         // With the glass on, the finger already told us. The event only repeats it.
         if (touch.kind != TouchKind.OUTSIDE) return
         // An app that has nothing for a long press lets the phone make a short one of it as soon as the finger is gone.
-        if (!e.hold && touch.at == usedTouchAt && wasShort(e, l)) return
+        if (!e.hold && touch.at == usedTouchAt && wasShort(e, l, HOLD_ENDS_MILLIS)) return
         // One finger, one press. A row that presses its own switch tells about both.
         if (touch.at == usedTouchAt) return
         val node = e.node ?: return
@@ -351,8 +353,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     /** The long press of the same finger on the same button was none. @return whether it was put right */
-    private fun wasShort(e: RawClick, l: Look): Boolean {
-        val o = open?.takeIf { it.step.kind == StepKind.HOLD && it.at == lastPressAt && e.at - it.at <= HOLD_ENDS_MILLIS } ?: return false
+    private fun wasShort(e: RawClick, l: Look, millis: Long): Boolean {
+        val o = open?.takeIf { it.step.kind == StepKind.HOLD && it.at == lastPressAt && e.at - it.at <= millis } ?: return false
         val before = o.before ?: return false
         val node = e.node ?: return false
         val held = o.node ?: return false
@@ -1208,6 +1210,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
         /** From the word about a long press to the end of the finger. A slow phone needs about half a second. */
         private const val HOLD_ENDS_MILLIS = 1_200L
+        private const val HOLD_AGAIN_MILLIS = 4_000L
         const val APP_FILLS_MILLIS = 900L
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L

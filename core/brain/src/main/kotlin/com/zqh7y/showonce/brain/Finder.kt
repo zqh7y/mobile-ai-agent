@@ -979,7 +979,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         when (val cover = look.coveredBy(best.node)) {
             Look.Cover.Keyboard -> return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
             is Look.Cover.Window -> return Answer.InTheWay(popup(look, cover.index, null, scene.hash))
-            is Look.Cover.Thing -> return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
+            is Look.Cover.Thing -> if (!wasThere(scene, step, cover.node)) return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
             is Look.Cover.Notice, null -> Unit
         }
         // A dialog that wasn't there during the show blocks the page, also where it doesn't cover the button.
@@ -994,6 +994,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             elsewhere(scene, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
+    }
+
+    /** The empty frame for a picture lay over these words in the show as well, and the press reached them all the same. */
+    private fun wasThere(scene: Scene, step: Step, cover: Int): Boolean {
+        val id = scene.s.nodes[cover].viewId ?: return false
+        val shown = scene.mark.screen
+        if (step.byFinger || scene.hash.of(id) !in shown.ids || shown.ids.size < FEW_IDS || scene.look.face(cover).hasName) return false
+        val now = scene.look.print(scene.hash)
+        return shown.ids.all { it in now.ids } && now.ids.all { it in shown.ids }
     }
 
     /**
@@ -1389,6 +1398,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     private companion object {
+        /** With fewer ids than this a page can't be told from another one. */
+        private const val FEW_IDS = 4
+
         /** More than this share of what stood around the button has to be there again. */
         const val HALF = 0.5
 

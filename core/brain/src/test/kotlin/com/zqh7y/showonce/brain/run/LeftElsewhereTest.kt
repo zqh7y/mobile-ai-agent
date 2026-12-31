@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.brain.run
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
@@ -44,9 +46,16 @@ class LeftElsewhereTest {
             }
 
             "forest" -> screen("com.walks") {
-                text("Forest walk")
+                text("Forest")
                 text("Four miles, mostly flat")
                 button("Show the map", id = "map")
+            }
+
+            "sounds" -> screen("com.walks") {
+                text("Sounds of the forest")
+                text("Birds and wind")
+                field("Voice", id = "voice", text = "Whole walk", box = Box(40, 500, 900, 640))
+                button(id = "end_icon", description = "Show dropdown menu", box = Box(900, 500, 1040, 640))
             }
 
             else -> screen("com.walks") {
@@ -111,6 +120,36 @@ class LeftElsewhereTest {
         phone.run(task(open, forest))
         assertThat(phone.questions).hasSize(1)
         assertThat(w.log).containsExactly("open")
+    }
+
+    private val map = Step("s5", StepKind.PRESS, marks.of(shown.at("forest"), "Show the map"), expected = Expected(anyChange = true))
+
+    @Test
+    fun `an app that comes back to where it was left needs the first step no more`() {
+        val w = Walks(start = "forest")
+        val phone = FakePhone(w)
+        phone.run(task(open, forest, map))
+        assertThat(w.log.filter { it.startsWith("press") }.distinct()).containsExactly("press Show the map")
+        assertThat(w.log).contains("open at start")
+    }
+
+    @Test
+    fun `when nothing comes after it, or another page is open, he is asked`() {
+        for ((page, steps) in listOf("forest" to arrayOf(open, forest), "diary" to arrayOf(open, forest, map))) {
+            val w = Walks(start = page)
+            val phone = FakePhone(w).apply { onAsk = { _, _ -> listOf(RunEvent.Stop(now, StopReason.USER)) } }
+            phone.run(task(*steps))
+            assertWithMessage(page).that(phone.questions).hasSize(1)
+            assertWithMessage(page).that(w.log.filter { it.startsWith("press") }).isEmpty()
+        }
+    }
+
+    @Test
+    fun `what was chosen from a list is nothing that somebody wrote`() {
+        val w = Walks(start = "home", left = "sounds")
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, forest))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.questions).isEmpty()
     }
 
     @Test

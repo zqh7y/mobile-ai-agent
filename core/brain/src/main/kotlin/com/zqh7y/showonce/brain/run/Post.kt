@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain.run
 
 import com.zqh7y.showonce.brain.Aftermath
+import com.zqh7y.showonce.brain.CalledToday
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
@@ -41,6 +42,9 @@ internal object PostSigns {
         }
     }
 
+    /** "! see you": the mark stands in front of the words that didn't go. */
+    fun isMark(word: String): Boolean = Clean.text(word) in marks
+
     private fun isOnly(clean: String, list: WordList): Boolean =
         list.matches(clean) && Clean.words(list.cut(clean)).none { w -> w.any(Char::isLetterOrDigit) && w !in around }
 
@@ -62,6 +66,8 @@ internal object PostSigns {
     )
 
     private val waiting = WordList(
+        "in line", "goes out when", "goes out with", "уйдёт при", "уйдет при", "уйдёт когда", "уйдет когда", "יישלח כש*", "תישלח כש*",
+        "saldrá cuando", "wyjdzie po",
         "waiting for network", "waiting for connection", "waiting for internet", "waiting to send", "waiting to be sent", "will be sent when",
         "will send when",
         "not sent yet", "queued", "pending", "scheduled to send",
@@ -98,6 +104,9 @@ internal object PostSigns {
         "não entregue", "não foi enviada", "não foi possível enviar",
         "falha", "falhou", "erro", "tentar novamente", "tente novamente", "niet verzonden", "niet bezorgd", "niet afgeleverd", "verzenden mislukt",
         "mislukt", "opnieuw proberen", "probeer opnieuw",
+        "call failed", "didn't connect", "couldn't connect", "не состоялся", "нет связи", "не відбувся", "немає зв'язку", "falló", "fallida", "sin conexión",
+        "sin internet", "nieudane", "nieudana", "brak połączenia", "brak internetu", "échoué", "échouée", "pas de connexion", "keine verbindung",
+        "nessuna connessione", "non riuscita", "sem conexão", "sem internet", "bağlantı yok", "geen verbinding", "ingen anslutning", "لا يوجد اتصال",
         "inte skickat", "inte levererat", "ej skickat", "ej levererat", "kunde inte skickas", "kunde inte skicka", "misslyckades", "försök igen",
         "لم يتم الإرسال", "لم يتم التسليم", "لم ترسل", "لم تصل", "تعذر الإرسال", "فشل الإرسال", "فشل", "إعادة المحاولة", "أعد المحاولة", "خطأ",
     )
@@ -113,6 +122,10 @@ internal object PostSigns {
     private val around = setOf(
         "message", "messages", "photo", "video", "sticker", "file", "tap", "touch", "click", "press", "hold", "here", "to", "again", "the", "this", "your",
         "a",
+        "goes", "out", "with", "שיחה", "השיחה", "вызов", "chamada", "уйдёт", "уйдет", "подключении", "связи", "יישלח", "תישלח", "כשיהיה", "כשתהיה",
+        "חיבור", "saldrá", "cuando", "haya", "conexión",
+        "wyjdzie", "po", "połączeniu", "call", "звонок", "вызов", "дзвінок", "llamada", "połączenie", "appel", "anruf", "chiamata", "chamada",
+        "arama", "oproep", "samtal", "z", "internetem",
         "it", "for", "details", "more", "please", "and", "send", "sending", "sent", "you", "are", "you're", "re", "back", "online", "now", "is", "network",
         "connection", "check", "delivery", "be", "when", "connected", "t",
         "сообщение", "сообщения", "сообщений", "фото", "видео", "стикер", "файл", "нажмите", "коснитесь", "чтобы", "еще", "раз", "снова",
@@ -452,7 +465,7 @@ internal class Post {
     private fun textOf(look: Look, row: Int): String = wordsOf(look, row).joinToString(" ") { Clean.text(it) }
 
     private fun rowNames(look: Look): List<String> = look.screen.nodes.indices.filter { look.screen.nodes[it].role.holdsRows && look.visible(it) }
-        .flatMap { l -> look.rows(l) }.mapNotNull { it.name }
+        .flatMap { l -> look.rows(l) }.flatMap { r -> listOfNotNull(r.name) + if (r.spoken == null) emptyList() else CalledToday.namesOf(r) }
 
     /** A page in the browser has no list that says it is one. */
     private fun looseNames(look: Look): List<String> {
@@ -508,6 +521,7 @@ internal class Post {
             if (n.editable || n.role == Role.TAB || !look.visible(i)) continue
             // "9:05 Not sent" is one text in some apps.
             val said = listOfNotNull(n.text, n.description).flatMap { t -> listOf(t) + t.split(parts) + hour.split(t).drop(1) }.distinct()
+                .map { t -> t.substringBefore(' ').takeIf(PostSigns::isMark) ?: t }
             val place = look.rowOf(i)
             val sign = said.firstNotNullOfOrNull(PostSigns::read) ?: PostSign.LOST.takeIf { saysNo(look, i, place?.second) } ?: continue
             if (place == null) {
