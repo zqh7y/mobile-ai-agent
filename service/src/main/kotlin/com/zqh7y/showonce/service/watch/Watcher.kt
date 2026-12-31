@@ -386,7 +386,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         // An app that is just opening may not be in Android's list yet, and nothing tells when it is.
         // The same when nothing stands on it: then only the system is there so far, or a frame that is still empty. Some browsers
         // fill it and tell nobody.
-        if (!dirty && (!sees || isBare(s))) plan(BUSY)
+        if (!dirty && (!sees || isBare(s) || mind.wantsLook)) plan(BUSY)
         sees = true
     }
 

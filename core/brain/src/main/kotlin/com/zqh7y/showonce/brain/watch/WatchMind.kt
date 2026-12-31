@@ -184,6 +184,9 @@ open class WatchMind(
     /** Apps that told a press during this show. What they don't tell is gone from the page (see [Suspects]). */
     private val tells = HashSet<String>()
 
+    /** Since when a big part of the page says nothing about itself. */
+    private var drawnSince = NEVER
+
     /** What happened since a question that isn't answered yet, and further questions. */
     private val waiting = ArrayDeque<Waiting>()
     private var count = 0
@@ -1151,6 +1154,19 @@ open class WatchMind(
         if (trail.size > MAX_TRAIL) trail.removeAt(0)
     }
 
+    /**
+     * The menu of a game may be made of real buttons that tell their presses, but its board is only a drawing and tells nothing. An app
+     * that is loading looks the same, so the page has to stay like that for a moment.
+     */
+    private fun isDrawn(s: Sign.Seen, now: Look): Boolean {
+        val drawn = (now.isBlank || now.hasBoard) && !s.screen.cut
+        if (!drawn) drawnSince = NEVER else if (drawnSince == NEVER) drawnSince = s.at
+        return drawn && s.at - drawnSince >= STAYS_DRAWN
+    }
+
+    /** The page may be a drawing, and nobody tells when it is time to be sure. Look again soon. */
+    val wantsLook: Boolean get() = way == Way.BOTH && !glass && drawnSince != NEVER
+
     private fun putGlass(s: Sign.Seen, now: Look, out: MutableList<Order>) {
         val pkg = s.screen.packageName
         val place = pkg !in context.launchers && pkg != SYSTEM_UI && pkg != "android"
@@ -1162,7 +1178,7 @@ open class WatchMind(
 
             // A question closes at once when it is answered, and then nobody tells which answer it was. And whoever
             // draws everything himself never tells anything.
-            Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells
+            Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
         }
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
         // A page that is still being built says nothing about what it will hide.
@@ -1198,6 +1214,9 @@ open class WatchMind(
         const val KNOWN_PAGE = 0.7
         const val MAX_TRAIL = 20
         const val FEW = 3
+
+        /** A page that says nothing for so long isn't loading any more. */
+        const val STAYS_DRAWN = 600L
 
         /** A page that came up a moment ago may still get its rows. */
         const val STILL_LOADING = 8_000L

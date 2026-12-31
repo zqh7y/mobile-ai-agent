@@ -1214,6 +1214,12 @@ class Look(private val raw: Screen) {
         nodes.none { it.visible && (it.clickable || it.longClickable || it.checkable || it.editable || it.scrollable) }
     }
 
+    /**
+     * A big part of the page isn't described at all, like the board of a game between two rows of buttons. A press there is told by
+     * nobody. The free end of a list doesn't count: nothing can be pressed there.
+     */
+    val hasBoard: Boolean by lazy(LazyThreadSafetyMode.NONE) { !isBlank && Board.isIn(this) }
+
     /** What a dialog says besides its buttons, line by line. Empty for whole pages. */
     fun question(window: Int): List<String> {
         val w = screen.windows.getOrNull(window) ?: return emptyList()

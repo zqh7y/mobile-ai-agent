@@ -463,6 +463,74 @@ class WatchMindTest {
         assertThat(m.kinds()).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
     }
 
+    /** The menu is made of real buttons, the board is a drawing. */
+    @Test
+    fun `a game that tells the presses in its menu says nothing about its board`() {
+        val drawing = screen(APP) { group(box = Box(0, 0, 1080, 2400)) {} }
+        val m = mind()
+        m.see(list)
+        m.click(newNote, drawing)
+        // It may still be loading.
+        assertThat(glass).isFalse()
+        assertThat(m.wantsLook).isTrue()
+        m.see(drawing, after = 1_000)
+        assertThat(glass).isTrue()
+        assertThat(m.wantsLook).isFalse()
+        m.tell(Sign.Covered(now))
+        now += 700
+        m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.TAP, 540, 900)))
+        m.see(drawing)
+        m.see(list)
+        assertThat(glass).isFalse()
+        assertThat(orders.filterIsInstance<Order.Hides>()).isEmpty()
+        assertThat(m.kinds()).containsExactly(StepKind.OPEN_APP, StepKind.PRESS, StepKind.PRESS_PLACE).inOrder()
+    }
+
+    @Test
+    fun `a page that loads for a moment gets no glass`() {
+        val m = mind()
+        m.see(list)
+        m.click(newNote, screen(APP) { group(box = Box(0, 0, 1080, 2400)) {} })
+        m.see(editor, after = 300)
+        m.see(editor, after = 3_000)
+        assertThat(orders).doesNotContain(Order.Glass(true))
+        assertThat(m.wantsLook).isFalse()
+    }
+
+    @Test
+    fun `a board between two rows of buttons gets the glass, and paper below the last row doesn't`() {
+        fun game(below: Boolean) = screen(APP, title = "Game") {
+            newNote = button("Leave", id = "leave", box = Box(20, 140, 160, 260))
+            text("Free the pink arrow", box = Box(20, 300, 1060, 420))
+            text("Time 00:30", box = Box(600, 140, 1060, 260))
+            text("No lives", box = Box(200, 140, 500, 260))
+            if (below) button("Undo", id = "undo", box = Box(700, 2150, 850, 2280))
+        }
+        for (below in listOf(true, false)) {
+            glass = false
+            val m = mind()
+            m.see(list)
+            m.click(settings, game(below))
+            m.see(game(below), after = 1_000)
+            assertThat(glass).isEqualTo(below)
+        }
+    }
+
+    @Test
+    fun `an empty list is no board`() {
+        val empty = screen(APP, title = "Notes") {
+            text("Notes", box = Box(20, 140, 1060, 260))
+            list(id = "list", box = Box(0, 300, 1080, 2100)) {}
+            button("New", id = "add", box = Box(100, 2150, 400, 2280))
+            button("Search", id = "find", box = Box(600, 2150, 900, 2280))
+        }
+        val m = mind()
+        m.see(list)
+        m.click(settings, empty)
+        m.see(empty, after = 2_000)
+        assertThat(glass).isFalse()
+    }
+
     @Test
     fun `an app that hid something before gets the glass right away`() {
         val m = mind(hiding = setOf(APP))
