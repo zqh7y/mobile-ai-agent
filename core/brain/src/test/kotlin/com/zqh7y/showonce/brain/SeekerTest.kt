@@ -325,6 +325,23 @@ class SeekerTest {
         }
     }
 
+    /** The same page with a box that opens a list, the way some apps build it: a field with the box in the same place. */
+    private fun choice(text: String) = letter(text).let { s ->
+        val field = s.nodes.first { it.editable }
+        s.copy(nodes = s.nodes + field.copy(role = Role.PICKER, editable = false, text = null, hint = null, viewId = null))
+    }
+
+    @Test
+    fun `what was chosen from a list is no text that somebody wrote`() {
+        val p = Play(Seeker(go(0), hash)) { if (it.backs > 0) taxi(isReady = true) else choice("Auto") }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.backs).isEqualTo(1)
+        // Longer than a choice: it may be written, whatever the box says.
+        val q = Play(Seeker(go(0), hash)) { choice("Dear Mrs. Gold, about") }
+        assertThat(q.play()).isEqualTo(Move.AskShow)
+        assertThat(q.moves).containsExactly(Move.AskShow)
+    }
+
     @Test
     fun `an app that somebody is writing in isn't left after going back led there`() {
         // "Back" led out of the taxi app, into a half-written letter of another one.

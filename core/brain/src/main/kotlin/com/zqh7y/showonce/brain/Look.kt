@@ -50,7 +50,7 @@ class Look(private val raw: Screen) {
     /** An app that hides its ids gives the same one to everything. That is as good as none. And web pages often don't call a list a list. */
     val screen: Screen = WebLists.named(
         if (raw.nodes.none { it.viewId.isHidden() }) raw else raw.copy(nodes = raw.nodes.map { if (it.viewId.isHidden()) it.copy(viewId = null) else it }),
-    )
+    ).let(Sheets::joined)
     private val nodes: List<Node> = screen.nodes
     private val faces = HashMap<Int, Face>()
 
@@ -193,13 +193,17 @@ class Look(private val raw: Screen) {
         val n = nodes[i]
         if (n.password) return Face(null, n.description, n.hint, label(i))
         // The content of a text field changes, its name doesn't.
-        if (n.editable) return Face(null, n.description, n.hint ?: n.text?.takeIf { it == n.hint }, label(i))
+        if (n.editable) return Face(null, n.description, n.hint.usable() ?: hintInside(i), label(i))
         val inside = inside(i)
         val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
         val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
         val named = text != null || description != null
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
     }
+
+    /** Some apps lay the hint into the field as a text of its own. It is the topmost one that isn't what was typed. */
+    private fun hintInside(i: Int): String? =
+        inside(i).filter { nodes[it].text.usable() != null && nodes[it].text != nodes[i].text }.minByOrNull { nodes[it].box.top }?.let { nodes[it].text }
 
     /** Everything in a thing that isn't a button of its own. */
     private fun inside(i: Int): List<Int> =
@@ -1040,7 +1044,17 @@ class Look(private val raw: Screen) {
     /** A field with something in it that a person may have written. */
     fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
         val n = nodes[i]
-        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except
+        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i)
+    }
+
+    /** A box that opens a list, like "Auto": some apps build it as a field, but what stands in it was chosen and not written. */
+    fun isChoice(i: Int): Boolean {
+        val field = nodes[i]
+        val text = field.text.usable() ?: return false
+        if (!field.editable || Clean.words(text).size > CHOICE_WORDS || text.lines().size > 1) return false
+        // The number in the middle of a wheel lies in it as a field, too.
+        return screen.upwards(i).any { nodes[it].role == Role.PICKER } ||
+            nodes.indices.any { nodes[it].role == Role.PICKER && visible(it) && nodes[it].box == field.box }
     }
 
     /** Everything with a check mark, by its name. */
@@ -1279,6 +1293,7 @@ class Look(private val raw: Screen) {
             val n = nodes[o]
             if (n.window != nodes[i].window || !n.visible || !n.box.contains(x, y)) continue
             if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
+            if (Sheets.isWrittenOn(screen, i, o)) continue
             if (solid(o)) return Cover.Thing(o)
         }
         return noticeAt(x, y)?.let(Cover::Notice)
@@ -1320,6 +1335,9 @@ class Look(private val raw: Screen) {
         /** About as high as one line of text. */
         private const val LINE = 60
         private const val SIGN_WORDS = 3
+
+        /** What can be chosen is short. Longer texts were written by somebody. */
+        private const val CHOICE_WORDS = 3
         private const val SIGN_LENGTH = 24
         private const val SHORT_LINE = 40
 

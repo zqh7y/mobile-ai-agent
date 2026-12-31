@@ -215,13 +215,16 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         return a == b && (a.isNotEmpty() || now?.trim() == wanted?.trim())
     }
 
-    private companion object {
-        const val SHORT = 300L
+    internal companion object {
+        private const val SHORT = 300L
 
         /** Longer texts are messages and news, not signs. */
-        const val SHORT_TEXT = 90
+        private const val SHORT_TEXT = 90
 
-        val failed = WordList(
+        /** Does this line, which stands at nothing and goes away again, say that something went wrong? */
+        fun saysNo(line: String): Boolean = Clean.text(line).let { it.length <= SHORT_TEXT && failed.matches(it) } || PostSigns.read(line) == PostSign.LOST
+
+        private val failed = WordList(
             "not sent", "wasn't sent", "not delivered", "couldn't send", "could not send", "can't send", "cannot send", "unable to send", "failed", "failure",
             "no connection", "no internet", "no network", "you're offline", "you are offline", "connection lost", "try again", "went wrong", "error",
             "не отправлен*", "не доставлен*", "не удалось", "нет соединения", "нет подключения", "нет интернета", "нет сети", "нет связи", "вы не в сети",

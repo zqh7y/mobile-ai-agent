@@ -245,6 +245,7 @@ enum class Text(vararg slots: Slot) {
 
     /** The app waits for the network and may send it later by itself. */
     NOT_SENT_YET(NAMES),
+    MAYBE_NOT_SENT(NAMES),
     STOPPED(NUMBER),
 
     /** Before the first step. */

@@ -352,7 +352,7 @@ internal class Runner(
         val how = doIt(e)
         if (isCall && how != Outcome.CHANGED) calledAt = now()
         main { body.overlays.clean() }
-        give(RunEvent.Acted(how, now()))
+        give(RunEvent.Acted(how, now(), body.press.why))
     }
 
     /**
@@ -443,7 +443,9 @@ internal class Runner(
             }
 
             is Question.DidItWork -> {
-                val name = body.words.name(q.step)
+                // "Send" stands beside everybody. With his name it is clear which one is meant.
+                val who = q.step.mark?.let { m -> m.row?.takeIf { !it.whole }?.name ?: q.step.person.takeIf { m.line != null } }
+                val name = listOfNotNull(body.words.name(q.step), who).distinct().joinToString(" · ").ifEmpty { null }
                 val text = when {
                     q.byUser && name != null -> words.getString(R.string.missed_did_it_work, name)
                     q.byUser -> words.getString(R.string.missed_did_it_work_nameless)

@@ -1160,7 +1160,11 @@ open class WatchMind(
      */
     private fun isDrawn(s: Sign.Seen, now: Look): Boolean {
         val drawn = (now.isBlank || now.hasBoard) && !s.screen.cut
-        if (!drawn) drawnSince = NEVER else if (drawnSince == NEVER) drawnSince = s.at
+        if (!drawn) {
+            drawnSince = NEVER
+        } else if (drawnSince == NEVER) {
+            drawnSince = s.at
+        }
         return drawn && s.at - drawnSince >= STAYS_DRAWN
     }
 

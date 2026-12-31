@@ -19,7 +19,7 @@ Version 1.0, {date}
 
 Some apps hide presses from {app}. There a clear layer lies over the page while you show a task. It notices your finger and passes the press on to the app.
 
-*While it repeats a task,* {app} reads the screen to find the same buttons, presses them and types for you. It does this when you start the task or at a time you set. What it reads is used in that moment and not saved. It saves only the result: when the task ran and for how long, how many steps it did, whether it finished or why it stopped, and how many tokens it used. If you help it find a button, it saves that answer. If a page says something new about paying or deleting, if a new sentence stands beside a button, or if the app seems to take money, it saves that, only as numbers, so that it can ask you about the button once.
+*While it repeats a task,* {app} reads the screen to find the same buttons, presses them and types for you. It does this when you start the task or at a time you set. What it reads is used in that moment and not saved. It saves only the result: when the task ran and for how long, how many steps it did, whether it finished or why it stopped, and how many tokens it used. If you help it find a button, it saves that answer. If a page says something new about paying or deleting, if a new sentence stands beside a button, if the app itself writes a new line into the chat of a friend, or if the app seems to take money, it saves that, only as numbers, so that it can ask you about it once.
 
 *At a time you set,* and when you unlock the phone after it, {app} looks which app is open and whether somebody is typing, so that it doesn't interrupt you. It does this only when a task is due, and saves nothing of it.
 

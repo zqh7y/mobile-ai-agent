@@ -16,6 +16,7 @@ import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.service.Clock
 import com.zqh7y.showonce.service.read.Snapshot
+import com.zqh7y.showonce.service.read.idOf
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -84,6 +85,11 @@ class Press(
     var count = 0L
         private set
 
+    /** Why the last press came to nothing: which part of the button was different. Never a word from the screen. */
+    @Volatile
+    var why: String? = null
+        private set
+
     /** One press of ours, and everybody who has heard its touch already. The run and an open question both listen. */
     private class Own(@Volatile var until: Long) {
         val heard: MutableSet<Any> = ConcurrentHashMap.newKeySet()
@@ -113,6 +119,7 @@ class Press(
 
     /** Waits until it is done. Never call it on the main thread. */
     fun press(target: Target, reason: Reason): Outcome {
+        why = null
         if (reason == Reason.RUN && (!mayPress() || isOffLimits(target))) return Outcome.CHANGED
         return when (target) {
             is Target.Thing -> thing(target, reason)
@@ -144,11 +151,11 @@ class Press(
 
     /** Android's own thing for this node, if it is still the one we looked at and no rule forbids it. */
     private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason, enter: Boolean = false): AccessibilityNodeInfo? {
-        if (reason == Reason.RUN && Guard.press(look, node, enter) != null) return null
-        val live = at.live(node) ?: return null
+        if (reason == Reason.RUN && Guard.press(look, node, enter) != null) return null.also { why = "rule" }
+        val live = at.live(node) ?: return null.also { why = "gone" }
         val old = look.screen.nodes[node]
         val still = try {
-            live.refresh() && isSame(live, old)
+            if (live.refresh()) isSame(live, old) else false.also { why = "gone" }
         } catch (_: RuntimeException) {
             false
         }
@@ -157,13 +164,28 @@ class Press(
     }
 
     private fun isSame(live: AccessibilityNodeInfo, old: Node): Boolean {
+        why = difference(live, old)
+        return why == null
+    }
+
+    private fun difference(live: AccessibilityNodeInfo, old: Node): String? {
         val r = Rect().also(live::getBoundsInScreen)
-        val moved = r.left != old.box.left || r.top != old.box.top || r.right != old.box.right || r.bottom != old.box.bottom
-        if (moved || !live.isVisibleToUser || live.isEnabled != old.enabled || live.viewIdResourceName != old.viewId) return false
-        if (old.password || live.isPassword) return old.password == live.isPassword
+        val moved = listOf(r.left - old.box.left, r.top - old.box.top, r.right - old.box.right, r.bottom - old.box.bottom)
+        when {
+            moved.any { it != 0 } -> return "moved $moved"
+            !live.isVisibleToUser -> return "hidden"
+            live.isEnabled != old.enabled -> return "enabled"
+            idOf(live) != old.viewId -> return "id"
+        }
+        if (old.password || live.isPassword) return "password".takeIf { old.password != live.isPassword }
         // On a web page a button can say its hint in place of a text. The look has kept that apart, too.
         val text = live.text?.toString().takeUnless { live.isShowingHintText }
-        return old.editable || text == old.text && live.contentDescription?.toString() == old.description
+        return when {
+            old.editable -> null
+            text != old.text -> "text"
+            live.contentDescription?.toString() != old.description -> "description"
+            else -> null
+        }
     }
 
     // ---- Pressing ---------------------------------------------------------------------------------------------------
@@ -235,8 +257,10 @@ class Press(
         if (hit == node || s.isAbove(hit, node)) return true
         if (!s.isAbove(node, hit)) return false
         return s.upwards(hit).takeWhile { it != node }.filter { s.nodes[it].clickable || s.nodes[it].role == Role.SLIDER }.none { inside ->
-            // A frame inside that is nearly as big is the same button.
-            s.nodes[inside].box.area * 10 < s.nodes[node].box.area * 7 || Guard.press(look, inside) != null
+            // A frame inside that is nearly as big is the same button, and a slider in a slider is its knob.
+            val isPart = s.nodes[inside].box.area * 10 >= s.nodes[node].box.area * 7 ||
+                s.nodes[node].role == Role.SLIDER && s.nodes[inside].role == Role.SLIDER
+            !isPart || Guard.press(look, inside) != null
         }
     }
 

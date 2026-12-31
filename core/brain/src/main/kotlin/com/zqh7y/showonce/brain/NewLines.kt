@@ -55,8 +55,29 @@ object NewLines {
         return hours.any { h ->
             val t = nodes[h].box
             val beside = t.top < b.bottom && b.top < t.bottom + t.height && (t.left - b.right in 0..t.height || b.left - t.right in 0..t.height)
-            beside || t.bottom <= b.bottom && b.top - t.bottom in 0..t.height / 2 && t.left < b.right && b.left < t.right
+            beside || t.bottom <= b.bottom && b.top - t.bottom in 0..t.height / 2 && t.left < b.right && b.left < t.right && !isBelowAnother(look, h, i, hours)
         }
+    }
+
+    /** The hour stands closer to the message above it than to this line. Then it is the hour of that one. */
+    private fun isBelowAnother(look: Look, hour: Int, line: Int, hours: List<Int>): Boolean {
+        val nodes = look.screen.nodes
+        val t = nodes[hour].box
+        val gap = nodes[line].box.top - t.bottom
+        return nodes.indices.any { a ->
+            val b = nodes[a].box
+            a != line && a !in hours && nodes[a].window == nodes[hour].window && look.visible(a) && nodes[a].text.usable() != null &&
+                b.centerY < t.centerY && b.left < t.right && t.left < b.right && t.top - b.bottom < minOf(gap, t.height / 2)
+        }
+    }
+
+    /** One of several that are built alike, in a list that isn't around [node]. */
+    internal fun isInBubble(look: Look, i: Int, node: Int): Boolean {
+        val nodes = look.screen.nodes
+        val list = nodes[i].parent.takeIf { it >= 0 }?.let { nodes[it].parent } ?: return false
+        val id = nodes[i].viewId ?: return false
+        return list >= 0 && !look.screen.isAbove(list, node) &&
+            look.screen.below(list).count { nodes[it].viewId == id && nodes[nodes[it].parent].parent == list } > 1
     }
 
     /** At a message, or further up than one: a little message that comes up for a moment lies below all of them. */
@@ -93,7 +114,7 @@ object NewLines {
             if (!step.once && !isDialog && nodes[node].role == Role.RADIO) return emptyList()
             // What stands beside a heart, a bell and a share sign is the picture or the talk that they belong to.
             if (!step.once && !isDialog && isOneOfSigns()) return emptyList()
-            val lines = lines().filterNot(::isOfTheChat)
+            val lines = lines()
             if (isTranslated(lines)) return emptyList()
             val all = lines.flatMap { i -> parts(written(i)).filterNot { isKnown(it) }.mapNotNull { new(it, isTitle(i), isVaried) } }
             return if (isLoneCard()) {
@@ -161,12 +182,7 @@ object NewLines {
         /** "Anna · 9:05", "9:05 Delivered", "9:05": the little lines that stand at every message of a talk. */
         private val hours: List<Int> by lazy(LazyThreadSafetyMode.NONE) { hours(look, window) }
 
-        private fun isInBubble(i: Int): Boolean {
-            val list = nodes[i].parent.takeIf { it >= 0 }?.let { nodes[it].parent } ?: return false
-            val id = nodes[i].viewId ?: return false
-            return list >= 0 && !look.screen.isAbove(list, node) &&
-                look.screen.below(list).count { nodes[it].viewId == id && nodes[nodes[it].parent].parent == list } > 1
-        }
+        private fun isInBubble(i: Int): Boolean = isInBubble(look, i, node)
 
         private fun hasTimeBelow(i: Int) = nodes[i].parent.let { p ->
             p >= 0 && look.screen.below(p).filter { nodes[it].text.usable() != null }.toList().let { texts ->
@@ -178,31 +194,6 @@ object NewLines {
         private fun isOneOfMany(i: Int) = nodes[i].viewId.let { id ->
             id != null && nodes[i].parent >= 0 &&
                 look.screen.children(nodes[i].parent).count { nodes[it].viewId == id } > 1
-        }
-
-        /**
-         * "Anna changed the colours of this chat" stands among the messages, far from the button and from the field. It names nobody else, asks
-         * nothing and counts nothing. What a press does is said where the button is.
-         */
-        private fun isOfTheChat(i: Int): Boolean {
-            if (!isChat || isDialog || !step.once) return false
-            val high = look.windowBox(node).height
-            val b = nodes[i].box
-            val top =
-                nodes.indices.filter { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }.minOfOrNull { nodes[it].box.top }
-                    ?: return false
-            if (minOf(top, nodes[node].box.top) - b.bottom < high * FAR || b.top < high * TITLE) return false
-            val said = Clean.short(written(i))
-            val rest = mine.fold(said) { t, name -> Regex(Regex.escape(name), RegexOption.IGNORE_CASE).replace(t, " ") }.trim()
-            // Without his name it can be about anybody: "This number belongs to somebody else now".
-            if (Clean.text(rest) == Clean.text(said)) return false
-            if (rest.any { it.isDigit() || it in asking } || Clean.words(Clean.text(rest)).size > WORDS || Charges.isIn(Clean.text(rest)) ||
-                Against.loses(Clean.text(rest))
-            ) {
-                return false
-            }
-            // Whoever is named inside of a sentence is written with a big letter in most languages.
-            return !namesIt(Clean.text(said)) && rest.split(' ').drop(1).none { w -> w.firstOrNull()?.isUpperCase() == true }
         }
 
         private fun isTitle(i: Int) = !isDialog && nodes[i].box.centerY - look.windowBox(node).top < look.windowBox(node).height * TITLE
@@ -319,9 +310,6 @@ object NewLines {
     private val between = Regex("(?<=[.!?…])\\s+(?=\\P{Ll})|[。！？]|\\n+|\\s+[·•|]\\s+")
     private val ends = listOf("", ".", "!", "…", "?")
     private val many = Regex("(?<![\\p{L}\\d.,:/-])\\d[\\d.,]*\\s+\\p{L}+")
-    private const val asking = "?？؟:@\"«„“”€$₪₴₽£"
-    private const val WORDS = 9
-    private const val FAR = 0.12f
     private const val SENTENCE = 4
     private const val MOST = 6
     private const val SMALL = 6

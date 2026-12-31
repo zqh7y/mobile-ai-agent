@@ -202,6 +202,7 @@
     <string name="has_it">%1$s: сегодня вы уже отправили то же самое сами. Туда ничего не отправлено.</string>
     <string name="not_sent">Приложение пишет, что не отправлено: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="not_sent_yet">Пока не отправлено: %1$s. Приложение ждёт сеть и, возможно, отправит позже само.</string>
+    <string name="maybe_not_sent">Неясно, отправлено ли: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
     <string name="cut_short">Задача «%1$s» прервалась на середине.</string>

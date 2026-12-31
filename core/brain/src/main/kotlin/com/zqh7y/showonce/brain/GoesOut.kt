@@ -20,7 +20,10 @@ val Task.reachesSomebody: Boolean get() = WordHash(salt).let { hash ->
     val reach = Reach.of(flat, hash)
     reach.steps.withIndex().any { (i, f) ->
         reach.out[i] &&
-            (f.step.person != null || f.member != null || reach.opener[i] >= 0 || reach.isInRow(i) || f.step.isSending)
+            (
+                f.step.person != null || f.member != null || reach.opener[i] >= 0 || reach.isInRow(i) || f.step.isSending ||
+                    f.step.once && Reach.ticks(reach.steps, i).isNotEmpty()
+                )
     }
 }
 

@@ -147,7 +147,15 @@ abstract class OnVirtualPhone : DefaultTask() {
         File(File(home, "docs/bench").apply { mkdirs() }, "${LocalDate.now()}-$name-api${prop("ro.build.version.sdk")}.md")
 
     /** The phone can die in the middle of a test, and then there is no version, only a sentence about it. */
-    private fun prop(name: String): String = adb("shell", "getprop", name).trim().let { v -> if (v.isNotEmpty() && v.all { it.isLetterOrDigit() || it == '.' }) v else "gone" }
+    private fun prop(name: String): String = adb("shell", "getprop", name).trim().let { v ->
+        if (v.isNotEmpty() &&
+            v.all { it.isLetterOrDigit() || it == '.' }
+        ) {
+            v
+        } else {
+            "gone"
+        }
+    }
 
     protected fun install(apk: File) {
         // A new Android says that it has started before it can install anything.

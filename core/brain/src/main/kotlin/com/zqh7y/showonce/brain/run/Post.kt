@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain.run
 
+import com.zqh7y.showonce.brain.Aftermath
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
@@ -145,6 +146,9 @@ internal class Post {
         /** The app said that it went out, or another page was seen after it, and there was a network. */
         var wasOnline = false
 
+        /** A line came up right after it that nobody knows, neither from the show nor by its words. */
+        var isDoubted = false
+
         /** "Delivered" stood beside it. */
         var wasSeenOut = false
 
@@ -161,6 +165,15 @@ internal class Post {
 
         /** He let the app try it once more. So what the page said until then is over as soon as it is gone. */
         var isTriedAgain = false
+
+        /** The page before it went out, until the message was seen in the chat, and where it stood then. */
+        var pageBefore: Look? = null
+        var isTyped = true
+        var stand: SentText.Stand? = null
+        var standsIn: String? = null
+
+        /** Since then it doesn't stand there any more, or -1. */
+        var goneSince = -1L
     }
 
     /** "Wave" in Anna's row. It says "Waved" afterwards, and "Wave" again when that didn't work. */
@@ -183,7 +196,15 @@ internal class Post {
         }
     }
 
-    private class Line(val sign: PostSign, val key: String, val row: String?, val names: List<String>, val isLast: Boolean, val isInTalk: Boolean = false)
+    private class Line(
+        val sign: PostSign,
+        val key: String,
+        val row: String?,
+        val names: List<String>,
+        val isLast: Boolean,
+        val isInTalk: Boolean = false,
+        val said: String? = null,
+    )
 
     private val letters = ArrayList<Letter>()
 
@@ -201,7 +222,7 @@ internal class Post {
     }
 
     /** Step [i] went out to all of [people]: the name in the task, and the name in the title. */
-    fun wentOut(i: Int, people: List<Set<String>>, text: String?, look: Look?, now: Long, node: Int? = null, isHis: Boolean = false) {
+    fun wentOut(i: Int, people: List<Set<String>>, text: String?, look: Look?, now: Long, node: Int? = null, isHis: Boolean = false, isTyped: Boolean = true) {
         for (p in people) {
             if (p.isNotEmpty()) {
                 letters +=
@@ -217,6 +238,8 @@ internal class Post {
                         look?.let(Persons::heading),
                     ).also { l ->
                         if (look != null && node != null) l.button = Button(look, node)
+                        if (look != null && l.text != null && Persons.isChat(look)) l.pageBefore = look
+                        l.isTyped = isTyped
                         // What stands there already is about something older.
                         if (look != null && isHis) l.old = read(look).groupingBy { it.key }.eachCount()
                         if (isOffline) l.waits()
@@ -232,6 +255,11 @@ internal class Post {
 
     /** Somebody was meant to get what step [i] did. */
     fun knows(i: Int): Boolean = letters.any { it.step == i }
+
+    /** The only one who was meant to get what step [i] did. */
+    fun whoGets(i: Int): String? = letters.filter { it.step == i }.map { it.who }.distinct().singleOrNull()
+
+    fun isToSeveral(i: Int): Boolean = letters.count { it.step == i } > 1
 
     /** The page shows that it didn't go, in whatever words. */
     fun isLost(i: Int) = letters.filter { it.step == i }.forEach { it.sign = PostSign.LOST }
@@ -254,8 +282,12 @@ internal class Post {
      * @return true when it is clear now who didn't get it
      */
     fun isNamed(i: Int, lines: List<String>, isOtherwiseWithout: Boolean): Boolean {
-        val all = letters.filter { it.step == i }
+        val lost = lostIn(letters.filter { it.step == i }, lines, isOtherwiseWithout) ?: return false
+        lost.forEach { it.sign = PostSign.LOST }
+        return true
+    }
 
+    private fun lostIn(all: List<Letter>, lines: List<String>, isOtherwiseWithout: Boolean): List<Letter>? {
         // A row read out in one piece: "Anna, online".
         fun namesOf(l: Letter) = l.names.flatMapTo(LinkedHashSet()) { listOf(it, it.substringBefore(',')) }
         for (sentence in lines.flatMap { it.split(". ", "\n", "; ") }.map(Clean::text)) {
@@ -263,16 +295,14 @@ internal class Post {
             if (his.isEmpty()) continue
             val sign = PostSigns.read(his.flatMap(::namesOf).sortedByDescending { it.length }.fold(sentence) { s, n -> s.replace(Clean.text(n), " ") })
             if (sign == PostSign.WAITING || sign == PostSign.ON_ITS_WAY) continue
-            val lost = when {
+            return when {
                 sign == PostSign.LOST -> his
                 !isOtherwiseWithout || his.size == all.size -> continue
                 sign == PostSign.OUT -> all - his.toSet()
                 else -> his
             }
-            lost.forEach { it.sign = PostSign.LOST }
-            return true
         }
-        return false
+        return null
     }
 
     private fun holds(sentence: String, name: String): Boolean {
@@ -297,6 +327,9 @@ internal class Post {
     /** So long ago something went out, and nobody has heard that it didn't. */
     fun isWaiting(now: Long, millis: Long): Boolean = letters.lastOrNull()?.let { now - it.at < millis && it.sign == null } == true
 
+    /** The last thing that went out was for this one. */
+    fun isLast(name: String): Boolean = letters.lastOrNull()?.let { name in it.names } == true
+
     fun hasSent(name: String, text: String): Boolean = Clean.text(text).take(ENOUGH).let { t -> letters.any { name in it.names && it.text == t } }
 
     /** @param here whose chat it may be, besides those who got something. */
@@ -310,6 +343,7 @@ internal class Post {
         if (letters.isEmpty() && here == null) return
         val open = (letters.flatMapTo(LinkedHashSet()) { it.names } + listOfNotNull(here)).firstOrNull { Persons.isChat(look) && Persons.isOpen(look, it) }
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
+        if (open != null) mine.forEach { watch(it, look, now) }
         // Only what the app says now counts, but "not sent" stays said.
         val seen = if (open != null) mine else mine.filter { l -> rowNames(look).ifEmpty { looseNames(look) }.any { n -> l.names.any { isHim(n, it) } } }
         val heading = Persons.heading(look)
@@ -351,6 +385,32 @@ internal class Post {
             letters.filter { l -> l.app == look.screen.packageName && l.sign == null && !l.wasOnline }.forEach { it.waits() }
         }
     }
+
+    /** Some apps take a message away again a moment after it stood in the chat. Whatever they say about it then, she didn't get it. */
+    private fun watch(l: Letter, look: Look, now: Long) {
+        val was = l.stand
+        if (was == null) {
+            l.stand = l.pageBefore?.let { SentText.Stand.of(it, look, l.text.orEmpty(), isWhole = !l.isTyped) } ?: return
+            l.pageBefore = null
+            l.standsIn = nameOn(look)
+            return
+        }
+        // Another page that only seems to be his.
+        if (nameOn(look) != l.standsIn) return
+        when (was.isThere(look)) {
+            true -> l.goneSince = -1
+
+            false -> {
+                if (l.goneSince < 0) l.goneSince = now
+                if (now - l.goneSince >= GONE_MILLIS) l.sign = PostSign.LOST
+            }
+
+            null -> Unit
+        }
+    }
+
+    /** Without what he does right now. */
+    private fun nameOn(look: Look): String? = Persons.heading(look)?.lineSequence()?.first()?.substringBefore(',')?.trim()
 
     /**
      * What the app said about a letter counts until it says something else. A row in the list of chats without a word about it says nothing: many
@@ -416,7 +476,8 @@ internal class Post {
             } else {
                 buttons.filter { it.button?.isAsBefore(look) == null && now - it.at < MOST_MILLIS }
             }
-            whose.forEach { it.sign = PostSign.LOST }
+            // "Sent to 2. Not sent to Anna" is about Anna alone.
+            (line.said?.let { lostIn(whose, listOf(it), isOtherwiseWithout = true) } ?: whose).forEach { it.sign = PostSign.LOST }
             // Said once, it is about these, also while more goes out.
             return false
         }
@@ -447,13 +508,13 @@ internal class Post {
             if (n.editable || n.role == Role.TAB || !look.visible(i)) continue
             // "9:05 Not sent" is one text in some apps.
             val said = listOfNotNull(n.text, n.description).flatMap { t -> listOf(t) + t.split(parts) + hour.split(t).drop(1) }.distinct()
-            val sign = said.firstNotNullOfOrNull(PostSigns::read) ?: continue
             val place = look.rowOf(i)
+            val sign = said.firstNotNullOfOrNull(PostSigns::read) ?: PostSign.LOST.takeIf { saysNo(look, i, place?.second) } ?: continue
             if (place == null) {
                 // A row or a message that is read aloud in one piece, on a page that has no list.
                 val alone = alone(look, i)
                 if (alone == null) {
-                    out += Line(sign, "$sign", null, emptyList(), isLast = true, isInTalk = NewLines.isInTalk(look, i))
+                    out += Line(sign, "$sign", null, emptyList(), isLast = true, isInTalk = NewLines.isInTalk(look, i), said = n.text)
                 } else {
                     val isLast = s.nodes.indices.none { k ->
                         s.nodes[k].box.top >= n.box.bottom && look.visible(k) && look.rowOf(k) == null &&
@@ -472,6 +533,16 @@ internal class Post {
         return out
     }
 
+    /**
+     * A part of the words is enough where nobody but the app can write: in a line that comes up at the bottom, and on a sign without any text.
+     * In a list of chats it could be what a shop answered.
+     */
+    private fun saysNo(look: Look, i: Int, row: Int?): Boolean {
+        val n = look.screen.nodes[i]
+        if (n.text == null) return n.role == Role.IMAGE && n.description?.let(Aftermath::saysNo) == true
+        return row == null && SentText.isPassing(look, i) && Aftermath.saysNo(n.text.orEmpty())
+    }
+
     private val hour = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)\\s+")
 
     /** "Anna, 9:05, Not sent": a name or a message, the hour, and what became of it. */
@@ -486,22 +557,33 @@ internal class Post {
     /** Some apps say "Sent" first and "Not sent" a moment later, and some forget what is still on its way when its page is left. */
     fun mustStay(look: Look, now: Long): Boolean {
         val l = letters.lastOrNull() ?: return false
-        if (l.app != look.screen.packageName || l.sign == PostSign.LOST || l.sign == PostSign.WAITING || isOffline) return false
+        if (l.app != look.screen.packageName || l.sign == PostSign.LOST) return false
+        if (l.goneSince >= 0 && now - l.goneSince < GONE_MILLIS * 2) return true
+        if (l.sign == PostSign.WAITING || isOffline) return false
         if (now - l.at >= if (l.sign == PostSign.ON_ITS_WAY) MOST_MILLIS else STAYS_MILLIS) return false
         // Where nothing but the words stands in a chat, the app won't say it in the next second either.
-        return Persons.isChat(look) && l.names.any { Persons.isOpen(look, it) } && (l.text == null || SentText.isMoreThanWords(look, l.text))
+        return Persons.isChat(look) && l.names.any { Persons.isOpen(look, it) } && (l.text == null || l.stand != null || SentText.isMoreThanWords(look, l.text))
     }
 
     /** Nothing comes after the last one, so nobody would see what becomes of it. It gets a few seconds. */
     fun isOpen(look: Look, now: Long): Boolean {
         val l = letters.lastOrNull() ?: return false
         if (l.app != look.screen.packageName || l.sign == PostSign.LOST) return false
-        return now - l.at < LAST_MILLIS || isOnItsWay(now)
+        return now - l.at < LAST_MILLIS || isOnItsWay(now) || l.goneSince >= 0 && now - l.goneSince < GONE_MILLIS * 2
     }
 
+    /** The step whose message has just gone out, while a line about it may still come up. */
+    fun justOut(now: Long): Int? = letters.lastOrNull()?.takeIf { now - it.at < TOAST_MILLIS }?.step
+
+    /** Something was said about it, and nobody knows what. */
+    fun isDoubted(i: Int) = letters.filter { it.step == i && it.button?.hasChanged != true }.forEach { it.isDoubted = true }
+
     /** Who didn't get it, and for whom it still waits. */
-    fun notes(): List<RunNote> = letters.filter { it.sign != null }.groupBy { it.who }.map { (who, all) ->
-        if (all.any { it.sign == PostSign.LOST }) RunNote.NotSent(who) else RunNote.Waiting(who)
+    fun notes(): List<RunNote> = letters.filter { it.sign != null || it.isDoubted && !it.wasSeenOut }.groupBy { it.who }.map { (who, all) ->
+        when {
+            all.any { it.sign == PostSign.LOST } -> RunNote.NotSent(who)
+            else -> RunNote.Waiting(who, isUnsure = all.all { it.sign == null })
+        }
     }
 
     companion object {
@@ -519,6 +601,9 @@ internal class Post {
 
         /** So long nobody leaves a chat in which something has just gone out. */
         const val STAYS_MILLIS = 1_600L
+
+        /** So long a message may be out of the chat while the page is drawn anew. */
+        private const val GONE_MILLIS = 600L
 
         /** So long an app may say "Sending…". */
         const val MOST_MILLIS = 7_000L

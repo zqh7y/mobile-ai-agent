@@ -2,6 +2,7 @@ package com.zqh7y.showonce.brain
 
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
@@ -249,5 +250,77 @@ class FinderTest {
         assertThat(finder.find(moved, step(s, node), hash)).isNotInstanceOf(Answer.Found::class.java)
         val (changed, _) = page(listOf("One", "Four", "Five"), 800)
         assertThat(finder.find(changed, step(s, node), hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+
+    private fun voices(role: Role, vararg all: Pair<String, String>): Pair<Screen, List<Int>> {
+        val rows = ArrayList<Int>()
+        val s = screen("com.reader", title = "Voice") {
+            list(id = "voices") {
+                for ((name, about) in all) {
+                    rows += group(clickable = true, description = about, role = role) {
+                        text(name)
+                        text("On this phone")
+                    }
+                }
+            }
+        }
+        return s to rows
+    }
+
+    @Test
+    fun `of choices named alike the one that says every word from the show is taken`() {
+        val (s, rows) = voices(Role.RADIO, "English" to "voice a", "English" to "voice b", "English" to "voice c", "French" to "voice d")
+        val (now, there) = voices(Role.RADIO, "English" to "voice c", "English" to "voice b", "English" to "voice a", "French" to "voice d")
+        assertThat((finder.find(now, step(s, rows[0], StepKind.PICK_IN_LIST), hash) as Answer.Found).node).isEqualTo(there[2])
+        // None of them says the same, or two do.
+        val (others, _) = voices(Role.RADIO, "English" to "voice x", "English" to "voice y", "French" to "voice d")
+        assertThat(finder.find(others, step(s, rows[0], StepKind.PICK_IN_LIST), hash)).isNotInstanceOf(Answer.Found::class.java)
+        val (twice, _) = voices(Role.RADIO, "English" to "voice a", "English" to "voice a", "French" to "voice d")
+        assertThat(finder.find(twice, step(s, rows[0], StepKind.PICK_IN_LIST), hash)).isNotInstanceOf(Answer.Found::class.java)
+        // Rows that aren't choices can be people, and what stands below their names changes every day.
+        val (people, them) = voices(Role.GROUP, "Anna" to "good night", "Anna" to "ok", "Ben" to "hi")
+        val (today, _) = voices(Role.GROUP, "Anna" to "ok", "Anna" to "good night", "Ben" to "hi")
+        assertThat(finder.find(today, step(people, them[0], StepKind.PICK_IN_LIST), hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+
+    /** A field the way many new apps build it: the grey word in it is a text of its own. */
+    private fun search(typed: String? = null) = screen("com.x") {
+        group(box = Box(40, 340, 1_040, 500)) {
+            if (typed == null) text("Search", box = Box(180, 400, 320, 460))
+        }
+        list(id = "people", box = Box(0, 540, 1_080, 2_100)) { listOf("Anna", "Ben", "Carl").forEach { row { text(it) } } }
+    }.let { s -> s.copy(nodes = s.nodes.map { if (it.box == Box(40, 340, 1_040, 500)) it.copy(role = Role.FIELD, editable = true, text = typed.orEmpty()) else it }) }
+
+    @Test
+    fun `a grey word in a field is its hint and nobody's name`() {
+        val look = Look(search())
+        val field = look.screen.nodes.indexOfFirst { it.editable }
+        assertThat(look.face(field).hint).isEqualTo("Search")
+        assertThat(SentText.isSearch(look, field)).isTrue()
+        assertThat(Persons.heading(look)).isNull()
+        assertThat(look.writtenText()).isFalse()
+        assertThat(Look(search("milk")).writtenText()).isTrue()
+    }
+
+    @Test
+    fun `a wheel at the end of the bar is nobody, in any language, and a picture at its beginning may be somebody`() {
+        fun page(x: Int) = screen("com.x") {
+            group(clickable = true, box = Box(x, 170, x + 126, 296)) {
+                node(Node(description = "\u8bbe\u7f6e", box = Box(x + 30, 200, x + 96, 266)))
+            }
+            text("Welcome", box = Box(300, 1_100, 700, 1_180))
+        }
+        assertThat(Persons.leftOpen(Look(page(906)))).isNull()
+        assertThat(Persons.leftOpen(Look(page(40)))).isEqualTo("\u8bbe\u7f6e")
+    }
+
+    @Test
+    fun `a page with an empty text on it can be read for what the app is for`() {
+        val s = screen("com.x", title = "Settings") {
+            text("...")
+            text("\u200b")
+            text("Notes")
+        }
+        MoneyApps().seen(Look(s))
     }
 }

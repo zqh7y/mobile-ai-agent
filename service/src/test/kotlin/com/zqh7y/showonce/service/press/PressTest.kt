@@ -231,8 +231,16 @@ class PressTest {
     fun `a slider is pressed where it was shown and nowhere else`() {
         var slider = 0
         val page = Page { slider = node(Node(role = Role.SLIDER, box = Box(40, 800, 1_040, 900))) }
-        assertThat(press.press(Target.Thing(page.snapshot, page.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)).isEqualTo(Outcome.DONE)
-        assertThat(fingers.single()).isEqualTo(listOf(290, 850))
+        press.press(Target.Thing(page.snapshot, page.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)
+        assertThat(fingers.single()).isEqualTo(listOf(290, 850, 290, 850))
+        // Some sliders have their knob as a part of its own.
+        val knob = Page {
+            slider = group(clickable = true, role = Role.SLIDER, box = Box(40, 800, 1_040, 900)) {
+                node(Node(role = Role.SLIDER, box = Box(240, 800, 340, 900)))
+            }
+        }
+        press.press(Target.Thing(knob.snapshot, knob.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)
+        assertThat(fingers).hasSize(2)
         // Something lies on that place. The middle would be another value.
         val covered = Page {
             slider = node(Node(role = Role.SLIDER, box = Box(40, 800, 1_040, 900)))

@@ -56,7 +56,7 @@ internal class Purpose {
                 val text = Clean.text(raw)
                 val isTitle = n.box.bottom < top
                 if (isTitle && MoneyApps.isForWriting(text)) told.writes = true
-                if ((isTitle || Clean.words(text).size <= (if (text[0].isDigit()) FEW + 1 else FEW)) && calm.matches(text) || turns.matches(text) ||
+                if ((isTitle || Clean.words(text).size <= (if (text.firstOrNull()?.isDigit() == true) FEW + 1 else FEW)) && calm.matches(text) || turns.matches(text) ||
                     units.containsMatchIn(text)
                 ) {
                     told.calm += text

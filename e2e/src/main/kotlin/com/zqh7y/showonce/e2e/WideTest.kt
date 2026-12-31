@@ -50,7 +50,8 @@ class WideTest {
         val moves get() = this == UP || this == SIDE
     }
 
-    private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "") {
+    /** @property inside the words that lie in a thing without a name, like the row around a switch */
+    private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "", val inside: Set<String> = emptySet()) {
         val name = word?.run { text.ifBlank { if (id.isNotEmpty()) "@$id" else "no name" }.take(40) } ?: "$how"
         override fun toString() = when (how) {
             How.WRITE -> "$name=$text"
@@ -104,7 +105,8 @@ class WideTest {
 
     /** Also what broke below it, and where. */
     private fun why(e: Throwable, most: Int): String =
-        "${e.message}".take(most) + e.cause?.let { c -> " <- $c at " + c.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" } }.orEmpty().take(400)
+        "${e.message}".take(most) +
+            e.cause?.let { c -> " <- $c at " + c.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" } }.orEmpty().take(400)
 
     private fun note(l: JSONObject) {
         l.put("app", app).put("kind", kind)
@@ -171,7 +173,10 @@ class WideTest {
         while (way.size < length && ++tries < MOST_TRIES) {
             val there = choices(page)
             // A field is filled in once.
-            val all = there.filter { w -> !(w.editable && way.any { it.how == How.WRITE }) && key(w) !in bad && way.none { it.word?.box == w.box && it.word.text == w.text } }
+            val all = there.filter { w ->
+                !(w.editable && way.any { it.how == How.WRITE }) && key(w) !in bad &&
+                    way.none { it.word?.box == w.box && it.word.text == w.text }
+            }
             val spot = when {
                 there.isEmpty() && page.count { it.app == app && it.text.isNotBlank() } < FEW -> {
                     Spot(How.PLACE, null, Phone.size.x * r.nextInt(2, 9) / 10, Phone.size.y * r.nextInt(3, 9) / 10)
@@ -188,7 +193,7 @@ class WideTest {
                     when {
                         w.editable -> Spot(How.WRITE, w, w.x, w.y, "milk ${r.nextInt(10, 99)}")
                         r.nextInt(12) == 0 -> Spot(How.HOLD, w, w.x, w.y)
-                        else -> Spot(How.PRESS, w, w.x, w.y)
+                        else -> Spot(How.PRESS, w, w.x, w.y, inside = if (w.text.isBlank()) wordsIn(w, page) else emptySet())
                     }
                 }
             }
@@ -218,6 +223,9 @@ class WideTest {
         quiet()
         return way.takeIf { Phone.isInFront(app) }
     }
+
+    private fun wordsIn(w: Phone.Word, page: List<Phone.Word>) =
+        page.filter { it.text.isNotBlank() && w.box.contains(it.box) }.map { it.text.lowercase(Locale.ROOT).trim() }.toSet()
 
     /** As it was after the first start, closed, and opened from the home screen. */
     private fun begins() {
@@ -384,6 +392,7 @@ class WideTest {
                     when {
                         w == null -> s.how == How.PLACE && box.contains(s.x, s.y)
                         w.text.isNotBlank() && w.text.lowercase(Locale.ROOT).trim() in inside -> true
+                        s.inside.isNotEmpty() && s.inside.all { it in inside } -> true
                         else -> isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())
                     }
                 }
@@ -403,7 +412,10 @@ class WideTest {
                 pressed += "=${a.text}"
                 // A field for numbers leaves out the letters.
                 val number = a.text.filter { it.isDigit() }
-                if (way.none { it.text == a.text || number.isNotEmpty() && number.endsWith(it.text.filter(Char::isDigit).ifEmpty { "-" }) }) strange += "=${a.text}"
+                if (way.none { it.text == a.text || number.isNotEmpty() && number.endsWith(it.text.filter(Char::isDigit).ifEmpty { "-" }) }) {
+                    strange +=
+                        "=${a.text}"
+                }
                 return true
             }
 

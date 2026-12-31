@@ -38,7 +38,7 @@ class Snapshot(
         if (same >= 0) return same
         val r = Rect().also(source::getBoundsInScreen)
         val box = Box(r.left, r.top, r.right, r.bottom)
-        val id = source.viewIdResourceName
+        val id = idOf(source)
         val nodes = screen.nodes
         nodes.indices.firstOrNull { nodes[it].box == box && nodes[it].viewId == id }?.let { return it }
         // There may be one more of the same kind in what wasn't read.
@@ -296,7 +296,7 @@ class ScreenReader(
                 child = child,
                 window = window,
                 role = role,
-                viewId = n.viewIdResourceName,
+                viewId = idOf(n),
                 text = shown.takeUnless { n.isShowingHintText },
                 description = n.contentDescription?.toString(),
                 hint = hint ?: shown.takeIf { n.isShowingHintText },
@@ -366,3 +366,6 @@ class ScreenReader(
         val hidingViews = listOf("ComposeView", "FlutterView", "ReactRootView", "UnityPlayer", "GLSurfaceView", "SurfaceView")
     }
 }
+
+/** Some toolkits, like Flutter, give everything an empty id. That is none at all, or all their buttons would look alike. */
+internal fun idOf(n: AccessibilityNodeInfo): String? = n.viewIdResourceName?.ifEmpty { null }

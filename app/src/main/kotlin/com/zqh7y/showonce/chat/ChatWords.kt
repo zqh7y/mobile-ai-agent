@@ -309,6 +309,7 @@ private val Text.id: Int get() = when (this) {
     Text.HAS_IT -> R.string.has_it
     Text.NOT_SENT -> R.string.not_sent
     Text.NOT_SENT_YET -> R.string.not_sent_yet
+    Text.MAYBE_NOT_SENT -> R.string.maybe_not_sent
     Text.STOPPED -> R.string.stopped
     Text.STOPPED_EARLY -> R.string.stopped_early
     Text.STOPPED_SCREEN -> R.string.stopped_screen
