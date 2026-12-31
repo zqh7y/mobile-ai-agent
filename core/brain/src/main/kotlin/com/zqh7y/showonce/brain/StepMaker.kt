@@ -450,11 +450,26 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun withoutSwitch(o: Open): Step {
         val s = o.step
         val before = o.before
-        if (s.kind != StepKind.SET_SWITCH || !s.expected.newScreen || before == null || o.node == null) return s
-        val holder = before.stateHolder(o.node)?.takeIf { it != o.node && before.screen.nodes[it].clickable } ?: return s
-        val moved = s.mark?.after?.checked.let { it != null && it != before.screen.nodes[holder].checked }
+        if (s.kind != StepKind.SET_SWITCH || before == null || o.node == null) return s
+        val state = before.stateHolder(o.node) ?: return s
+        val moved = s.mark?.after?.checked.let { it != null && it != before.screen.nodes[state].checked }
+        // The little arrow of a drop-down list calls itself a switch, and it only opens the list.
+        if (!moved && look?.let { opensMenu(before, it) } == true) return s.copy(kind = StepKind.PRESS, values = StepValues())
+        if (!s.expected.newScreen || state == o.node || !before.screen.nodes[state].clickable) return s
         if (moved || look?.let { appWindows(it) > appWindows(before) } == true) return s
         return pressOrPick(s.copy(kind = StepKind.PRESS, values = StepValues()))
+    }
+
+    /** A window came that is nothing but a list to choose from. "Turn it on?" has buttons. */
+    private fun opensMenu(before: Look, now: Look): Boolean {
+        val s = now.screen
+        val kinds = setOf(WindowKind.APP, WindowKind.OTHER)
+        val old = before.screen.windows.filter { it.kind in kinds }.map { it.box }
+        val top = s.windows.indices.singleOrNull { s.windows[it].kind in kinds && s.windows[it].box !in old } ?: return false
+        if (s.packageName != before.screen.packageName) return false
+        val inside = s.nodes.indices.filter { s.nodes[it].window == top && now.visible(it) }
+        return inside.any { s.nodes[it].role.holdsRows } && inside.count { s.nodes[it].text != null } > 1 &&
+            inside.none { s.nodes[it].let { n -> n.role == Role.BUTTON || n.checkable || n.editable } }
     }
 
     private fun moved(l: Look, e: RawTouch) {

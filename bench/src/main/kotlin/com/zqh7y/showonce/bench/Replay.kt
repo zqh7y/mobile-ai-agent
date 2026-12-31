@@ -1,9 +1,9 @@
 package com.zqh7y.showonce.bench
 
-import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Groups
+import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.NewLines
 import com.zqh7y.showonce.brain.Sentences

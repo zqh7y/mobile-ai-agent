@@ -2517,6 +2517,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val field = before?.let { b -> node?.let { SentText.field(look, b.screen.nodes[it]) } }?.takeUnless { isOtherChat(step, look) }
             return yourTurn(i, YourTurnReason.KEYBOARD, field, look, now, blocks = false)
         }
+        if (!reach.out[i] && !step.once && !mayTakeText(step) && wasThereAlready(i, step, look)) return next(now)
         val opens = leadsOn(step) || opensByName(i)
         val harmless = opens && isHarmless(i, step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
@@ -2584,6 +2585,19 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val all = was.ids.union(page.ids).size + was.texts.union(page.texts).size
             (was.ids.intersect(page.ids).size + was.texts.intersect(page.texts).size) * 2 > all
         }
+
+    /**
+     * The app was left on the very page this button leads to, like a tab at the bottom. So the press changed nothing, and nothing is missing.
+     * What came with the press in the show is here, and what went with it isn't.
+     */
+    private fun wasThereAlready(i: Int, step: Step, look: Look): Boolean {
+        val was = step.mark?.screen ?: return false
+        val then = step.expected.screen ?: steps.getOrNull(i + 1)?.step?.mark?.takeIf { it.packageName == look.screen.packageName }?.screen ?: return false
+        val here = look.print(hash)
+        val came = (then.ids - was.ids).map { it in here.ids } + (then.texts - was.texts).map { it in here.texts }
+        val went = (was.ids - then.ids).map { it in here.ids } + (was.texts - then.texts).map { it in here.texts }
+        return came.any { it } && came.size + went.size >= FEW_SIGNS && came.count { !it } * 5 <= came.size && went.count { it } * 5 <= went.size
+    }
 
     /** The page of the next step is a proof that this one worked. After the last one there is no such proof. */
     private fun nextIsHere(i: Int, look: Look): Boolean {
@@ -3563,6 +3577,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So many pages in a row may say hello. */
         const val WELCOMES = 6
+
+        /** So many things have to tell two pages apart. */
+        const val FEW_SIGNS = 3
 
         /** So long the page gets to show that his own press worked. */
         const val HIS_PRESS_MILLIS = 2_000L
