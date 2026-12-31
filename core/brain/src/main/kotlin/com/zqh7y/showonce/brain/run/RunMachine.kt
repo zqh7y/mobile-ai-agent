@@ -1438,7 +1438,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (!money.takes(look.screen.packageName)) return false
         val fine = step.doubt?.fine.orEmpty()
         // "Does this one pay for something or delete something?" He was asked about this very button already, also when the app wasn't known to sell.
-        val isAnswered = hash.of(MoneyApps.LOOKED) in fine || hash.of(MoneyApps.UNKNOWN) in fine
+        // That says nothing about a page with a price on it: "Included for members" was free, "Rent for 3.99" isn't.
+        val isAnswered = hash.of(MoneyApps.LOOKED) in fine || hash.of(MoneyApps.UNKNOWN) in fine && !money.isPriced(look)
         if (hash.of(MoneyApps.TAKES) in fine || isAnswered && usedMark == null) return false
         return step.id in LastPress.among(steps.map { it.step })
     }

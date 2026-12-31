@@ -817,10 +817,13 @@ class Look(private val raw: Screen) {
             nameIds.any { it in id }
         }
         if (titled != null) return titled
-        // A drawing has more small words in it. The name is what stands there in the biggest letters.
-        if (texts.any { isTinyNumber(it, texts) }) return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
         val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
             .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
+        // A tile with a drawing begins with a small number of the drawing. The name is what stands there in the biggest letters. In a whole
+        // row of a list the highest line is only the longest one, like the message below a name.
+        if (first != null && nodes[row].box.width * 10 < area.width * 6 && isTinyNumber(first, texts)) {
+            return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
+        }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
         return (sequenceOf(row) + screen.below(row)).firstOrNull {

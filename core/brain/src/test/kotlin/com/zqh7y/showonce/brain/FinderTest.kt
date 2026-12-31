@@ -346,6 +346,20 @@ class FinderTest {
     }
 
     @Test
+    fun `a chat with a count is called by its name, also when the message below it needs two lines`() {
+        val look = Look(
+            screen("com.chat") {
+                group(clickable = true, box = Box(0, 400, 1_080, 640)) {
+                    text("Anna", box = Box(200, 420, 380, 480))
+                    text("2", box = Box(980, 430, 1_010, 470))
+                    text("Are you coming tonight? We begin at eight and there is cake", box = Box(200, 490, 900, 620))
+                }
+            },
+        )
+        assertThat(look.face(look.screen.nodes.indexOfFirst { it.clickable }).name).isEqualTo("Anna")
+    }
+
+    @Test
     fun `a page with an empty text on it can be read for what the app is for`() {
         val s = screen("com.x", title = "Settings") {
             text("...")
