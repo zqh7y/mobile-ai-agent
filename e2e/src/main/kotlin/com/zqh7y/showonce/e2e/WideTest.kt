@@ -7,6 +7,7 @@ import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
 import org.json.JSONObject
 import org.junit.After
@@ -163,7 +164,8 @@ class WideTest {
         var page = quiet()
         while (way.size < length && ++tries < MOST_TRIES) {
             val there = choices(page)
-            val all = there.filter { w -> key(w) !in bad && way.none { it.word?.box == w.box && it.word.text == w.text } }
+            // A field is filled in once.
+            val all = there.filter { w -> !(w.editable && way.any { it.how == How.WRITE }) && key(w) !in bad && way.none { it.word?.box == w.box && it.word.text == w.text } }
             val spot = when {
                 there.isEmpty() && page.count { it.app == app && it.text.isNotBlank() } < FEW -> {
                     Spot(How.PLACE, null, Phone.size.x * r.nextInt(2, 9) / 10, Phone.size.y * r.nextInt(3, 9) / 10)
@@ -290,6 +292,10 @@ class WideTest {
             note(line.put("outcome", "not learned").put("why", "${e.message}".take(300)).put("missed", OurApp.ordersSince(0).count { it is Order.Missed }))
             return
         }
+        // Moving a page and going back may be left out, a press may not.
+        val shown = way.count { !it.how.moves && it.how != How.BACK }
+        val learned = task.steps.count { it.kind !in setOf(StepKind.OPEN_APP, StepKind.SWIPE, StepKind.BACK, StepKind.HOME, StepKind.ENTER) }
+        line.put("learned", "$learned of $shown")
         line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put(
             "asks",
             "${OurApp.ordersSince(0).count {
@@ -338,7 +344,9 @@ class WideTest {
                 r !is RunResult.Done -> "gave up"
 
                 // It says that it is done. Is it where the show ended?
-                alike < ALIKE && Phone.isInFront(app).not() -> "not done"
+                alike < ALIKE && !Phone.isInFront(app) -> "not done"
+
+                line.getString("learned").split(" of ").let { it[0].toInt() < it[1].toInt() } -> "left out"
 
                 else -> "right"
             }
@@ -395,6 +403,9 @@ class WideTest {
         val hasPlace = Rect.intersects(w.box, box)
         if (words.isNotEmpty() && (words in says || says.substringBefore(" @") in words)) return true
         // A counter or a clock on it says something else today.
+        // With bigger letters everything lies a bit further down.
+        val isNear = abs(w.x - box.centerX()) < Phone.size.x / 10 && abs(w.y - box.centerY()) < Phone.size.y / 12
+        if (words.isEmpty() && w.id.isEmpty() && isNear && abs(w.box.width() - box.width()) < box.width() / 3) return true
         return hasPlace && (id == w.id || words.isEmpty()) || id.isNotEmpty() && id == w.id && words.isEmpty()
     }
 

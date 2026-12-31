@@ -114,7 +114,7 @@ abstract class WideLab : OnVirtualPhone() {
         for ((app, of) in runs.groupBy { "${it["app"]}" }) row(app, of)
         appendLine()
         for (l in all.filter { it["outcome"] != "right" }) {
-            val more = listOf("task", "day", "outcome", "asked", "strange", "trouble", "why", "result", "way").mapNotNull { k ->
+            val more = listOf("task", "day", "outcome", "learned", "steps", "asked", "strange", "trouble", "why", "result", "way").mapNotNull { k ->
                 l[k]?.takeIf { "$it".isNotEmpty() && it != "[]" }?.let { "$k: ${"$it".take(170)}" }
             }
             appendLine("${l["app"]} ${more.joinToString(", ")}")
@@ -127,6 +127,6 @@ abstract class WideLab : OnVirtualPhone() {
         const val KEYBOARD = "rkr.simplekeyboard.inputmethod/.latin.LatinIME"
         const val MINUTES = 20L
         const val RUNS = 3
-        val OUTCOMES = listOf("right", "asked", "gave up", "not done", "wrong", "not learned", "trouble")
+        val OUTCOMES = listOf("right", "asked", "gave up", "not done", "left out", "wrong", "not learned", "trouble")
     }
 }
