@@ -760,11 +760,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (s.person == Step.THE_ROW) out = out.copy(person = row)
         // "Anna 45" is called "Anna 46" today, and that row was pressed.
         row?.takeIf { s.person != null && s.person != Step.THE_ROW && CalledToday.isOnlyOtherNumber(it, s.person) }?.let { out = out.copy(person = it) }
-        // What he does right now stands beside his name.
-        s.person?.takeIf { opened == Clean.text(it) }?.let { p -> last?.let { l -> Persons.titles(l) }?.firstOrNull { States.isHis(it, p) } }?.let {
-            out =
-                out.copy(person = it)
-        }
+        // What he does right now stands beside his name. Where the name stands alone, "Anna, 6:12" is only above one of the messages.
+        s.person?.takeIf { opened == Clean.text(it) }?.let { p ->
+            val titles = last?.let { l -> Persons.titles(l) }.orEmpty()
+            titles.firstOrNull { States.isHis(it, p) }.takeIf { titles.none { Clean.text(it) == Clean.text(p) } }
+        }?.let { out = out.copy(person = it) }
         // "Always today": the day comes from the clock, never from the show.
         if (s.kind == StepKind.PICK_DATE && s.values.date == null) {
             out = out.copy(values = out.values.copy(date = today?.toString(), dateLabel = today?.dayOfMonth?.toString()))
@@ -1122,7 +1122,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** Until now only pages were opened. Whatever was chosen or pressed in the app may be gone when it starts anew. */
     private fun losesNothing(i: Int): Boolean = (i - 1 downTo 0)
         .takeWhile { steps[it].step.kind != StepKind.OPEN_APP && !(steps[it].step.once && steps[it].key in sent) }
-        .all { k -> steps[k].step.let { it.kind == StepKind.HOME || it.kind == StepKind.SWIPE || it.onlyLeaves || it.expected.newScreen && !it.once } }
+        .all { k ->
+            steps[k].step.let {
+                it.kind == StepKind.HOME || it.kind == StepKind.SWIPE || it.onlyLeaves ||
+                    !it.once && (it.expected.newScreen || it.onlyOpens(hash))
+            }
+        }
 
     /** Which step did he do himself just now? What sends is watched by [fingers], and a switch shows how it is. */
     private fun noteHisPress(s: RunState, e: RunEvent.UserPressed) {
@@ -1556,7 +1561,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val names = outs.filter { !it.once }.mapNotNull { it.mark?.name }
         val button = look.rowOf(n)?.let { look.screen.nodes[it.first].box.top } ?: look.screen.nodes[n].box.top
         // The button for a call stands beside the name, above everything that was said.
-        val above = if (button * TOP_PART < look.screen.height) Int.MAX_VALUE else button
+        val above = if (button * TOP_PART < look.screen.height && outs.any(Reach::isCall)) Int.MAX_VALUE else button
         if (came.isNotEmpty() && SentText.hasOwnToday(look, came, hash, ours.mapNotNull(::typedFor)) ||
             names.any { SentText.isFromToday(look, it, above) } ||
             (came.isEmpty() || outs.all(Reach::isCall)) && done.none { !it.once } && outs.isNotEmpty() &&
@@ -2361,7 +2366,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 }
             }
         }
-        val asks = (hasNewWindow(old, look) || text == null && isOut && wantsToSend(i, old, look)) && !nextIsHere(i, look)
+        val asks = (hasNewWindow(old, look) || text == null && isOut && wantsToSend(i, old, look)) && !nextIsHere(i, look) &&
+            // The very window that opened in the show, and with it he was done.
+            !(text == null && i + 1 >= steps.size && aftermath.isThere(step, old, look))
         // After his "no" he pressed it himself, and what came in the show didn't come again.
         val isHisAgain = hisOut == i && doubted && hasShownIt(step) && nameAt(i, old) != null
         // His own press sent an empty field once more, and the words still don't stand in the chat.

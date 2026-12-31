@@ -394,7 +394,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                     values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg),
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
-                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true) Doer.USER else Doer.APP,
+                    // A game that is one big picture has no names to miss.
+                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { isPicture(l, it) } != true) Doer.USER else Doer.APP,
                 )
             start(step, at, l, null)
             return
@@ -603,8 +604,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val s = l.screen
         if (s.packageName in context.launchers || s.packageName == context.ownPackage) return
         if (isForbiddenApp(l, s.nodes[node].window)) return
-        val key = fieldKey(l, node)
         val o = open
+        val key = o?.takeIf { goesOnWriting(it, l, node, e.text) }?.fieldKey ?: fieldKey(l, node)
         val sameField =
             o != null && o.fieldKey == key &&
                 (o.step.kind == StepKind.TYPE || o.step.values.yourTurn == YourTurnReason.PASSWORD || o.step.values.yourTurn == YourTurnReason.CODE)
@@ -830,7 +831,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             return step.copy(person = null)
         }
         val isBlind = Persons.isBehindBlind(before, done)
-        val person = picked ?: if (!isBlind && (step.once || step.kind !in writing)) leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) } else null
+        val person =
+            picked
+                ?: if (!isBlind &&
+                    (step.once || step.kind !in writing)
+                ) {
+                    leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) && !Compare.makesOne(it) }
+                } else {
+                    null
+                }
         val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
@@ -838,6 +847,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** A mail has no title with a name, but a line that says to whom it goes. */
     private fun isAddressed(step: Step, before: Look): Boolean =
         Addressed.line(before, steps.filter { it.id != step.id })?.let { addressed[step.id] = it } != null
+
+    /** "mi" and then "milk" at the same place is one text, also when the field says something else about itself in between. */
+    private fun goesOnWriting(o: Open, l: Look, node: Int, text: String?): Boolean {
+        val old = o.before?.takeIf { it.screen.packageName == l.screen.packageName }?.let { b -> o.node?.let { b.screen.nodes[it] } } ?: return false
+        val written = o.step.values.text.orEmpty()
+        val box = l.screen.nodes[node].box
+        return o.step.kind == StepKind.TYPE && written.isNotEmpty() && text.orEmpty().startsWith(written) && l.screen.nodes[node].role == old.role &&
+            box.centerX in old.box.left..old.box.right && box.centerY in old.box.top..old.box.bottom
+    }
 
     /** What was typed for it belongs to the same person. */
     private fun typedFor(person: String?) {
@@ -1071,9 +1089,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             }
         }
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
-        val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now) || isOtherChatBeside(mark, before, now)
-        val isTab = newScreen && isTab(before, o.node, now)
-        val named = if (newScreen && !isTab && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
+        val isOther = now.screen.packageName != before.screen.packageName || changed(before, now) || isOtherChatBeside(mark, before, now)
+        val isTab = isOther && isTab(before, o.node, now)
+        val named = if (!isTab && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now, isBeside = !isOther) else null
+        // The list stands beside the chat, and only by the name of the row it can be told that the chat is another one.
+        val newScreen = isOther || named != null
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
             mark = SameFriend.shown((named ?: mark).copy(after = after, came = came(o, before, now, newScreen)), before, o.node, now),
@@ -1191,11 +1211,17 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val face = l.face(node)
         val big = n.box.area * 3 > l.area.area
         val nameless = !face.hasName && n.viewId == null && face.label == null
+        if (isPicture(l, node)) return true
         if (n.clickable) {
             val isCalled = l.rowOf(node) != null || face.text != null || n.role == Role.BUTTON && face.hasName
             return big && l.screen.children(node).isEmpty() && !isCalled
         }
         return big || nameless
+    }
+
+    /** One picture, and nearly nothing else on the page: "Break Through game". Its name says nothing about where the finger was. */
+    private fun isPicture(l: Look, node: Int): Boolean = l.screen.nodes[node].let { n ->
+        n.role == Role.IMAGE && l.screen.children(node).isEmpty() && n.box.area * 5 > l.area.area * 4 && l.rowOf(node) == null
     }
 
     companion object {
@@ -1271,7 +1297,7 @@ object Danger {
         // "Book club" is a group, and books nothing. "Call Anna" calls, wherever it stands.
         val isPerson = People.isRow(look, node)
         val face = look.face(node)
-        val names = look.namesOf(node) + listOfNotNull(face.label)
+        val names = (look.namesOf(node) + listOfNotNull(face.label)).filterNot(::asks)
         if (names.any { Label(it).reading.meanings.any { m -> m in meanings } || !isPerson && words.matches(Clean.text(it)) }) return true
         if (isPerson) return false
         val id = idOf(look, node)
@@ -1298,9 +1324,21 @@ object Danger {
         }
     }
 
+    /** "When to send", "How to call us": a page that tells or sets it, and nothing goes out. */
+    private val asking = Regex(
+        "(?:when|where|how|what|whom?|which) (?:to|can|may|should) .+|" +
+            "(?:когда|как|куда|кому|что|где|коли|як|куди|кому|що|де) \\S+(?:ть|ти|ться|тись|тися)(?: .*)?|" +
+            "(?:מתי|איך|כיצד|לאן|למי|מה|איפה) ל\\S+(?: .*)?|" +
+            "(?:wann|wie|wohin|wem|was) (?:.+ )?\\S+en|" +
+            "(?:cu[aá]ndo|c[oó]mo|d[oó]nde|a qui[eé]n|qu[eé]) \\S+r(?: .*)?|" +
+            "(?:quand|comment|où|à qui|quoi) \\S+(?:er|ir|re)(?: .*)?",
+    )
+
+    private fun asks(name: String): Boolean = asking.matches(Clean.text(name))
+
     /** Does a text go out with this one? */
     internal fun sends(look: Look, node: Int): Boolean {
-        if (look.namesOf(node).any {
+        if (look.namesOf(node).filterNot(::asks).any {
                 Label(it).reading.meanings.any { m -> m == Meaning.SEND || m == Meaning.REPLY } || words.matches(Clean.text(it))
             }
         ) {

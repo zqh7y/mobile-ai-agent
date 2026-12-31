@@ -136,14 +136,24 @@ internal enum class Meaning(vararg val words: String) {
     HELP("help", "support", "помощь", "поддержка", "справка", "עזרה", "תמיכה", "допомога", "ayuda", "aide", "hilfe", "yardım", "aiuto", "pomoc"),
 
     // Things. They have no opposite, they only help when an app speaks another language than during the show.
-    MENU("menu", "меню", "תפריט", "menú", "menü"),
+    MENU(
+        "menu", "navigation drawer", "navigation menu", "side menu", "меню", "панель навигации", "меню навигации", "боковое меню", "תפריט", "תפריט ניווט",
+        "תפריט הניווט", "меню навігації", "панель навігації", "menú", "panel de navegación", "menú de navegación", "menü", "navigationsmenü",
+    ),
     OPTIONS("options", "more options", "параметры", "опции", "ещё параметры", "אפשרויות", "אפשרויות נוספות", "опції", "opciones", "optionen"),
     CAMERA("camera", "take photo", "take a photo", "камера", "сделать фото", "снять фото", "מצלמה", "צלם", "cámara", "caméra", "kamera"),
     PHOTO("photo", "picture", "image", "фото", "фотография", "картинка", "изображение", "תמונה", "foto", "bild", "zdjęcie"),
     PHOTOS("photos", "pictures", "images", "gallery", "фотографии", "галерея", "изображения", "תמונות", "גלריה", "fotos", "galería", "galerie", "bilder"),
     VIDEO("video", "видео", "סרטון", "וידאו", "וידיאו", "відео", "vídeo"),
-    VIDEO_CALL("video call", "видеозвонок", "видеовызов", "שיחת וידאו", "відеодзвінок", "videollamada", "appel vidéo", "videoanruf"),
-    VOICE_CALL("voice call", "audio call", "аудиозвонок", "голосовой вызов", "שיחה קולית", "שיחת שמע"),
+    VIDEO_CALL(
+        "video call", "видеозвонок", "видеовызов", "שיחת וידאו", "відеодзвінок", "videollamada", "appel vidéo", "videoanruf",
+        "görüntülü arama", "videochiamata", "chamada de vídeo", "połączenie wideo", "videogesprek", "videosamtal",
+    ),
+    VOICE_CALL(
+        "voice call", "audio call", "аудиозвонок", "голосовой вызов", "голосовой звонок", "שיחה קולית", "שיחת שמע", "голосовий дзвінок", "аудіодзвінок",
+        "llamada de voz", "appel vocal", "appel audio", "sprachanruf", "audioanruf", "sesli arama", "chiamata vocale", "chiamata audio", "chamada de voz",
+        "połączenie głosowe", "spraakoproep", "röstsamtal",
+    ),
     MUSIC("music", "songs", "музыка", "песни", "מוזיקה", "שירים", "музика", "música", "musique", "musik", "müzik"),
     FILE("file", "document", "файл", "документ", "קובץ", "מסמך", "archivo", "fichier", "datei", "dosya", "plik"),
     FILES("files", "documents", "файлы", "документы", "קבצים", "מסמכים", "файли", "archivos", "fichiers", "dateien"),

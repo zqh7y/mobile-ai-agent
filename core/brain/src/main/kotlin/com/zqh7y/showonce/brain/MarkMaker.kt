@@ -101,14 +101,15 @@ object MarkMaker {
 
     /**
      * The row was only read aloud, so nobody knew where the name ends. The page behind it says so.
+     * @param isBeside the list is still there, and only the chat beside it can be another one
      * @return the mark with the name. Null when there is nothing to add
      */
-    fun named(mark: Mark, look: Look, node: Int, after: Look): Mark? {
+    fun named(mark: Mark, look: Look, node: Int, after: Look, isBeside: Boolean = false): Mark? {
         val old = mark.row?.takeIf { it.whole } ?: return null
         val (list, row) = look.rowOf(node) ?: return null
         val rows = look.rows(list)
         val me = rows.firstOrNull { it.node == row } ?: return null
-        val name = CalledToday.openedBy(me, after)?.takeIf { it != old.name } ?: return null
+        val name = CalledToday.openedBy(me, after)?.takeIf { it != old.name && !(isBeside && Persons.isOpen(look, it)) } ?: return null
         val others = rows.filter { it !== me }.mapNotNull { CalledToday.nameOf(it, name) }
         return mark.copy(
             row = old.copy(

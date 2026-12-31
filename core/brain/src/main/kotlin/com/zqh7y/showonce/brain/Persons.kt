@@ -115,9 +115,17 @@ object Persons {
             nodes[i].clickable && nodes[i].box.top < look.screen.height * TITLE_PART && look.visible(i) && look.rowOf(i) == null &&
                 (nodes[i].text.usable() == null || look.face(i).name !in getsIt)
         }
-        atTop.mapNotNull { mail.find(Clean.text(nodes[it].description))?.value }.distinct().singleOrNull()
-            ?: atTop.mapNotNull { Accounts.named(nodes[it].description ?: nodes[it].text) }.distinct().singleOrNull()
+        val pictures = atTop.associateWith { pictureIn(look, it) }
+        atTop.mapNotNull { mail.find(Clean.text(nodes[it].description ?: pictures[it]))?.value }.distinct().singleOrNull()
+            ?: atTop.mapNotNull { Accounts.named(nodes[it].description ?: nodes[it].text ?: pictures[it]) }.distinct().singleOrNull()
     } ?: writtenAs(look) ?: cardBeside(look)
+
+    /** Newer apps write the name on the picture and not on the button around it. */
+    private fun pictureIn(look: Look, button: Int): String? = look.screen.nodes.let { nodes ->
+        if (nodes[button].text.usable() != null || nodes[button].description.usable() != null) return null
+        look.screen.below(button).toList().takeIf { all -> all.none { nodes[it].text.usable() != null || nodes[it].clickable } }
+            ?.mapNotNull { nodes[it].description.usable() }?.singleOrNull()
+    }
 
     /** "SIM 2" on a button beside the field of a message. */
     private fun cardBeside(look: Look): String? {

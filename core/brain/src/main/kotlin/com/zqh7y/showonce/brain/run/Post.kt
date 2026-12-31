@@ -34,7 +34,7 @@ internal object PostSigns {
         if (clean.isEmpty() || clean.length > LONGEST) return null
         if (clean in marks) return PostSign.LOST
         return when {
-            isOnly(clean, waiting) -> PostSign.WAITING
+            isOnly(clean, waiting) || isPlanned(clean) -> PostSign.WAITING
             isOnly(clean, lost) -> PostSign.LOST
             isOnly(clean, onItsWay) -> PostSign.ON_ITS_WAY
             clean in ticks || isOnly(clean, out) -> PostSign.OUT
@@ -44,6 +44,20 @@ internal object PostSigns {
 
     /** "! see you": the mark stands in front of the words that didn't go. */
     fun isMark(word: String): Boolean = Clean.text(word) in marks
+
+    /** "Goes out at 18:00": the hour alone would be the one of the message. */
+    private fun isPlanned(clean: String): Boolean {
+        val rest = hour.replace(clean, " ")
+        return rest != clean && isOnly(Clean.text(rest), later)
+    }
+
+    private val hour = Regex("(?:-|\\b)\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\b\\.?)?(?:'\\p{L}+)?")
+    private val later = WordList(
+        "goes out", "will go out", "going out", "will be sent", "to be sent", "scheduled", "will send", "sends", "waits until", "уйдёт", "уйдет", "отправится",
+        "будет отправлено", "запланировано", "יישלח", "תישלח", "מתוזמן", "partira", "sera envoyé", "sera envoyée", "envoi prévu", "programmé", "programmée",
+        "gidecek", "gönderilecek", "zamanlandı", "saldrá", "se enviará", "programado", "wird gesendet", "geht raus", "geplant", "sarà inviato", "programmato",
+        "será enviado", "agendado", "agendada", "zostanie wysłane", "zaplanowano", "wordt verzonden", "gepland", "skickas", "буде надіслано", "заплановано",
+    )
 
     private fun isOnly(clean: String, list: WordList): Boolean =
         list.matches(clean) && Clean.words(list.cut(clean)).none { w -> w.any(Char::isLetterOrDigit) && w !in around }
@@ -66,6 +80,11 @@ internal object PostSigns {
     )
 
     private val waiting = WordList(
+        "being checked", "being reviewed", "under review", "in review", "waiting for review", "awaiting review", "awaiting approval", "waiting for approval",
+        "на проверке", "проверяется", "ожидает проверки", "ожидает одобрения", "בבדיקה", "ממתין לאישור", "ממתינה לאישור", "en cours de vérification",
+        "en attente de validation", "en attente d'approbation", "denetleniyor", "inceleniyor", "onay bekliyor", "en revisión", "pendiente de aprobación",
+        "wird geprüft", "in prüfung", "in verifica", "in revisione", "em análise", "em revisão", "w trakcie sprawdzania", "wordt gecontroleerd",
+        "granskas", "перевіряється", "на перевірці",
         "in line", "goes out when", "goes out with", "уйдёт при", "уйдет при", "уйдёт когда", "уйдет когда", "יישלח כש*", "תישלח כש*",
         "saldrá cuando", "wyjdzie po",
         "waiting for network", "waiting for connection", "waiting for internet", "waiting to send", "waiting to be sent", "will be sent when",
@@ -83,6 +102,7 @@ internal object PostSigns {
     )
 
     private val lost = WordList(
+        "pas été envoyé", "pas été envoyée", "nicht versendet", "no se envió", "nie została wysłana", "não foi enviado",
         "not sent", "wasn't sent", "was not sent", "weren't sent", "unsent", "not delivered", "wasn't delivered", "undelivered", "couldn't send",
         "could not send",
         "couldn't be sent", "could not be sent", "can't send", "cannot send", "unable to send", "didn't send", "failed", "failure", "error",
@@ -126,6 +146,11 @@ internal object PostSigns {
         "חיבור", "saldrá", "cuando", "haya", "conexión",
         "wyjdzie", "po", "połączeniu", "call", "звонок", "вызов", "дзвінок", "llamada", "połączenie", "appel", "anruf", "chiamata", "chamada",
         "arama", "oproep", "samtal", "z", "internetem",
+        "at", "last", "latest", "until", "в", "у", "до", "последнее", "последние", "ваше", "твоё", "твое", "останнє", "האחרונה", "האחרונות", "שלך",
+        "ב", "ב-", "עד", "votre",
+        "ton", "dernier", "n'a", "n", "à", "été", "son", "mesajın", "mesajınız", "saat", "último", "tu", "su", "letzte", "deine", "ihre", "wurde",
+        "ultimo", "tuo",
+        "última", "sua", "ostatnia", "twoja", "laatste", "je", "senaste", "ditt",
         "it", "for", "details", "more", "please", "and", "send", "sending", "sent", "you", "are", "you're", "re", "back", "online", "now", "is", "network",
         "connection", "check", "delivery", "be", "when", "connected", "t",
         "сообщение", "сообщения", "сообщений", "фото", "видео", "стикер", "файл", "нажмите", "коснитесь", "чтобы", "еще", "раз", "снова",
@@ -147,7 +172,7 @@ internal object PostSigns {
  */
 internal class Post {
     /** @property who as he is called in the task. */
-    private class Letter(val step: Int, val who: String, val names: Set<String>, val text: String?, var at: Long, val app: String?, val from: String?) {
+    private class Letter(val step: Int, val who: String, val names: Set<String>, val text: String?, var at: Long, var app: String?, val from: String?) {
         var sign: PostSign? = null
 
         /** The app itself said so beside the message. */
@@ -355,6 +380,10 @@ internal class Post {
         }
         if (letters.isEmpty() && here == null) return
         val open = (letters.flatMapTo(LinkedHashSet()) { it.names } + listOfNotNull(here)).firstOrNull { Persons.isChat(look) && Persons.isOpen(look, it) }
+        // "Use photo" was pressed in the camera of the phone, and the photo stands in the chat of the app that had opened it.
+        letters.lastOrNull()?.takeIf { l -> !l.isTyped && l.sign == null && now - l.at < LAST_MILLIS && open != null && open in l.names }?.let {
+            it.app = look.screen.packageName
+        }
         val mine = letters.filter { l -> l.app == look.screen.packageName && (open == null || open in l.names) }
         if (open != null) mine.forEach { watch(it, look, now) }
         // Only what the app says now counts, but "not sent" stays said.
@@ -447,14 +476,20 @@ internal class Post {
         if (isChat) {
             l.text != null && l.text in line.row && lastRows(look, ALL).lastOrNull {
                 l.text in it
-            } == line.row
+            } == line.row ||
+                // A photo has no words. The lowest thing said "Sending", and now it says "Sent".
+                !l.isTyped && l.sign == PostSign.ON_ITS_WAY && line.isLast
         } else {
             line.names.any { n -> l.names.any { isHim(n, it) } }
         }
 
     private fun lastRows(look: Look, most: Int = LAST): List<String> {
         val s = look.screen
-        val list = s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) }.maxByOrNull { s.nodes[it].box.area } ?: return emptyList()
+        // On a wide page the list of all chats stands beside the one that is open.
+        val aside = if (Persons.isChat(look)) Persons.beside(look) else null
+        val list =
+            s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) && s.nodes[it].box != aside }.maxByOrNull { s.nodes[it].box.area }
+                ?: return emptyList()
         return s.children(list).filter(look::visible).sortedBy { s.nodes[it].box.top }.takeLast(most).map { textOf(look, it) }
     }
 

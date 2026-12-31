@@ -840,11 +840,18 @@ class Look(private val raw: Screen) {
         }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
-        return (sequenceOf(row) + screen.below(row)).firstOrNull {
-            nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } ==
-                true
-        }
+        val said = (sequenceOf(row) + screen.below(row)).filter {
+            nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } == true
+        }.toList()
+        // "Collapsed" around "Calendar, 0 items" says how the row stands, and not what it is.
+        return said.firstOrNull { Clean.text(nodes[it].description) !in openOrClosed } ?: said.firstOrNull()
     }
+
+    private val openOrClosed = setOf(
+        "collapsed", "expanded", "свернуто", "развернуто", "свёрнуто", "развёрнуто", "מכווץ", "מורחב", "згорнуто", "розгорнуто", "contraído", "contraída",
+        "expandido", "expandida", "réduit", "réduite", "développé", "développée", "minimiert", "maximiert", "eingeklappt", "ausgeklappt",
+        "daraltıldı", "genişletildi", "compresso", "espanso", "zwinięte", "rozwinięte", "recolhido", "samengevouwen", "uitgevouwen",
+    )
 
     private val whens = HashMap<Int, String>()
 

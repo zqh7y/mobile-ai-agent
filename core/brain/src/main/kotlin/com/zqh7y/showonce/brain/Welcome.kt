@@ -31,7 +31,9 @@ internal object Welcome {
     fun isWayOn(name: String?): Boolean {
         val words = Clean.words(Clean.text(name ?: return false))
         if (words.isEmpty()) return false
-        return words.joinToString(" ") in phrases || skipsTour(words) ||
+        // "Understood, show score": what comes behind the comma is only what he sees next.
+        val first = name.substringBefore(',').takeIf { it != name }?.let { Clean.words(Clean.text(it)).joinToString(" ") }
+        return words.joinToString(" ") in phrases || first in phrases || skipsTour(words) ||
             Meaning.read(words).let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all(ways::contains) }
     }
 }
