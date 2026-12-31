@@ -369,8 +369,11 @@ object Phone {
     /** Results are read from here with adb. */
     val results: File by lazy { File(context.getExternalFilesDir(null), "e2e").apply { mkdirs() } }
 
+    /** Always through [ui]: asking Android for another way to the screen cuts this one off, and then everything stands still. */
+    fun shot(): android.graphics.Bitmap? = ui.takeScreenshot()
+
     fun picture(name: String) {
-        val b = ui.takeScreenshot() ?: return
+        val b = shot() ?: return
         File(results, "$name.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, it) }
         b.recycle()
     }

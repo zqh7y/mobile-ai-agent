@@ -3,7 +3,6 @@ package com.zqh7y.showonce.e2e
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
-import androidx.test.platform.app.InstrumentationRegistry
 import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
@@ -35,11 +34,28 @@ class WideTest {
     private val bad = HashSet<String>()
     private val realTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
-    private enum class How { PRESS, WRITE, PLACE, UP }
+    private enum class How {
+        PRESS,
+        HOLD,
+        WRITE,
+        PLACE,
+        BACK,
+
+        /** Moves the page. */
+        UP,
+        SIDE,
+        ;
+
+        val moves get() = this == UP || this == SIDE
+    }
 
     private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "") {
         val name = word?.run { text.ifBlank { if (id.isNotEmpty()) "@$id" else "no name" }.take(40) } ?: "$how"
-        override fun toString() = if (how == How.WRITE) "$name=$text" else name
+        override fun toString() = when (how) {
+            How.WRITE -> "$name=$text"
+            How.HOLD -> "$name held"
+            else -> name
+        }
     }
 
     @After
@@ -155,11 +171,17 @@ class WideTest {
 
                 all.isEmpty() -> break
 
-                way.isNotEmpty() && r.nextInt(8) == 0 && way.last().how == How.PRESS -> Spot(How.UP, null, 0, 0)
+                // The first press is always a real one. After that a page is moved, or somebody goes back, now and then.
+                way.isNotEmpty() && way.last().how == How.PRESS && r.nextInt(4) == 0 ->
+                    Spot(listOf(How.UP, How.UP, How.SIDE, How.BACK)[r.nextInt(4)], null, 0, 0)
 
                 else -> {
                     val w = all[r.nextInt(all.size)]
-                    if (w.editable) Spot(How.WRITE, w, w.x, w.y, "milk ${r.nextInt(10, 99)}") else Spot(How.PRESS, w, w.x, w.y)
+                    when {
+                        w.editable -> Spot(How.WRITE, w, w.x, w.y, "milk ${r.nextInt(10, 99)}")
+                        r.nextInt(12) == 0 -> Spot(How.HOLD, w, w.x, w.y)
+                        else -> Spot(How.PRESS, w, w.x, w.y)
+                    }
                 }
             }
             val before = print(page) to pixels()
@@ -173,7 +195,7 @@ class WideTest {
             // Nobody shows a press that does nothing.
             if (print(page) != before.first || !isAlike(before.second, pixels())) way += spot else spot.word?.let { bad += key(it) }
         }
-        if (way.size < 2 || way.last().how == How.UP) return null
+        if (way.size < 2 || way.last().how.moves || way.last().how == How.BACK) return null
         // The same way once more. An app that is another one every time can't be learned by anybody.
         trace("once more $way")
         begins()
@@ -211,9 +233,18 @@ class WideTest {
         Phone.home()
     }
 
+    /** From where to where the finger goes. */
+    private fun across(how: How): List<Int> {
+        val w = Phone.size.x
+        val h = Phone.size.y
+        return if (how == How.UP) listOf(w / 2, h * 3 / 4, w / 2, h / 4) else listOf(w * 4 / 5, h / 2, w / 5, h / 2)
+    }
+
     private fun goes(s: Spot) {
         when (s.how) {
-            How.UP -> Phone.swipe(Phone.size.x / 2, Phone.size.y * 3 / 4, Phone.size.x / 2, Phone.size.y / 4, 500)
+            How.UP, How.SIDE -> across(s.how).let { Phone.swipe(it[0], it[1], it[2], it[3], 400) }
+            How.BACK -> Phone.back()
+            How.HOLD -> Phone.hold(s.x, s.y)
             else -> Phone.tap(s.x, s.y)
         }
         SystemClock.sleep(700)
@@ -244,8 +275,9 @@ class WideTest {
                 quiet()
                 when (s.how) {
                     How.PLACE -> finger.place(s.x, s.y)
-                    How.UP -> finger.up()
-                    else -> finger.press(s.name) { find(s) }
+                    How.UP, How.SIDE -> finger.moves(across(s.how))
+                    How.BACK -> finger.back()
+                    else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
             }
@@ -368,7 +400,7 @@ class WideTest {
 
     /** The screen as a few grey squares. */
     private fun pixels(): IntArray {
-        val b = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return IntArray(0)
+        val b = Phone.shot() ?: return IntArray(0)
         val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), WIDE, HIGH, true)
         // Not the clock at the top.
         return IntArray(WIDE * (HIGH - 2)) { i -> small.getPixel(i % WIDE, i / WIDE + 2).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } }

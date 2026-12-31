@@ -80,7 +80,7 @@ class Finger(private val app: String) {
     }
 
     /** Something that a script found, whatever it is called. [seek] finds it again while the page moves. */
-    fun press(name: String, seek: () -> Phone.Word?) = touch(name, seek) { x, y -> Phone.tap(x, y) }
+    fun press(name: String, long: Boolean = false, seek: () -> Phone.Word?) = touch(name, seek) { x, y -> if (long) Phone.hold(x, y) else Phone.tap(x, y) }
 
     /** A place on a page that tells nothing about itself, like in a game. */
     fun place(x: Int, y: Int) {
@@ -96,11 +96,11 @@ class Finger(private val app: String) {
         afterwards()
     }
 
-    /** Moves the page like somebody who looks further down. */
-    fun up() {
+    /** Moves the page like somebody who looks further down, or to the page beside it. */
+    fun moves(way: List<Int>) {
         if (OurApp.isShown) answers()
         val orders = OurApp.orderCount
-        Phone.swipe(Phone.size.x / 2, Phone.size.y * 3 / 4, Phone.size.x / 2, Phone.size.y / 4, 500)
+        Phone.swipe(way[0], way[1], way[2], way[3], 400)
         if (OurApp.isShown) {
             OurApp.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
             Phone.until(QUESTION) { OurApp.ordersSince(orders).lastOrNull() !is Order.Again }
