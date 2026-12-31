@@ -139,6 +139,14 @@
     <string name="q_costs">Does “%1$s” pay for something or delete something?</string>
     <string name="q_costs_many">Does one of these pay for something or delete something: %1$s?</string>
     <string name="q_costs_nameless">Does one of the buttons pay for something or delete something?</string>
+    <plurals name="q_costs_places">
+        <item quantity="one">%1$s spot you pressed has no name. Does it pay for something or delete something?</item>
+        <item quantity="other">%1$s spots you pressed have no names. Does one of them pay for something or delete something?</item>
+    </plurals>
+    <plurals name="q_costs_and_places">
+        <item quantity="one">%2$s spot you pressed has no name. Does that one or one of these pay for something or delete something: %1$s?</item>
+        <item quantity="other">%2$s spots you pressed have no names. Does one of them or one of these pay for something or delete something: %1$s?</item>
+    </plurals>
     <string name="costs">Yes, I press it myself</string>
     <string name="costs_nothing">No, press it for me</string>
     <string name="money">“%1$s” stays yours. I’ll stop right before it and you press it.</string>

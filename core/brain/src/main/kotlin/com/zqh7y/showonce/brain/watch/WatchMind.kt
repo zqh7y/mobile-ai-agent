@@ -723,7 +723,7 @@ open class WatchMind(
         swiped?.let { (touch, on) ->
             // The row still slides away in the first look.
             val did = open == null && Swipes.didSomething(touch, on, now)
-            if (did) out += Order.Missed
+            if (did) Swipes.asPress(touch, on)?.let(::make) ?: out.add(Order.Missed)
             if (did || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
         }
         wasNoWayBack(s, now, out)

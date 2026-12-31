@@ -382,7 +382,7 @@ internal class Runner(
         return when (a) {
             is Action.Open -> if (body.phone.open(a.packageName, a.atStart)) Outcome.DONE else Outcome.REFUSED
 
-            is Action.Press -> press(Target.Thing(snapshot, last, a.node, a.hold, a.byFinger))
+            is Action.Press -> press(Target.Thing(snapshot, last, a.node, a.hold, a.byFinger, a.at))
 
             is Action.Write -> press(Target.Field(snapshot, last, a.node, a.text))
 

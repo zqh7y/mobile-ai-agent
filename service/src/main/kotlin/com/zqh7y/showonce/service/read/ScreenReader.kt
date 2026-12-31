@@ -120,7 +120,10 @@ class ScreenReader(
         val seen = wholeScreen(all)
         // Between two apps only the thin bars are there. Measured by them alone, a bar would look like a question that fills the screen.
         // Android 13 also tells no size at all for an app that is just opening.
-        val whole = if (seen != null && active != null && hasSize(active)) {
+        // Of an old menu Android only tells about the menu itself, and that is no screen either. By its area, so that a phone lying
+        // on its side isn't taken for a part of itself.
+        val isOnlyPart = seen != null && seen.area * 10 < metrics.widthPixels.toLong() * metrics.heightPixels * 7
+        val whole = if (seen != null && active != null && hasSize(active) && !isOnlyPart) {
             seen
         } else {
             Box(0, 0, maxOf(metrics.widthPixels, seen?.right ?: 0), maxOf(metrics.heightPixels, seen?.bottom ?: 0))
@@ -328,7 +331,16 @@ class ScreenReader(
                 hidden = hidden,
                 cut = cut,
             )
-            return Snapshot(screen, live, at, clock(), hides, late, split, whole = !cut && !thinned)
+            return Snapshot(screen, live, at, clock(), hides || isUnnamed(), late, split, whole = !cut && !thinned)
+        }
+
+        /**
+         * Many new apps build their pages without the parts of Android. Such a page gives none of its buttons an id, and it doesn't tell
+         * when one of them is pressed. Whoever only finds that out after the first press has lost it.
+         */
+        private fun isUnnamed(): Boolean {
+            val buttons = nodes.filter { it.clickable && it.visible && windows.getOrNull(it.window)?.kind == WindowKind.APP }
+            return buttons.size >= FEW_BUTTONS && buttons.none { it.viewId != null }
         }
     }
 
@@ -337,6 +349,7 @@ class ScreenReader(
 
     private companion object {
         const val SYSTEM_UI = "com.android.systemui"
+        const val FEW_BUTTONS = 2
         const val ROLE = "AccessibilityNodeInfo.roleDescription"
         const val PLAIN = "android.view.View"
 

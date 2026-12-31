@@ -9,6 +9,7 @@ import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawScreen
 import com.zqh7y.showonce.model.RawText
@@ -24,6 +25,7 @@ import com.zqh7y.showonce.model.TouchKind
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /**
  * What a page tells and what really lies there are two things. Here every page has both: [Blind.told] is what the app reads,
@@ -31,6 +33,37 @@ import java.time.LocalDate
  */
 class BlindPressTest {
     private val hash = WordHash("m")
+
+    @Test
+    fun `a slider goes where he put it, and stays where it is already`() {
+        for ((from, presses) in mapOf(90 to 1, 25 to 0)) {
+            var value = from
+            fun page(v: Int) = screen(app, title = "Sound") {
+                text("Ringtone")
+                node(Node(role = Role.SLIDER, viewId = "volume", state = "$v percent", box = Box(40, 800, 1_040, 900)))
+            }
+            var count = 0
+            val world = object : World() {
+                var isOpen = false
+
+                override fun screen(now: Long): Screen = if (isOpen) page(value) else screen("com.home") { icon("App") }
+
+                override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+                    if (a is Action.Open) isOpen = true
+                    if (a !is Action.Press) return
+                    count++
+                    // Without the finger a slider hears nothing.
+                    if (a.byFinger) value = ((a.at?.first ?: 0.5f) * 100).roundToInt()
+                }
+            }
+            val shown = Show().see(screen("com.home") { icon("App") }).see(page(90)).touch(Box(280, 840, 300, 860)).see(page(25))
+            val phone = FakePhone(world)
+            val r = phone.run(shown.task())
+            assertWithMessage("$from").that(r).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage("$from").that(value).isEqualTo(25)
+            assertWithMessage("$from").that(count).isEqualTo(presses)
+        }
+    }
 
     /** The log says what really was pressed, and never what the app believed. */
     private open class Blind(val truth: (Long) -> Screen, val told: (Long) -> Screen = truth) : World() {

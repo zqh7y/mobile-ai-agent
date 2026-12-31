@@ -44,6 +44,7 @@ import com.zqh7y.showonce.brain.SameFriend
 import com.zqh7y.showonce.brain.Seeker
 import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.Served
+import com.zqh7y.showonce.brain.Sliders
 import com.zqh7y.showonce.brain.States
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.TextMatch
@@ -1187,6 +1188,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (staysHis != i && mayBeDone(i, step, look)) return askIfDone(i, step, now)
         // It was ticked after all. Once more would take it away again.
         if (tickAgain == i && isTicked(look, n) == true) return next(now)
+        if (step.doer == Doer.APP && Sliders.isThere(step, look.screen.nodes[n])) return next(now)
         if (step.doer == Doer.APP) {
             // In a chat it is asked with the name, because his own press in the field would say nothing about who sends.
             otherAccount(look)?.let { return ask(i, if (Persons.isChat(look)) Question.OtherPlace(step, it) else Question.Show(step), now) }
@@ -1217,7 +1219,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             StepKind.ENTER -> Action.Enter(n)
 
-            else -> Action.Press(n, hold = step.kind == StepKind.HOLD, byFinger = byFinger || !canPress(look, n, step))
+            else -> {
+                val at = Sliders.place(step, look.screen.nodes[n])
+                Action.Press(n, hold = step.kind == StepKind.HOLD, byFinger = byFinger || at != null || !canPress(look, n, step), at = at)
+            }
         }
         if (step.expected.newScreen || step.kind == StepKind.PICK_IN_LIST) {
             val his = step.mark?.let { it.row?.name ?: it.title ?: it.text ?: it.description }?.let(Clean::text)

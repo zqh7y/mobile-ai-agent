@@ -38,9 +38,11 @@ object Questions {
     fun doubts(t: Task, among: Set<String>): Open {
         val all = t.steps.filter { it.id in among && isOpen(it) }
         if (all.isEmpty()) return Open(t, emptyList())
-        // Nobody could answer for a button he isn't told about, so one without a name is only asked about when it is alone.
-        val names = all.mapNotNull { it.called }.distinct().take(MOST_NAMES)
-        val about = if (names.isEmpty()) all.take(1) else all.filter { it.called in names }
+        // The board of a game has no names, and he knows what he pressed there. So the question says how many there are. Nobody could
+        // answer for a button he isn't told about.
+        val called = all.mapNotNull { it.called }.distinct()
+        val names = called.take(MOST_NAMES)
+        val about = all.filter { if (it.called == null) called.size <= MOST_NAMES else it.called in names }
         val asked = about.mapTo(LinkedHashSet()) { it.id }
         return Open(Edits.doubts(t, all.mapTo(HashSet()) { it.id }, asked), listOf(Ask(asked.first(), About.COSTS)))
     }
@@ -108,9 +110,12 @@ object Questions {
                 val all = doubted(t)
                 if (s !in all) return null
                 val names = all.mapNotNull { it.called }.distinct()
-                val words = when (names.size) {
-                    0 -> Words(Text.Q_COSTS_NAMELESS)
-                    1 -> Words(Text.Q_COSTS, Arg.Name(names.single()))
+                val nameless = all.count { it.called == null }
+                val words = when {
+                    names.isEmpty() && nameless == 1 -> Words(Text.Q_COSTS_NAMELESS)
+                    names.isEmpty() -> Words(Text.Q_COSTS_PLACES, Arg.Count(nameless))
+                    nameless > 0 -> Words(Text.Q_COSTS_AND_PLACES, Arg.Names(names), Arg.Count(nameless))
+                    names.size == 1 -> Words(Text.Q_COSTS, Arg.Name(names.single()))
                     else -> Words(Text.Q_COSTS_MANY, Arg.Names(names))
                 }
                 words to listOf(choice(Text.COSTS, Answer.COSTS), choice(Text.COSTS_NOTHING, Answer.COSTS_NOTHING))

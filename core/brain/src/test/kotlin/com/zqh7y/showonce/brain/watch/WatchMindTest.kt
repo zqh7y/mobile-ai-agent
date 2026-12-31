@@ -1738,8 +1738,33 @@ class WatchMindTest {
         assertWithMessage("pushed away").that(over(mails, y, 100, y, inbox("Anna", "Ben", "Carl"))).isEqualTo(1)
         assertWithMessage("nothing happened").that(over(mails, y, 100, y, mails)).isEqualTo(0)
         assertWithMessage("scrolled").that(over(mails, y, 800, y - 600, inbox("Ben", "Carl", "Dana", "Eli"))).isEqualTo(0)
-        assertWithMessage("slider").that(over(sound("20 percent"), 850, 200, 850, sound("60 percent"))).isEqualTo(1)
+        assertWithMessage("slider").that(over(sound("20 percent"), 850, 200, 850, sound("60 percent"))).isEqualTo(0)
         assertWithMessage("slider not moved").that(over(sound("20 percent"), 850, 200, 850, sound("20 percent"))).isEqualTo(0)
+    }
+
+    /** Half as loud is somewhere else than quite loud. */
+    @Test
+    fun `a slider is learned with the place in it, pressed or pulled`() {
+        fun sound(value: String) = screen(APP, title = "Sound") {
+            text("Ringtone")
+            node(Node(role = Role.SLIDER, viewId = "volume", state = value, box = Box(40, 800, 1_040, 900)))
+        }
+        val pressed = RawTouch(0, TouchKind.TAP, 290, 850)
+        val pulled = RawTouch(0, TouchKind.MOVE, 900, 850, 290, 860, 200)
+        for (t in listOf(pressed, pulled)) {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.see(sound("90 percent"), hides = true)
+            now += 700
+            m.tell(Sign.OnGlass(now, t.copy(at = now)))
+            m.see(sound("25 percent"), 700, hides = true)
+            val s = m.steps.last()
+            assertWithMessage("${t.kind}").that(missed()).isEqualTo(0)
+            assertWithMessage("${t.kind}").that(s.kind).isEqualTo(StepKind.PRESS)
+            assertWithMessage("${t.kind}").that(s.values.x).isWithin(0.01f).of(0.25f)
+            assertWithMessage("${t.kind}").that(s.mark?.after?.state).isEqualTo("25 percent")
+        }
     }
 
     @Test

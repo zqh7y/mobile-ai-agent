@@ -115,7 +115,7 @@ abstract class WideLab : OnVirtualPhone() {
         appendLine()
         for (l in all.filter { it["outcome"] != "right" }) {
             val more = listOf("task", "day", "outcome", "learned", "steps", "asked", "strange", "trouble", "why", "result", "way").mapNotNull { k ->
-                l[k]?.takeIf { "$it".isNotEmpty() && it != "[]" }?.let { "$k: ${"$it".take(170)}" }
+                l[k]?.takeIf { "$it".isNotEmpty() && it != "[]" }?.let { "$k: ${"$it".take(if (k == "why") 700 else 170)}" }
             }
             appendLine("${l["app"]} ${more.joinToString(", ")}")
         }

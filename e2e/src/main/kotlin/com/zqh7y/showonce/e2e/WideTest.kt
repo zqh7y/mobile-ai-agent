@@ -72,6 +72,8 @@ class WideTest {
     fun tasks() {
         Phone.speak(LabTask.ENGLISH)
         finger.empties(emptyList())
+        finger.allowsAll()
+        Phone.shell("settings put secure immersive_mode_confirmations confirmed")
         try {
             finger.opens()
             hasItsPage()
@@ -99,6 +101,10 @@ class WideTest {
             }
         }
     }
+
+    /** Also what broke below it, and where. */
+    private fun why(e: Throwable, most: Int): String =
+        "${e.message}".take(most) + e.cause?.let { c -> " <- $c at " + c.stackTrace.take(4).joinToString(" < ") { "${it.fileName}:${it.lineNumber}" } }.orEmpty().take(400)
 
     private fun note(l: JSONObject) {
         l.put("app", app).put("kind", kind)
@@ -289,7 +295,7 @@ class WideTest {
         } catch (e: IllegalStateException) {
             if (OurApp.isBusy) OurApp.stop()
             Phone.picture("wide-$app-$n-show")
-            note(line.put("outcome", "not learned").put("why", "${e.message}".take(300)).put("missed", OurApp.ordersSince(0).count { it is Order.Missed }))
+            note(line.put("outcome", "not learned").put("why", why(e, 300)).put("missed", OurApp.ordersSince(0).count { it is Order.Missed }))
             return
         }
         // Moving a page and going back may be left out, a press may not.
@@ -356,7 +362,7 @@ class WideTest {
         } catch (e: IllegalStateException) {
             if (OurApp.isBusy) OurApp.stop()
             Phone.picture("wide-$app-$n-${day.replace(' ', '-')}")
-            line.put("outcome", "trouble").put("why", "${e.message}".take(300))
+            line.put("outcome", "trouble").put("why", why(e, 300))
         }
     }
 
@@ -370,9 +376,16 @@ class WideTest {
                 val name = listOfNotNull(l.face(a.node).name, node.viewId?.let { "@" + it.substringAfter('/') }).joinToString(" ").ifEmpty { "no name" }
                 pressed += name
                 val box = Rect(b.left, b.top, b.right, b.bottom)
+                // A row has many words, and he may have aimed at any of them.
+                val inside = l.screen.nodes.filter { n -> n.box.let { box.contains(it.left, it.top, it.right, it.bottom) } }
+                    .flatMap { listOfNotNull(it.text, it.description) }.map { it.lowercase(Locale.ROOT).trim() }
                 val fits = way.any { s ->
                     val w = s.word
-                    if (w == null) s.how == How.PLACE && box.contains(s.x, s.y) else isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())
+                    when {
+                        w == null -> s.how == How.PLACE && box.contains(s.x, s.y)
+                        w.text.isNotBlank() && w.text.lowercase(Locale.ROOT).trim() in inside -> true
+                        else -> isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())
+                    }
                 }
                 if (!fits) strange += "$name $box"
                 return true
@@ -388,7 +401,9 @@ class WideTest {
 
             is Action.Write -> {
                 pressed += "=${a.text}"
-                if (way.none { it.text == a.text }) strange += "=${a.text}"
+                // A field for numbers leaves out the letters.
+                val number = a.text.filter { it.isDigit() }
+                if (way.none { it.text == a.text || number.isNotEmpty() && number.endsWith(it.text.filter(Char::isDigit).ifEmpty { "-" }) }) strange += "=${a.text}"
                 return true
             }
 

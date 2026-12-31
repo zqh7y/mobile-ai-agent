@@ -5,9 +5,10 @@ import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.TouchKind
 import kotlin.math.abs
 
-/** Swipes that do something and that no task can repeat: a row that is pushed away, a slider. Then the user hears that it was missed. */
+/** Swipes that do something and that no task can repeat, like a row that is pushed away. Then the user hears that it was missed. */
 internal object Swipes {
     fun didSomething(t: RawTouch, before: Look, now: Look): Boolean {
         if (before.screen.packageName != now.screen.packageName) return false
@@ -26,6 +27,15 @@ internal object Swipes {
             .flatMap { l -> now.rows(l).mapNotNull { it.name } }
         // The others are still there. So it wasn't the page that moved on.
         return name !in left && rows.count { it != name && it in left } * 2 >= rows.size - 1 && rows.size > 1
+    }
+
+    /** A slider that was pulled ends where the finger left it, and a press on that place does the same. */
+    fun asPress(t: RawTouch, before: Look): RawTouch? {
+        val slider = before.at(t.x, t.y)?.let(before.screen::upwards)?.firstOrNull { before.screen.nodes[it].role == Role.SLIDER } ?: return null
+        val box = before.screen.nodes[slider].box
+        val x = if (box.width > box.height) t.toX.coerceIn(box.left, box.right - 1) else t.x
+        val y = if (box.width > box.height) t.y else t.toY.coerceIn(box.top, box.bottom - 1)
+        return RawTouch(t.at, TouchKind.TAP, x, y, x, y).takeIf { before.pressedAt(x, y) == slider }
     }
 
     /** Another tab of the same page is open. */

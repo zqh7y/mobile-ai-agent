@@ -73,6 +73,20 @@ class QuestionsTest {
         assertThat(lines(doubtful("s1", "Delete").copy(once = true))).containsExactly("Q_COSTS(Delete) [COSTS] [COSTS_NOTHING]")
     }
 
+    /** The board of a game is only a drawing. All presses there are one question, or the task could never run by itself. */
+    @Test
+    fun `presses without a name are asked about together`() {
+        assertThat(lines(doubtful("s1", null), doubtful("s2", null), press("s3", "Menu"), doubtful("s4", null)))
+            .containsExactly("Q_COSTS_PLACES(3) [COSTS] [COSTS_NOTHING]")
+        assertThat(lines(doubtful("s1", "Start"), doubtful("s2", null))).containsExactly("Q_COSTS_AND_PLACES(Start, 1) [COSTS] [COSTS_NOTHING]")
+        val o = open(doubtful("s1", null), doubtful("s2", "Start"), doubtful("s3", null))
+        assertThat(o.task.steps.map { it.doer }.toSet()).containsExactly(Doer.USER)
+        val no = checkNotNull(Edits.answer(o.task, o.ask.single().stepId, Answer.COSTS_NOTHING, 2))
+        assertThat(no.steps.map { it.doer }.toSet()).containsExactly(Doer.APP)
+        val yes = checkNotNull(Edits.answer(o.task, o.ask.single().stepId, Answer.COSTS, 2))
+        assertThat(yes.steps.map { it.doer }.toSet()).containsExactly(Doer.USER)
+    }
+
     @Test
     fun `a no only counts for the buttons in the question`() {
         val o = open(doubtful("s1", "A"), doubtful("s2", "B"), doubtful("s3", "C"), doubtful("s4", "D"), doubtful("s5", null))

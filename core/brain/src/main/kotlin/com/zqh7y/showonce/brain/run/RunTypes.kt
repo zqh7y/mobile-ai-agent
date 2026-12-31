@@ -190,7 +190,9 @@ enum class Outcome {
 /** The only things a run can do in other apps. */
 sealed interface Action {
     data class Open(val packageName: String, val atStart: Boolean) : Action
-    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean) : Action
+
+    /** @property at where in it, from 0 to 1. Only a slider wants to know: one end of it is quiet and the other one loud. */
+    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean, val at: Pair<Float, Float>? = null) : Action
     data class Write(val node: Int, val text: String) : Action
     data class Enter(val node: Int) : Action
     data class PressPlace(val x: Float, val y: Float) : Action {

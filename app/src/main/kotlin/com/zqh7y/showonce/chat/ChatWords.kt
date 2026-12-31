@@ -271,6 +271,8 @@ private val Text.id: Int get() = when (this) {
     Text.Q_COSTS -> R.string.q_costs
     Text.Q_COSTS_MANY -> R.string.q_costs_many
     Text.Q_COSTS_NAMELESS -> R.string.q_costs_nameless
+    Text.Q_COSTS_PLACES -> R.plurals.q_costs_places
+    Text.Q_COSTS_AND_PLACES -> R.plurals.q_costs_and_places
     Text.COSTS -> R.string.costs
     Text.COSTS_NOTHING -> R.string.costs_nothing
     Text.APP_PRESSES -> R.string.app_presses

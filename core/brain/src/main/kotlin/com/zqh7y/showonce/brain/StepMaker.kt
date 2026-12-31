@@ -434,6 +434,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         CalendarPage.dateOf(l, node, context.today)?.let { date ->
             return base.copy(kind = StepKind.PICK_DATE, values = StepValues(date = date.toString(), dateLabel = date.dayOfMonth.toString()))
         }
+        if (n.role == Role.SLIDER) {
+            val at = lastTouch?.takeIf { it.kind != TouchKind.OUTSIDE && at - it.at <= FINGER_MILLIS }?.let { Sliders.within(n.box, it.x, it.y) }
+            return base.copy(values = StepValues(x = at?.first, y = at?.second))
+        }
         return pressOrPick(base)
     }
 

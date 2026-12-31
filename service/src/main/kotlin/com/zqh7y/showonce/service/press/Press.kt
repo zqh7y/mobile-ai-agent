@@ -38,7 +38,16 @@ class Track(val points: List<Pair<Float, Float>>, val startsAfter: Long, val mil
 
 /** Everything that can be pressed. */
 sealed interface Target {
-    class Thing(val at: Snapshot, val look: Look, val node: Int, val hold: Boolean = false, val byFinger: Boolean = false) : Target
+    /** @param spot where in it, from 0 to 1. Null means anywhere. */
+    class Thing(
+        val at: Snapshot,
+        val look: Look,
+        val node: Int,
+        val hold: Boolean = false,
+        val byFinger: Boolean = false,
+        val spot: Pair<Float, Float>? = null,
+    ) : Target
+
     class Field(val at: Snapshot, val look: Look, val node: Int, val text: String) : Target
     class EnterKey(val at: Snapshot, val look: Look, val node: Int) : Target
     class Scroller(val at: Snapshot, val look: Look, val node: Int, val forward: Boolean) : Target
@@ -152,7 +161,9 @@ class Press(
         val moved = r.left != old.box.left || r.top != old.box.top || r.right != old.box.right || r.bottom != old.box.bottom
         if (moved || !live.isVisibleToUser || live.isEnabled != old.enabled || live.viewIdResourceName != old.viewId) return false
         if (old.password || live.isPassword) return old.password == live.isPassword
-        return old.editable || !live.isShowingHintText && live.text?.toString() == old.text && live.contentDescription?.toString() == old.description
+        // On a web page a button can say its hint in place of a text. The look has kept that apart, too.
+        val text = live.text?.toString().takeUnless { live.isShowingHintText }
+        return old.editable || text == old.text && live.contentDescription?.toString() == old.description
     }
 
     // ---- Pressing ---------------------------------------------------------------------------------------------------
@@ -160,7 +171,9 @@ class Press(
     private fun thing(t: Target.Thing, reason: Reason): Outcome {
         val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
         if (t.byFinger) {
-            val (x, y) = free(t.look, t.node) ?: return Outcome.REFUSED
+            val (x, y) = free(t.look, t.node, t.spot) ?: return Outcome.REFUSED
+            // "Slide to pay" pays at its end.
+            if (t.spot != null && reason == Reason.RUN && Guard.finger(t.look, listOf(x to y)) != null) return Outcome.CHANGED
             return fingers(listOf(Track(listOf(x to y), 0, if (t.hold) HOLD_MILLIS else TAP_MILLIS)), reason)
         }
         val action = if (t.hold) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
@@ -198,15 +211,17 @@ class Press(
         if (!knowsFingers) main.postDelayed({ own.remove(echo) }, ECHO_BEHIND)
     }
 
-    /** A place inside the button where nothing else lies on top. The middle, if possible. */
-    private fun free(look: Look, node: Int): Pair<Float, Float>? {
+    /** A place inside the button where nothing else lies on top. The middle, if possible. A slider takes only the one that is wanted. */
+    private fun free(look: Look, node: Int, spot: Pair<Float, Float>?): Pair<Float, Float>? {
         val s = look.screen
         val box = s.nodes[node].box.intersect(look.area) ?: return null
         val window = look.windowBox(node)
         val seen = box.intersect(window) ?: return null
-        for ((fx, fy) in places) {
-            val x = seen.left + (seen.width * fx).toInt()
-            val y = seen.top + (seen.height * fy).toInt()
+        val whole = if (spot == null) seen else s.nodes[node].box
+        for ((fx, fy) in spot?.let(::listOf) ?: places) {
+            val x = whole.left + (whole.width * fx).toInt()
+            val y = whole.top + (whole.height * fy).toInt()
+            if (!seen.contains(x, y)) continue
             val hit = look.at(x, y) ?: continue
             val covered = s.windows.any { w -> w.kind == com.zqh7y.showonce.model.WindowKind.KEYBOARD && w.box.contains(x, y) }
             if (!covered && look.noticeAt(x, y) == null && takesPress(look, node, hit)) return x.toFloat() to y.toFloat()

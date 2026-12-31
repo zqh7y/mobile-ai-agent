@@ -35,6 +35,12 @@ class Finger(private val app: String) {
         check(Phone.until(PATIENT) { Phone.isInFront(app) }) { "$app doesn't open" }
     }
 
+    /** Whatever Android would ask him about at the first start. */
+    fun allowsAll() {
+        val all = Phone.shell("dumpsys package $app").lines().map { it.trim().substringBefore(':') }
+        all.filter { it.startsWith("android.permission.") }.distinct().forEach { Phone.shell("pm grant $app $it") }
+    }
+
     fun closes() {
         Phone.shell("am force-stop $app")
         SystemClock.sleep(1_000)
