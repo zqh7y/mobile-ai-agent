@@ -185,6 +185,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         flushSwipes()
         takeOut()
         close()
+        done.replaceAll { s -> if (s.kind == StepKind.SET_SWITCH && menus[s.id]?.isStill == true) s.copy(kind = StepKind.PRESS, values = StepValues()) else s }
         // He was done before the page could show anything. In doubt it went out.
         carried.filter { it.at >= lookAt && !it.leadsAway }.forEach { sends(it.id) }
         // Now and then the user is quicker than the page. The same button sends every time.
@@ -266,6 +267,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         sentWithPress(at, now)
         look = now
         lookAt = at
+        menus.values.forEach { it.see(now) }
         money.seen(now)
         pushed?.let { if (quotes(it, now)) isAnswering = true }
         if (isAnswering) pushed = null
@@ -453,12 +455,41 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (s.kind != StepKind.SET_SWITCH || before == null || o.node == null) return s
         val state = before.stateHolder(o.node) ?: return s
         val moved = s.mark?.after?.checked.let { it != null && it != before.screen.nodes[state].checked }
-        // The little arrow of a drop-down list calls itself a switch, and it only opens the list.
-        if (!moved && look?.let { opensMenu(before, it) } == true) return s.copy(kind = StepKind.PRESS, values = StepValues())
+        if (!moved && look?.let { opensMenu(before, it) } == true) {
+            // Inside of a field it can only be the arrow for its list.
+            val arrow = before.screen.nodes[state].box
+            val isInField = before.screen.nodes.indices.any { k ->
+                before.screen.nodes[k].let { it.editable || it.role == Role.PICKER } && before.visible(k) && k != state &&
+                    before.screen.nodes[k].box.contains(arrow)
+            }
+            if (isInField) return s.copy(kind = StepKind.PRESS, values = StepValues())
+            menus[s.id] = Menu(before, state)
+        }
         if (!s.expected.newScreen || state == o.node || !before.screen.nodes[state].clickable) return s
         if (moved || look?.let { appWindows(it) > appWindows(before) } == true) return s
         return pressOrPick(s.copy(kind = StepKind.PRESS, values = StepValues()))
     }
+
+    /**
+     * The little arrow of a drop-down list calls itself a switch, and it only opens the list. "Quiet" opens one as well and asks for how long, and
+     * then it is on. Only the page after the choice tells: what never moved is no switch.
+     */
+    private class Menu(val before: Look, val state: Int) {
+        var isStill = false
+
+        fun see(now: Look) {
+            val was = before.screen.nodes[state]
+            val name = before.face(state).name
+            if (now.screen.packageName != before.screen.packageName || now.screen.windows.size != before.screen.windows.size) return
+            val same = now.screen.nodes.indices.filter { i ->
+                now.screen.nodes[i].let { it.checkable && it.viewId == was.viewId && it.role == was.role } && now.visible(i) && now.face(i).name == name
+            }
+            val it = same.singleOrNull() ?: same.singleOrNull { now.screen.nodes[it].box == was.box } ?: return
+            isStill = now.screen.nodes[it].checked == was.checked
+        }
+    }
+
+    private val menus = HashMap<String, Menu>()
 
     /** A window came that is nothing but a list to choose from. "Turn it on?" has buttons. */
     private fun opensMenu(before: Look, now: Look): Boolean {

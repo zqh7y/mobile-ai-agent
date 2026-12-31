@@ -54,6 +54,7 @@ import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.Surround
 import com.zqh7y.showonce.brain.TextMatch
 import com.zqh7y.showonce.brain.Walk
+import com.zqh7y.showonce.brain.Welcome
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.brain.onlyLeaves
@@ -2527,7 +2528,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val field = before?.let { b -> node?.let { SentText.field(look, b.screen.nodes[it]) } }?.takeUnless { isOtherChat(step, look) }
             return yourTurn(i, YourTurnReason.KEYBOARD, field, look, now, blocks = false)
         }
-        if (!reach.out[i] && !step.once && !mayTakeText(step) && wasThereAlready(i, step, look)) return next(now)
+        if (!reach.out[i] && !step.once && !mayTakeText(step) && opensAPage(i, step) && wasThereAlready(i, step, look)) return next(now)
         val opens = leadsOn(step) || opensByName(i)
         val harmless = opens && isHarmless(i, step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
@@ -2546,6 +2547,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return listOf(RunEffect.LookIn(0))
         }
         if (opens && nextIsHere(i, look)) return next(now)
+        // A switch that first asks for how long: it moves when that is chosen, and what comes next in the show is here to choose from.
+        if (step.kind == StepKind.SET_SWITCH && hasCome(i, look)) return next(now)
         // The page that should come may be slow, and there is no second press that could bring it.
         val limit = if (isSlow) {
             patience.longest
@@ -2597,6 +2600,19 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
 
     /**
+     * A tab, or something that is known to open a page and do nothing else. "Feed now" leaves its thanks on the page as well, and it counts.
+     * Between two pages of an app that calls its tabs buttons, only the tabs stay the same.
+     */
+    private fun opensAPage(i: Int, step: Step): Boolean {
+        if (isHarmless(i, step)) return true
+        val b = before ?: return false
+        val tabs = node?.let(b::tabsBeside).orEmpty().mapNotNull { b.face(it).name }.map(hash::line)
+        val was = step.mark?.screen ?: return false
+        val then = step.expected.screen ?: steps.getOrNull(i + 1)?.step?.mark?.screen ?: return false
+        return tabs.isNotEmpty() && was.texts.intersect(then.texts).all { it in tabs }
+    }
+
+    /**
      * The app was left on the very page this button leads to, like a tab at the bottom. So the press changed nothing, and nothing is missing.
      * What came with the press in the show is here, and what went with it isn't.
      */
@@ -2617,12 +2633,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     /**
      * "Welcome", "Continue": a page that an app shows the first time and never again. Nothing was done in the app yet, this step only led
-     * on, and what comes after it is here already. "Next", "Next", "Start" are left out together.
+     * on, and what comes after it is here already. "Next", "Next", "Get started" are left out together. Never a choice like "Leo" below
+     * "Who is watching?", and nothing that counts, like "Add a glass".
      */
     private fun cameOnlyOnce(i: Int, look: Look): Boolean {
         fun onlyLeads(k: Int) = steps[k].let { f ->
             f.member == null && f.step.kind == StepKind.PRESS && f.step.doer == Doer.APP && f.step.person == null &&
-                leadsOn(f.step)
+                Welcome.isWayOn(f.step.mark?.name) && leadsOn(f.step)
         }
         if ((0 until i).reversed().firstOrNull { it !in welcomes }?.let { steps[it].step.kind } != StepKind.OPEN_APP || !onlyLeads(i)) return false
         val now = look.print(hash)

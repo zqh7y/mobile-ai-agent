@@ -247,9 +247,11 @@ object NewLines {
             return null
         }
 
-        /** "Looking for rooms nearby…": what the app is doing right now, in any language. In a moment something else stands there. */
-        private fun isRunning(part: String): Boolean = (part.endsWith("...") || part.endsWith('…')) && part.length <= RUNNING && part.none(Char::isDigit) &&
-            ',' !in part && !Charges.isIn(part) && !Binding.countsSomething(part) && !namesIt(part)
+        /** "Looking for rooms nearby…": what the app is doing right now. In a moment something else stands there. "Your account is being closed…" isn't that. */
+        private fun isRunning(part: String): Boolean =
+            (part.endsWith("...") || part.endsWith('…')) && part.length <= RUNNING && part.none(Char::isDigit) &&
+                Clean.words(part).take(2).any { waits.matches(it) } &&
+                ',' !in part && !Charges.isIn(part) && !Binding.countsSomething(part) && !namesIt(part)
 
         /** Something else behind the same short word with a colon. Not when it counts something or names the button. */
         private fun isLabelled(part: String): Boolean {
@@ -321,6 +323,21 @@ object NewLines {
 
     /** "Searching for people near you…" is a short line. */
     private const val RUNNING = 48
+
+    /** What an app does while somebody waits. "Closing", "replacing" and "erasing" aren't among them. */
+    private val waits = WordList(
+        "正在搜索*", "正在寻找*", "正在加载*", "正在扫描*", "正在连接*", "正在刷新*", "正在同步*", "搜索中*", "加载中*", "search*", "looking", "load*", "scan*", "connecting",
+        "reconnecting", "refresh*", "syncing", "synchroni*", "checking", "waiting", "wait", "please wait", "preparing", "fetching", "finding",
+        "discovering", "listening",
+        "locating", "getting", "updating", "opening", "starting", "one moment", "just a moment", "hold on",
+        "поиск", "ищ*", "загруз*", "загружа*", "сканир*", "подключ*", "соедин*", "обновл*", "синхрониз*", "провер*", "ожидан*", "подожд*",
+        "секунд*", "минутк*", "подготов*", "получ*", "открыва*", "определ*",
+        "מחפש*", "טוען", "טוענת", "טעינה", "סורק*", "מתחבר*", "מתעדכן", "מעדכן", "מסנכרן", "בודק*", "ממתין", "המתן", "המתינו", "רגע", "מכין", "פותח",
+        "suche*", "suchen", "lade*", "laden", "verbind*", "aktualisier*", "prüfe*", "warte*", "bitte warten", "buscando", "cargando",
+        "conectando", "actualizando", "esperando", "espera",
+        "recherche*", "chargement", "connexion", "actualisation", "patientez", "attente", "yükleniyor", "aranıyor", "bağlanıyor", "caricamento",
+        "ricerca", "ładowanie", "szukanie", "łączenie", "шука*", "завантаж*", "з'єднан*", "очікуван*",
+    )
     private const val GAP = 20
     private const val BLOCK = 0.4f
     private const val HEAD = 0.35f

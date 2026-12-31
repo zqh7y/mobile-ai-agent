@@ -830,9 +830,18 @@ class Seeker(
     }
 
     /** Somebody may have written here, and going back would lose it. What was looked up is no loss. */
-    private fun hasDraft(look: Look): Boolean = look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
+    private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
         look.screen.nodes[i].let { it.editable && !it.text.isNullOrBlank() && it.text != it.hint } && look.visible(i) && !SentText.isSearch(look, i) &&
             !look.isChoice(i)
+    }
+
+    /** "Save" and "Discard" on the same page: something was changed here, and leaving would throw it away. */
+    private fun isBeingChanged(look: Look): Boolean {
+        fun has(vararg m: Meaning) = look.screen.nodes.indices.any { i ->
+            look.visible(i) && look.pressable(i) == i && look.screen.nodes[i].enabled &&
+                Label(look.face(i).name).reading.let { it.rest.isEmpty() && it.meanings.any(m::contains) }
+        }
+        return has(Meaning.SAVE) && has(Meaning.DISCARD, Meaning.CANCEL)
     }
 
     private fun isNamed(look: Look): Boolean {
