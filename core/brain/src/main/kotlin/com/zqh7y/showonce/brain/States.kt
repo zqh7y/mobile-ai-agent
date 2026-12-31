@@ -31,7 +31,7 @@ internal object States {
         if (name.none(Char::isLetter) || rest.none(Char::isLetterOrDigit) || rest.length > LONGEST) return null
         val isBelow = title.substring(at.range).contains('\n')
         return name.takeIf {
-            isState(rest) || isBelow && isSince(rest) || Kinds.inLine(rest) != null ||
+            isState(rest) || isBelow && (isSince(rest) || isSeenAt(rest)) || Kinds.inLine(rest) != null ||
                 isSmall(rest) && !isSmall(name) && (isBusy(rest) || clock.containsMatchIn(rest))
         }
     }
@@ -59,6 +59,10 @@ internal object States {
         val words = Clean.words(Clean.text(rest))
         return known.lengthAt(words, 0).let { it > 0 && words.size - it <= SINCE } && cut.find(rest) == null && Kinds.inLine(rest) == null
     }
+
+    /** "Last seen today at 8:12" below the name, in a script that has no small letters. Elsewhere the small letter says that it is no name. */
+    private fun isSeenAt(rest: String): Boolean = rest.none { it.isUpperCase() || it.isLowerCase() } && clock.findAll(rest).count() == 1 &&
+        rest.replace(clock, "").none(Char::isDigit) && Clean.words(Clean.text(rest)).size <= SINCE && cut.find(rest) == null && Kinds.inLine(rest) == null
 
     private const val SINCE = 6
 

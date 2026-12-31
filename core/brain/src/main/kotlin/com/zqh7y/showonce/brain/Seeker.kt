@@ -320,7 +320,7 @@ class Seeker(
         if (walkedAt < 0 && answer !is Answer.Found) return null
         val list = (answer as? Answer.Found)?.let { look.rowOf(it.node)?.first?.takeIf { l -> look.screen.nodes[l].scrollable } }
             ?: scrollable(look)
-        if (list == null || walkedAt < 0 && !Walk.goesOn(look, list)) {
+        if (list == null || walkedAt < 0 && !w.goesOnIn(look, list)) {
             if (walkedAt < 0) return null
             w.isOver = true
             w.isAtEnd = true
@@ -332,7 +332,7 @@ class Seeker(
         if (walkedAt >= 0 && page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
         w.see(look, list)
         if (w.isTwice(name, mayRepeat)) return onceMore(look, w, now)
-        val isEnd = walkedAt >= 0 && (page == walkedFrom || w.isAll(look, list) || !Walk.goesOn(look, list))
+        val isEnd = walkedAt >= 0 && (page == walkedFrom || w.isAll(look, list) || !w.goesOnIn(look, list))
         if (isEnd || w.pages >= if (w.isThorough) patience.maxPages else Walk.MOST_PAGES) {
             w.isOver = true
             w.isAtEnd = isEnd
@@ -508,6 +508,12 @@ class Seeker(
 
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
         val move = search(look, reason, now)
+        // The app was left open somewhere else, and nothing was done in it yet. Before anybody is asked, it begins at its start, once.
+        // On the page from the show a new start brings nothing: the button is gone or has another name.
+        val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && sameAs(step.mark?.screen, look) < KNOWN_SCREEN
+        if (move == Move.AskShow && justOpened && mayReopen && !isLed && !reopened && isElsewhere && !hasDraft(look)) {
+            step.mark?.packageName?.let { return reopen(it, now) }
+        }
         if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
         // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
         val app = step.mark?.packageName
@@ -608,11 +614,17 @@ class Seeker(
         val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
-        val wait = if (look.isLoading && !turnsForGood) limit else maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
+        // How long it took in the show may only say how long somebody read the page. One that is whole and quiet stays as it is.
+        val isSettled = !look.isLoading && look.saysMuch && quiet >= patience.shortest
+        val wait = when {
+            look.isLoading && !turnsForGood -> limit
+            isSettled -> early
+            else -> maxOf(early, step.wait.shownMillis * 3 / 2).coerceAtMost(limit)
+        }
         if (passed < wait || quiet < patience.quietToGoBack && passed < limit) return wait(now)
         if (isLed) return Move.AskShow
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
-        if (app != null && !reopened && !look.writtenText(ownTexts)) {
+        if (app != null && !reopened && !hasDraft(look)) {
             if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return if (mayReopen) reopen(app, now) else Move.AskShow
             backs++
             again(now)
@@ -815,6 +827,12 @@ class Seeker(
         val named = isNamed(look)
         if (named && !seen.inView && !s.isKnown) seen.met++
         seen.inView = named
+    }
+
+    /** Somebody may have written here, and going back would lose it. What was looked up is no loss. */
+    private fun hasDraft(look: Look): Boolean = look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
+        look.screen.nodes[i].let { it.editable && !it.text.isNullOrBlank() && it.text != it.hint } && look.visible(i) && !SentText.isSearch(look, i) &&
+            !look.isChoice(i)
     }
 
     private fun isNamed(look: Look): Boolean {

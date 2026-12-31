@@ -78,6 +78,21 @@ class PressTest {
         assertThat(press.count).isEqualTo(1)
     }
 
+    /** A web page gives a button a line that comes up under the mouse, and Android tells that line as its text. */
+    @Test
+    fun `a button that shows its hint as a text is still the same`() {
+        var weaves = 0
+        val page = Page { weaves = node(Node(role = Role.BUTTON, description = "Weaves", hint = "Pass each thread over", clickable = true, box = Box(0, 300, 500, 500))) }
+        page.live[weaves].apply {
+            text = "Pass each thread over"
+            isShowingHintText = true
+        }
+        assertThat(page.press(weaves)).isEqualTo(Outcome.DONE)
+        // Now it says something of its own.
+        page.live[weaves].isShowingHintText = false
+        assertThat(page.press(weaves)).isEqualTo(Outcome.CHANGED)
+    }
+
     @Test
     fun `nothing is pressed after stop`() {
         running = false
@@ -207,7 +222,31 @@ class PressTest {
             }
         }
         assertThat(press.press(Target.Place(page.look, 1_000f, 1_980f), Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        val slider = page.look.screen.nodes.indexOfFirst { it.role == Role.SLIDER }
+        assertThat(press.press(Target.Thing(page.snapshot, page.look, slider, byFinger = true, spot = 0.96f to 0.5f), Reason.RUN)).isEqualTo(Outcome.CHANGED)
         assertThat(fingers).isEmpty()
+    }
+
+    @Test
+    fun `a slider is pressed where it was shown and nowhere else`() {
+        var slider = 0
+        val page = Page { slider = node(Node(role = Role.SLIDER, box = Box(40, 800, 1_040, 900))) }
+        press.press(Target.Thing(page.snapshot, page.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)
+        assertThat(fingers.single()).isEqualTo(listOf(290, 850, 290, 850))
+        // Some sliders have their knob as a part of its own.
+        val knob = Page {
+            slider = group(clickable = true, role = Role.SLIDER, box = Box(40, 800, 1_040, 900)) {
+                node(Node(role = Role.SLIDER, box = Box(240, 800, 340, 900)))
+            }
+        }
+        press.press(Target.Thing(knob.snapshot, knob.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)
+        assertThat(fingers).hasSize(2)
+        // Something lies on that place. The middle would be another value.
+        val covered = Page {
+            slider = node(Node(role = Role.SLIDER, box = Box(40, 800, 1_040, 900)))
+            button("Help", box = Box(200, 780, 400, 920))
+        }
+        assertThat(press.press(Target.Thing(covered.snapshot, covered.look, slider, byFinger = true, spot = 0.25f to 0.5f), Reason.RUN)).isEqualTo(Outcome.REFUSED)
     }
 
     @Test

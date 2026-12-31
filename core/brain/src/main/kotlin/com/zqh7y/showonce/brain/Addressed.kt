@@ -54,12 +54,12 @@ internal object Addressed {
      */
     fun isForAnother(look: Look, his: List<String>, all: List<String>, known: ScreenPrint, hash: WordHash): Boolean = spoken(look).distinct().any { l ->
         val words = l.split(' ')
-        if (words.size !in 2..LONGEST || hash.line(l).let { it == null || it in known.texts } || isIn(words, his)) return@any false
+        if (words.size !in 2..LONGEST || hash.line(l).let { it == null || it in known.texts } || isIn(words, his) || Persons.isOnlyChanging(l)) return@any false
         words.indices.any { from ->
             (from + 1..words.size).any { to ->
                 val around = words.take(from) + words.drop(to)
                 val name = words.subList(from, to).joinToString(" ")
-                around.any { w -> w.any(Char::isLetter) } && his.none { Compare.names(it, name) || CalledToday.isSameButStreak(it, name) } &&
+                around.any { w -> w.any(Char::isLetter) && w !in halves } && his.none { Compare.names(it, name) || CalledToday.isSameButStreak(it, name) } &&
                     all.any { n -> hash.line((words.take(from) + n + words.drop(to)).joinToString(" "))?.let { it in known.texts } == true }
             }
         }
@@ -73,6 +73,8 @@ internal object Addressed {
     private fun isGrown(words: List<String>, name: List<String>): Boolean = words.drop(1) == name.drop(1) && name[0].length > 2 &&
         words[0].endsWith(name[0]) && words[0].length - name[0].length <= 2
 
+    /** "Nice 6:11 am" is a message with its hour, and the hour says nothing about anybody. */
+    private val halves = setOf("am", "pm", "a.m.", "p.m.")
     private const val LONGEST = 8
     private const val KNOWN = "somebody is named"
 }

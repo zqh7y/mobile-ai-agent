@@ -62,6 +62,30 @@ class ScreenReaderTest {
         shadowOf(service).setWindows(roots.mapIndexed { i, r -> window(r, i + 1, active = i == roots.lastIndex) })
 
     @Test
+    fun `a page whose buttons have no ids hides its presses`() {
+        show(page(3))
+        assertThat(reader.read().hides).isTrue()
+        // One button alone can be anything.
+        show(page(1))
+        assertThat(reader.read().hides).isFalse()
+        val named = page(3)
+        shadowOf(named).addChild(node("Save", Rect(0, 100, 720, 200)).apply { viewIdResourceName = "$APP:id/save" })
+        show(named)
+        assertThat(reader.read().hides).isFalse()
+    }
+
+    /** Of an old menu Android tells nothing but the menu. The bar at the top must not look like a question that fills the screen. */
+    @Test
+    fun `a small menu alone doesn't make the screen small`() {
+        val m = service.resources.displayMetrics
+        val menu = window(node(null, Rect(0, 0, m.widthPixels / 2, m.heightPixels / 4)), 1, active = true)
+        shadowOf(menu).setBoundsInScreen(Rect(0, 0, m.widthPixels / 2, m.heightPixels / 4))
+        shadowOf(service).setWindows(listOf(menu))
+        val s = reader.read().screen
+        assertThat(s.width to s.height).isEqualTo(m.widthPixels to m.heightPixels)
+    }
+
+    @Test
     fun `a page is read up to its two thousandth thing and not further`() {
         show(page(Screen.MAX_NODES + 1_000))
         val s = reader.read()

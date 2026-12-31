@@ -22,6 +22,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": "signed by com.example.chat"
                     },
@@ -166,6 +167,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -297,6 +299,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -436,6 +439,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -555,6 +559,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -685,6 +690,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -744,7 +750,15 @@
                         "away": 0,
                         "label": null,
                         "labelWords": [],
-                        "neighbours": [],
+                        "neighbours": [
+                            {
+                                "direction": "RIGHT",
+                                "words": [
+                                    8002486189340987795,
+                                    2516616818772179225
+                                ]
+                            }
+                        ],
                         "path": [
                             {
                                 "role": "GROUP",
@@ -814,6 +828,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -957,6 +972,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1069,6 +1085,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1232,6 +1249,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1381,6 +1399,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1425,6 +1444,7 @@
                         "swipe": null,
                         "x": 0.7407407,
                         "y": 0.030833334,
+                        "isWide": false,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1466,6 +1486,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -1507,6 +1528,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": "signed by com.example.weather"
                     },
@@ -1632,6 +1654,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": "MONEY",
                         "signer": null
                     },
@@ -1760,6 +1783,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": "PASSWORD",
                         "signer": null
                     },
@@ -1898,6 +1922,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2032,6 +2057,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2157,6 +2183,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2198,6 +2225,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2354,6 +2382,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": "CHOSEN",
                         "signer": null
                     },
@@ -2492,6 +2521,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2631,6 +2661,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -2904,7 +2935,15 @@
                                     "away": 0,
                                     "label": null,
                                     "labelWords": [],
-                                    "neighbours": [],
+                                    "neighbours": [
+                                        {
+                                            "direction": "RIGHT",
+                                            "words": [
+                                                3561252728164946202,
+                                                2516616818772179225
+                                            ]
+                                        }
+                                    ],
                                     "path": [
                                         {
                                             "role": "GROUP",
@@ -3002,6 +3041,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": "signed by org.example.notes"
                     },
@@ -3122,6 +3162,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -3242,6 +3283,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": null
                     },
@@ -3305,6 +3347,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": null,
                         "signer": "signed by net.example.music"
                     },
@@ -3455,6 +3498,7 @@
                         "swipe": null,
                         "x": null,
                         "y": null,
+                        "isWide": null,
                         "yourTurn": "MONEY",
                         "signer": null
                     },

@@ -55,9 +55,9 @@ class AgainTodayTest {
     @Test
     fun `who didn't get it is named`() {
         val p = done().later(days = 1).pressesTask("Streaks").quiet()
-        val notes = listOf(RunNote.NotSent("Anna"), RunNote.Waiting("Anna"), RunNote.Waiting("Ben"), RunNote.HasIt("Dan"))
+        val notes = listOf(RunNote.NotSent("Anna"), RunNote.Waiting("Anna"), RunNote.Waiting("Ben"), RunNote.HasIt("Dan"), RunNote.Waiting("Eli", isUnsure = true))
         p.runs(turn = { RunResult.Done(it.steps, notes, 9_000, it.sent) })
-        assertThat(p.heard).containsExactly("= Streaks", "FINISHED(9)", "HAS_IT(Dan)", "NOT_SENT(Anna)", "NOT_SENT_YET(Ben)").inOrder()
+        assertThat(p.heard).containsExactly("= Streaks", "FINISHED(9)", "HAS_IT(Dan)", "NOT_SENT(Anna)", "NOT_SENT_YET(Ben)", "MAYBE_NOT_SENT(Eli)").inOrder()
         assertThat(p.did).contains(Effect.ComeBack)
     }
 }

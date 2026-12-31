@@ -40,6 +40,13 @@ class Walk {
     var isInPassing = false
         private set
 
+    /** Something looked odd in the chat of the one in view. Then room for less than a whole row isn't the end of the list. */
+    var isDoubted = false
+        internal set
+
+    /** Does more of [list] follow? */
+    fun goesOnIn(look: Look, list: Int): Boolean = goesOn(look, list, isSure = !isDoubted)
+
     /** The rows that come by on the way to somebody. */
     fun pass(look: Look, list: Int) {
         see(look, list)
@@ -143,13 +150,16 @@ class Walk {
         /** So many rows may come in between while the list is looked through. */
         private const val NEAR = 4
 
-        /** Does more of this list follow than can be seen? */
-        fun goesOn(look: Look, list: Int): Boolean {
+        /**
+         * Does more of this list follow than can be seen?
+         * @param isSure half a row of empty room is enough to say no
+         */
+        fun goesOn(look: Look, list: Int, isSure: Boolean): Boolean {
             val n = look.screen.nodes[list]
             val here = look.screen.children(list).filter(look::visible)
             val last = here.maxByOrNull { look.screen.nodes[it].box.bottom }?.let { look.screen.nodes[it].box } ?: return false
-            // Empty room below the last row: that was everybody.
-            if (last.bottom + last.height / 2 < n.box.bottom) return false
+            // Room for one more row below the last one, and it is empty: that was everybody. Less room may hide a row that didn't fit.
+            if (last.bottom + (if (isSure) last.height / 2 else last.height) < n.box.bottom) return false
             val all = n.rows
             return n.scrollable && (all == null || all > here.size)
         }

@@ -128,10 +128,15 @@ class FriendsRound8Test {
     }
 
     @Test
-    fun `a line about the chat, far from the button, is fine unless it speaks of somebody else or of money`() {
-        day(Form8(), "good night") { inChat = "WHO has given this chat a new look" }.isQuiet()
-        // Without his name nobody knows whom it is about.
-        for (line in listOf("messages here go to Karim and his team now", "every message here costs $2 from now on", "this number belongs to somebody else now")) {
+    fun `a new line about the chat is asked about, whatever it says`() {
+        // Nobody can tell the harmless one from the last one by its form, so it is one question, too.
+        val lines = listOf(
+            "WHO has given this chat a new look",
+            "messages here go to Karim and his team now",
+            "every message here costs $2 from now on",
+            "this number belongs to somebody else now",
+        )
+        for (line in lines) {
             val d = day(Form8(), "good night") { inChat = line }
             assertWithMessage(line).that(d.phone.turns.size + d.phone.questions.size).isGreaterThan(0)
         }

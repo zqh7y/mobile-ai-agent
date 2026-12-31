@@ -32,7 +32,7 @@ class JourneyRepairsTest {
      * A front page with one button, then a form with AM and PM and "Save", then the front page again.
      * @param loses so many presses on the front button do nothing
      */
-    private class Clock(val front: String, var part: String = "AM", var loses: Int = 0, val title: String = "Alarm", val day: String = "Good day") : World() {
+    private class Clock(val front: String, var part: String = "AM", var loses: Int = 0, val title: String = "Alarm", val day: String = "Good day", val rings: String = "Rings every day") : World() {
         val got = ArrayList<String>()
         private var isFront = false
         private var isOpen = false
@@ -41,7 +41,7 @@ class JourneyRepairsTest {
             !isFront -> screen("com.home") { icon("App") }
 
             isOpen -> screen("com.clock", title = title) {
-                text("Rings every day", id = "header", box = Box(60, 120, 900, 200))
+                text(rings, id = "header", box = Box(60, 120, 900, 200))
                 for ((k, p) in listOf("AM", "PM").withIndex()) {
                     node(Node(role = Role.BUTTON, viewId = "com.clock:id/$p", text = p, clickable = true, selected = p == part, box = Box(800, 300 + k * 120, 1000, 410 + k * 120)))
                 }
@@ -212,6 +212,20 @@ class JourneyRepairsTest {
 
         val fine = shown.copy(steps = shown.steps.map { s -> s.copy(doubt = s.doubt?.let { Doubt(fine = it.fine + it.open) }) })
         assertThat(phone(fine, Clock("New", day = shop)).isQuiet).isTrue()
+    }
+
+    @Test
+    fun `whoever said that a button is free isn't asked once more because the app sells something`() {
+        val shown = task(Clock("New"), "New", "Save")
+        val unknown = WordHash("day").of(MoneyApps.UNKNOWN)
+        fun save(d: Doubt) = shown.copy(steps = shown.steps.map { s -> if (s.mark?.text == "Save") s.copy(doubt = d) else s })
+        assertThat(phone(save(Doubt(fine = setOf(unknown))), Clock("New", day = "Basket")).isQuiet).isTrue()
+        // What he said was about a page without a price.
+        val rent = phone(save(Doubt(fine = setOf(unknown))), Clock("New", day = "Basket", rings = "Rent for 3.99"))
+        assertThat(rent.isQuiet).isFalse()
+        // He hasn't answered yet, or nobody ever asked him.
+        assertThat(phone(save(Doubt(open = setOf(unknown))), Clock("New", day = "Basket")).turns).hasSize(1)
+        assertThat(phone(save(Doubt()), Clock("New", day = "Basket")).turns).hasSize(1)
     }
 
     @Test

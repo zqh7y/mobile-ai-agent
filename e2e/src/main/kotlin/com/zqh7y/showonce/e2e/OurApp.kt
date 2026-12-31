@@ -272,9 +272,14 @@ object OurApp : Host {
     fun ordered(what: (Order) -> Boolean): Boolean = synchronized(orders) { orders.any(what) }
 
     fun done(name: String = "Test", ends: Set<ShowEnd> = setOf(ShowEnd.DONE)): Task {
-        val (steps, groups) = Groups.group(steps(ends))
+        learnt = steps(ends)
+        val (steps, groups) = Groups.group(learnt)
         return answered(Task("t", name, steps, groups, salt = SALT))
     }
+
+    /** Every step of the last show, before those that repeat are put together. */
+    var learnt = emptyList<Step>()
+        private set
 
     /** The buttons of the last show that the app wasn't sure about: they may cost something. */
     var doubted = emptyList<String>()
@@ -428,6 +433,7 @@ object OurApp : Host {
         is RunEvent.Start -> "${x.now} Start"
         is RunEffect.Save -> "Save"
         is RunEffect.Ask -> "Ask ${x.question::class.simpleName}"
+        is RunEffect.YourTurn -> "YourTurn ${x.reason} ${x.step.kind} ${x.step.id} ${x.step.doer} doubt=${x.step.doubt}"
         else -> "$x".take(200)
     }
 

@@ -7,7 +7,7 @@ on:
       what:
         description: Which tests
         type: choice
-        options: [e2eShort, e2eFull, lab, phoneTest, killed, away, finished]
+        options: [e2eShort, e2eFull, lab, wide, phoneTest, killed, away, finished]
         default: e2eShort
       tests:
         description: "For phoneTest, for example: StopTest n=50; SleepTest. For killed: --times 5. For away: --only restart-late-pin,crash"

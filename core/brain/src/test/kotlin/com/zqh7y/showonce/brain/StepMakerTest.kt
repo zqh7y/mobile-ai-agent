@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Key
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawClick
 import com.zqh7y.showonce.model.RawKey
@@ -13,6 +14,7 @@ import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Swipe
@@ -619,6 +621,39 @@ class StepMakerTest {
         assertThat(afterAlarm(alarmPage).let { it.kind to it.mark?.row?.name }).isEqualTo(StepKind.PICK_IN_LIST to "07:00 Work")
         assertThat(afterAlarm(alarmPage).values.switchOn).isNull()
         assertThat(afterAlarm(alarms(on = false).first).let { it.kind to it.values.switchOn }).isEqualTo(StepKind.SET_SWITCH to false)
+    }
+
+    /** The arrow in the field calls itself a switch. What it opens is a list, or a question about the switch. */
+    private fun afterArrow(over: ScreenBuilder.() -> Unit): Step {
+        var arrow = 0
+        fun page(inside: ScreenBuilder.() -> Unit = {}) = screen("com.verses", title = "Verse 1") {
+            text("The first verse", box = Box(100, 200, 900, 300))
+            field("Language", id = "language", text = "English", box = Box(42, 946, 887, 1072))
+            arrow = node(Node(role = Role.SWITCH, description = "Show the list", clickable = true, checkable = true, box = Box(761, 946, 887, 1072)))
+            inside()
+        }
+        return Show().apply {
+            see(home)
+            val p = page()
+            see(p)
+            tap(p, arrow)
+            see(page(over))
+        }.steps().last()
+    }
+
+    @Test
+    fun `the arrow of a drop-down list opens it and turns nothing on`() {
+        val box = Box(42, 1074, 887, 1620)
+        val menu = afterArrow { window(WindowKind.OTHER, title = "Popup", box = box) { list { listOf("English", "Hindi").forEach { row { text(it) } } } } }
+        assertThat(menu.kind to menu.values.switchOn).isEqualTo(StepKind.PRESS to null)
+        val question = afterArrow {
+            window(WindowKind.OTHER, title = "Popup", box = box) {
+                text("Turn it on?")
+                button("No")
+                button("Yes")
+            }
+        }
+        assertThat(question.kind).isEqualTo(StepKind.SET_SWITCH)
     }
 
     @Test

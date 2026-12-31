@@ -5,6 +5,7 @@ import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
+import kotlin.math.abs
 
 /**
  * A right message to the wrong person is a wrong press. Everything that is typed or sent after a person was
@@ -275,6 +276,29 @@ object Persons {
         }
     }
 
+    /** Of these only the buttons on the same line as the title. */
+    fun besideTitle(look: Look): Set<String> {
+        val nodes = look.screen.nodes
+        val title = written(look).firstOrNull()?.let { nodes[it].box } ?: return emptySet()
+        val beside = nodes.indices.filter {
+            nodes[it].clickable && look.visible(it) && nodes[it].box.let { b -> title.centerY in b.top..b.bottom && b != title }
+        }
+            .mapTo(HashSet()) { nodes[it].text }
+        return linesOnTop(look).filterTo(LinkedHashSet()) { it in beside }
+    }
+
+    /** The small line right below the title of the page, at the same edge: an address, or which account this is. */
+    fun belowTitle(look: Look): String? {
+        val nodes = look.screen.nodes
+        val lines = written(look).filter { nodes[it].text.usable() != null }
+        val title = heading(look)?.let { t -> lines.firstOrNull { nodes[it].text.usable() == t } }?.let { nodes[it].box } ?: return null
+        return lines.filter { i ->
+            val b = nodes[i].box
+            b.top - title.bottom in -title.height / 4..title.height / 4 &&
+                (abs(b.left - title.left) <= title.height || abs(b.right - title.right) <= title.height)
+        }.minByOrNull { nodes[it].box.top }?.let { nodes[it].text.usable() }
+    }
+
     private fun isVerb(t: String?): Boolean = Label(t).reading.let { it.meanings.isNotEmpty() && it.rest.isEmpty() }
 
     /** What a person would read as the title of this page. */
@@ -288,10 +312,23 @@ object Persons {
     private fun written(look: Look): List<Int> = look.screen.nodes.let { nodes ->
         nodes.indices.filter { i ->
             look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null &&
-                !isBigPicture(look, i)
+                !isBigPicture(look, i) && look.screen.upwards(i).none { nodes[it].editable } && !isIconAtEnd(look, i)
         }.let { all -> beside(look)?.let { list -> all.filter { nodes[it].box.centerX !in list.left..list.right }.ifEmpty { null } } ?: all }
             .let { all -> all.filterNot { isStripAbove(look, it, all) } }
             .sortedBy { nodes[it].box.top / 40 }
+    }
+
+    /**
+     * A little picture to press at the end of the bar, like the wheel for the settings. Its name is what it does, in a language that may
+     * not be known here. The picture of a friend stands at the beginning.
+     */
+    private fun isIconAtEnd(look: Look, i: Int): Boolean {
+        val nodes = look.screen.nodes
+        if (nodes[i].text.usable() != null) return false
+        val button = (listOf(i) + look.screen.upwards(i)).firstOrNull { nodes[it].clickable } ?: return false
+        val b = nodes[button].box
+        val width = look.screen.width
+        return b.width * 6 < width && b.height * 6 < width && b.width * 3 > b.height * 2 && b.height * 3 > b.width * 2 && b.left * 3 > width * 2
     }
 
     /**
@@ -398,6 +435,8 @@ object Persons {
     /** Apps put a comma, a dash or brackets between a name and what they add. "Anna." and "Anna!" are other people. */
     private fun isApart(part: String): Boolean = part.takeWhile { !it.isLetterOrDigit() }.all { it in SIGNS }
 
+    internal fun isOnlyStatus(part: String): Boolean = onlyStatus(part)
+
     private fun onlyStatus(part: String): Boolean =
         Clean.words(ago.replace(Numbers.withoutChanging(part), " ")).filter { it.any(Char::isLetterOrDigit) }.all { it in around }
 
@@ -474,7 +513,9 @@ object Persons {
         "contact", "info", "active", "typing", "recording", "available", "away", "busy", "now", "today", "yesterday", "at", "ago", "min", "minutes",
         "hour", "hours", "am", "pm", "чат", "с", "в",
         "сети", "печатает", "набирает", "пишет", "записывает", "был", "была", "а", "недавно", "онлайн", "сообщение", "кому", "для", "профиль", "фото",
-        "сегодня", "вчера", "назад", "мин", "минут", "минуту", "минуты", "час", "часа", "часов", "только", "что", "היום", "אתמול", "לפני", "נראה",
+        "сегодня", "вчера", "назад", "мин", "минут", "минуту", "минуты", "час", "часа", "часов", "только", "что", "היום", "אתמול", "לפני", "שעה",
+        "שעתיים", "דקה", "יומיים",
+        "נראה",
         "נראתה", "לאחרונה",
         "צ'אט", "צאט", "עם", "מחובר", "מחוברת", "ת", "ה", "מקליד", "מקלידה", "מקליטה", "פעיל", "פעילה", "שיחה", "אל", "פרופיל", "תמונת",
     )

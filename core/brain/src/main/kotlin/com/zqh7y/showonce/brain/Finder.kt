@@ -520,7 +520,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (scene.text.isEmpty && scene.description.isEmpty && !scene.hint.isEmpty) {
             why += name(scene, "hint", c.description, scene.hint, face.hintLabel, face.labelLabel)
         }
-        if (mark.neighbours.isNotEmpty()) {
+        if (mark.neighbours.isNotEmpty() && mark.row?.whole != true) {
             val now = scene.look.neighbours(i, scene.hash)
             why +=
                 Reason(
@@ -894,13 +894,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
      */
     private fun isInLineOfWriting(scene: Scene, i: Int): Boolean {
         val nodes = scene.s.nodes
-        val field = nodes.indices.singleOrNull { nodes[it].editable }?.takeIf { scene.look.visible(it) } ?: return false
+        // The bar of a browser is a field as well, and nobody writes to somebody in it.
+        val field = nodes.indices.singleOrNull { nodes[it].editable && !SentText.isAddressBar(scene.look, it) && !scene.look.isOfBrowser(it) }
+            ?.takeIf { scene.look.visible(it) } ?: return false
         val now = scene.look.place(i)
         val was = scene.mark.place
         val keys = scene.s.keyboard?.box?.top ?: scene.s.height
-        return scene.isKnownPage && nodes[i].box.centerY in nodes[field].box.top..nodes[field].box.bottom &&
+        return (scene.isKnownPage || isKnownLine(scene, field)) && nodes[i].box.centerY in nodes[field].box.top..nodes[field].box.bottom &&
             abs(was.left - now.left) <= SLACK && abs(was.right - now.right) <= SLACK &&
             (keys - nodes[field].box.bottom).toFloat() / scene.s.height in -SLACK..NEAR_KEYS
+    }
+
+    /** There are other messages above it, and all buttons beside the field are the ones from the show. */
+    private fun isKnownLine(scene: Scene, field: Int): Boolean {
+        val nodes = scene.s.nodes
+        val names = nodes.indices.filter {
+            it != field && nodes[it].clickable && scene.look.visible(it) && nodes[it].window == nodes[field].window &&
+                nodes[it].box.centerY in nodes[field].box.top..nodes[field].box.bottom && !scene.s.isAbove(it, field) && !scene.s.isAbove(field, it)
+        }.map { scene.look.face(it).name }
+        return names.size >= WORDS && names.all { scene.hash.line(it) in scene.mark.screen.texts }
     }
 
     /** The only field of the page from the show. It asks for the same, word by word, and stands in the same line above the edge or the keyboard. */
@@ -982,6 +994,20 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             elsewhere(scene, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
+    }
+
+    /**
+     * "English, voice 1" and "English, voice 2": the choices are named alike, but every word on one of them is the same as in the show.
+     * Only for choices, because what stands below the name of a person is something else every day.
+     */
+    private fun sameChoice(scene: Scene, rows: List<Row>): Candidate? {
+        val m = scene.mark
+        if (m.role != Role.RADIO || m.text == null && m.description == null) return null
+        val alike = rows.map { pressableIn(scene.look, it.node) }.distinct().filter { i ->
+            scene.s.nodes[i].let { it.role == Role.RADIO && it.description == m.description } &&
+                scene.look.face(i).let { f -> m.text == f.text || m.text == f.title }
+        }
+        return alike.singleOrNull()?.let { Candidate(it, 1.0, listOf(Reason("name", 1.0, 1.0))) }
     }
 
     /**
@@ -1265,6 +1291,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (exact.size == 1 && !sameLead(scene, exact[0])) return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
         // One friend stands below two headlines, and in the show a press on one of them marked both. What the page says after the press proves it.
         if (exact.size > 1 && !s.cut && SameFriend.isTwice(look, scene.mark, exact, scene.hash)) return press(scene, step, sameFriend(scene, exact))
+        if (exact.size > 1 && !s.cut) sameChoice(scene, exact)?.let { return press(scene, step, it) }
         fun isUnsureName(now: String?) = if (streak.isEmpty()) {
             Compare.onlyByCounter(now, row.name)
         } else {

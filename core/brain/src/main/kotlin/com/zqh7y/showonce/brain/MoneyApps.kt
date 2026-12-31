@@ -29,6 +29,8 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
 
     private enum class Kind { NOTHING, PRICE, MAYBE, NUMBER, COINS, PLACE, ROOM, WRITING, WORK, LESSON }
 
+    private val prices = setOf(Kind.PRICE, Kind.MAYBE, Kind.NUMBER, Kind.COINS)
+
     fun takes(app: String): Boolean = app in taking || app in priced && app !in writing || isGame(app)
 
     fun seen(look: Look) {
@@ -98,6 +100,12 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
         if (Kind.COINS in found || Kind.PLACE in found) taking += app
         // "It costs 5 dollars" is a sentence to learn.
         if (Kind.PRICE in found && Kind.WRITING !in found && Kind.LESSON !in found || rooms[app].orEmpty().size >= 2) priced += app
+    }
+
+    /** Does this very page name a price, or coins somebody has? */
+    fun isPriced(look: Look): Boolean = look.screen.nodes.any { n ->
+        n.visible && !n.editable && !n.password &&
+            sequenceOf(n.text, n.description).mapNotNull { it.usable() }.any { it.length <= LONG && known.getOrPut(it) { kindOf(Clean.text(it)) } in prices }
     }
 
     /** The page after a press told that something was paid. */

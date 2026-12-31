@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.PostSigns
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Whose
+import kotlin.math.abs
 
 /**
  * A group or a shop can be called like a friend. What the app writes beside a name says which of them it is: "5 members", "Business
@@ -84,6 +86,75 @@ internal object Kinds {
         if (said.any { t -> t.split(parts).any { Numbers.hasTime(Clean.text(it)) } }) return emptyList()
         return said.flatMap { it.split(parts) }.filter { read(it) != null }
     }
+
+    /**
+     * The button of a friend stands beside his row and has his name in its own: "Call Anna", and to the left of it "Anna, 5 members". No list
+     * says that the two belong together.
+     */
+    fun linesBeside(look: Look, node: Int): List<String> {
+        val nodes = look.screen.nodes
+        val own = look.namesOf(node).map(Clean::text)
+        val box = nodes[node].box
+        return nodes.indices.filter { it != node && look.visible(it) && nodes[it].box.centerY in box.top..box.bottom && !look.screen.isAbove(it, node) }
+            .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }.map { it.split(parts) }
+            .filter { all -> all.size > 1 && Clean.text(all[0]).let { n -> n.isNotEmpty() && own.any { it != n && it.endsWith(n) } } }
+            .flatten().filter { read(it) != null }
+    }
+
+    /** The one kind that these lines speak of. */
+    fun ofLines(lines: List<String>): Whose? = lines.firstNotNullOfOrNull(::read)
+
+    /**
+     * A word right beside the name in a row or a card: "Shop", "Fan page". It isn't known what it means, only that it is no day, no state and
+     * nothing that became of a message, and that most of the others have nothing there. In some lists the last message stands on that line.
+     */
+    fun badges(look: Look, node: Int, name: String): List<String> {
+        val s = look.screen
+        val card = s.upwards(node).takeWhile { s.nodes[it].box.height * 2 < s.height && !s.nodes[it].scrollable && !s.nodes[it].role.holdsRows }.lastOrNull()
+            ?: node
+        fun isHim(i: Int) = Compare.names(s.nodes[i].text, name)
+        // "Write Anna" may stand beside her card instead of in it.
+        val isInside = around(look, card, isInside = true).any(::isHim)
+        val one = if (isInside) card else node
+        val inside = around(look, one, isInside)
+        if (inside.none(::isHim)) return emptyList()
+        val title = inside.filter(::isHim).minBy { abs(s.nodes[it].box.centerY - s.nodes[node].box.centerY) }
+        val words = besideTitle(look, inside, title).ifEmpty { return emptyList() }
+        val others = s.nodes[one].parent.takeIf { it >= 0 }?.let(s::children)?.toList().orEmpty().filter {
+            it != one && look.visible(it) &&
+                s.nodes[it].role == s.nodes[one].role
+        }.map { o ->
+            val all = around(look, o, isInside)
+            val first = all.filter { s.nodes[it].text != null }.minByOrNull { s.nodes[it].box.top }
+            first != null && besideTitle(look, all, first).isNotEmpty()
+        }
+        // With nobody else in view it can't be told from a line that everybody has.
+        return if (others.count { it } * 2 >= others.size) emptyList() else words
+    }
+
+    private fun around(look: Look, i: Int, isInside: Boolean): List<Int> {
+        val s = look.screen
+        if (isInside) return (sequenceOf(i) + s.below(i)).filter(look::visible).toList()
+        return s.nodes.indices.filter { look.visible(it) && s.nodes[it].box.centerY in s.nodes[i].box.top..s.nodes[i].box.bottom }
+    }
+
+    private fun besideTitle(look: Look, inside: List<Int>, title: Int): List<String> {
+        val s = look.screen
+        val line = s.nodes[title].box
+        return inside.filter { i ->
+            val n = s.nodes[i]
+            i != title && !n.editable && n.box.centerY in line.top..line.bottom && n.box.height <= line.height * 2 && !s.isAbove(i, title) &&
+                (look.pressable(i) == null || look.pressable(i) == look.pressable(title))
+        }.mapNotNull { s.nodes[it].text?.takeIf(String::isNotBlank) }.filter { t ->
+            val clean = Clean.text(t)
+            // "🌴 On holiday" is what he says about himself.
+            t.trim().first().isLetter() && clean.none(Char::isDigit) && Clean.words(clean).size in 1..FEW_WORDS && !Numbers.isNews(clean) &&
+                !Numbers.hasTime(clean) && !Persons.isOnlyChanging(t) && !States.isState(t) && PostSigns.read(t) == null &&
+                Label(t).reading.let { it.meanings.isEmpty() || it.rest.isNotEmpty() }
+        }
+    }
+
+    private const val FEW_WORDS = 5
 
     /** The mail address in the row around this, when there is one. */
     fun addressOf(look: Look, node: Int): String? {

@@ -143,6 +143,18 @@
     <string name="q_costs">«%1$s» что-то оплачивает или удаляет?</string>
     <string name="q_costs_many">Что-то из этого оплачивает или удаляет: %1$s?</string>
     <string name="q_costs_nameless">Одна из кнопок что-то оплачивает или удаляет?</string>
+    <plurals name="q_costs_places">
+        <item quantity="one">Вы нажали %1$s место без названия. Оно что-то оплачивает или удаляет?</item>
+        <item quantity="few">Вы нажали %1$s места без названия. Что-то из них оплачивает или удаляет?</item>
+        <item quantity="many">Вы нажали %1$s мест без названия. Что-то из них оплачивает или удаляет?</item>
+        <item quantity="other">Вы нажали %1$s места без названия. Что-то из них оплачивает или удаляет?</item>
+    </plurals>
+    <plurals name="q_costs_and_places">
+        <item quantity="one">Вы нажали %2$s место без названия. Оно или что-то из этого оплачивает или удаляет: %1$s?</item>
+        <item quantity="few">Вы нажали %2$s места без названия. Что-то из них или из этого оплачивает или удаляет: %1$s?</item>
+        <item quantity="many">Вы нажали %2$s мест без названия. Что-то из них или из этого оплачивает или удаляет: %1$s?</item>
+        <item quantity="other">Вы нажали %2$s места без названия. Что-то из них или из этого оплачивает или удаляет: %1$s?</item>
+    </plurals>
     <string name="costs">Да, буду нажимать я</string>
     <string name="costs_nothing">Нет, нажимать за меня</string>
     <string name="money">«%1$s» нажимаете вы. Я остановлюсь прямо перед этой кнопкой.</string>
@@ -190,6 +202,7 @@
     <string name="has_it">%1$s: сегодня вы уже отправили то же самое сами. Туда ничего не отправлено.</string>
     <string name="not_sent">Приложение пишет, что не отправлено: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="not_sent_yet">Пока не отправлено: %1$s. Приложение ждёт сеть и, возможно, отправит позже само.</string>
+    <string name="maybe_not_sent">Неясно, отправлено ли: %1$s. Посмотрите, пожалуйста, там.</string>
     <string name="stopped">Остановка на шаге %1$s.</string>
     <string name="stopped_early">Остановка до первого шага.</string>
     <string name="cut_short">Задача «%1$s» прервалась на середине.</string>

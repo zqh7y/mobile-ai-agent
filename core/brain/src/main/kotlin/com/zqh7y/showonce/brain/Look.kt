@@ -50,7 +50,7 @@ class Look(private val raw: Screen) {
     /** An app that hides its ids gives the same one to everything. That is as good as none. And web pages often don't call a list a list. */
     val screen: Screen = WebLists.named(
         if (raw.nodes.none { it.viewId.isHidden() }) raw else raw.copy(nodes = raw.nodes.map { if (it.viewId.isHidden()) it.copy(viewId = null) else it }),
-    )
+    ).let(Sheets::joined)
     private val nodes: List<Node> = screen.nodes
     private val faces = HashMap<Int, Face>()
 
@@ -193,13 +193,17 @@ class Look(private val raw: Screen) {
         val n = nodes[i]
         if (n.password) return Face(null, n.description, n.hint, label(i))
         // The content of a text field changes, its name doesn't.
-        if (n.editable) return Face(null, n.description, n.hint ?: n.text?.takeIf { it == n.hint }, label(i))
+        if (n.editable) return Face(null, n.description, n.hint.usable() ?: hintInside(i), label(i))
         val inside = inside(i)
         val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
         val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
         val named = text != null || description != null
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
     }
+
+    /** Some apps lay the hint into the field as a text of its own. It is the topmost one that isn't what was typed. */
+    private fun hintInside(i: Int): String? =
+        inside(i).filter { nodes[it].text.usable() != null && nodes[it].text != nodes[i].text }.minByOrNull { nodes[it].box.top }?.let { nodes[it].text }
 
     /** Everything in a thing that isn't a button of its own. */
     private fun inside(i: Int): List<Int> =
@@ -687,9 +691,10 @@ class Look(private val raw: Screen) {
         val usual = shapes.values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
         var position = 0
         val known = children.firstNotNullOfOrNull { c -> nodes[c].row?.let { c to it } }
+        val invitations = Invitation.rowsOf(this, children)
         return children.map { c ->
             val name = rowName(c)
-            val ad = isAd(c)
+            val ad = isAd(c) || c in invitations
             val header = usual != null && shapes[c] != usual && looksLikeHeader(c) && !isStillGrey(c, children) || children.size > 1 && isNewBanner(c)
             val real = !ad && !header
             val here = position
@@ -814,6 +819,11 @@ class Look(private val raw: Screen) {
         if (titled != null) return titled
         val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
             .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
+        // A tile with a drawing begins with a small number of the drawing. The name is what stands there in the biggest letters. In a whole
+        // row of a list the highest line is only the longest one, like the message below a name.
+        if (first != null && nodes[row].box.width * 10 < area.width * 6 && isTinyNumber(first, texts)) {
+            return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
+        }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
         return (sequenceOf(row) + screen.below(row)).firstOrNull {
@@ -838,6 +848,13 @@ class Look(private val raw: Screen) {
         if (texts.size < 2) return false
         return (isTime(t) || isCount(t) && texts.any(::isTime)) &&
             texts.any { it != t && onLine(it, t) && !isTime(it) && !isCount(it) && !isHowMuch(it) && said(it).any(Char::isLetter) }
+    }
+
+    /** A number in a little drawing, or the count on an icon, while the name stands there in much bigger letters. */
+    private fun isTinyNumber(t: Int, texts: List<Int>): Boolean {
+        val said = nodes[t].text.orEmpty().trim()
+        if (said.length !in 1..3 || !said.all(Char::isDigit)) return false
+        return texts.any { nodes[it].text.orEmpty().any(Char::isLetter) && nodes[it].box.height * 2 >= nodes[t].box.height * 3 }
     }
 
     private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }
@@ -1040,7 +1057,17 @@ class Look(private val raw: Screen) {
     /** A field with something in it that a person may have written. */
     fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
         val n = nodes[i]
-        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except
+        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i)
+    }
+
+    /** A box that opens a list, like "Auto": some apps build it as a field, but what stands in it was chosen and not written. */
+    fun isChoice(i: Int): Boolean {
+        val field = nodes[i]
+        val text = field.text.usable() ?: return false
+        if (!field.editable || Clean.words(text).size > CHOICE_WORDS || text.lines().size > 1) return false
+        // The number in the middle of a wheel lies in it as a field, too.
+        return screen.upwards(i).any { nodes[it].role == Role.PICKER } ||
+            nodes.indices.any { nodes[it].role == Role.PICKER && visible(it) && nodes[it].box == field.box }
     }
 
     /** Everything with a check mark, by its name. */
@@ -1214,6 +1241,12 @@ class Look(private val raw: Screen) {
         nodes.none { it.visible && (it.clickable || it.longClickable || it.checkable || it.editable || it.scrollable) }
     }
 
+    /**
+     * A big part of the page isn't described at all, like the board of a game between two rows of buttons. A press there is told by
+     * nobody. The free end of a list doesn't count: nothing can be pressed there.
+     */
+    val hasBoard: Boolean by lazy(LazyThreadSafetyMode.NONE) { !isBlank && Board.isIn(this) }
+
     /** What a dialog says besides its buttons, line by line. Empty for whole pages. */
     fun question(window: Int): List<String> {
         val w = screen.windows.getOrNull(window) ?: return emptyList()
@@ -1273,6 +1306,7 @@ class Look(private val raw: Screen) {
             val n = nodes[o]
             if (n.window != nodes[i].window || !n.visible || !n.box.contains(x, y)) continue
             if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
+            if (Sheets.isWrittenOn(screen, i, o)) continue
             if (solid(o)) return Cover.Thing(o)
         }
         return noticeAt(x, y)?.let(Cover::Notice)
@@ -1314,6 +1348,9 @@ class Look(private val raw: Screen) {
         /** About as high as one line of text. */
         private const val LINE = 60
         private const val SIGN_WORDS = 3
+
+        /** What can be chosen is short. Longer texts were written by somebody. */
+        private const val CHOICE_WORDS = 3
         private const val SIGN_LENGTH = 24
         private const val SHORT_LINE = 40
 

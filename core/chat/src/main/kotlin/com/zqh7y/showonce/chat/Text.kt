@@ -193,6 +193,8 @@ enum class Text(vararg slots: Slot) {
     Q_COSTS(NAME),
     Q_COSTS_MANY(NAMES),
     Q_COSTS_NAMELESS,
+    Q_COSTS_PLACES(COUNT),
+    Q_COSTS_AND_PLACES(NAMES, COUNT),
     COSTS,
     COSTS_NOTHING,
     MONEY(NAME),
@@ -243,6 +245,7 @@ enum class Text(vararg slots: Slot) {
 
     /** The app waits for the network and may send it later by itself. */
     NOT_SENT_YET(NAMES),
+    MAYBE_NOT_SENT(NAMES),
     STOPPED(NUMBER),
 
     /** Before the first step. */

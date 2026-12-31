@@ -349,8 +349,11 @@ private fun Talk.notes(t: Task, all: List<RunNote>) {
     if (had.isNotEmpty()) say(Text.HAS_IT, Arg.Names(had))
     val lost = all.filterIsInstance<RunNote.NotSent>().map { it.name }.distinct()
     if (lost.isNotEmpty()) say(Text.NOT_SENT, Arg.Names(lost))
-    val waiting = all.filterIsInstance<RunNote.Waiting>().map { it.name }.distinct() - lost.toSet()
+    val (unsure, late) = all.filterIsInstance<RunNote.Waiting>().partition { it.isUnsure }
+    val waiting = late.map { it.name }.distinct() - lost.toSet()
     if (waiting.isNotEmpty()) say(Text.NOT_SENT_YET, Arg.Names(waiting))
+    val open = unsure.map { it.name }.distinct() - lost.toSet() - waiting.toSet()
+    if (open.isNotEmpty()) say(Text.MAYBE_NOT_SENT, Arg.Names(open))
 }
 
 private fun Talk.already(t: Task, s: Step) {

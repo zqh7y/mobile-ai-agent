@@ -20,6 +20,8 @@ internal class Reach private constructor(
     val out: BooleanArray,
     /** The step that opened the page of the one this step is about, or -1. */
     val opener: IntArray,
+    /** Which presses send something to all who were ticked right before. */
+    val toTicked: BooleanArray,
 ) {
     /** It is pressed beside somebody's name, and no page of him comes before it. */
     fun isInRow(i: Int): Boolean =
@@ -31,6 +33,7 @@ internal class Reach private constructor(
             val steps = written(flat, hash).toMutableList()
             val out = BooleanArray(flat.size)
             val opener = IntArray(flat.size) { -1 }
+            val toTicked = BooleanArray(flat.size)
             var pick = -1
             for (i in flat.indices) {
                 val f = steps[i]
@@ -81,10 +84,13 @@ internal class Reach private constructor(
                     val isAfterCall = before.once && before.expected.newScreen
                     out[i] = !isAfterCall && !leads(flat, pick, i, hash)
                 }
+                // Several were ticked by name, and this press goes to all of them, whatever the button is called.
+                toTicked[i] = sendsToTicked(flat, i, hash)
+                if (!s.once && toTicked[i]) s = s.copy(once = true, person = null)
                 if (s !== f.step) steps[i] = f.copy(step = s)
                 out[i] = out[i] || !opensField && f.step.copy(once = s.once).mayGoOut(hash)
             }
-            return Reach(steps, out, opener)
+            return Reach(steps, out, opener, toTicked)
         }
 
         /** "New mail" stood on top while his name stood in "To". So he gets it, and the page has to say so again. */
@@ -107,6 +113,29 @@ internal class Reach private constructor(
             }
             return out
         }
+
+        /**
+         * Names were ticked, the button came only with the first of them, and pressing it closed the page and led back to where that one had
+         * been opened. A button that is known to do something else, like "Next" or "Delete", isn't meant.
+         */
+        private fun sendsToTicked(steps: List<FlatStep>, i: Int, hash: WordHash): Boolean {
+            val s = steps[i].step
+            val m = s.mark ?: return false
+            if (s.kind != StepKind.PRESS || s.doer != Doer.APP || s.onlyLeaves || !s.expected.newScreen || m.row != null || m.role == Role.TAB) return false
+            val name = hash.line(m.text ?: m.description) ?: return false
+            if (Label(m.name).reading.meanings.any { it !in sending }) return false
+            val first = ticks(steps, i).lastOrNull() ?: return false
+            if (name in steps[first].step.mark?.screen?.texts.orEmpty()) return false
+            val page = s.expected.screen
+            return (0 until first).any { k -> steps[k].step.mark?.screen?.let { isSame(it, page) } == true }
+        }
+
+        /** What was ticked right before step [i], by name, the last one first. */
+        internal fun ticks(steps: List<FlatStep>, i: Int): List<Int> = (i - 1 downTo 0).takeWhile { k ->
+            steps[k].step.let { it.kind == StepKind.SET_SWITCH && it.values.switchOn != false && (it.mark?.row?.name ?: it.mark?.name) != null }
+        }
+
+        private val sending = setOf(Meaning.SEND, Meaning.SHARE, Meaning.FORWARD, Meaning.MESSAGE, Meaning.MESSAGES)
 
         internal fun isCall(s: Step): Boolean = s.once && s.expected.newScreen && Label(s.mark?.name).reading.meanings.any { it in calling }
 

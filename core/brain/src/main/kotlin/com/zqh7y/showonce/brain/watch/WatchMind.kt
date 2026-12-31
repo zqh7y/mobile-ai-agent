@@ -184,6 +184,9 @@ open class WatchMind(
     /** Apps that told a press during this show. What they don't tell is gone from the page (see [Suspects]). */
     private val tells = HashSet<String>()
 
+    /** Since when a big part of the page says nothing about itself. */
+    private var drawnSince = NEVER
+
     /** What happened since a question that isn't answered yet, and further questions. */
     private val waiting = ArrayDeque<Waiting>()
     private var count = 0
@@ -720,7 +723,7 @@ open class WatchMind(
         swiped?.let { (touch, on) ->
             // The row still slides away in the first look.
             val did = open == null && Swipes.didSomething(touch, on, now)
-            if (did) out += Order.Missed
+            if (did) Swipes.asPress(touch, on)?.let(::make) ?: out.add(Order.Missed)
             if (did || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
         }
         wasNoWayBack(s, now, out)
@@ -903,6 +906,7 @@ open class WatchMind(
             return
         }
         if (isSentWithButton(t, before, now, out)) return
+        if (isDroppedDown(t, before, now, out)) return
         // With an open keyboard the finger was on its keys. "Search" is found by the step maker.
         val isOnKeys = before.screen.keyboard != null && t.emptied == null && !t.keeps && (!t.anywhere || same && !keyboardWent)
         if (t.beside || isOnKeys) {
@@ -910,6 +914,20 @@ open class WatchMind(
             return
         }
         lost(t, before, now, same, out)
+    }
+
+    /** The old kind of drop-down list never tells that it was pressed. But the list that came lies at it, and what it says stands in there. */
+    private fun isDroppedDown(t: Touch, before: Look, now: Look, out: MutableList<Order>): Boolean {
+        if (t.fromEdge || t.told != null) return false
+        val i = DropDown.opened(before, now) ?: return false
+        open = null
+        if (onlyOne) {
+            out += Order.Pressed(before, i)
+        } else {
+            takeOver(before, t)
+            make(RawClick(t.at + 1, before.screen.packageName, i, hold = false))
+        }
+        return true
     }
 
     private fun seeEmptied(t: Touch, before: Look, now: Look) {
@@ -1151,6 +1169,23 @@ open class WatchMind(
         if (trail.size > MAX_TRAIL) trail.removeAt(0)
     }
 
+    /**
+     * The menu of a game may be made of real buttons that tell their presses, but its board is only a drawing and tells nothing. An app
+     * that is loading looks the same, so the page has to stay like that for a moment.
+     */
+    private fun isDrawn(s: Sign.Seen, now: Look): Boolean {
+        val drawn = (now.isBlank || now.hasBoard) && !s.screen.cut
+        if (!drawn) {
+            drawnSince = NEVER
+        } else if (drawnSince == NEVER) {
+            drawnSince = s.at
+        }
+        return drawn && s.at - drawnSince >= STAYS_DRAWN
+    }
+
+    /** The page may be a drawing, and nobody tells when it is time to be sure. Look again soon. */
+    val wantsLook: Boolean get() = way == Way.BOTH && !glass && drawnSince != NEVER
+
     private fun putGlass(s: Sign.Seen, now: Look, out: MutableList<Order>) {
         val pkg = s.screen.packageName
         val place = pkg !in context.launchers && pkg != SYSTEM_UI && pkg != "android"
@@ -1162,7 +1197,7 @@ open class WatchMind(
 
             // A question closes at once when it is answered, and then nobody tells which answer it was. And whoever
             // draws everything himself never tells anything.
-            Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells
+            Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
         }
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
         // A page that is still being built says nothing about what it will hide.
@@ -1198,6 +1233,9 @@ open class WatchMind(
         const val KNOWN_PAGE = 0.7
         const val MAX_TRAIL = 20
         const val FEW = 3
+
+        /** A page that says nothing for so long isn't loading any more. */
+        const val STAYS_DRAWN = 600L
 
         /** A page that came up a moment ago may still get its rows. */
         const val STILL_LOADING = 8_000L

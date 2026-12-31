@@ -57,7 +57,11 @@ sealed interface RunNote {
     data class NotSent(val name: String) : RunNote
 
     /** The message for this person waits for the network, or the app never said that it is out. It may still go out by itself. */
-    data class Waiting(val name: String) : RunNote
+    data class Waiting(
+        val name: String,
+        /** The app said something about it that it didn't say in the show, and nobody can tell what that means. */
+        val isUnsure: Boolean = false,
+    ) : RunNote
 }
 
 sealed interface RunResult {
@@ -151,7 +155,9 @@ sealed interface RunEvent {
     data class Texts(val values: Map<String, String>) : RunEvent
     data object Tick : RunEvent
     data class Looked(val look: Look, val now: Long) : RunEvent
-    data class Acted(val how: Outcome, val now: Long) : RunEvent
+
+    /** @property why what was different in the last moment, never a word from the screen */
+    data class Acted(val how: Outcome, val now: Long, val why: String? = null) : RunEvent
 
     /** Number 0 to 2, or null for "none of them". */
     data class Chosen(val number: Int?, val now: Long) : RunEvent
@@ -190,7 +196,9 @@ enum class Outcome {
 /** The only things a run can do in other apps. */
 sealed interface Action {
     data class Open(val packageName: String, val atStart: Boolean) : Action
-    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean) : Action
+
+    /** @property at where in it, from 0 to 1. Only a slider wants to know: one end of it is quiet and the other one loud. */
+    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean, val at: Pair<Float, Float>? = null) : Action
     data class Write(val node: Int, val text: String) : Action
     data class Enter(val node: Int) : Action
     data class PressPlace(val x: Float, val y: Float) : Action {

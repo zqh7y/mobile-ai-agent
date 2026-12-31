@@ -1,7 +1,9 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.AfterPress
+import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Neighbour
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.RowMark
 import com.zqh7y.showonce.model.Screen
@@ -48,7 +50,8 @@ object MarkMaker {
             away = row?.name?.let { name -> look.near(node).indexOfFirst { Compare.names(it, name) } }?.coerceAtLeast(0) ?: 0,
             label = face.label.takeUnless { face.hasName || labelWords.isEmpty() },
             labelWords = labelWords,
-            neighbours = look.neighbours(node, hash),
+            // Beside the name in a row stands which of two with the same name it is.
+            neighbours = if (row?.whole == true) badges(look, node, row.name, hash) else look.neighbours(node, hash),
             path = look.path(node),
             row = row,
             place = look.place(node),
@@ -58,6 +61,9 @@ object MarkMaker {
         )
         return finder.withDoubles(look, node, mark, hash).let { if (it.doubles > 0 && it.line == null) it.copy(beside = beside(look, node, hash)) else it }
     }
+
+    private fun badges(look: Look, node: Int, name: String?, hash: WordHash): List<Neighbour> =
+        name?.let { Kinds.badges(look, node, it) }.orEmpty().map { Neighbour(if (look.screen.rtl) Direction.LEFT else Direction.RIGHT, hash.words(it)) }
 
     /** Everything written next to a thing, letter by letter. */
     internal fun beside(look: Look, node: Int, hash: WordHash): Long = hash.of(look.near(node).take(BESIDE).joinToString("\n") { Clean.text(it) })

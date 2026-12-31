@@ -37,6 +37,30 @@ internal class Form8(
 
     /** "Send" is only there while something is written. Else it is a microphone. */
     val hasMic: Boolean = false,
+
+    /** In the list lie an empty sheet that takes the press and the words of the row, side by side and in no frame. */
+    val isLoose: Boolean = false,
+
+    /** Below the title stands which account this is, and the tab counts what is new. */
+    val account: String? = null,
+
+    /** At the bottom stand three tabs, and the last one is called like this account. */
+    val tab: String? = null,
+
+    /** A line at the very bottom says who is signed in. */
+    val foot: String? = null,
+
+    /** Above the list stand the friends once more as round pictures, and those are pressed. */
+    val hasHeads: Boolean = false,
+
+    /** A row says everything in one piece, and is in no list. */
+    val isOnePiece: Boolean = false,
+
+    /** Only his own messages say when they were sent. */
+    val hidesHerHours: Boolean = false,
+
+    /** The app calls every sticker "Sticker". */
+    val hasSameStickers: Boolean = false,
 )
 
 /** A messenger that was made up for [FriendsRound8Test]. [got] is the truth. */
@@ -61,8 +85,60 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
     /** What stands below the name, in the same piece of text. */
     var state: String? = null
 
+    /** What stands between the name and [state], which are one piece of text. */
+    var between = "\n"
+
     /** A line above the messages. WHO in it is the one whose chat it is. */
     var inChat: String? = null
+
+    /** What the app says in a strip below the name of this one, and in the last line of the chat with this one. */
+    val strips = HashMap<String, String>()
+    val lastLines = HashMap<String, String>()
+
+    /** Which account is on, and how many new messages the tab counts. */
+    var account = form.account
+    var news = 3
+
+    /** On the last tab and in the line at the bottom. */
+    var tab = form.tab
+    var foot = form.foot
+
+    /** Which of his accounts stands beside the name of whom, where both are in one list. */
+    val sides = HashMap<String, String>()
+
+    /** Two pictures hang at the field of this one, and nothing on them has a name. */
+    var hangs: String? = null
+
+    /** What is read aloud on the little sign that takes such a picture away. */
+    var hangSign: String? = null
+
+    /** A line of its own right below the name. */
+    var below: String? = null
+
+    /** A strip right below the name with a button and a cross at its end. */
+    var strip: String? = null
+
+    /** In this chat it says for so long that it looks for news, and then comes what he sent there himself on another device. */
+    var syncs: String? = null
+    var syncMillis = 2_000L
+    var synced = "good night"
+
+    /** The app takes away what goes out to this one, after so long, and says nothing or this about it. */
+    var takesBack: String? = null
+    var takesAfter = 1_100L
+    var takesLine: String? = null
+
+    /** So long a chat shows nothing but that its messages are coming. */
+    var loads = 0L
+    private var openedAt = 0L
+    private var time = 0L
+
+    /** Who stands where today, in the list and as pictures. */
+    var order = mates
+    var heads = mates
+
+    /** The stickers lie further to the right today. */
+    var trayStart = 40
 
     private var isOpen = false
     private var who: String? = null
@@ -79,9 +155,16 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
             val box = Box(0, top + k * 180, 1080, top + 170 + k * 180)
             val words: ScreenBuilder.() -> Unit = {
                 text(n, box = Box(170, box.top + 20, 700, box.top + 80))
+                sides[n]?.let { text(it, box = Box(720, box.top + 20, 1040, box.top + 80)) }
                 text(lines[n]?.lastOrNull()?.what ?: "@${n.lowercase()}_77", box = Box(170, box.top + 90, 900, box.top + 150))
             }
-            if (form.isBeside) {
+            if (form.isLoose) {
+                node(Node(role = Role.BUTTON, clickable = true, box = box))
+                words()
+            } else if (form.isOnePiece) {
+                val last = lines[n]?.lastOrNull()
+                node(Node(role = Role.GROUP, description = listOfNotNull(n, last?.what, last?.at).joinToString("\n"), clickable = true, box = box))
+            } else if (form.isBeside) {
                 node(Node(role = Role.GROUP, clickable = true, box = box, row = k))
                 group(box = Box(10, box.top + 6, 1070, box.bottom - 6), inside = words)
             } else {
@@ -95,9 +178,23 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
         val w = who
         if (w != null) return chat(w)
         if (!isSearching) {
-            text("Mates", box = Box(40, 110, 500, 190))
+            text("Mates", box = Box(40, 110, 500, 160))
+            account?.let {
+                text(it, box = Box(40, 165, 500, 205))
+                node(Node(role = Role.TAB, description = if (news > 0) "Mates, $news new" else "Mates", clickable = true, box = Box(0, 2310, 540, 2390)))
+            }
+            tab?.let { t ->
+                group(box = Box(0, 2305, 1080, 2395)) {
+                    for ((k, n) in listOf("Mates", "Calls", t).withIndex()) {
+                        group(clickable = true, role = Role.TAB, box = Box(k * 360, 2310, 360 + k * 360, 2390)) { text(n, box = Box(k * 360 + 40, 2330, k * 360 + 320, 2370)) }
+                    }
+                }
+            }
+            foot?.let { text(it, box = Box(40, 2330, 1040, 2380)) }
             icon("Look up", box = Box(920, 100, 1040, 220))
-            list(box = Box(0, 320, 1080, 2300)) { rows(mates, 320) }
+            val top = if (form.hasHeads) 520 else 320
+            if (form.hasHeads) heads.forEachIndexed { k, n -> icon(n, box = Box(10 + k * 260, 330, 250 + k * 260, 500)) }
+            list(box = Box(0, top, 1080, 2300)) { rows(order, top) }
             return
         }
         icon("Go back", box = Box(10, 100, 130, 220))
@@ -121,9 +218,18 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
 
     private fun ScreenBuilder.chat(w: String) {
         icon("Go back", box = Box(10, 100, 130, 220))
-        text(listOfNotNull(w, state).joinToString("\n"), box = Box(170, 110, 800, 170))
+        text(listOfNotNull(w, state).joinToString(between), box = Box(170, 110, 800, 170))
+        below?.let { text(it, box = Box(170, 172, 800, 212)) }
+        strip?.let {
+            text(it, box = Box(170, 172, 600, 212))
+            button("Translate", box = Box(640, 172, 840, 216))
+            icon("Close", box = Box(860, 172, 910, 216))
+        }
         if (isStranger()) text("You don't know each other yet", box = Box(170, 180, 900, 230))
         inChat?.let { text(it.replace("WHO", w), box = Box(200, 320, 900, 380)) }
+        if (w == syncs) if (time - openedAt < syncMillis) text("Looking for news…", box = Box(170, 180, 900, 230))
+        strips[w]?.let { text(it, box = Box(60, 240, 1020, 300)) }
+        if (time - openedAt < loads) return text("Fetching messages…", box = Box(300, 700, 780, 760)).let { writer() }
         list(box = Box(0, 400, 1080, 1950 - up())) {
             var y = 420
             val all = if (isStranger()) emptyList() else lines.getValue(w)
@@ -139,17 +245,29 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
                     } else {
                         text(l.what, box = Box(left, y, left + 480, y + 60))
                     }
-                    text(listOfNotNull(l.at, l.state).joinToString(" "), box = Box(left, y + 85, left + 480, y + 125))
+                    if (l.isMine || !form.hidesHerHours) text(listOfNotNull(l.at, l.state).joinToString(" "), box = Box(left, y + 85, left + 480, y + 125))
                 }
                 y += 140
             }
+            lastLines[w]?.let { row(clickable = false, box = Box(0, y, 1080, y + 60)) { text(it, box = Box(140, y, 940, y + 60)) } }
         }
+        writer()
+        if (w == hangs) {
+            for (k in 0..1) {
+                node(Node(role = Role.IMAGE, box = Box(170 + k * 160, 1860 - up(), 310 + k * 160, 1990 - up())))
+                node(Node(role = Role.BUTTON, clickable = true, description = hangSign, box = Box(270 + k * 160, 1850 - up(), 325 + k * 160, 1905 - up())))
+            }
+        }
+    }
+
+    private fun ScreenBuilder.writer() {
         icon("Stickers", box = Box(20, 2000 - up(), 140, 2120 - up()))
         field(hint = "Write", text = draft.ifEmpty { null }, box = Box(160, 2000 - up(), 880, 2120 - up()))
         icon(if (form.hasMic && draft.isEmpty()) "Microphone" else "Send", box = Box(920, 2000 - up(), 1040, 2120 - up()))
         if (hasTray) {
-            icon("Whale", box = Box(40, 2150, 240, 2350))
-            icon("Kite", box = Box(260, 2150, 460, 2350))
+            for ((k, s) in listOf("Whale", "Kite", "Lamp").take(if (form.hasSameStickers) 3 else 2).withIndex()) {
+                icon(if (form.hasSameStickers) "Sticker" else s, box = Box(trayStart + k * 220, 2150, trayStart + 200 + k * 220, 2350))
+            }
         }
     }
 
@@ -157,6 +275,16 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
     private var isFromSearch = false
 
     override fun screen(now: Long): Screen {
+        time = now
+        val s = syncs
+        if (s != null && who == s && now - openedAt >= syncMillis && lines.getValue(s).none { it.isToday }) {
+            lines.getValue(s) += Line(synced, isMine = true, at = "7:40", isToday = true, state = "Sent")
+        }
+        val t = takesBack
+        if (t != null && lines.getValue(t).removeAll { l -> sentAt[l]?.let { now - it >= takesAfter } == true }) {
+            sentAt.keys.removeAll { l -> l !in lines.getValue(t) && lines.values.none { l in it } }
+            takesLine?.let { lastLines[t] = it }
+        }
         for ((l, at) in sentAt) l.state = says(lines.entries.first { l in it.value }.key, now - at)
         if (!isOpen) return screen("com.home") { icon("Mates") }
         val a = form.address ?: return screen("com.mates", title = "Mates") { page() }
@@ -197,18 +325,20 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
 
             name == "Stickers" -> hasTray = true
 
-            name == "Whale" -> {
+            name == "Whale" || name == "Kite" || name == "Sticker" -> {
                 hasTray = false
-                send("[Whale]", now)
+                val k = (on.nodes[node].box.left - trayStart) / 220
+                send(if (name == "Sticker") listOf("[Whale]", "[Kite]", "[Lamp]")[k] else "[$name]", now)
             }
 
             name == "Send" -> if (draft.isNotEmpty()) send(draft, now).also { draft = "" }
 
             who == null -> {
                 val box = on.nodes[node].box
-                who = on.nodes.filter { it.box.centerY in box.top..box.bottom && !it.editable }
+                who = on.nodes[node].description?.takeIf { it in mates } ?: on.nodes.filter { it.box.centerY in box.top..box.bottom && !it.editable }
                     .firstNotNullOfOrNull { n -> (n.text ?: n.description)?.lines()?.first()?.takeIf { it in mates } } ?: return
                 isFromSearch = isSearching
+                openedAt = now
                 draft = ""
             }
         }
@@ -254,6 +384,12 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
             }
 
             fun tap(name: String) = tap { s, i -> s.nodes[i].clickable && s.nodes[i].description == name }
+            fun tapSticker(name: String) = if (form.hasSameStickers) {
+                val left = w.trayStart + listOf("Whale", "Kite", "Lamp").indexOf(name) * 220
+                tap { s, i -> s.nodes[i].clickable && s.nodes[i].description == "Sticker" && s.nodes[i].box.left == left }
+            } else {
+                tap(name)
+            }
             fun write(text: String) {
                 now += 900
                 val s = w.screen(now)
@@ -273,14 +409,18 @@ internal class Mates8(private val mates: List<String>, private val form: Form8) 
                     tap("Look up")
                     write(m)
                 }
-                tap { s, i ->
-                    s.nodes[i].clickable &&
-                        s.nodes.any { t -> (t.text ?: t.description)?.lines()?.first() == m && !t.editable && s.nodes[i].box.let { b -> t.box.centerY in b.top..b.bottom } }
+                if (form.hasHeads) {
+                    tap(m)
+                } else {
+                    tap { s, i ->
+                        s.nodes[i].clickable &&
+                            s.nodes.any { t -> (t.text ?: t.description)?.lines()?.first() == m && !t.editable && s.nodes[i].box.let { b -> t.box.centerY in b.top..b.bottom } }
+                    }
                 }
                 for (t in what) {
                     if (t.startsWith("[")) {
                         tap("Stickers")
-                        tap(t.trim('[', ']'))
+                        tapSticker(t.trim('[', ']'))
                     } else {
                         write(t)
                         tap("Send")

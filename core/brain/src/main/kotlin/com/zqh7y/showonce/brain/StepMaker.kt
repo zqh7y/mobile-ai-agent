@@ -365,7 +365,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 Step(
                     nextId(),
                     StepKind.PRESS_PLACE,
-                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, appPackage = pkg),
+                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg),
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
                     doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true) Doer.USER else Doer.APP,
@@ -434,6 +434,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         CalendarPage.dateOf(l, node, context.today)?.let { date ->
             return base.copy(kind = StepKind.PICK_DATE, values = StepValues(date = date.toString(), dateLabel = date.dayOfMonth.toString()))
         }
+        if (n.role == Role.SLIDER) {
+            val at = lastTouch?.takeIf { it.kind != TouchKind.OUTSIDE && at - it.at <= FINGER_MILLIS }?.let { Sliders.within(n.box, it.x, it.y) }
+            return base.copy(values = StepValues(x = at?.first, y = at?.second))
+        }
         return pressOrPick(base)
     }
 
@@ -446,11 +450,26 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun withoutSwitch(o: Open): Step {
         val s = o.step
         val before = o.before
-        if (s.kind != StepKind.SET_SWITCH || !s.expected.newScreen || before == null || o.node == null) return s
-        val holder = before.stateHolder(o.node)?.takeIf { it != o.node && before.screen.nodes[it].clickable } ?: return s
-        val moved = s.mark?.after?.checked.let { it != null && it != before.screen.nodes[holder].checked }
+        if (s.kind != StepKind.SET_SWITCH || before == null || o.node == null) return s
+        val state = before.stateHolder(o.node) ?: return s
+        val moved = s.mark?.after?.checked.let { it != null && it != before.screen.nodes[state].checked }
+        // The little arrow of a drop-down list calls itself a switch, and it only opens the list.
+        if (!moved && look?.let { opensMenu(before, it) } == true) return s.copy(kind = StepKind.PRESS, values = StepValues())
+        if (!s.expected.newScreen || state == o.node || !before.screen.nodes[state].clickable) return s
         if (moved || look?.let { appWindows(it) > appWindows(before) } == true) return s
         return pressOrPick(s.copy(kind = StepKind.PRESS, values = StepValues()))
+    }
+
+    /** A window came that is nothing but a list to choose from. "Turn it on?" has buttons. */
+    private fun opensMenu(before: Look, now: Look): Boolean {
+        val s = now.screen
+        val kinds = setOf(WindowKind.APP, WindowKind.OTHER)
+        val old = before.screen.windows.filter { it.kind in kinds }.map { it.box }
+        val top = s.windows.indices.singleOrNull { s.windows[it].kind in kinds && s.windows[it].box !in old } ?: return false
+        if (s.packageName != before.screen.packageName) return false
+        val inside = s.nodes.indices.filter { s.nodes[it].window == top && now.visible(it) }
+        return inside.any { s.nodes[it].role.holdsRows } && inside.count { s.nodes[it].text != null } > 1 &&
+            inside.none { s.nodes[it].let { n -> n.role == Role.BUTTON || n.checkable || n.editable } }
     }
 
     private fun moved(l: Look, e: RawTouch) {
@@ -899,7 +918,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** What stands there since the press: a sticker, "Voice message", "Checked in today". The words that were typed are known anyway. */
     private fun came(o: Open, before: Look, now: Look, newScreen: Boolean): Set<Long>? {
         if (o.step.kind !in pressing || o.step.onlyLeaves) return null
-        val told = if (o.step.once && newScreen) told(now) else emptySet()
+        val isToAll = o.step.kind == StepKind.PRESS && done.lastOrNull().let { it?.kind == StepKind.SET_SWITCH && it.values.switchOn != false }
+        // A button that nobody knows closed the page on which something had been written.
+        val isWritten =
+            o.step.kind == StepKind.PRESS &&
+                done.takeLastWhile { !it.expected.newScreen && it.kind !in opens && !it.onlyLeaves }.any { it.kind == StepKind.TYPE }
+        val told = if ((o.step.once || isToAll || isWritten) && newScreen) told(before, now) else emptySet()
         val text = done.takeLastWhile { !it.once }.lastOrNull { it.kind == StepKind.TYPE }?.values?.text
         val stands = o.step.once && text != null && Persons.isChat(before) && SentText.typed(before).any { it.text == text } && Persons.isChat(now) &&
             SentText.wentOut(before, now, text)
@@ -907,10 +931,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     /** "Message sent" comes up when the page of the message is closed already. With a name in it, it is another line for each friend. */
-    private fun told(now: Look): Set<Long> {
+    private fun told(before: Look, now: Look): Set<Long> {
         val known = done.flatMapTo(HashSet()) { it.mark?.screen?.texts.orEmpty() }
         val names = done.mapNotNull { it.mark?.row?.name ?: it.mark?.name.takeIf { _ -> it.kind == StepKind.SET_SWITCH } }
-        return SentText.passing(now, known, hash).filter { t -> names.none { it in t } }.mapNotNull(hash::passing).take(2).toSet()
+        // The line about the first friend was still there when he went on to the second one. It is no part of that page.
+        val passed = done.flatMapTo(HashSet()) { s -> s.mark?.came.orEmpty().filter(hash::isPassing) }
+        val stood = before.lines(hash)
+        return SentText.passing(now, stood, hash).filter { t ->
+            hash.line(t) !in known || hash.passing(t) in passed
+        }.filter { t -> names.none { it in t } }.mapNotNull(hash::passing).take(2).toSet()
     }
 
     private fun stood(o: Open, before: Look, now: Look, newScreen: Boolean): Set<Long>? {
@@ -943,10 +972,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
         val isAnswer = isAnswering && step.kind != StepKind.TYPE
         if (isAnswer) answers += step.id
+        val ticks = done.takeLastWhile { it.kind == StepKind.SET_SWITCH && it.values.switchOn != false }.size
         val new = mark.copy(
             heading = if (asLeft && !step.onlyLeaves) hash.line(Persons.heading(before)) else null,
             filled = filled,
-            checks = if (step.once && hasChecked || !step.once && step.kind == StepKind.PRESS && before.ticked().isNotEmpty()) before.checks(hash) else null,
+            checks = if (step.once && hasChecked || step.kind == StepKind.PRESS && (ticks > 0 || !step.once && before.ticked().isNotEmpty())) {
+                before.checks(hash) + Crowd.counters(before, ticks, hash)
+            } else {
+                null
+            },
             chips = if (step.once) Persons.chips(before).mapTo(HashSet()) { hash.of(Clean.text(it)) } else null,
             account = hash.exactly(Persons.account(before)),
             // Whoever is quick presses "OK" before anybody could see what he chose. Then nothing is known.

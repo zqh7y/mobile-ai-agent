@@ -1,5 +1,9 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.Look.Companion.usable
+import com.zqh7y.showonce.brain.run.PostSigns
+import com.zqh7y.showonce.model.Role
+
 /**
  * Who is signed in, when the page doesn't write an address: "Account: Office. Switch account", "Work profile. Switch". The kind of thing is
  * said by one word, and what stands beside it is its value. Without such a word nobody can tell a name from a button.
@@ -7,8 +11,10 @@ package com.zqh7y.showonce.brain
 internal object Accounts {
     private const val KIND = "account|profile|аккаунт|профиль|учетная запись|учетка|" +
         "акаунт|профіль|обліковий запис|חשבון|פרופיל|cuenta|perfil|compte|profil|konto|hesap|profilo"
-    private const val AS = "signed in as|logged in as|вы вошли как|вход выполнен как|ви увійшли як|" +
-        "מחובר בתור|מחוברת בתור|מחובר כ|conectado como|connecté en tant que|angemeldet als"
+    private const val AS =
+        "signed in as|logged in as|sessão iniciada como|accesso eseguito come|zalogowano jako|ingelogd als|inloggad som|" +
+            "مسجل الدخول باسم|вы вошли как|вход выполнен как|ви увійшли як|" +
+            "מחובר בתור|מחוברת בתור|מחובר כ|conectado como|connecté en tant que|angemeldet als"
 
     /** "Account: Office", "Signed in as Office" */
     private val behind = Regex("^(?:(?:[\\p{L}']+ ){0,2}(?:$KIND)\\s*(?::|\\s-\\s|=)|(?:$AS))\\s*([^,.;|\\n·•()]{1,40}).*", RegexOption.DOT_MATCHES_ALL)
@@ -31,6 +37,55 @@ internal object Accounts {
         val value = behind.matchEntire(clean) ?: (several.matchEntire(clean) ?: before.matchEntire(clean))?.takeIf { change.matches(clean) } ?: return null
         return value.groupValues[1].trim().takeIf { v -> v.any(Char::isLetter) && v.none(Char::isDigit) && !change.matches(v) && !isNews(v) }
     }
+
+    /** "@anna" or "anna@home.example", also inside of a line. */
+    internal val address = Regex("(?<![\\w.])(?:[\\w.+-]+)?@[\\w-]+(?:\\.[\\w-]+)*")
+
+    /**
+     * Both accounts of his stand in one list, and at every row stands which one it is. Then the same friend is there twice, and only one of the two
+     * is the one from the show.
+     * @return which one the row around [node] belongs to. Null when this list isn't mixed
+     */
+    fun mixed(look: Look, node: Int): String? {
+        val nodes = look.screen.nodes
+        val (list, row) = look.rowOf(node) ?: return null
+        val rows = look.rows(list).filter { it.real }
+        if (rows.size < FEWEST_ROWS) return null
+        val pieces = rows.associate { r ->
+            r.node to (sequenceOf(r.node) + look.screen.below(r.node)).filter(look::visible).flatMap { i -> sequenceOf(nodes[i].text, nodes[i].description) }
+                .filterNotNull().flatMap { it.split(between).asSequence() }.map(Clean::text)
+                .filter { t -> t.any(Char::isLetter) && t.length <= LONGEST && t != Clean.text(r.name) && isStill(t) }.toSet()
+        }
+        val mine = pieces[row].orEmpty()
+        val accounts = pieces.values.flatten().filter { address.matches(it) }.groupingBy { it }.eachCount()
+        val isByAddress = accounts.size >= 2 && accounts.size < rows.size && accounts.values.max() > 1 &&
+            pieces.values.count { p -> p.any { it in accounts } } * 3 >= rows.size * 2
+        if (isByAddress) return mine.singleOrNull { it in accounts }
+        // "Work" beside the name in some rows and "Private" in all the others.
+        fun isBesideName(r: Int, t: String) = look.screen.below(r).any { i ->
+            nodes[i].text?.let(Clean::text) == t && rows.first { it.node == r }.name.let { n ->
+                n != null && look.screen.below(r).any { k ->
+                    // What stands on a button of its own says what it does, and "Sent" after that.
+                    k != i && nodes[k].text?.let(Clean::text) == Clean.text(n) && look.pressable(i) == look.pressable(k) &&
+                        nodes[i].box.centerY in nodes[k].box.top..nodes[k].box.bottom
+                }
+            }
+        }
+        val beside = pieces.mapValues { (r, all) -> all.filter { isBesideName(r, it) }.toSet() }
+        val often = beside.values.flatten().groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        return beside[row].orEmpty().firstOrNull { a ->
+            a in often && often.any { b -> b != a && beside.values.count { (a in it) != (b in it) } == rows.size }
+        }
+    }
+
+    /** No hour, no state and nothing that became of a message. */
+    private fun isStill(t: String): Boolean =
+        !Numbers.isNews(t) && !Numbers.hasTime(t) && (t.none(Char::isDigit) || address.matches(t)) && PostSigns.read(t) == null &&
+            !States.isState(t) && !Persons.isOnlyChanging(t)
+
+    private val between = Regex("\\n|\\s*[;·•|]\\s*|[,.]\\s+")
+    private const val FEWEST_ROWS = 3
+    private const val LONGEST = 40
 
     /** "Account: 3 new", "Profile: online" say how it is today, and not whose it is. */
     private fun isNews(value: String): Boolean = Label(value).reading.let { r -> r.rest.isEmpty() && r.meanings.isNotEmpty() && r.meanings.all { it in news } }
@@ -67,7 +122,10 @@ internal object Network {
         "لا يوجد إنترنت", "جار الاتصال",
     )
     private val around =
-        setOf("for", "to", "the", "a", "internet", "network", "now", "сети", "к", "с", "интернету", "לאינטרנט", "לרשת", "la", "de", "der", "zum")
+        setOf(
+            "for", "to", "the", "a", "internet", "network", "connection", "now", "сети", "к", "с", "интернету", "подключения", "соединения", "לאינטרנט", "לרשת",
+            "la", "de", "der", "zum", "a", "conexión", "connessione", "verbindung",
+        )
 
     /** Nothing else may stand in that line. */
     fun isMissing(raw: String?): Boolean {
