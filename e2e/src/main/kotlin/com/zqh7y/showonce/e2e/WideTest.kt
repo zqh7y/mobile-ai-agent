@@ -294,7 +294,7 @@ class WideTest {
         }
         // Moving a page and going back may be left out, a press may not.
         val shown = way.count { !it.how.moves && it.how != How.BACK }
-        val learned = task.steps.count { it.kind !in setOf(StepKind.OPEN_APP, StepKind.SWIPE, StepKind.BACK, StepKind.HOME, StepKind.ENTER) }
+        val learned = OurApp.learnt.count { it.kind !in setOf(StepKind.OPEN_APP, StepKind.SWIPE, StepKind.BACK, StepKind.HOME, StepKind.ENTER) }
         line.put("learned", "$learned of $shown")
         line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put(
             "asks",
