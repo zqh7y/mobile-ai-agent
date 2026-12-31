@@ -57,7 +57,9 @@ class WideTest {
         finger.empties(emptyList())
         try {
             finger.opens()
+            hasItsPage()
             comesToItsPage()
+            trace("is on its page")
         } catch (e: IllegalStateException) {
             note(JSONObject().put("trouble", "it doesn't start: ${e.message}"))
             return
@@ -191,8 +193,16 @@ class WideTest {
     private fun begins() {
         reset()
         finger.opens()
+        hasItsPage()
         trace("opened")
     }
+
+    /** Nobody presses the picture that an app shows while it starts. A page that tells nothing about itself gets a while. */
+    private fun hasItsPage() {
+        if (!Phone.until(if (isBare) BARE else FIRST_PAGE) { choices(words()).isNotEmpty() }) isBare = true
+    }
+
+    private var isBare = false
 
     private fun reset() {
         turnBack()
@@ -229,6 +239,7 @@ class WideTest {
             trace("shows $way")
             OurApp.show(fromHome = true)
             finger.opens()
+            hasItsPage()
             for (s in way) {
                 quiet()
                 when (s.how) {
@@ -268,6 +279,7 @@ class WideTest {
             }
             if (day == "left open") {
                 finger.opens()
+                hasItsPage()
                 quiet()
                 goes(way.first().let { s -> find(s)?.let { Spot(s.how, it, it.x, it.y, s.text) } ?: s })
                 quiet()
@@ -369,6 +381,8 @@ class WideTest {
         const val DAY = 24 * 60 * 60L
         const val PATIENT = 6_000L
         const val MOST_WAYS = 5
+        const val FIRST_PAGE = 15_000L
+        const val BARE = 7_000L
         const val MOST_TRIES = 10
         const val MOST_PAGES = 14
         const val SMALL = 30
