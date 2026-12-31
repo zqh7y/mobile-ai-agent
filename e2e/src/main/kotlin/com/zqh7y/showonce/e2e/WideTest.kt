@@ -28,6 +28,11 @@ class WideTest {
     private val kind = Phone.args.getString("kind", "").replace('_', ' ')
     private val finger = Finger(app)
     private val out = File(Phone.results, "wide.jsonl")
+    private val trace = File(Phone.results, "$app-trace.txt")
+    private val began = SystemClock.elapsedRealtime()
+
+    /** What leads out of the app or does nothing. */
+    private val bad = HashSet<String>()
     private val realTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
 
     private enum class How { PRESS, WRITE, PLACE, UP }
@@ -63,6 +68,7 @@ class WideTest {
         }
         Phone.picture("wide-$app")
         finger.keeps(KEPT)
+        trace("kept")
         val seed = Phone.args.getString("seed", "1").toInt()
         val known = HashSet<String>()
         repeat(Phone.args.getString("tasks", "3").toInt()) { n ->
@@ -78,6 +84,7 @@ class WideTest {
     private fun note(l: JSONObject) {
         l.put("app", app).put("kind", kind)
         println("WIDE $l")
+        trace("$l")
         out.appendText("$l\n")
     }
 
@@ -99,11 +106,14 @@ class WideTest {
 
     private fun print(l: List<Phone.Word>) = l.map { "${it.text}|${it.id}|${it.box}|${it.checked}" }
 
+    /** What this test does and when, for finding out where the time goes. */
+    private fun trace(what: String) = trace.appendText("${(SystemClock.elapsedRealtime() - began) / 100 / 10.0} $what\n")
+
     /** The page when it stands still, or after a while as it is: some games never stand still. */
     private fun quiet(): List<Phone.Word> {
         var last = words()
-        Phone.until(8_000) {
-            SystemClock.sleep(600)
+        Phone.until(3_000) {
+            SystemClock.sleep(300)
             val now = words()
             (print(now) == print(last)).also { last = now }
         }
@@ -117,45 +127,60 @@ class WideTest {
         return page.filter { w ->
             val b = w.box
             w.pressable && w.app == app && b.width() > SMALL && b.height() > SMALL && b.width().toLong() * b.height() < whole.x.toLong() * whole.y / 3 &&
-                b.centerY() < minOf(end, whole.y - EDGE) && b.centerY() > EDGE && AWAY.none { it in w.text.lowercase(Locale.ROOT) || it in w.id.lowercase(Locale.ROOT) }
+                b.centerY() < minOf(end, whole.y - EDGE) && b.centerY() > EDGE &&
+                AWAY.none { it in w.text.lowercase(Locale.ROOT) || it in w.id.lowercase(Locale.ROOT) }
         }.distinctBy { it.box }.filter { w -> page.none { o -> o !== w && o.pressable && o.box != w.box && w.box.contains(o.box) && o.box.contains(w.x, w.y) } }
     }
 
     private val Phone.Word.x get() = box.centerX()
     private val Phone.Word.y get() = box.centerY()
 
+    private fun key(w: Phone.Word) = "${w.text}|${w.id}|${w.box.width()}"
+
     /** @return a way that did something with every press, stayed inside the app, and was the same the second time. Null when there is none. */
     private fun way(r: Random, length: Int): List<Spot>? {
         begins()
         val way = ArrayList<Spot>()
         var tries = 0
+        var page = quiet()
         while (way.size < length && ++tries < MOST_TRIES) {
-            val page = quiet()
-            val all = choices(page).filter { w -> way.none { it.word?.box == w.box && it.name == w.text } }
-            val before = print(page) to pixels()
+            val there = choices(page)
+            val all = there.filter { w -> key(w) !in bad && way.none { it.word?.box == w.box && it.word.text == w.text } }
             val spot = when {
-                choices(page).isEmpty() && page.count { it.app == app && it.text.isNotBlank() } < FEW -> {
+                there.isEmpty() && page.count { it.app == app && it.text.isNotBlank() } < FEW -> {
                     Spot(How.PLACE, null, Phone.size.x * r.nextInt(2, 9) / 10, Phone.size.y * r.nextInt(3, 9) / 10)
                 }
+
                 all.isEmpty() -> break
+
                 way.isNotEmpty() && r.nextInt(8) == 0 && way.last().how == How.PRESS -> Spot(How.UP, null, 0, 0)
+
                 else -> {
                     val w = all[r.nextInt(all.size)]
                     if (w.editable) Spot(How.WRITE, w, w.x, w.y, "milk ${r.nextInt(10, 99)}") else Spot(How.PRESS, w, w.x, w.y)
                 }
             }
+            val before = print(page) to pixels()
             goes(spot)
-            val after = quiet()
-            if (!Phone.isInFront(app)) return null
+            page = quiet()
+            trace("$spot of ${all.size}")
+            if (!Phone.isInFront(app)) {
+                spot.word?.let { bad += key(it) }
+                return null
+            }
             // Nobody shows a press that does nothing.
-            if (print(after) != before.first || !isAlike(before.second, pixels())) way += spot else if (spot.how == How.WRITE) return null
+            if (print(page) != before.first || !isAlike(before.second, pixels())) way += spot else spot.word?.let { bad += key(it) }
         }
         if (way.size < 2 || way.last().how == How.UP) return null
         // The same way once more. An app that is another one every time can't be learned by anybody.
+        trace("once more $way")
         begins()
         for (s in way) {
             quiet()
-            if (s.word != null && !Phone.until(PATIENT) { find(s) != null }) return null
+            if (s.word != null && !Phone.until(PATIENT) { find(s) != null }) {
+                trace("$s isn't there the second time")
+                return null
+            }
             goes(find(s)?.let { Spot(s.how, it, it.x, it.y, s.text) } ?: s)
         }
         quiet()
@@ -166,6 +191,7 @@ class WideTest {
     private fun begins() {
         reset()
         finger.opens()
+        trace("opened")
     }
 
     private fun reset() {
@@ -200,6 +226,7 @@ class WideTest {
             reset()
             finger.forget()
             OurApp.settings = OurApp.settings.copy(hiding = OurApp.hiding.toSet())
+            trace("shows $way")
             OurApp.show(fromHome = true)
             finger.opens()
             for (s in way) {
@@ -220,7 +247,12 @@ class WideTest {
             note(line.put("outcome", "not learned").put("why", "${e.message}".take(300)).put("missed", OurApp.ordersSince(0).count { it is Order.Missed }))
             return
         }
-        line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put("asks", "${OurApp.ordersSince(0).count { it is Order.Which }}")
+        line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put(
+            "asks",
+            "${OurApp.ordersSince(0).count {
+                it is Order.Which
+            }}",
+        )
         for (day in listOf("again", "later", "left open")) note(JSONObject("$line").put("day", day).also { run(n, way, task, end, day, it) })
     }
 
@@ -256,10 +288,14 @@ class WideTest {
             val alike = if (end.isEmpty()) 1.0 else end.count { it in now } * 1.0 / end.size
             val outcome = when {
                 strange.isNotEmpty() -> "wrong"
+
                 r !is RunResult.Done && OurApp.asked != null -> "asked"
+
                 r !is RunResult.Done -> "gave up"
+
                 // It says that it is done. Is it where the show ended?
                 alike < ALIKE && Phone.isInFront(app).not() -> "not done"
+
                 else -> "right"
             }
             line.put("outcome", outcome).put("asked", OurApp.asked ?: "").put("result", "$r".take(260)).put("pressed", "$pressed")
@@ -331,7 +367,7 @@ class WideTest {
     private companion object {
         const val KEPT = "wide"
         const val DAY = 24 * 60 * 60L
-        const val PATIENT = 12_000L
+        const val PATIENT = 6_000L
         const val MOST_WAYS = 5
         const val MOST_TRIES = 10
         const val MOST_PAGES = 14

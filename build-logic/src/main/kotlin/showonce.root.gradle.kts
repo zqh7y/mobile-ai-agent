@@ -8,8 +8,8 @@ import checks.EmulatorDays
 import checks.OnVirtualPhone
 import checks.PhoneTests
 import checks.RealAppLab
-import checks.WideLab
 import checks.SitePages
+import checks.WideLab
 
 // The checks that look at the whole project, and `verify`, which runs everything.
 

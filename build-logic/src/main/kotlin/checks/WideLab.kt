@@ -125,7 +125,7 @@ abstract class WideLab : OnVirtualPhone() {
         const val NOTES = "wide.jsonl"
         const val PLACE = "/sdcard/Android/data/com.zqh7y.showonce/files/e2e"
         const val KEYBOARD = "rkr.simplekeyboard.inputmethod/.latin.LatinIME"
-        const val MINUTES = 14L
+        const val MINUTES = 20L
         const val RUNS = 3
         val OUTCOMES = listOf("right", "asked", "gave up", "not done", "wrong", "not learned", "trouble")
     }
