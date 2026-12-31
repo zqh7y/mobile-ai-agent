@@ -1,0 +1,360 @@
+package com.zqh7y.showonce.e2e
+
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import com.zqh7y.showonce.brain.run.Action
+import com.zqh7y.showonce.brain.run.RunEffect
+import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.model.Task
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Test
+import java.io.File
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.random.Random
+
+/**
+ * One app that nobody prepared anything for. A finger finds its own way through it: two to four presses, a text, a page that is moved. When
+ * the same way works twice by hand, it is shown to our app, and our app has to go it three times by itself.
+ *
+ * `-e app org.example.app`, `-e kind Game`, `-e tasks 3`, `-e seed 1`
+ */
+class WideTest {
+    private val app = checkNotNull(Phone.args.getString("app"))
+    private val kind = Phone.args.getString("kind", "").replace('_', ' ')
+    private val finger = Finger(app)
+    private val out = File(Phone.results, "wide.jsonl")
+    private val realTime = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+
+    private enum class How { PRESS, WRITE, PLACE, UP }
+
+    private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "") {
+        val name = word?.run { text.ifBlank { if (id.isNotEmpty()) "@$id" else "no name" }.take(40) } ?: "$how"
+        override fun toString() = if (how == How.WRITE) "$name=$text" else name
+    }
+
+    @After
+    fun tidy() {
+        if (OurApp.isBusy) OurApp.stop()
+        turnBack()
+        Looks.usual()
+    }
+
+    private fun turnBack() = Phone.shell("date @${(realTime + SystemClock.elapsedRealtime()) / 1000}")
+
+    @Test
+    fun tasks() {
+        Phone.speak(LabTask.ENGLISH)
+        finger.empties(emptyList())
+        try {
+            finger.opens()
+            comesToItsPage()
+        } catch (e: IllegalStateException) {
+            note(JSONObject().put("trouble", "it doesn't start: ${e.message}"))
+            return
+        }
+        if (!Phone.isInFront(app)) {
+            note(JSONObject().put("trouble", "it doesn't stay open"))
+            return
+        }
+        Phone.picture("wide-$app")
+        finger.keeps(KEPT)
+        val seed = Phone.args.getString("seed", "1").toInt()
+        val known = HashSet<String>()
+        repeat(Phone.args.getString("tasks", "3").toInt()) { n ->
+            val way = (0 until MOST_WAYS).firstNotNullOfOrNull { k -> way(Random(app.hashCode() * 31 + seed * 1000 + n * 100 + k), 2 + n % 3) }
+            if (way == null || !known.add("$way")) {
+                note(JSONObject().put("task", n).put("trouble", "no way through it was found"))
+            } else {
+                play(n, way)
+            }
+        }
+    }
+
+    private fun note(l: JSONObject) {
+        l.put("app", app).put("kind", kind)
+        println("WIDE $l")
+        out.appendText("$l\n")
+    }
+
+    /** Past the pages of the first start, like somebody who wants to be done with them. */
+    private fun comesToItsPage() {
+        repeat(MOST_PAGES) {
+            val page = quiet()
+            val next = page.firstOrNull { it.pressable && it.text.trim().lowercase(Locale.ROOT).trimEnd('!', '.', '>', '→', ' ') in ONWARD }
+            when {
+                next != null -> Phone.tap(next.box.centerX(), next.box.centerY())
+                !Phone.isInFront(app) -> Phone.back()
+                else -> return
+            }
+            SystemClock.sleep(1_000)
+        }
+    }
+
+    private fun words(): List<Phone.Word> = Phone.words(nameless = true).flatten().filter { it.app != Phone.context.packageName && it.app !in SYSTEM }
+
+    private fun print(l: List<Phone.Word>) = l.map { "${it.text}|${it.id}|${it.box}|${it.checked}" }
+
+    /** The page when it stands still, or after a while as it is: some games never stand still. */
+    private fun quiet(): List<Phone.Word> {
+        var last = words()
+        Phone.until(8_000) {
+            SystemClock.sleep(600)
+            val now = words()
+            (print(now) == print(last)).also { last = now }
+        }
+        return last
+    }
+
+    /** What a finger could press here. */
+    private fun choices(page: List<Phone.Word>): List<Phone.Word> {
+        val whole = Phone.size
+        val end = Phone.keyboardTop
+        return page.filter { w ->
+            val b = w.box
+            w.pressable && w.app == app && b.width() > SMALL && b.height() > SMALL && b.width().toLong() * b.height() < whole.x.toLong() * whole.y / 3 &&
+                b.centerY() < minOf(end, whole.y - EDGE) && b.centerY() > EDGE && AWAY.none { it in w.text.lowercase(Locale.ROOT) || it in w.id.lowercase(Locale.ROOT) }
+        }.distinctBy { it.box }.filter { w -> page.none { o -> o !== w && o.pressable && o.box != w.box && w.box.contains(o.box) && o.box.contains(w.x, w.y) } }
+    }
+
+    private val Phone.Word.x get() = box.centerX()
+    private val Phone.Word.y get() = box.centerY()
+
+    /** @return a way that did something with every press, stayed inside the app, and was the same the second time. Null when there is none. */
+    private fun way(r: Random, length: Int): List<Spot>? {
+        begins()
+        val way = ArrayList<Spot>()
+        var tries = 0
+        while (way.size < length && ++tries < MOST_TRIES) {
+            val page = quiet()
+            val all = choices(page).filter { w -> way.none { it.word?.box == w.box && it.name == w.text } }
+            val before = print(page) to pixels()
+            val spot = when {
+                choices(page).isEmpty() && page.count { it.app == app && it.text.isNotBlank() } < FEW -> {
+                    Spot(How.PLACE, null, Phone.size.x * r.nextInt(2, 9) / 10, Phone.size.y * r.nextInt(3, 9) / 10)
+                }
+                all.isEmpty() -> break
+                way.isNotEmpty() && r.nextInt(8) == 0 && way.last().how == How.PRESS -> Spot(How.UP, null, 0, 0)
+                else -> {
+                    val w = all[r.nextInt(all.size)]
+                    if (w.editable) Spot(How.WRITE, w, w.x, w.y, "milk ${r.nextInt(10, 99)}") else Spot(How.PRESS, w, w.x, w.y)
+                }
+            }
+            goes(spot)
+            val after = quiet()
+            if (!Phone.isInFront(app)) return null
+            // Nobody shows a press that does nothing.
+            if (print(after) != before.first || !isAlike(before.second, pixels())) way += spot else if (spot.how == How.WRITE) return null
+        }
+        if (way.size < 2 || way.last().how == How.UP) return null
+        // The same way once more. An app that is another one every time can't be learned by anybody.
+        begins()
+        for (s in way) {
+            quiet()
+            if (s.word != null && !Phone.until(PATIENT) { find(s) != null }) return null
+            goes(find(s)?.let { Spot(s.how, it, it.x, it.y, s.text) } ?: s)
+        }
+        quiet()
+        return way.takeIf { Phone.isInFront(app) }
+    }
+
+    /** As it was after the first start, closed, and opened from the home screen. */
+    private fun begins() {
+        reset()
+        finger.opens()
+    }
+
+    private fun reset() {
+        turnBack()
+        Looks.are(dark = false, letters = "1.0")
+        finger.returns(KEPT)
+        Phone.home()
+    }
+
+    private fun goes(s: Spot) {
+        when (s.how) {
+            How.UP -> Phone.swipe(Phone.size.x / 2, Phone.size.y * 3 / 4, Phone.size.x / 2, Phone.size.y / 4, 500)
+            else -> Phone.tap(s.x, s.y)
+        }
+        SystemClock.sleep(700)
+        if (s.how == How.WRITE) Phone.write(s.text)
+    }
+
+    /** The same thing on the page as it is now. */
+    private fun find(s: Spot): Phone.Word? {
+        val w = s.word ?: return null
+        val same = words().filter { it.pressable && it.app == app && it.id == w.id && it.text == w.text }
+        return same.minByOrNull { abs(it.x - w.x) + abs(it.y - w.y) }
+    }
+
+    private fun play(n: Int, way: List<Spot>) {
+        val line = JSONObject().put("task", n).put("way", "$way").put("places", way.count { it.how == How.PLACE })
+        OurApp.about = "$app-$n-show"
+        var end = emptyList<String>()
+        var missed = 0
+        val task = try {
+            reset()
+            finger.forget()
+            OurApp.settings = OurApp.settings.copy(hiding = OurApp.hiding.toSet())
+            OurApp.show(fromHome = true)
+            finger.opens()
+            for (s in way) {
+                quiet()
+                when (s.how) {
+                    How.PLACE -> finger.place(s.x, s.y)
+                    How.UP -> finger.up()
+                    else -> finger.press(s.name) { find(s) }
+                }
+                if (s.how == How.WRITE) finger.write(s.text)
+            }
+            end = texts()
+            missed = OurApp.ordersSince(0).count { it is Order.Missed }
+            OurApp.done("Test $n")
+        } catch (e: IllegalStateException) {
+            if (OurApp.isBusy) OurApp.stop()
+            Phone.picture("wide-$app-$n-show")
+            note(line.put("outcome", "not learned").put("why", "${e.message}".take(300)).put("missed", OurApp.ordersSince(0).count { it is Order.Missed }))
+            return
+        }
+        line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put("asks", "${OurApp.ordersSince(0).count { it is Order.Which }}")
+        for (day in listOf("again", "later", "left open")) note(JSONObject("$line").put("day", day).also { run(n, way, task, end, day, it) })
+    }
+
+    private fun texts() = quiet().filter { it.app == app }.map { it.text }.filter { it.isNotBlank() }
+
+    private fun run(n: Int, way: List<Spot>, task: Task, end: List<String>, day: String, line: JSONObject) {
+        OurApp.about = "$app-$n-${day.replace(' ', '-')}"
+        try {
+            reset()
+            if (day == "later") {
+                Looks.are(dark = true, letters = "1.15")
+                Phone.shell("date @${System.currentTimeMillis() / 1000 + DAY}")
+            }
+            if (day == "left open") {
+                finger.opens()
+                quiet()
+                goes(way.first().let { s -> find(s)?.let { Spot(s.how, it, it.x, it.y, s.text) } ?: s })
+                quiet()
+                Phone.home()
+            }
+            val pressed = ArrayList<String>()
+            val strange = ArrayList<String>()
+            var isLast = false
+            OurApp.hears = { e -> if (e is RunEffect.Act) isLast = heard(e, way, pressed, strange) }
+            OurApp.letGo = {
+                if (isLast) pressed.removeAt(pressed.lastIndex)
+                isLast = false
+            }
+            val r = OurApp.run(task, seconds = 120, asks = false)
+            OurApp.hears = {}
+            OurApp.letGo = {}
+            val now = texts()
+            val alike = if (end.isEmpty()) 1.0 else end.count { it in now } * 1.0 / end.size
+            val outcome = when {
+                strange.isNotEmpty() -> "wrong"
+                r !is RunResult.Done && OurApp.asked != null -> "asked"
+                r !is RunResult.Done -> "gave up"
+                // It says that it is done. Is it where the show ended?
+                alike < ALIKE && Phone.isInFront(app).not() -> "not done"
+                else -> "right"
+            }
+            line.put("outcome", outcome).put("asked", OurApp.asked ?: "").put("result", "$r".take(260)).put("pressed", "$pressed")
+                .put("strange", "$strange").put("alike", "%.2f".format(Locale.ROOT, alike))
+            if (outcome != "right" || alike < ALIKE) Phone.picture("wide-$app-$n-${day.replace(' ', '-')}")
+        } catch (e: IllegalStateException) {
+            if (OurApp.isBusy) OurApp.stop()
+            Phone.picture("wide-$app-$n-${day.replace(' ', '-')}")
+            line.put("outcome", "trouble").put("why", "${e.message}".take(300))
+        }
+    }
+
+    /** @return true when it was a press. */
+    private fun heard(e: RunEffect.Act, way: List<Spot>, pressed: MutableList<String>, strange: MutableList<String>): Boolean {
+        when (val a = e.action) {
+            is Action.Press -> {
+                val l = e.look ?: return false
+                val node = l.screen.nodes[a.node]
+                val b = node.box
+                val name = listOfNotNull(l.face(a.node).name, node.viewId?.let { "@" + it.substringAfter('/') }).joinToString(" ").ifEmpty { "no name" }
+                pressed += name
+                val box = Rect(b.left, b.top, b.right, b.bottom)
+                val fits = way.any { s ->
+                    val w = s.word
+                    if (w == null) s.how == How.PLACE && box.contains(s.x, s.y) else isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())
+                }
+                if (!fits) strange += "$name $box"
+                return true
+            }
+
+            is Action.PressPlace -> {
+                pressed += "a place"
+                val x = a.x * Phone.size.x
+                val y = a.y * Phone.size.y
+                if (way.none { abs(it.x - x) < Phone.size.x / 12 && abs(it.y - y) < Phone.size.x / 12 }) strange += "a place $x $y"
+                return true
+            }
+
+            is Action.Write -> {
+                pressed += "=${a.text}"
+                if (way.none { it.text == a.text }) strange += "=${a.text}"
+                return true
+            }
+
+            else -> return false
+        }
+    }
+
+    /** Its words are the same, or it is the same nameless thing at about the same place. */
+    private fun isSame(w: Phone.Word, box: Rect, name: String, id: String): Boolean {
+        val words = w.text.lowercase(Locale.ROOT).trim()
+        val says = name.lowercase(Locale.ROOT)
+        val hasPlace = Rect.intersects(w.box, box)
+        if (words.isNotEmpty() && (words in says || says.substringBefore(" @") in words)) return true
+        // A counter or a clock on it says something else today.
+        return hasPlace && (id == w.id || words.isEmpty()) || id.isNotEmpty() && id == w.id && words.isEmpty()
+    }
+
+    /** The screen as a few grey squares. */
+    private fun pixels(): IntArray {
+        val b = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return IntArray(0)
+        val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), WIDE, HIGH, true)
+        // Not the clock at the top.
+        return IntArray(WIDE * (HIGH - 2)) { i -> small.getPixel(i % WIDE, i / WIDE + 2).let { (it shr 16 and 255) + (it shr 8 and 255) + (it and 255) } }
+    }
+
+    private fun isAlike(a: IntArray, b: IntArray) = a.size == b.size && a.indices.count { abs(a[it] - b[it]) > 24 } <= a.size / 200
+
+    private companion object {
+        const val KEPT = "wide"
+        const val DAY = 24 * 60 * 60L
+        const val PATIENT = 12_000L
+        const val MOST_WAYS = 5
+        const val MOST_TRIES = 10
+        const val MOST_PAGES = 14
+        const val SMALL = 30
+        const val EDGE = 90
+        const val FEW = 4
+        const val ALIKE = 0.5
+        const val WIDE = 36
+        const val HIGH = 80
+        val SYSTEM = setOf("com.android.systemui", "rkr.simplekeyboard.inputmethod")
+
+        /** On the pages of the first start. */
+        val ONWARD = setOf(
+            "next", "continue", "ok", "okay", "got it", "skip", "agree", "i agree", "accept", "allow", "start", "done", "close", "not now", "later",
+            "i understand", "understood", "while using the app", "only this time", "get started", "let's go", "let's start", "finish", "no thanks", "no",
+            "dismiss", "maybe later", "accept & continue", "accept and continue", "agree and continue", "skip tutorial", "skip for now", "cancel", "proceed",
+            "don't allow", "yes, i agree", "begin", "ready", "use without account", "continue without account", "no, thanks",
+        )
+
+        /** Leads out of the app, or nobody would show it. */
+        val AWAY = listOf(
+            "donat", "share", "rate", "github", "website", "sponsor", "exit", "quit", "log in", "login", "sign in", "sign up", "e-mail", "email", "feedback",
+            "privacy", "licen", "http", "import", "export", "backup", "restore", "browse", "camera", "record", "permission", "language", "uninstall", "buy",
+        )
+    }
+}

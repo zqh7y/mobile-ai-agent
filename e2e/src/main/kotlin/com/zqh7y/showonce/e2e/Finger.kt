@@ -79,13 +79,43 @@ class Finger(private val app: String) {
         if (sees(what, millis)) press(what)
     }
 
-    private fun touch(what: String, how: (Int, Int) -> Unit) {
-        var w = find(what)
+    /** Something that a script found, whatever it is called. [seek] finds it again while the page moves. */
+    fun press(name: String, seek: () -> Phone.Word?) = touch(name, seek) { x, y -> Phone.tap(x, y) }
+
+    /** A place on a page that tells nothing about itself, like in a game. */
+    fun place(x: Int, y: Int) {
+        if (OurApp.isShown) {
+            Phone.until(FIRST_LOOK) { glassLies() }
+            SystemClock.sleep(STILL)
+            answers()
+            Phone.until(FIRST_LOOK) { !Phone.isOursAt(x, y) }
+        }
+        press = Press(OurApp.orderCount, x, y)
+        Phone.tap(x, y)
+        did += "a place"
+        afterwards()
+    }
+
+    /** Moves the page like somebody who looks further down. */
+    fun up() {
+        if (OurApp.isShown) answers()
+        val orders = OurApp.orderCount
+        Phone.swipe(Phone.size.x / 2, Phone.size.y * 3 / 4, Phone.size.x / 2, Phone.size.y / 4, 500)
+        if (OurApp.isShown) {
+            OurApp.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
+            Phone.until(QUESTION) { OurApp.ordersSince(orders).lastOrNull() !is Order.Again }
+            OurApp.answer(orders, NOWHERE, NOWHERE)
+        }
+        SystemClock.sleep(STILL)
+    }
+
+    private fun touch(what: String, seek: () -> Phone.Word? = { look(what) }, how: (Int, Int) -> Unit) {
+        var w = find(what, seek)
         // Whatever still moves stands still after a moment.
         check(
             Phone.until(PATIENT) {
                 SystemClock.sleep(STILL)
-                val now = look(what)
+                val now = seek()
                 (now != null && now.box == w.box).also { w = now ?: w }
             },
         ) { "\"$what\" doesn't stand still" }
@@ -102,6 +132,11 @@ class Finger(private val app: String) {
         press = Press(OurApp.orderCount, x, y)
         how(x, y)
         did += what
+        afterwards()
+    }
+
+    /** Waits until our app has understood the press, and answers when it asks. */
+    private fun afterwards() {
         if (OurApp.isShown) {
             OurApp.seenAfter(SystemClock.elapsedRealtime(), QUESTION)
             Phone.until(QUESTION) { OurApp.ordersSince(press?.orders ?: 0).lastOrNull() !is Order.Again }
@@ -217,10 +252,10 @@ class Finger(private val app: String) {
     /** Everything that can be read on the page of this app. */
     fun reads(): List<String> = Phone.words().flatten().filter { it.app == app }.map { it.text }.filter { it.isNotBlank() }
 
-    private fun find(what: String): Phone.Word {
+    private fun find(what: String, seek: () -> Phone.Word?): Phone.Word {
         var w: Phone.Word? = null
         Phone.until(PATIENT) {
-            w = look(what)
+            w = seek()
             w != null
         }
         return checkNotNull(w) { "\"$what\" isn't there. The page says: ${reads()}. Windows: ${Phone.windows()}" }

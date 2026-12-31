@@ -8,6 +8,7 @@ import checks.EmulatorDays
 import checks.OnVirtualPhone
 import checks.PhoneTests
 import checks.RealAppLab
+import checks.WideLab
 import checks.SitePages
 
 // The checks that look at the whole project, and `verify`, which runs everything.
@@ -158,6 +159,12 @@ tasks.register<RealAppLab>("lab") {
     description = "Everyday tasks in real apps from F-Droid. Takes hours."
     withOurApps()
     apps = layout.projectDirectory.file("config/lab-apps.txt")
+}
+
+tasks.register<WideLab>("wide") {
+    description = "Apps of all kinds that nobody prepared anything for: --tests \"set=1 part=1/10\"."
+    withOurApps()
+    apps = layout.projectDirectory.file("config/wide-apps.txt")
 }
 
 tasks.register<PhoneTests>("phoneTest") {
