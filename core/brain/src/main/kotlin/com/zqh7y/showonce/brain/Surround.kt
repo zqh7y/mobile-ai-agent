@@ -81,7 +81,7 @@ internal object Surround {
 
     /** "at the sea": the few words that every row in the list shows below a name, and hers stood there as well. */
     private fun isHerOwnLine(raw: String, from: Look?): Boolean = from != null && raw.firstOrNull(Char::isLetter)?.isLowerCase() == true && '@' !in raw &&
-        !Presence.warns(raw) && from.screen.nodes.indices.any { from.visible(it) && from.screen.nodes[it].text == raw }
+        !Presence.warns(raw) && !Presence.tellsWho(raw) && from.screen.nodes.indices.any { from.visible(it) && from.screen.nodes[it].text == raw }
 
     /** "Translate this chat?" with a button beside it. */
     private fun isShortOffer(look: Look, i: Int, raw: String): Boolean =

@@ -25,6 +25,9 @@ internal object Presence {
     /** "Account hacked", "belongs to somebody else". In one piece with the name the small letters of such a line look like "at the sea". */
     fun warns(line: String): Boolean = Clean.text(line).let { t -> alarms.matches(t) || closeWritten.any { it.isAlarm && it.word in t } }
 
+    /** "this is mark now", "mark's new phone", "wrong number, sorry": whose chat this is. More than a mood like "at the sea". */
+    fun tellsWho(line: String): Boolean = who.matches(Clean.text(line)) || line.any { it in ",'’:;" } || Clean.words(line).size > MOOD
+
     private fun isTyping(clean: String, words: List<String>): Boolean = ChatLines.isTyping(clean) && words.size <= FEW
 
     private fun isPreset(clean: String): Boolean = Clean.words(clean).joinToString(" ") in presets
@@ -187,17 +190,31 @@ internal object Presence {
         }.filterTo(HashSet()) { it.isNotEmpty() }
 
     /** Somebody else has this account, or something is wrong with it. */
+    private val who = WordList(
+        "this", "its", "im", "i am", "is", "number*", "phone*", "mobile", "account", "wrong", "new", "now", "not", "no longer", "here",
+        "formerly", "ex", "aka",
+        "это", "теперь", "номер*", "телефон*", "аккаунт*", "нов*", "не", "бывш*", "тут", "здесь", "пишет", "це", "тепер", "новий",
+        "זה", "זאת", "זו", "מספר*", "טלפון", "חשבון", "חדש*", "לא", "עכשיו", "כאן",
+        "das", "ist", "nummer", "handy", "konto", "neu*", "nicht", "jetzt", "este", "esta", "es", "soy", "numero", "número", "teléfono",
+        "nuevo", "nueva", "ahora", "cest", "cette", "numéro", "téléphone", "nouveau", "nouvelle", "pas",
+        "bu", "yeni", "numara", "questo", "sono", "nuovo", "to", "nowy", "numer",
+    )
+    private const val MOOD = 6
+
     private val alarms = WordList(
-        "hack*", "stolen", "compromised", "owner*", "another", "other person", "other people", "other user", "somebody else", "someone else", "somebody",
+        "hack*", "stolen", "compromised", "owner*", "another", "other person", "other people", "other user", "somebody else", "someone else",
+        "somebody",
         "someone", "scam*",
         "fraud*", "fake", "impersonat*", "deleted", "suspended", "banned", "unsafe", "suspicious", "belongs", "different", "no longer", "any more",
         "anymore", "moved to", "different person", "wrong person", "changed hands",
         "взлом*", "владел*", "хозяин", "хозяйка", "другой", "другая", "другие", "другого", "другому", "чужой", "чужая", "чужие", "кто-то", "кто то",
         "мошен*", "фейк*", "поддел*",
         "удален*", "украден*", "украли", "угнан*", "подозрит*", "принадлежит", "заблокирован*", "больше не", "уже не", "более не",
-        "зламан*", "власник*", "інший", "інша", "інші", "іншого", "чуже", "чужий", "чужа", "хтось", "шахра*", "підробл*", "видален*", "вкраден*", "належить",
+        "зламан*", "власник*", "інший", "інша", "інші", "іншого", "чуже", "чужий", "чужа", "хтось", "шахра*", "підробл*", "видален*",
+        "вкраден*", "належить",
         "більше не", "вже не",
-        "נפרץ", "נפרצה", "פרוץ", "בעלים", "אחר", "אחרת", "אחרים", "מישהו", "מישהי", "הונאה", "מתחזה", "מזויף", "מזויפת", "נמחק", "נמחקה", "נגנב", "חשוד",
+        "נפרץ", "נפרצה", "פרוץ", "בעלים", "אחר", "אחרת", "אחרים", "מישהו", "מישהי", "הונאה", "מתחזה", "מזויף", "מזויפת", "נמחק", "נמחקה",
+        "נגנב", "חשוד",
         "שייך", "כבר לא",
         "gehackt*", "gekapert", "besitzer*", "inhaber*", "andere", "anderer", "anderes", "anderen", "anderem", "jemand*", "betrug*", "betrüger*",
         "gefälscht*", "gelöscht*", "gestohlen*",
@@ -205,14 +222,17 @@ internal object Presence {
         "hacke*", "pirate*", "dueñ*", "propietari*", "otra persona", "otro", "otra", "alguien", "estafa*", "falso", "falsa", "eliminad*", "borrad*",
         "robad*", "suplanta*", "pertenece",
         "sospechos*", "ya no",
-        "pirat*", "propriétaire*", "autre", "quelqu'un", "arnaque*", "faux", "fausse", "supprimé*", "volé*", "usurp*", "appartient", "suspendu*", "est plus",
+        "pirat*", "propriétaire*", "autre", "quelqu'un", "arnaque*", "faux", "fausse", "supprimé*", "volé*", "usurp*", "appartient",
+        "suspendu*", "est plus",
         "suis plus",
         "violat*", "proprietari*", "altra persona", "altro", "altra", "qualcun*", "truffa*", "eliminat*", "rubat*", "appartiene", "non è più",
-        "invadid*", "proprietári*", "dono", "dona", "outra", "outro", "alguém", "golpe", "excluíd*", "apagad*", "roubad*", "pertence", "já não", "não é mais",
+        "invadid*", "proprietári*", "dono", "dona", "outra", "outro", "alguém", "golpe", "excluíd*", "apagad*", "roubad*", "pertence", "já não",
+        "não é mais",
         "çalın*", "ele geçir*", "sahib*", "başka", "başkası*", "biri", "birisi", "dolandır*", "sahte", "silin*", "ait", "şüpheli",
         "zhakow*", "przejęt*", "właściciel*", "inny", "inna", "inni", "ktoś", "oszust*", "fałszyw*", "usunięt*", "skradzion*", "należy", "już nie",
         "gekaapt", "eigenaar*", "ander", "andere", "iemand", "oplicht*", "nep", "verwijderd*", "gestolen", "niet meer",
-        "hackad*", "kapad*", "ägare*", "annan", "någon", "bedräg*", "raderat*", "stulen*", "hacket", "ejer", "eier", "anden", "annen", "nogen", "noen",
+        "hackad*", "kapad*", "ägare*", "annan", "någon", "bedräg*", "raderat*", "stulen*", "hacket", "ejer", "eier", "anden", "annen", "nogen",
+        "noen",
         "slettet", "stjålet", "övertag*", "inte längre", "ikke længere", "ikke lenger",
         "napaden*", "hacknut*", "majitel*", "vlastník*", "jiný", "jiná", "někdo", "podvod*", "smazán*", "ukraden*",
         "spart", "piratat*", "alt", "altă", "altcineva", "cineva", "înșel*", "șters*", "furat*",
@@ -230,6 +250,7 @@ internal object Presence {
                 "点 點 时 時 半 几 幾 一 二 两 兩 三 四 五 六 七 八 九 十 个 個 于 於 在 的 了 这里 這裡 现在 現在 不久 " +
                 "時間 時間前 分前 たった今 今 オンライン オフライン アクティブ 最終 ログイン 今日 昨日 おととい 朝 昼 夜 午前 午後 頃 ごろ に は の で まで 週間 か月 ヶ月 以内 ここ " +
                 "방금 전 지금 시간 분 초 일 주 개월 달 년 오늘 어제 그제 아침 오전 오후 저녁 밤 온라인 오프라인 접속 중 마지막 최근 활동 여기 에 시 한 두 세 네 몇 " +
+
                 "ชั่วโมง นาที วินาที วัน สัปดาห์ เดือน ปี ที่แล้ว ที่ผ่านมา เมื่อ เมื่อสักครู่ ออนไลน์ ออฟไลน์ ใช้งาน ล่าสุด ตอนนี้ วันนี้ เมื่อวาน เช้า บ่าย เย็น คืน น."
             ).split(' ').map { Piece(Clean.text(it), isAlarm = false) } +
             "被盗 被盜 盗用 盜用 黑客 主人 别人 別人 他人 其他 乗っ取 所有者 詐欺 诈骗 詐騙 注销 註銷 削除 해킹 도용 주인 다른 삭제 사기 ถูกแฮ็ก เจ้าของ คนอื่น".split(' ')

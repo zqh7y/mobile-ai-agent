@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.run
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
@@ -30,7 +31,7 @@ class ThereAlreadyTest {
                     "Shows" -> listOf("Series of the day", "Pick a season", "Watched with friends")
                     else -> listOf("About this app", "Made by three friends", "Thank you for playing")
                 }.forEach { text(it) }
-                listOf("Movies", "Shows", "About").forEach { button(it, id = "tab_$it") }
+                listOf("Movies", "Shows", "About").forEachIndexed { k, t -> button(t, id = "tab_$t", box = Box(k * 360, 2_200, k * 360 + 360, 2_350)) }
             }
         }
 

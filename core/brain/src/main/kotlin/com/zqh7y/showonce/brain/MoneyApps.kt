@@ -24,6 +24,9 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
     private val known = HashMap<String, Kind>()
     private var last = 0L
 
+    /** Apps that named a price since this began. */
+    private val told = HashSet<String>()
+
     /** What the app is for, when nobody speaks of money. */
     val purpose = Purpose()
 
@@ -37,6 +40,7 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
         val app = look.screen.packageName
         if (look.signature == last) return
         last = look.signature
+        if (isPriced(look)) told += look.screen.packageName
         purpose.seen(look)
         if (app in taking) return
         val s = look.screen
@@ -102,9 +106,9 @@ internal class MoneyApps(private val isGame: (String) -> Boolean = { false }) {
         if (Kind.PRICE in found && Kind.WRITING !in found && Kind.LESSON !in found || rooms[app].orEmpty().size >= 2) priced += app
     }
 
-    /** Does this very page name a price, or coins somebody has? */
-    fun isPriced(look: Look): Boolean = look.screen.nodes.any { n ->
-        n.visible && !n.editable && !n.password &&
+    /** Did this page name a price, or coins somebody has, or one of the pages before it? Also further down, where nobody looks. */
+    fun isPriced(look: Look): Boolean = look.screen.packageName in told || look.screen.nodes.any { n ->
+        !n.editable && !n.password &&
             sequenceOf(n.text, n.description).mapNotNull { it.usable() }.any { it.length <= LONG && known.getOrPut(it) { kindOf(Clean.text(it)) } in prices }
     }
 

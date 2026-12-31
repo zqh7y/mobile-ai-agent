@@ -857,6 +857,18 @@ class Look(private val raw: Screen) {
         return texts.any { nodes[it].text.orEmpty().any(Char::isLetter) && nodes[it].box.height * 2 >= nodes[t].box.height * 3 }
     }
 
+    /** One of three or more of the same size beside each other, at the very bottom or the very top: the tabs of an app that calls them buttons. */
+    fun tabsBeside(i: Int): List<Int> {
+        val b = nodes[i].box
+        if (b.isEmpty || b.top < area.top + area.height * 8 / 10 && b.bottom > area.top + area.height * 2 / 10) return emptyList()
+        return nodes.indices.filter { k ->
+            val n = nodes[k]
+            visible(k) && n.clickable && !n.box.isEmpty && n.window == nodes[i].window && abs(n.box.top - b.top) * 10 <= b.height &&
+                abs(n.box.height - b.height) * 10 <= b.height &&
+                abs(n.box.width - b.width) * 3 <= b.width
+        }.takeIf { it.size >= TABS }.orEmpty()
+    }
+
     private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }
         ?.firstNotNullOfOrNull { nodes[it].description.usable() }
 
@@ -880,6 +892,14 @@ class Look(private val raw: Screen) {
     private fun lead(row: Int, name: Int): String? {
         val n = nodes[name].box
         val written = screen.below(row).filter(::isWritten).toList()
+        // The number of a bus on a tile stands above its name and begins where the name begins. A count sits in the other corner.
+        if (nodes[row].box.width * 10 < area.width * 6) {
+            written.firstOrNull { t ->
+                val b = nodes[t].box
+                val away = if (screen.rtl) b.right - n.right else b.left - n.left
+                t != name && b.bottom <= n.top && abs(away) * 2 <= b.height && isTinyNumber(t, listOf(name))
+            }?.let { return nodes[it].text }
+        }
         return screen.below(row).filter { t ->
             val b = nodes[t].box
             t != name && isWritten(t) && !isButtonInside(t, row) &&
@@ -1347,6 +1367,7 @@ class Look(private val raw: Screen) {
 
         /** About as high as one line of text. */
         private const val LINE = 60
+        private const val TABS = 3
         private const val SIGN_WORDS = 3
 
         /** What can be chosen is short. Longer texts were written by somebody. */
