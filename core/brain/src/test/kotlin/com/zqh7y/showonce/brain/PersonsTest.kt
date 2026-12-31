@@ -133,4 +133,22 @@ class PersonsTest {
         val calm = screen("com.chat") { group(clickable = true, box = Box(0, 60, 1080, 220)) { text("Ben", box = Box(180, 90, 700, 160)) } }
         assertWithMessage("Ben").that(Persons.isOpen(Look(calm), "Ben")).isTrue()
     }
+
+    private fun atTop(name: String?, picture: String?) = Look(
+        screen("com.chat") {
+            text("Chats", box = Box(40, 80, 700, 160))
+            group(clickable = true, description = name, box = Box(940, 60, 1060, 180)) { icon(picture, clickable = false, box = Box(950, 70, 1050, 170)) }
+            list(id = "chats", box = Box(0, 300, 1080, 2200)) { row { text("Ben") } }
+        },
+    )
+
+    @Test
+    fun `the own account is named on the button or on the picture in it`() {
+        for ((name, picture) in listOf("Account: Dana" to null, null to "Account: Dana", null to "Аккаунт: Dana")) {
+            assertWithMessage("$name $picture").that(Persons.account(atTop(name, picture))?.lowercase()).isEqualTo("dana")
+        }
+        for ((name, picture) in listOf(null to "Dana", "More" to "Account: Dana", null to null)) {
+            assertWithMessage("$name $picture").that(Persons.account(atTop(name, picture))).isNull()
+        }
+    }
 }

@@ -16,7 +16,7 @@ internal object Alarms {
                 (list == null || b.centerX !in list.left..list.right) && !SentText.isOnHisSide(look, i)
         }.mapNotNull { i ->
             ChatLines.written(look, i)?.let(Clean::text)?.takeIf {
-                NewLines.size(it) >= FEWEST && isIn(it) &&
+                NewLines.size(it) >= FEWEST && (isIn(it) || deniesToBe(it, who)) &&
                     !ChatLines.isKnown(it, known, hash)
             }
         }
@@ -25,10 +25,34 @@ internal object Alarms {
 
     fun isIn(line: String): Boolean = asks.matches(line) || things.matches(line) && gone.matches(line)
 
+    /** "I'm not Anna" in the chat of Anna. */
+    private fun deniesToBe(line: String, who: String): Boolean {
+        val name = Clean.words(Clean.text(who)).filter { it.length > 1 && it.any(Char::isLetter) }
+        // "Joan, no idea" is only read aloud: who says it, and what.
+        return line.split(clause).map(Clean::words).any { words ->
+            name.any { it in words } && (words.any { it in no } || "no" in words && words.any { it in being })
+        }
+    }
+
+    private val no = setOf(
+        "not", "isn't", "ain't", "не", "לא", "pas", "değilim", "değil", "nicht", "kein", "keine", "nie", "non", "não", "niet", "inte", "ikke", "ні",
+        "ليس", "لست",
+    )
+
+    /** "No soy Ana". But "no Anna" is only an answer. */
+    private val being = setOf("soy", "es", "somos")
+    private val clause = Regex("[,;:.!?\\n]+")
+
     /** "Please don't write here". */
     private val asks = WordList(
         "don't write here", "do not write here", "don't text this", "do not text this", "don't message this", "stop writing here", "wrong number",
         "wrong person",
+        "stop writing", "stop texting", "stop messaging", "got this number", "have this number", "this number is mine", "number is mine now",
+        "этот номер у меня", "этот номер теперь мой", "не пишите", "прекратите писать", "перестаньте писать", "להפסיק לכתוב", "תפסיקו לכתוב", "תפסיק לכתוב",
+        "קיבלתי את המספר", "המספר הזה שלי", "ne plus écrire", "arrêtez d'écrire", "arrête d'écrire", "n'écrivez plus", "ce numéro est à moi", "ai ce numéro",
+        "yazmayın", "yazmayınız", "bu numarayı", "numara artık benim", "dejen de escribir", "deja de escribir", "tengo este número", "hört auf zu schreiben",
+        "habe diese nummer", "ho questo numero", "smettete di scrivere", "tenho este número", "parem de escrever", "mam ten numer", "цей номер у мене",
+        "не пишіть",
         "don't write to this", "do not write to this", "don't write to me", "don't text me", "stop texting me", "do not contact", "don't contact me",
         "не пишите сюда", "не пиши сюда", "не пишите на этот", "не пиши на этот", "сюда не пишите", "сюда не пиши", "ошиблись номером", "ошиблись чатом",
         "не пишите мне", "не пиши мне", "больше не пиши*", "не той номер", "не тот номер", "не пишіть сюди", "не пиши сюди", "помилилися номером",

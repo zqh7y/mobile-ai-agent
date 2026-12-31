@@ -7,10 +7,22 @@ import org.junit.Test
 class MoneyWordsTest {
     @Test
     fun `a harmless phrase only takes itself away`() {
-        for (name in listOf("Pay €12.70 incl. Buyer protection", "Pay now with Buyer protection", "Buyer protection: 3 ₪", "Bank transfer info and pay", "Tip of the day: donate")) {
+        for (name in listOf(
+            "Pay €12.70 incl. Buyer protection",
+            "Pay now with Buyer protection",
+            "Buyer protection: 3 ₪",
+            "Bank transfer info and pay",
+            "Tip of the day: donate",
+            "Add tip",
+            "Tip 10%",
+        )) {
             assertWithMessage(name).that(ruleOf(name)).isEqualTo(Rule.MONEY)
         }
-        for (name in listOf("Buyer protection", "Payment history", "My purchases", "Order by price", "File transfer", "Pay attention", "Tip of the day", "История платежей", "אמצעי תשלום")) {
+        val names = listOf(
+            "Buyer protection", "Payment history", "My purchases", "Order by price", "File transfer", "Pay attention", "Tip of the day", "Dismiss tip",
+            "История платежей", "אמצעי תשלום",
+        )
+        for (name in names) {
             assertWithMessage(name).that(ruleOf(name)).isNull()
         }
     }

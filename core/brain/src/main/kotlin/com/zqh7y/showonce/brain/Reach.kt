@@ -53,6 +53,8 @@ internal class Reach private constructor(
                 }
                 // Whatever it is called: what is hung up on the next page was a call.
                 if (!s.once && isHungUp(flat, i)) s = s.copy(once = true)
+                // "Ara" is to look for something, and to call somebody. Nobody writes into a field right after a call.
+                if (s.once && opensSearch(flat, i)) s = s.copy(once = false, person = null)
                 // "Add a comment" only opened the page on which it is written and sent.
                 val opensField = s.once && opensWriting(flat, i)
                 if (opensField) s = s.copy(once = false, person = null)
@@ -142,6 +144,7 @@ internal class Reach private constructor(
         private fun reachesMore(s: Step): Boolean =
             s.kind !in pressing || Label(s.mark?.name).reading.meanings.let { m -> Meaning.SEND in m || m.none { it in calling } } || s.mark?.row?.name != null
 
+        private val seekOrCall = setOf("ara")
         private val calling = setOf(Meaning.CALL, Meaning.VIDEO_CALL, Meaning.VOICE_CALL)
 
         /** Only where his name stood in the show can it be looked for today. */
@@ -180,6 +183,12 @@ internal class Reach private constructor(
             if (steps.getOrNull(i + 1)?.step?.let { it.kind == StepKind.TYPE && it.person != null } != true || i > 0 && isWritten(steps, i)) return false
             if (Label(s.mark?.name).reading.meanings.any { it in calling || it == Meaning.SEND }) return false
             return (i + 2 until steps.size).takeWhile { steps[it].step.kind !in leaving && !steps[it].step.onlyLeaves }.any { steps[it].step.once }
+        }
+
+        /** One word for two things, and what came next was to write into the field that it opened. */
+        private fun opensSearch(steps: List<FlatStep>, i: Int): Boolean {
+            val s = steps[i].step
+            return s.kind == StepKind.PRESS && Clean.text(s.mark?.name) in seekOrCall && steps.getOrNull(i + 1)?.step?.kind == StepKind.TYPE
         }
 
         /** Something was written before it on the same page, and it may take that along. */

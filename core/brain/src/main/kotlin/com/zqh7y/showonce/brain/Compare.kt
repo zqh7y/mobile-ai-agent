@@ -98,6 +98,21 @@ object Compare {
         return doing.lengthAt(words, 0) > 0 || Meaning.read(words).let { r -> r.meanings.any { it !in leading } && r.rest.size + r.meanings.size <= 5 }
     }
 
+    /** "New alarm", "Edit event": the title of a form. Whoever is called so is nobody, as long as every word of it is one the app knows. */
+    internal fun makesOne(title: String): Boolean = Meaning.read(Clean.words(Clean.text(title))).let { r ->
+        r.meanings.any { it in making } && (r.rest.isNotEmpty() || r.meanings.any { it !in making }) && r.rest.all { it in things }
+    }
+
+    private val making = setOf(Meaning.ADD, Meaning.CREATE, Meaning.EDIT)
+
+    /** What a form is there for, besides everything that has a page of its own in many apps. */
+    private val things = setOf(
+        "contact", "event", "note", "task", "reminder", "habit", "entry", "item", "list", "category", "tag", "goal", "recipe", "project", "account",
+        "a", "an", "контакт", "событие", "заметка", "заметку", "задача", "задачу", "напоминание", "привычка", "привычку", "запись", "список", "категория",
+        "цель", "проект",
+        "איש", "קשר", "אירוע", "פתק", "משימה", "תזכורת", "הרגל", "רשימה", "קטגוריה", "מטרה", "подія", "нотатка", "завдання", "нагадування",
+    )
+
     /** Nothing but the name of a place in the app, like "My orders" or "Open settings". */
     internal fun onlyLeads(clean: String): Boolean = Meaning.read(Clean.words(clean)).let {
         it.rest.isEmpty() && it.meanings.isNotEmpty() &&

@@ -20,7 +20,7 @@ class LeftElsewhereTest {
     private val marks = Marks(hash)
 
     /** An app for walks. "Back" does nothing on the page with the map, like in many games. */
-    private class Walks(private val start: String, private val left: String? = null, private val draft: String? = null) : World() {
+    private class Walks(private val start: String, private val left: String? = null, private val draft: String? = null, private val pace: String = "120") : World() {
         var page = ""
 
         fun at(name: String): Screen = when (name) {
@@ -43,6 +43,20 @@ class LeftElsewhereTest {
                 button("Forest", id = "forest")
                 button("Lake", id = "lake")
                 button("Settings", id = "settings")
+                button(id = "drawer", description = "Open navigation drawer")
+                button("Pace", id = "pace")
+            }
+
+            "menu" -> screen("com.walks") {
+                text("Profile", id = "profile")
+                button("Everything about you", id = "you")
+                button("Notes for later", id = "later")
+            }
+
+            "tempo" -> screen("com.walks") {
+                text("How fast do you walk?", id = "fast")
+                field("Steps", id = "steps", text = pace)
+                button("Slowly", id = "slowly")
             }
 
             "forest" -> screen("com.walks") {
@@ -75,12 +89,16 @@ class LeftElsewhereTest {
                     page = if (a.atStart) start else left ?: start
                 }
 
-                is Action.Back -> note("back")
+                is Action.Back -> {
+                    note("back")
+                    // Out of the menu "Back" leads out of the app, like on new phones.
+                    page = mapOf("menu" to "", "tempo" to "home")[page] ?: page
+                }
 
                 is Action.Press -> {
                     val name = Look(on).face(a.node).name
                     note("press $name")
-                    page = mapOf("Next" to "ready", "Get started" to "home", "Forest" to "forest")[name] ?: page
+                    page = mapOf("Next" to "ready", "Get started" to "home", "Forest" to "forest", "Open navigation drawer" to "menu", "Pace" to "tempo")[name] ?: page
                 }
 
                 else -> note("$a")
@@ -120,6 +138,29 @@ class LeftElsewhereTest {
         phone.run(task(open, forest))
         assertThat(phone.questions).hasSize(1)
         assertThat(w.log).containsExactly("open")
+    }
+
+    /** In the show he closed it again with a swipe, and nothing tells of that. */
+    private fun aside(name: String) = Step("s6", StepKind.PRESS, marks.of(shown.at("home"), name), expected = Expected(anyChange = true))
+
+    @Test
+    fun `a menu that he closed again in the show is left, and the app opened anew`() {
+        val w = Walks(start = "home")
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, aside("Open navigation drawer"), forest))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.questions).isEmpty()
+        assertThat(w.log).containsAtLeast("press Open navigation drawer", "back", "open at start", "press Forest").inOrder()
+    }
+
+    @Test
+    fun `a number that stood in the field from the start is no draft`() {
+        for ((pace, isLeft) in listOf("120" to true, "My knee hurts" to false)) {
+            val w = Walks(start = "home", pace = pace)
+            val phone = FakePhone(w).apply { onAsk = { _, _ -> listOf(RunEvent.Stop(now, StopReason.USER)) } }
+            phone.run(task(open, aside("Pace"), forest))
+            assertWithMessage(pace).that("press Forest" in w.log).isEqualTo(isLeft)
+            assertWithMessage(pace).that(phone.questions.isEmpty()).isEqualTo(isLeft)
+        }
     }
 
     private val map = Step("s5", StepKind.PRESS, marks.of(shown.at("forest"), "Show the map"), expected = Expected(anyChange = true))

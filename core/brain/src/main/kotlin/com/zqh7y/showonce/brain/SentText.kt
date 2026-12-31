@@ -216,7 +216,10 @@ internal object SentText {
             i != here && now.visible(i) && !nodes[i].editable && nodes[i].window == nodes[here].window && !now.screen.isAbove(i, here) &&
                 b.height <= box.height * 2 && b.centerY >= box.top && b.centerY <= box.bottom + box.height * 3 / 2 && isAmongOthers(now, i)
         }
-        val inside = withoutHour(Clean.text(withoutQuote(nodes[here].text ?: nodes[here].description, message, before)), text).split(apart).filterNot {
+        val said = withoutQuote(nodes[here].text ?: nodes[here].description, message, before)
+        // "[Picture]", and in the next lines the hour and "Sent". Without words of his own nobody knows which line is his.
+        val lines = if (message == null) said.orEmpty().lines().map(Clean::text) else listOf(withoutHour(Clean.text(said), text))
+        val inside = lines.flatMap { it.split(apart) }.filterNot {
             message?.isIn(it)
                 ?: (hash.line(it) in came)
         }
@@ -252,9 +255,11 @@ internal object SentText {
         val here = message.placesOn(now).maxByOrNull { nodes[it].box.bottom } ?: return false
         val box = nodes[here].box
         val known = before.flatMapTo(HashSet()) { l -> l.screen.nodes.indices.flatMap { signsOf(l, it) } }
+        // On a wide page the rows of other chats stand at the same height.
+        val page = pageOf(now)
         val near = nodes.indices.filter { i ->
             val b = nodes[i].box
-            now.visible(i) && !nodes[i].editable && !nodes[i].clickable && isAmongOthers(now, i) &&
+            b.centerX in page && now.visible(i) && !nodes[i].editable && !nodes[i].clickable && isAmongOthers(now, i) &&
                 // The bubble itself says it in some apps, and not the whole list.
                 (!now.screen.isAbove(i, here) || b.height <= box.height * 2) &&
                 b.bottom >= box.top - box.height / 2 && b.centerY <= box.bottom + box.height * 3 / 2 && !isAnotherMessage(now, i, here, false)
@@ -551,7 +556,10 @@ internal object SentText {
         val (today, before) = said.partition { it.first >= day }
         // "[Photo] good morning!" is the picture of every day, and words below it.
         return today.any { (_, t) ->
-            t !in texts && before.count { (_, b) -> b == t || t.startsWith("$b ") && b.last().let { !it.isLetterOrDigit() } } >= DAILY
+            val short = howLong.replace(t, "")
+            t !in texts && before.count { (_, b) ->
+                b == t || howLong.replace(b, "") == short || t.startsWith("$b ") && b.last().let { !it.isLetterOrDigit() }
+            } >= DAILY
         }
     }
 
@@ -566,6 +574,15 @@ internal object SentText {
     private fun isOnlySign(
         line: String,
     ): Boolean = hourOfDay.replace(line, " ").trim { !it.isLetterOrDigit() }.let { it.isEmpty() || PostSigns.read(it) != null }
+
+    private val fileName =
+        Regex(
+            "[\\p{L}\\d)_-]\\.(?:pdf|docx?|odt|xlsx?|csv|pptx?|txt|rtf|zip|rar|" +
+                "jpe?g|png|gif|webp|heic|svg|mp3|m4a|ogg|opus|wav|mp4|mov|mkv|avi|vcf|ics|gpx)(?![\\p{L}\\d])",
+        )
+
+    /** "You called, 4 min", "Voice message (0:42)": how long it took is another one every time. */
+    private val howLong = Regex("(?<=[\\p{L}\\])])[\\s,·•|(–-]+\\d{1,3}(?::\\d{2}){0,2}(?:\\s*\\p{L}{1,8}[.'’׳]?)?(?:\\s*\\d{1,2}\\s*\\p{L}{1,8}[.'’׳]?)?\\)?$")
 
     private val hourOfDay = Regex("\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\b\\.?)?")
     private const val DAILY = 2
@@ -900,28 +917,30 @@ internal object SentText {
 
     /**
      * "2 photos chosen" on the button beside the field: he has picked something and never sent it, and it goes out with the words. In the show no
-     * button there counted anything. "3 new messages" is only the way down.
+     * button there counted anything. "3 new messages" is only the way down. "Remove tickets.pdf" says the same about a file.
      */
     fun hasCounted(l: Look, button: Int, known: Set<Long>, hash: WordHash): Boolean {
         val nodes = l.screen.nodes
-        val field = fieldOf(l, button) ?: return false
+        // Enter is pressed in the field itself.
+        val field = (if (nodes[button].editable) button else fieldOf(l, button)) ?: return false
         val bar = nodes[field].box
         fun isButton(i: Int) = i != field && l.pressable(i) == i && l.visible(i) && nodes[i].window == nodes[field].window && !nodes[i].editable
         fun isKnown(i: Int) = ChatLines.written(l, i)?.let { ChatLines.isKnown(Clean.text(it), known, hash) } == true
 
         // In some apps the small buttons stand in a row of their own above or below the field.
-        fun isBeside(i: Int): Boolean {
+        fun isBeside(i: Int, isFile: Boolean): Boolean {
             val b = nodes[i].box
             if (b.centerY in bar.top..bar.bottom) return true
             return b.bottom > bar.top - bar.height * 2 && b.top < bar.bottom + bar.height * 2 &&
-                nodes.indices.any { k -> k != i && isButton(k) && nodes[k].box.centerY in b.top..b.bottom && isKnown(k) }
+                (isFile || nodes.indices.any { k -> k != i && isButton(k) && nodes[k].box.centerY in b.top..b.bottom && isKnown(k) })
         }
         return nodes.indices.any { i ->
-            isButton(i) && isBeside(i) &&
-                listOfNotNull(nodes[i].text, nodes[i].description).map(Clean::text).any { t ->
-                    t.any(Char::isDigit) && t.any(Char::isLetter) && '@' !in t && !Numbers.isNews(t) && !Numbers.hasTime(t) &&
-                        !ChatLines.isKnown(t, known, hash)
-                }
+            isButton(i) && listOfNotNull(nodes[i].text, nodes[i].description).map(Clean::text).any { t ->
+                // A file that somebody sent stands in the list, and this one hangs on the field.
+                val isFile = fileName.containsMatchIn(t) && l.rowOf(i) == null
+                val counts = t.any(Char::isDigit) && t.any(Char::isLetter) && '@' !in t && !Numbers.isNews(t) && !Numbers.hasTime(t)
+                (isFile || counts) && isBeside(i, isFile) && !ChatLines.isKnown(t, known, hash)
+            }
         }
     }
 

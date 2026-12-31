@@ -159,6 +159,34 @@ class StepMakerTest {
         assertThat(steps[1].expected.newScreen).isTrue()
     }
 
+    /** A page called [title] with a field and two buttons, filled in like a form. Who is it for? */
+    private fun formOf(title: String): String? {
+        var field = -1
+        var sound = -1
+        fun page(name: String?, ring: String) = screen(CHAT, title = "Clock") {
+            text(title, id = "title")
+            text("What is it for?")
+            field = field(hint = "Text", id = "name", text = name, box = Box(40, 1300, 900, 1420))
+            sound = button(ring, id = "sound")
+        }
+        val s = Show().apply {
+            see(home)
+            click(1, HOME)
+            see(page(null, "Bells"))
+            type(field, "Milk")
+            see(page("Milk", "Bells"))
+            click(sound)
+            see(page("Milk", "Birds"))
+        }
+        return s.steps().last { it.kind == StepKind.PRESS }.person
+    }
+
+    @Test
+    fun `the title of a form is nobody`() {
+        for (title in listOf("New alarm", "Edit alarm", "Новый будильник", "Add contact")) assertWithMessage(title).that(formOf(title)).isNull()
+        for (name in listOf("Anna", "New York trip", "Family")) assertWithMessage(name).that(formOf(name)).isEqualTo(name)
+    }
+
     private fun writes(then: Show.(Chat, Chat) -> Unit): String {
         val anna = Chat("Anna", keyboard = true)
         val typing = Chat("Anna", typed = "Keep our streak", keyboard = true)
@@ -911,5 +939,69 @@ class StepMakerTest {
         s.see(screen("") {})
         s.see(chats.screen)
         assertThat(s.steps().line()).isEqualTo("open($CHAT)")
+    }
+
+    /** The field says how it stands while he writes, and it moves a little. */
+    @Test
+    fun `half a word and then the whole one is one text`() {
+        fun page(hint: String, top: Int, text: String? = null): Pair<Screen, Int> {
+            var field = 0
+            val s = screen("com.words", title = "Words") {
+                text("Words")
+                field = field(hint, text = text, box = Box(40 + top / 10, top, 1_000, top + 150))
+            }
+            return s to field
+        }
+        val (empty, at) = page("Look up a word", 300)
+        val (half, there) = page("2 words found", 320, "mi")
+        val s = Show().apply {
+            see(home)
+            see(empty)
+            tap(empty, at)
+            type(at, "mi", "com.words")
+            see(half)
+            for (t in listOf("milk", "milk 4", "milk 49")) {
+                touchOutside()
+                events += RawText(now + 30, "com.words", there, t)
+            }
+        }
+        assertThat(s.steps().line()).isEqualTo("open(com.words) type(milk 49)")
+    }
+
+    @Test
+    fun `a game that is one picture is pressed where the finger was`() {
+        var picture = 0
+        val s = screen("com.game", title = "Game") {
+            picture = node(Node(role = Role.IMAGE, text = "The big game", clickable = true, box = Box(0, 60, 1_080, 2_300)))
+        }
+        val steps = Show().apply {
+            see(home)
+            see(s)
+            now += 700
+            events += RawTouch(now, TouchKind.TAP, 200, 500)
+            see(s)
+        }.steps()
+        assertThat(steps.map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
+        assertThat(steps.last().doer).isEqualTo(Doer.APP)
+        assertThat(steps.last().values.y).isWithin(0.02f).of(500f / s.height)
+    }
+
+    @Test
+    fun `a row that can be folded open is called by its name`() {
+        val rows = ArrayList<Int>()
+        val s = screen("com.todo", title = "Todo") {
+            list {
+                for (n in listOf("Calendar", "Letters", "Ideas")) {
+                    group(description = "Collapsed") { rows += group(clickable = true, description = "$n\n0 items, Collapsed") { icon(null, clickable = false) } }
+                }
+            }
+        }
+        val steps = Show().apply {
+            see(home)
+            see(s)
+            tap(s, rows[1])
+            see(s)
+        }.steps()
+        assertThat(steps.last().mark?.row?.name).startsWith("Letters")
     }
 }

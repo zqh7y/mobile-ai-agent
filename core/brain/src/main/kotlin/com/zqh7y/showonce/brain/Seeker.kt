@@ -853,8 +853,11 @@ class Seeker(
     /** Somebody may have written here, and going back would lose it. What was looked up is no loss. */
     private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
         look.screen.nodes[i].let { it.editable && !it.text.isNullOrBlank() && it.text != it.hint } && look.visible(i) && !SentText.isSearch(look, i) &&
-            !look.isChoice(i)
+            !look.isChoice(i) && !isPreset(look.screen.nodes[i].text)
     }
+
+    /** "120" in a window that this run opened itself a moment ago: it stood there from the start, and nobody has typed it. */
+    private fun isPreset(text: String?): Boolean = !justOpened && text.orEmpty().let { it.length <= PRESET && it.all(Char::isDigit) }
 
     /** "Save" and "Discard" on the same page: something was changed here, and leaving would throw it away. */
     private fun isBeingChanged(look: Look): Boolean {
@@ -912,6 +915,9 @@ class Seeker(
         Move.Wait(if (now - started < patience.fastFor) patience.fast else patience.slow, isSlow(now))
 
     internal companion object {
+        /** So many digits at most stand in a field from the start, like minutes or beats. */
+        private const val PRESET = 4
+
         /** Somebody has begun to write something else in this field, and it would be gone. */
         fun isInUse(look: Look, node: Int, step: Step, mayReplace: Boolean, ownTexts: Set<String>): Boolean {
             val n = look.screen.nodes[node]
