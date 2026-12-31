@@ -18,10 +18,12 @@ internal object ChatLines {
         if (!Persons.isChat(look) || look.question(look.screen.nodes[node].window).isNotEmpty()) return emptyList()
         val lines = lines(look, node)
         val hours = lines.filter { clock.containsMatchIn(written(look, it).orEmpty()) }
-        val said = said(look, lines, hours)
+        val texts = mine.map(Clean::text).filter { it.isNotEmpty() }
+        // A message that is read aloud has its words in it. Whatever stands beside it is something else.
+        val aloud = spoken(look, hours, texts)
+        val said = said(look, lines - aloud, hours - aloud) + aloud
         // The hour of a message ends anywhere in its bubble.
         val talk = (said - hours.toSet()).ifEmpty { lines.filter { !isDay(written(look, it).orEmpty()) } }.toList()
-        val texts = mine.map(Clean::text).filter { it.isNotEmpty() }
         return lines.filter { i ->
             i !in said && !isOneOfThem(look, i, talk) && !isInColumn(look, i, lines) && !look.inAd(i) && !isOlder(look, i, texts) &&
                 !NewLines.isInBubble(look, i, node) &&
@@ -35,11 +37,23 @@ internal object ChatLines {
         }.distinctBy { it.sign }
     }
 
-    /** The title of a page that somebody sent: a card inside of a message. */
+    /**
+     * "Anna, 7:45 PM, look at this": a message that is read aloud as one sentence, with its hour in the middle. The first piece is her name, or the
+     * word before what this task has sent. The app itself has no such word.
+     */
+    private fun spoken(look: Look, hours: List<Int>, mine: List<String>): Set<Int> {
+        val pieces = hours.associateWith {
+            spokenBy.find(Clean.text(written(look, it)))?.groupValues
+        }.filterValues { it != null }.mapValues { it.value.orEmpty() }
+        val him = pieces.values.filter { p -> p[2].split(comma).any { it.trim() in mine } }.map { it[1] }
+        return pieces.filterValues { it[1] in him || it[1] in mine }.keys
+    }
+
+    /** The title of a page that somebody sent: a card inside of a message, wherever that one stands in the chat. */
     private fun isCard(look: Look, i: Int, node: Int): Boolean {
         val card = look.pressable(i) ?: return false
         val field = SentText.fieldOf(look, node) ?: return false
-        return Bubble.has(look, card, field)
+        return Bubble.has(look, card, field, isLast = false)
     }
 
     /** "Anna is typing". */
@@ -259,6 +273,8 @@ internal object ChatLines {
 
     private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?![\\d.:])")
     private val atEnd = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\.?)?(?:[\\s,·•|]+[\\p{L}✓✔]+){0,3}$")
+    private val spokenBy = Regex("^([^,]{1,60}), \\d{1,2}[.:]\\d{2}(?: ?[ap]\\.?m\\.?)?, (.+)$")
+    private val comma = Regex(",\\s*")
     private val pieces = Regex("\\n|\\s*[,;·•|]\\s+")
     private const val MOST_IN_BUBBLE = 4
     private const val FEWEST = 3

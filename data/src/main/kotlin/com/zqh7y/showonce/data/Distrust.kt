@@ -146,7 +146,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
 
         StepKind.SWIPE -> StepValues(appPackage = app(v.appPackage), swipe = v.swipe ?: throw Never(), x = part(v.x), y = part(v.y))
 
-        StepKind.PRESS_PLACE -> StepValues(appPackage = app(v.appPackage), x = part(v.x), y = part(v.y))
+        StepKind.PRESS_PLACE -> StepValues(appPackage = app(v.appPackage), x = part(v.x), y = part(v.y), isWide = v.isWide)
 
         StepKind.PRESS, StepKind.HOLD, StepKind.ENTER, StepKind.BACK, StepKind.HOME, StepKind.YOUR_TURN -> StepValues()
     }

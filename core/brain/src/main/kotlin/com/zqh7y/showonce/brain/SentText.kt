@@ -216,7 +216,7 @@ internal object SentText {
             i != here && now.visible(i) && !nodes[i].editable && nodes[i].window == nodes[here].window && !now.screen.isAbove(i, here) &&
                 b.height <= box.height * 2 && b.centerY >= box.top && b.centerY <= box.bottom + box.height * 3 / 2 && isAmongOthers(now, i)
         }
-        val inside = withoutHour(Clean.text(nodes[here].text ?: nodes[here].description), text).split(apart).filterNot {
+        val inside = withoutHour(Clean.text(withoutQuote(nodes[here].text ?: nodes[here].description, message, before)), text).split(apart).filterNot {
             message?.isIn(it)
                 ?: (hash.line(it) in came)
         }
@@ -231,6 +231,15 @@ internal object SentText {
             new.any { !nodes[it].clickable } || inside.any { says(it) && it !in known } -> Beside.NEW
             else -> Beside.AS_ALWAYS
         }
+    }
+
+    /** "> at last" above his words: what he answers to stood in the chat before. */
+    private fun withoutQuote(raw: String?, message: Message?, before: List<Look>): String? {
+        val lines = raw?.lines()?.takeIf { it.size > 1 && message != null } ?: return raw
+        val stood = before.flatMapTo(HashSet()) { l -> l.screen.nodes.flatMap { listOfNotNull(it.text, it.description) }.map(Clean::text) }
+        return lines.filter { t ->
+            message?.isIn(t) == true || Clean.text(t.trimStart { !it.isLetterOrDigit() }).let { it.isEmpty() || it !in stood }
+        }.joinToString("\n")
     }
 
     /**
@@ -513,6 +522,44 @@ internal object SentText {
         }
     }
 
+    /**
+     * A picture or a sticker that he sends every day has nothing in the show that was new. But what he sends every day stands on his side from two
+     * days before at least, and today it stands there again.
+     * @param sent the words that went out here just now
+     */
+    fun repeatsToday(l: Look, above: Int, sent: List<String> = emptyList()): Boolean {
+        val day = dayLine(l) ?: return false
+        val texts = sent.map(Clean::text)
+        fun says(i: Int) = listOfNotNull(l.screen.nodes[i].text, l.screen.nodes[i].description)
+        // "You, 9:05" is only read aloud around the message itself.
+        val said = ownPlaces(l).filter { i ->
+            l.screen.nodes[i].box.bottom <= above &&
+                l.screen.below(i).none { l.visible(it) && says(it).any(String::isNotBlank) }
+        }
+            .mapNotNull { i ->
+                says(i).map(::alone).firstOrNull {
+                    it.any(Char::isLetterOrDigit) && it !in youWords && !isOnlySign(it)
+                }?.let { l.screen.nodes[i].box.top to it }
+            }
+        val (today, before) = said.partition { it.first >= day }
+        return today.any { (_, t) -> t !in texts && before.count { it.second == t } >= DAILY }
+    }
+
+    /** The words of a message in one piece, without who said it, the hour, and what became of it. Nothing when no words are left. */
+    private fun alone(raw: String): String {
+        val lines = raw.lines().map(Clean::text).filter { t -> t.isNotEmpty() && !Numbers.isNews(t) && PostSigns.read(t) == null && t !in youWords }
+        val all = words(lines.joinToString(" "))
+        return spokenAs.matchEntire(all)?.groupValues?.get(2) ?: all
+    }
+
+    /** "9:04 – Sent" */
+    private fun isOnlySign(
+        line: String,
+    ): Boolean = hourOfDay.replace(line, " ").trim { !it.isLetterOrDigit() }.let { it.isEmpty() || PostSigns.read(it) != null }
+
+    private val hourOfDay = Regex("\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\b\\.?)?")
+    private const val DAILY = 2
+
     /** One of these lines stands there, and it says itself that it is from today: "Told today". */
     fun saysToday(l: Look, lines: Set<Long>, hash: WordHash): Boolean = l.screen.nodes.indices.any { i ->
         val n = l.screen.nodes[i]
@@ -558,8 +605,16 @@ internal object SentText {
     private fun isOnly(raw: String, wanted: String, isShort: Boolean = false): Boolean {
         // A sticker has no words, and some apps put its name in brackets then.
         if (Clean.text(raw) == wanted || words(raw).let { it == wanted || it.removeSurrounding("[", "]") == wanted }) return true
-        // "You: ok, 9:05, Read", whatever "you" is called there: on his side nobody else speaks.
         val all = Clean.text(raw)
+        // "You, 7:02 AM, ok, Sent": the whole message is one sentence, and the hour stands before the words.
+        spokenAs.matchEntire(all)?.destructured?.let { (by, says) ->
+            // "8:06 AM · edited, ok, Sent": something may stand beside the hour, too.
+            val isIt = listOf(says, says.substringAfter(", ", "")).any { t ->
+                t.startsWith(wanted) && t.drop(wanted.length).let { it.isEmpty() || behindIt.matches(it) }
+            }
+            if (isIt && (isShort || by.substringBefore('/').trim() in youWords)) return true
+        }
+        // "You: ok, 9:05, Read", whatever "you" is called there: on his side nobody else speaks.
         val said = all.substringAfter(": ", "").takeIf { all.substringBefore(':') in youWords || isShort }.orEmpty()
         if (said.isNotEmpty() && words(said) == wanted) return true
         // "Ok, 9:05, read, edited": what stands behind the hour is about the message, in any language.
@@ -590,6 +645,11 @@ internal object SentText {
     fun isReadAloud(line: String): Boolean = spoken.matches(line)
 
     private val spoken = Regex("[^,;·•|]{1,40}[,;·•|]\\s*\\d{1,2}[.:]\\d{2}(\\s*[ap]\\.?m\\.?)?\\s*[,;·•|].*")
+
+    private val spokenAs = Regex("([^,;·•|]{1,40})[,;·•|]\\s*\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\.?)?\\s*[,;·•|]\\s*(.+)")
+
+    /** "Sent", "Read, edited": what became of a message that is read aloud. */
+    private val behindIt = Regex("(?:\\s*[,;·•|]\\s*\\p{L}+(?: \\p{L}+){0,2}){1,2}")
 
     /** The hour, and at most three words behind it. */
     private val aboutIt = Regex("[\\s,;·•|]+\\d{1,2}[.:]\\d{2}(?:[\\s,;·•|]+\\p{L}+){0,3}")

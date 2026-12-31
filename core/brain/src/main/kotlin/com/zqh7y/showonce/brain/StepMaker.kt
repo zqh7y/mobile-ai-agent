@@ -365,7 +365,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 Step(
                     nextId(),
                     StepKind.PRESS_PLACE,
-                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, appPackage = pkg),
+                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg),
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
                     doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true) Doer.USER else Doer.APP,

@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Key
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawClick
 import com.zqh7y.showonce.model.RawKey
@@ -13,13 +14,12 @@ import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
+import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TouchKind
-import com.zqh7y.showonce.model.Node
-import com.zqh7y.showonce.model.ScreenBuilder
 import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.YourTurnReason
 import com.zqh7y.showonce.model.screen

@@ -138,6 +138,7 @@ Swipe.LEFT
 Swipe.RIGHT
 StepValues.x: Float?
 StepValues.y: Float?
+StepValues.isWide: Boolean?
 StepValues.yourTurn: YourTurnReason?
 YourTurnReason.MONEY
 YourTurnReason.PASSWORD

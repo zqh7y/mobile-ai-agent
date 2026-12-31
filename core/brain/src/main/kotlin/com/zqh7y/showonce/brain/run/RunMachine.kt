@@ -994,14 +994,16 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         if (key in pointedAt || key in inDoubt || walkOf(p).isOver || !Persons.isChat(look)) return null
         val from = picked?.takeIf { it.i == p }
-        // Everybody was in view.
-        if (from != null && from.look.rowOf(from.node)?.let { (list, _) -> Walk.goesOn(from.look, list) } != true) return null
+        // Everybody was in view. A chat in which he never wrote anything is odd enough to look twice for one more row.
+        val isSure = from != null && SentText.ownLines(look, hash, isProof = false).isNotEmpty()
+        if (from != null && from.look.rowOf(from.node)?.let { (list, _) -> Walk.goesOn(from.look, list, isSure) } != true) return null
         // The run before this one was stopped here: what it wrote still stands in the field, and then it had looked already.
         if (from == null && look.screen.nodes.any { it.editable && it.visible && Clean.text(it.text).let { t -> t.isNotEmpty() && t in ownTexts } }) return null
         if ((p until i).any { reach.out[it] } || isProven(p, look)) return null
         // Messages come a moment after their page.
         if (now - stateSince < TRACES_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
         inDoubt += key
+        if (from != null && !isSure) walkOf(p).isDoubted = true
         // This chat never shows it. So on the next day the list comes first, and nobody's chat is opened in vain.
         val save = task?.let { save(Learner.looksFirst(it, steps[p])) }.orEmpty()
         goTo(p, now)
@@ -1147,6 +1149,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val height = look.screen.height
         if (isUnderNotice(look, i, step, now)) return listOf(RunEffect.LookIn(patience.fast))
         if (step.kind == StepKind.PRESS_PLACE) {
+            // A game turns the page when it starts, and until then the place is somewhere else.
+            if (step.values.isWide.let { it != null && it != width > height }) {
+                return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+            }
             val touch = Action.PressPlace(x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
@@ -1406,7 +1412,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val known = prints.flatMapTo(HashSet()) { it.texts }
         val heading = hash.line(Persons.heading(look))
         val isSeen = (p + 1..i).any { k -> steps[k].step.let { s -> listOfNotNull(s.mark) + s.learned.map { it.mark } }.any { heading in it.screen.texts } }
-        return (ChatLines.of(look, n, who, hash, known, mine) + Surround.inChat(look, n, who, hash, known, mine, isSeen))
+        return (ChatLines.of(look, n, who, hash, known, mine) + Surround.inChat(look, n, who, hash, known, mine, isSeen, led?.takeIf { it.i == p }?.look))
             // What came after his own press in this chat he has before his eyes, like the message that a window sent once more for him.
             .filterNot { isOnEveryPage(it.line, look) || whenHePressed?.let { (at, was) -> at == p && it.line !in was } == true }.map { it.sign }
             .filter { hash.of(it) !in fine && it !in letPass }.also { toldNow = i to it }
@@ -1533,7 +1539,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val names = outs.filter { !it.once }.mapNotNull { it.mark?.name }
         val above = look.rowOf(n)?.let { look.screen.nodes[it.first].box.top } ?: look.screen.nodes[n].box.top
         if (came.isNotEmpty() && SentText.hasOwnToday(look, came, hash, ours.mapNotNull(::typedFor)) ||
-            names.any { SentText.isFromToday(look, it, above) }
+            names.any { SentText.isFromToday(look, it, above) } ||
+            came.isEmpty() && done.none { !it.once } && outs.isNotEmpty() && SentText.repeatsToday(look, above, ours.mapNotNull(::typedFor))
         ) {
             return true
         }
@@ -1850,7 +1857,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** Which of his accounts he pointed at in a list with both, as a hash. */
     private val mixedFine = HashSet<Long>()
 
-    private fun isAfterTyping(i: Int): Boolean = steps.getOrNull(i - 1)?.step?.kind.let { it == StepKind.TYPE || it == StepKind.ENTER }
+    /** He was looked for by typing. A message to the one before that went out with Enter is no search, also where the list stands beside the chat. */
+    private fun isAfterTyping(i: Int): Boolean =
+        steps.getOrNull(i - 1)?.step?.kind.let { it == StepKind.TYPE || it == StepKind.ENTER } && !reach.out[i - 1]
 
     /** What is written here is sent to the same person right after it. */
     private fun goesOutNow(i: Int): Boolean =

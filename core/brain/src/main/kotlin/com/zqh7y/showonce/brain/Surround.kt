@@ -18,8 +18,18 @@ internal object Surround {
      * @param known lines that stood on pages of this task before
      * @param mine names and texts that the task brought here itself
      * @param isSeen this very chat was open before, in the show or on a good day. Elsewhere nobody knows what her own address is
+     * @param from the page on which she was opened a moment ago
      */
-    fun inChat(look: Look, node: Int, who: String, hash: WordHash, known: Set<Long>, mine: List<String>, isSeen: Boolean): List<NewLines.New> {
+    fun inChat(
+        look: Look,
+        node: Int,
+        who: String,
+        hash: WordHash,
+        known: Set<Long>,
+        mine: List<String>,
+        isSeen: Boolean,
+        from: Look? = null,
+    ): List<NewLines.New> {
         val nodes = look.screen.nodes
         val window = nodes[node].window
         if (!Persons.isChat(look) || look.question(window).isNotEmpty()) return emptyList()
@@ -52,30 +62,41 @@ internal object Surround {
             val isButton = look.pressable(i) != null
             // Ready answers lie at the field, and they are others every day.
             if (isButton && nodes[i].box.centerY > end && nodes[i].text.isNullOrBlank().not()) return@flatMap emptyList()
-            if (offers.any { o -> nodes[o].box.let { it.top < nodes[i].box.bottom && it.bottom > nodes[i].box.top } } ||
-                isHerLine(look, i, names, isSeen)
-            ) {
-                return@flatMap emptyList()
-            }
+            if (offers.any { o -> nodes[o].box.let { it.top < nodes[i].box.bottom && it.bottom > nodes[i].box.top } }) return@flatMap emptyList()
             val raw = ChatLines.written(look, i).orEmpty()
+            if (isBelowName(look, i, names)) {
+                // What her own address is nobody knows in a chat that was never open before.
+                val isAddress = !isSeen && Clean.words(raw).size == 1 && raw.trim().startsWith('@')
+                if (isAddress || Presence.isQuiet(raw) || isHerOwnLine(raw, from) || isShortOffer(look, i, raw)) return@flatMap emptyList()
+                return@flatMap news(raw, names, known, hash, isButton, isHers = true).map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
+            }
             // "Anna" and "active 2 hours ago", or "Anna" and "en línea", in one piece of text. The small letter says that it isn't a name.
             val behind = if (nodes[i].box.centerY <= end) names.firstOrNull { Clean.text(raw).startsWith(it) }?.let { raw.trim().drop(it.length) } else null
             val isSmall = behind != null && behind.firstOrNull(Char::isLetter)?.isLowerCase() == true && Clean.words(behind).size <= WITH_TIME && '@' !in behind
             news(raw, names, known, hash, isButton).filterNot {
-                behind != null && (isSmall || isSince(it))
+                behind != null && (isSmall || isSince(it)) && !Presence.warns(it)
             }.map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
         }.distinctBy { it.sign }
     }
 
+    /** "at the sea": the few words that every row in the list shows below a name, and hers stood there as well. */
+    private fun isHerOwnLine(raw: String, from: Look?): Boolean = from != null && raw.firstOrNull(Char::isLetter)?.isLowerCase() == true && '@' !in raw &&
+        !Presence.warns(raw) && from.screen.nodes.indices.any { from.visible(it) && from.screen.nodes[it].text == raw }
+
+    /** "Translate this chat?" with a button beside it. */
+    private fun isShortOffer(look: Look, i: Int, raw: String): Boolean =
+        raw.trimEnd().lastOrNull() in asking && Clean.words(raw).size <= OFFER && !Presence.warns(raw) &&
+            look.screen.nodes.indices.any { k ->
+                k != i && look.visible(k) && look.pressable(k) == k &&
+                    look.screen.nodes[k].box.let { b -> b.centerY in look.screen.nodes[i].box.let { it.top..it.bottom } }
+            }
+
     private fun isSince(line: String): Boolean = line.count(Char::isDigit) in 1 until PHONE && '@' !in line && Clean.words(line).size <= WITH_TIME
 
-    /** The one short line right below the name says how she is right now: "online", "en línea". No list has it in all languages. */
-    private fun isHerLine(look: Look, i: Int, names: List<String>, isSeen: Boolean): Boolean {
+    /** The line right below the name. What it says about when she was there is read by [Presence], and anything else is news. */
+    private fun isBelowName(look: Look, i: Int, names: List<String>): Boolean {
         val nodes = look.screen.nodes
         val line = ChatLines.written(look, i) ?: return false
-        val size = Clean.words(line).size
-        val digits = line.count(Char::isDigit)
-        if ('\n' in line || isSeen && '@' in line || digits >= PHONE || size > (if (digits > 0) WITH_TIME else HER_WORDS)) return false
         if (look.pressable(i).let { it != null && ChatLines.written(look, it) == line }) return false
         val heading = Persons.heading(look)
         val b = nodes[i].box
@@ -125,7 +146,27 @@ internal object Surround {
         val names = if (isTranslated) emptyList() else tabNews.flatMap(::fresh)
         val addresses = (tabs + lines).flatMap(::fresh).mapNotNull { Accounts.address.find(it)?.value }
         val accounts = lines.flatMap(::fresh).mapNotNull(Accounts::named)
-        return (addresses + accounts + names).distinct().filterNot { ChatLines.isKnown(Clean.text(it), known, hash) }
+        return (addresses + accounts + names + listOfNotNull(onHisPicture(look, seen, known, hash))).distinct().filterNot {
+            ChatLines.isKnown(Clean.text(it), known, hash)
+        }
+    }
+
+    /**
+     * "My profile, @mia" on his own picture above the list. Some apps say nowhere else which account is on. Of the small buttons up there exactly one
+     * is called something else today, and the others are what they were.
+     */
+    private fun onHisPicture(look: Look, seen: List<Int>, known: Set<Long>, hash: WordHash): String? {
+        val nodes = look.screen.nodes
+        val buttons = seen.filter { i ->
+            val b = nodes[i].box
+            look.pressable(i) == i && nodes[i].role != Role.TAB && b.bottom * EDGE < look.screen.height && b.width * NARROW < look.screen.width
+        }
+        val (same, new) = buttons.partition { ChatLines.isKnown(Clean.text(ChatLines.written(look, it)), known, hash) }
+        val raw = new.singleOrNull()?.takeIf { same.isNotEmpty() }?.let { ChatLines.written(look, it) } ?: return null
+        Accounts.address.find(raw)?.let { return it.value }
+        // Where no address stands, only two things together are an account: what the picture is, and whose.
+        val pieces = Clean.text(raw).split(between).map(String::trim).filter { it.any(Char::isLetter) }
+        return pieces.lastOrNull()?.takeIf { pieces.size > 1 && !changes(it, isButton = true) }
     }
 
     /** One of several buttons side by side at the bottom edge, in an app that has no bar for them. */
@@ -139,7 +180,7 @@ internal object Surround {
     }
 
     /** What of this line is new and isn't one of the things that change by themselves. */
-    private fun news(raw: String, names: List<String>, known: Set<Long>, hash: WordHash, isButton: Boolean): List<String> {
+    private fun news(raw: String, names: List<String>, known: Set<Long>, hash: WordHash, isButton: Boolean, isHers: Boolean = false): List<String> {
         if (ChatLines.isKnown(Clean.text(raw), known, hash)) return emptyList()
         // A name may have a comma in it.
         return raw.lines().map { line -> names.fold(Clean.text(line)) { t, n -> t.replace(n, " ") } }.flatMap { it.split(between) }.map { part ->
@@ -148,8 +189,15 @@ internal object Surround {
                     it != '@'
             }
         }
-            .filter { it.any(Char::isLetter) && !ChatLines.isKnown(it, known, hash) && !changes(it, isButton) }
+            .filter { it.any(Char::isLetter) && !ChatLines.isKnown(it, known, hash) && !(if (isHers) changesBelowName(it) else changes(it, isButton)) }
     }
+
+    /** "3 new", "7 members", "typing…". An hour alone doesn't make a line quiet there: "belongs to somebody else since 8:14". */
+    private fun changesBelowName(part: String): Boolean = Presence.isQuiet(part) || !Presence.warns(part) && (
+        part.count(Char::isLetter) < 2 || Numbers.isNews(part) || Numbers.isAmount(part) || Numbers.isHowLong(part) || Persons.isOnlyStatus(part) ||
+            part.any(Char::isDigit) && part.count(Char::isDigit) < PHONE && '@' !in part && NewLines.size(part) <= COUNTED || ChatLines.goesOn(part) ||
+            Network.isMissing(part)
+        )
 
     private fun changes(part: String, isButton: Boolean): Boolean =
         part.count(Char::isLetter) < 2 || part in weekdays || Persons.isOnlyChanging(part) || Numbers.isNews(part) ||
@@ -228,7 +276,6 @@ internal object Surround {
     private val between = Regex("\\n|\\s*[;·•|]\\s*|[,.]\\s+")
     private val asking = setOf('?', '؟', '？')
     private val closing = setOf(Meaning.CLOSE, Meaning.CANCEL)
-    private const val HER_WORDS = 3
 
     /** "active 2 hours ago", in a language that needs more words for it. */
     private const val WITH_TIME = 6
@@ -237,6 +284,10 @@ internal object Surround {
     private const val UPPER = 8
     private const val EDGE = 6
     private const val FEWEST_TABS = 3
+
+    /** A picture in the bar is never as wide as this part of the page. */
+    private const val NARROW = 4
+    private const val OFFER = 3
 
     /** One line is about this part of the page. */
     private const val LINES = 33

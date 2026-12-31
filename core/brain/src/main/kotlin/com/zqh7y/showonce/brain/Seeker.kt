@@ -320,7 +320,7 @@ class Seeker(
         if (walkedAt < 0 && answer !is Answer.Found) return null
         val list = (answer as? Answer.Found)?.let { look.rowOf(it.node)?.first?.takeIf { l -> look.screen.nodes[l].scrollable } }
             ?: scrollable(look)
-        if (list == null || walkedAt < 0 && !Walk.goesOn(look, list)) {
+        if (list == null || walkedAt < 0 && !w.goesOnIn(look, list)) {
             if (walkedAt < 0) return null
             w.isOver = true
             w.isAtEnd = true
@@ -332,7 +332,7 @@ class Seeker(
         if (walkedAt >= 0 && page == walkedFrom && now - walkedAt < patience.afterScroll) return wait(now)
         w.see(look, list)
         if (w.isTwice(name, mayRepeat)) return onceMore(look, w, now)
-        val isEnd = walkedAt >= 0 && (page == walkedFrom || w.isAll(look, list) || !Walk.goesOn(look, list))
+        val isEnd = walkedAt >= 0 && (page == walkedFrom || w.isAll(look, list) || !w.goesOnIn(look, list))
         if (isEnd || w.pages >= if (w.isThorough) patience.maxPages else Walk.MOST_PAGES) {
             w.isOver = true
             w.isAtEnd = isEnd

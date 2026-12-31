@@ -691,9 +691,10 @@ class Look(private val raw: Screen) {
         val usual = shapes.values.groupingBy { it }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 2 }?.key
         var position = 0
         val known = children.firstNotNullOfOrNull { c -> nodes[c].row?.let { c to it } }
+        val invitations = Invitation.rowsOf(this, children)
         return children.map { c ->
             val name = rowName(c)
-            val ad = isAd(c)
+            val ad = isAd(c) || c in invitations
             val header = usual != null && shapes[c] != usual && looksLikeHeader(c) && !isStillGrey(c, children) || children.size > 1 && isNewBanner(c)
             val real = !ad && !header
             val here = position

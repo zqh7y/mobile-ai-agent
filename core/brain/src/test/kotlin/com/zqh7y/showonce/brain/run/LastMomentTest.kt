@@ -408,6 +408,38 @@ class LastMomentTest {
         }
     }
 
+    /** A game that lies on its side after [turnsAt], and only what it was pressed on counts. */
+    private fun turned(shown: Boolean, turnsAt: Long): Pair<List<Boolean>, FakePhone> {
+        val stands = screen("com.game", title = "Game") { icon(box = Box(0, 0, 1_080, 1_080)) }
+        val lies = stands.copy(width = 2_400, height = 1_080)
+        val w = OneApp("com.game") { if (it < turnsAt) stands else lies }
+        val pressedOn = ArrayList<Boolean>()
+        val phone = FakePhone(w)
+        phone.before = { e, p ->
+            if (e is RunEffect.Act && e.action is Action.PressPlace) pressedOn += p.now >= turnsAt
+            emptyList()
+        }
+        phone.run(task(open("com.game"), tap.copy(values = tap.values.copy(isWide = shown))))
+        return pressedOn to phone
+    }
+
+    @Test
+    fun `a game that still turns its page isn't pressed before it lies like in the show`() {
+        for (turnsAt in listOf(0L, 1_500L, 4_000L)) {
+            val (pressedOn, phone) = turned(shown = true, turnsAt = FakePhone(OneApp("com.game") { screen("com.game") {} }).now + turnsAt)
+            assertThat(phone.questions).isEmpty()
+            assertThat(pressedOn).containsExactly(true)
+        }
+    }
+
+    @Test
+    fun `a page that never lies like in the show is asked about, and nothing is pressed`() {
+        val (pressedOn, phone) = turned(shown = true, turnsAt = Long.MAX_VALUE)
+        assertThat(pressedOn).isEmpty()
+        assertThat(phone.questions.first()).isInstanceOf(Question.Show::class.java)
+        assertThat(turned(shown = false, turnsAt = 0).first).isEmpty()
+    }
+
     @Test
     fun `a button with a name lies on the place today, so he is asked and his press counts`() {
         val page = screen("com.game", title = "Game") {
