@@ -51,6 +51,18 @@ class NewLinesTest {
     }
 
     @Test
+    fun `what the app is doing right now is no news`() {
+        val shown = page("Hall", "Cloudy")
+        assertThat(news(shown, page("Hall", "Cloudy", "Looking for rooms close to you…"))).isEmpty()
+        assertThat(news(shown, page("Hall", "Cloudy", "正在搜索附近的房间..."))).isEmpty()
+        // The same three dots, and it is about the button, about money or about how many.
+        assertThat(news(shown, page("Hall", "Cloudy", "Go joins you to the whole choir..."))).hasSize(1)
+        assertThat(news(shown, page("Hall", "Cloudy", "Your card will be charged right away..."))).hasSize(1)
+        assertThat(news(shown, page("Hall", "Cloudy", "This will take 40 gems from you..."))).hasSize(1)
+        assertThat(news(shown, page("Hall", "Cloudy", "Everybody in the hall can hear you now"))).hasSize(1)
+    }
+
+    @Test
     fun `so many of something is a price`() {
         assertThat(news(page("Castle", "Free"), page("Castle", "40 gems"))).hasSize(1)
         assertThat(news(page("Castle", "Free"), page("Castle", "Entry 5 €"))).hasSize(1)

@@ -906,6 +906,7 @@ open class WatchMind(
             return
         }
         if (isSentWithButton(t, before, now, out)) return
+        if (isDroppedDown(t, before, now, out)) return
         // With an open keyboard the finger was on its keys. "Search" is found by the step maker.
         val isOnKeys = before.screen.keyboard != null && t.emptied == null && !t.keeps && (!t.anywhere || same && !keyboardWent)
         if (t.beside || isOnKeys) {
@@ -913,6 +914,20 @@ open class WatchMind(
             return
         }
         lost(t, before, now, same, out)
+    }
+
+    /** The old kind of drop-down list never tells that it was pressed. But the list that came lies at it, and what it says stands in there. */
+    private fun isDroppedDown(t: Touch, before: Look, now: Look, out: MutableList<Order>): Boolean {
+        if (t.fromEdge || t.told != null) return false
+        val i = DropDown.opened(before, now) ?: return false
+        open = null
+        if (onlyOne) {
+            out += Order.Pressed(before, i)
+        } else {
+            takeOver(before, t)
+            make(RawClick(t.at + 1, before.screen.packageName, i, hold = false))
+        }
+        return true
     }
 
     private fun seeEmptied(t: Touch, before: Look, now: Look) {

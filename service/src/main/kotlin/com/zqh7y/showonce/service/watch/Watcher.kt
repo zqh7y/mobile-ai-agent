@@ -56,6 +56,9 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     private var changedAt = NEVER
     private var downAt = NEVER
 
+    /** The last page that opened. */
+    private var openedAt = -SLIDES
+
     /** Just after a touch the page is not read, so that what was there before the press isn't lost. */
     private var holdUntil = 0L
     private var ended = false
@@ -263,6 +266,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             else -> {
                 if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
                     body.main.post { body.overlays.newPage() }
+                    openedAt = at
                     tellInOrder(at) { give(Sign.Opened(at, pkg)) }
                 }
                 changed(at)
@@ -386,7 +390,12 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         // An app that is just opening may not be in Android's list yet, and nothing tells when it is.
         // The same when nothing stands on it: then only the system is there so far, or a frame that is still empty. Some browsers
         // fill it and tell nobody.
-        if (!dirty && (!sees || isBare(s) || mind.wantsLook)) plan(BUSY)
+        if (!dirty && (!sees || isBare(s) || mind.wantsLook)) {
+            plan(BUSY)
+        } else if (!dirty && s.at < openedAt + SLIDES) {
+            // It still slides in, its buttons aren't in their places yet, and nobody tells when they are.
+            plan(SLIDES)
+        }
         sees = true
     }
 

@@ -433,6 +433,7 @@ object OurApp : Host {
         is RunEvent.Start -> "${x.now} Start"
         is RunEffect.Save -> "Save"
         is RunEffect.Ask -> "Ask ${x.question::class.simpleName}"
+        is RunEffect.YourTurn -> "YourTurn ${x.reason} ${x.step.kind} ${x.step.id} ${x.step.doer} doubt=${x.step.doubt}"
         else -> "$x".take(200)
     }
 

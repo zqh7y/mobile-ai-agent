@@ -156,6 +156,50 @@ class WatchMindTest {
         assertThat(orders.filterIsInstance<Order.Hides>()).containsExactly(Order.Hides(APP))
     }
 
+    private fun views(vararg chosen: String) = screen(APP, title = "Track") {
+        button("Open drawer", id = "drawer", box = Box(0, 128, 147, 272))
+        chosen.forEachIndexed { k, c ->
+            val box = Box(189, 137 + k * 400, 727, 263 + k * 400)
+            group(role = Role.PICKER, clickable = true, box = box) { text(c, id = "text1", box = box) }
+        }
+        text("Speed", box = Box(40, 1200, 400, 1260))
+        text("Height", box = Box(40, 1300, 400, 1360))
+        button("Begin", id = "begin", box = Box(40, 1500, 1040, 1640))
+    }
+
+    private fun choices(vararg lines: String, top: Int = 137) = screen(APP, title = "Popup") {
+        lines.forEachIndexed { k, l -> text(l, id = "text1", box = Box(189, top + k * 126, 601, top + 126 + k * 126)) }
+    }
+
+    private fun opens(page: Screen, then: Screen): List<String?> {
+        val m = mind()
+        m.see(home)
+        m.silent(list)
+        m.click(settings, page)
+        m.silent(then)
+        m.see(then, 1_200)
+        return m.steps.drop(2).map { it.mark?.name }
+    }
+
+    @Test
+    fun `a drop-down list that doesn't tell its press is known by the list that opens at it`() {
+        assertThat(opens(views("Simple view"), choices("Simple view", "Big view", "Log view"))).containsExactly("Simple view")
+        assertThat(orders).doesNotContain(Order.Missed)
+    }
+
+    @Test
+    fun `a list that doesn't say what stood there, lies elsewhere or fits two of them is still asked about`() {
+        for ((page, then) in listOf(
+            views("Simple view") to choices("Red", "Green", "Blue"),
+            views("Simple view") to choices("Simple view", "Big view", "Log view", top = 1500),
+            views("Metres", "Metres") to choices("Metres", "Feet", "Miles"),
+        )) {
+            orders.clear()
+            assertThat(opens(page, then)).isEmpty()
+            assertThat(orders.count { it == Order.Missed || it is Order.Which }).isEqualTo(1)
+        }
+    }
+
     @Test
     fun `a page that was read during the press doesn't count`() {
         // "New note" became "Discard" while the page was being read. That it was once called so must not end up in the step.

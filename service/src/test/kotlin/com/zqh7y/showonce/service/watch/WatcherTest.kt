@@ -14,6 +14,7 @@ import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.WatchMind
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.StepKind
@@ -67,6 +68,10 @@ class WatcherTest {
     /** The window is there, and nothing in it. */
     @Volatile
     private var isBare = false
+
+    /** So far the page still has to slide until it is where it belongs. */
+    @Volatile
+    private var slides = 0
     private val body = Body(
         main, worker, clock, Phone(service), AppKinds(service.packageManager), ::read, Press(service, main, clock, { true }, { emptySet() }, {}), overlays,
         StepWords(service), Buzz(service, false), ServiceSettings(), {}, { synchronized(heard) { heard += it } },
@@ -86,7 +91,7 @@ class WatcherTest {
             text(who, id = "title")
             list(id = "messages") { text("Hello", id = "message") }
             field(hint = "Message", id = "entry")
-            button("Send", id = "send")
+            button("Send", id = "send", box = Box(560 - slides, 1000, 700 - slides, 1140))
         }
     }
 
@@ -150,6 +155,26 @@ class WatcherTest {
         assertThat(isRead()).isTrue()
 
         // From now on it only looks when something changes.
+        val looks = signs().filterIsInstance<Sign.Seen>().size
+        pass(5_000)
+        assertThat(signs().filterIsInstance<Sign.Seen>().size).isAtMost(looks + 1)
+        worker.now(watcher::end)
+        pass(100)
+    }
+
+    @Test
+    fun `a page that still slides in is read once more when it is there`() {
+        watcher.start {}
+        pass(3_000)
+        open = "Anna"
+        slides = 180
+        watcher.event(event(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED, "Anna"))
+        pass(250)
+        slides = 0
+        fun send() = signs().filterIsInstance<Sign.Seen>().last().screen.nodes.last { it.text == "Send" }.box
+        assertThat(send().left).isEqualTo(380)
+        pass(1_000)
+        assertThat(send().left).isEqualTo(560)
         val looks = signs().filterIsInstance<Sign.Seen>().size
         pass(5_000)
         assertThat(signs().filterIsInstance<Sign.Seen>().size).isAtMost(looks + 1)

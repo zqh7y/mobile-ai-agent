@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.bench
 
+import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Answer
 import com.zqh7y.showonce.brain.Finder
 import com.zqh7y.showonce.brain.Groups
@@ -102,7 +103,12 @@ internal fun askAgain(task: String, pages: String, only: Int?) {
             println(
                 "-- step $i ${step.kind} ${mark.role} id=${mark.viewId} text=${mark.text} desc=${mark.description} title=${mark.title} row=${mark.row?.name} exact=${mark.exact} doubles=${mark.doubles} line=${mark.line}",
             )
-            println("   " + finder.find(look, step, hash).toString().take(300))
+            val answer = finder.find(look, step, hash)
+            println("   " + answer.toString().take(300))
+            if (answer is Answer.Found) {
+                val new = NewLines.of(look, answer.node, step, hash).map { it.line }
+                println("   new here: $new, perhaps: ${Guard.perhaps(look, answer.node)}, fine: ${step.doubt?.fine}")
+            }
             finder.explain(look, step, mark, hash).forEach { println("   $it") }
         }
     }

@@ -1431,7 +1431,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun mayCostHere(step: Step, look: Look): Boolean {
         if (!money.takes(look.screen.packageName)) return false
         val fine = step.doubt?.fine.orEmpty()
-        if (hash.of(MoneyApps.TAKES) in fine || hash.of(MoneyApps.LOOKED) in fine && usedMark == null) return false
+        // "Does this one pay for something or delete something?" He was asked about this very button already, also when the app wasn't known to sell.
+        val isAnswered = hash.of(MoneyApps.LOOKED) in fine || hash.of(MoneyApps.UNKNOWN) in fine
+        if (hash.of(MoneyApps.TAKES) in fine || isAnswered && usedMark == null) return false
         return step.id in LastPress.among(steps.map { it.step })
     }
 

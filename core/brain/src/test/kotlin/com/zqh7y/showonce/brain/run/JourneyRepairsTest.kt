@@ -215,6 +215,17 @@ class JourneyRepairsTest {
     }
 
     @Test
+    fun `whoever said that a button is free isn't asked once more because the app sells something`() {
+        val shown = task(Clock("New"), "New", "Save")
+        val unknown = WordHash("day").of(MoneyApps.UNKNOWN)
+        fun save(d: Doubt) = shown.copy(steps = shown.steps.map { s -> if (s.mark?.text == "Save") s.copy(doubt = d) else s })
+        assertThat(phone(save(Doubt(fine = setOf(unknown))), Clock("New", day = "Basket")).isQuiet).isTrue()
+        // He hasn't answered yet, or nobody ever asked him.
+        assertThat(phone(save(Doubt(open = setOf(unknown))), Clock("New", day = "Basket")).turns).hasSize(1)
+        assertThat(phone(save(Doubt()), Clock("New", day = "Basket")).turns).hasSize(1)
+    }
+
+    @Test
     fun `a shop that turns up one day changes nothing about a press that was free`() {
         val shown = task(Clock("New"), "New", "Save")
         assertThat(phone(shown, Clock("New", day = "Basket")).isQuiet).isTrue()

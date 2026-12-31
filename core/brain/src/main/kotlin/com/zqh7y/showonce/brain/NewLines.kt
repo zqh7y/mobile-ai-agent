@@ -231,7 +231,7 @@ object NewLines {
             if (Numbers.hasPrice(part) && size(rest) < SENTENCE && hash.of("price") in step.doubt?.fine.orEmpty()) return null
             if (Numbers.hasPrice(part)) return sign
             if (isMorePeople(part)) return sign
-            if (isTitle) return null
+            if (isTitle || isRunning(part)) return null
             // "Now: The late concert" where "Now: Morning with Ida" stood.
             if (!step.once && isLabelled(part)) return null
             if (Numbers.isNews(part) || Numbers.isAmount(part) || Words.isOnlyAdvice(part)) return null
@@ -246,6 +246,10 @@ object NewLines {
             if (size >= SENTENCE && !(Numbers.hasTime(part) && size <= SENTENCE)) return sign.takeUnless { isVaried && !namesIt(part) }
             return null
         }
+
+        /** "Looking for rooms nearby…": what the app is doing right now, in any language. In a moment something else stands there. */
+        private fun isRunning(part: String): Boolean = (part.endsWith("...") || part.endsWith('…')) && part.length <= RUNNING && part.none(Char::isDigit) &&
+            ',' !in part && !Charges.isIn(part) && !Binding.countsSomething(part) && !namesIt(part)
 
         /** Something else behind the same short word with a colon. Not when it counts something or names the button. */
         private fun isLabelled(part: String): Boolean {
@@ -314,6 +318,9 @@ object NewLines {
     private const val MOST = 6
     private const val SMALL = 6
     private const val CARD = 8
+
+    /** "Searching for people near you…" is a short line. */
+    private const val RUNNING = 48
     private const val GAP = 20
     private const val BLOCK = 0.4f
     private const val HEAD = 0.35f

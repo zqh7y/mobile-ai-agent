@@ -816,6 +816,8 @@ class Look(private val raw: Screen) {
             nameIds.any { it in id }
         }
         if (titled != null) return titled
+        // A drawing has more small words in it. The name is what stands there in the biggest letters.
+        if (texts.any { isTinyNumber(it, texts) }) return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
         val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
             .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
@@ -842,6 +844,13 @@ class Look(private val raw: Screen) {
         if (texts.size < 2) return false
         return (isTime(t) || isCount(t) && texts.any(::isTime)) &&
             texts.any { it != t && onLine(it, t) && !isTime(it) && !isCount(it) && !isHowMuch(it) && said(it).any(Char::isLetter) }
+    }
+
+    /** A number in a little drawing, or the count on an icon, while the name stands there in much bigger letters. */
+    private fun isTinyNumber(t: Int, texts: List<Int>): Boolean {
+        val said = nodes[t].text.orEmpty().trim()
+        if (said.length !in 1..3 || !said.all(Char::isDigit)) return false
+        return texts.any { nodes[it].text.orEmpty().any(Char::isLetter) && nodes[it].box.height * 2 >= nodes[t].box.height * 3 }
     }
 
     private fun spoken(row: Int): String? = (sequenceOf(row) + screen.below(row)).takeIf { all -> all.none(::isWritten) }

@@ -315,6 +315,37 @@ class FinderTest {
     }
 
     @Test
+    fun `a tile is called what stands on it in big letters, not like a number in its little drawing`() {
+        fun tiles(vararg names: String) = Look(
+            screen("com.x") {
+                names.forEachIndexed { k, name ->
+                    val x = 60 + k * 500
+                    group(clickable = true, box = Box(x, 400, x + 460, 660)) {
+                        text("5", box = Box(x + 40, 420, x + 54, 450))
+                        text("Sudoku", box = Box(x + 200, 480, x + 300, 512))
+                        text(name, box = Box(x + 100, 580, x + 300, 640))
+                    }
+                }
+            },
+        )
+        val look = tiles("Classic", "Arcade")
+        val shown = look.screen.nodes.indices.filter { look.screen.nodes[it].clickable }
+        assertThat(shown.map { look.face(it).name }).containsExactly("Classic", "Arcade").inOrder()
+
+        // A day of a calendar is in big letters itself, and beside a line of the same size a number stays what it was.
+        fun name(number: Box, word: Box) = Look(
+            screen("com.x") {
+                group(clickable = true, box = Box(40, 400, 500, 700)) {
+                    text("28", box = number)
+                    text("Monday", box = word)
+                }
+            },
+        ).let { l -> l.face(l.screen.nodes.indexOfFirst { it.clickable }).name }
+        assertThat(name(Box(60, 420, 160, 520), Box(60, 540, 260, 590))).isEqualTo("28")
+        assertThat(name(Box(60, 420, 120, 480), Box(140, 420, 360, 480))).isEqualTo("28")
+    }
+
+    @Test
     fun `a page with an empty text on it can be read for what the app is for`() {
         val s = screen("com.x", title = "Settings") {
             text("...")

@@ -402,8 +402,9 @@ class WideTest {
 
             is Action.PressPlace -> {
                 pressed += "a place"
-                val x = a.x * Phone.size.x
-                val y = a.y * Phone.size.y
+                // The page may lie on its side.
+                val x = a.x * (e.look?.screen?.width ?: Phone.size.x)
+                val y = a.y * (e.look?.screen?.height ?: Phone.size.y)
                 if (way.none { abs(it.x - x) < Phone.size.x / 12 && abs(it.y - y) < Phone.size.x / 12 }) strange += "a place $x $y"
                 return true
             }

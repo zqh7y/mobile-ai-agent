@@ -16,7 +16,10 @@ internal object SameThing {
         if (old.screen.packageName != now.screen.packageName) return null
         val title = Compare.texts(old.screen.title, now.screen.title)
         if (old.screen.title != now.screen.title && title != TextMatch.SAME && title != TextMatch.COUNTER) return null
-        return now.screen.nodes.indices.firstOrNull { now.visible(it) && looksAlike(old, node, now, it) }?.takeIf { isSameOwner(old, node, now, it) }
+        val alike = now.screen.nodes.indices.filter { now.visible(it) && looksAlike(old, node, now, it) }
+        // A tile of a web page can lie in a box of the same size that is pressed and called the same.
+        val isInner = old.screen.upwards(node).any { old.screen.nodes[it].box == old.screen.nodes[node].box && old.screen.nodes[it].clickable }
+        return (alike.firstOrNull { it == node } ?: if (isInner) alike.lastOrNull() else alike.firstOrNull())?.takeIf { isSameOwner(old, node, now, it) }
     }
 
     private fun looksAlike(old: Look, a: Int, now: Look, b: Int): Boolean {
