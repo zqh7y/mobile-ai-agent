@@ -518,8 +518,15 @@ internal object SentText {
         val day = dayLine(l) ?: return false
         val texts = sent.map(Clean::text).filter { it.isNotEmpty() }
         return ownPlaces(l).filter { l.screen.nodes[it].box.top >= day }.map { saidAt(l, it) }.any { all ->
-            all.any { hash.line(it) in lines } && all.none { t -> texts.any { isOnly(t, it, isShort = true) } }
+            all.any { hash.line(it) in lines || beginsWith(it, lines, hash) } && all.none { t -> texts.any { isOnly(t, it, isShort = true) } }
         }
+    }
+
+    /** "[Photo] good morning!": the same thing, and he wrote something below it. */
+    private fun beginsWith(raw: String, lines: Set<Long>, hash: WordHash): Boolean {
+        val words = Clean.text(raw).split(' ', '\n')
+        return (1 until minOf(words.size, FEW + 1)).map { words.take(it).joinToString(" ").trimEnd(',', ':') }
+            .any { hash.line(it) in lines && it !in youWords && !Numbers.isNews(it) && PostSigns.read(it) == null }
     }
 
     /**
@@ -542,7 +549,10 @@ internal object SentText {
                 }?.let { l.screen.nodes[i].box.top to it }
             }
         val (today, before) = said.partition { it.first >= day }
-        return today.any { (_, t) -> t !in texts && before.count { it.second == t } >= DAILY }
+        // "[Photo] good morning!" is the picture of every day, and words below it.
+        return today.any { (_, t) ->
+            t !in texts && before.count { (_, b) -> b == t || t.startsWith("$b ") && b.last().let { !it.isLetterOrDigit() } } >= DAILY
+        }
     }
 
     /** The words of a message in one piece, without who said it, the hour, and what became of it. Nothing when no words are left. */
@@ -885,6 +895,33 @@ internal object SentText {
                 val b = nodes[c].box
                 c != p && a.area >= b.area && b.centerY in a.top - b.height..a.bottom && maxOf(b.left - a.right, a.left - b.right) <= b.width / 2
             }
+        }
+    }
+
+    /**
+     * "2 photos chosen" on the button beside the field: he has picked something and never sent it, and it goes out with the words. In the show no
+     * button there counted anything. "3 new messages" is only the way down.
+     */
+    fun hasCounted(l: Look, button: Int, known: Set<Long>, hash: WordHash): Boolean {
+        val nodes = l.screen.nodes
+        val field = fieldOf(l, button) ?: return false
+        val bar = nodes[field].box
+        fun isButton(i: Int) = i != field && l.pressable(i) == i && l.visible(i) && nodes[i].window == nodes[field].window && !nodes[i].editable
+        fun isKnown(i: Int) = ChatLines.written(l, i)?.let { ChatLines.isKnown(Clean.text(it), known, hash) } == true
+
+        // In some apps the small buttons stand in a row of their own above or below the field.
+        fun isBeside(i: Int): Boolean {
+            val b = nodes[i].box
+            if (b.centerY in bar.top..bar.bottom) return true
+            return b.bottom > bar.top - bar.height * 2 && b.top < bar.bottom + bar.height * 2 &&
+                nodes.indices.any { k -> k != i && isButton(k) && nodes[k].box.centerY in b.top..b.bottom && isKnown(k) }
+        }
+        return nodes.indices.any { i ->
+            isButton(i) && isBeside(i) &&
+                listOfNotNull(nodes[i].text, nodes[i].description).map(Clean::text).any { t ->
+                    t.any(Char::isDigit) && t.any(Char::isLetter) && '@' !in t && !Numbers.isNews(t) && !Numbers.hasTime(t) &&
+                        !ChatLines.isKnown(t, known, hash)
+                }
         }
     }
 

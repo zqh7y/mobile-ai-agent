@@ -179,7 +179,7 @@ class ChosenAlreadyTest {
 
     // ---- The long press that was none ------------------------------------------------------------------------------------------------------
 
-    private fun slow(second: Long, sameNode: Boolean = true, hold: Boolean = true): List<Step> {
+    private fun slow(second: Long, sameNode: Boolean = true, hold: Boolean = true, glass: Boolean = false): List<Step> {
         val s = screen("com.app", title = "App") {
             text("Settings")
             button("Language", id = "language")
@@ -188,11 +188,11 @@ class ChosenAlreadyTest {
         val a = s.nodes.indices.first { s.nodes[it].text == "Language" }
         val b = s.nodes.indices.first { s.nodes[it].text == "Colours" }
         return steps(
-            listOf(
+            listOfNotNull(
                 RawScreen(1_000, screen("com.home") { icon("App") }),
                 RawScreen(1_500, s),
-                RawTouch(3_000, TouchKind.OUTSIDE),
-                RawClick(3_100, "com.app", a, hold),
+                if (glass) s.nodes[a].box.let { RawTouch(3_100, TouchKind.HOLD, it.centerX, it.centerY) } else RawTouch(3_000, TouchKind.OUTSIDE),
+                RawClick(3_100, "com.app", a, hold).takeIf { !glass },
                 RawClick(3_100 + second, "com.app", if (sameNode) a else b),
                 RawScreen(6_000, s),
             ),
@@ -206,6 +206,14 @@ class ChosenAlreadyTest {
     fun `a real long press stays one`() {
         assertThat(slow(450, sameNode = false).last().kind).isEqualTo(StepKind.HOLD)
         assertThat(slow(2_000).last().kind).isEqualTo(StepKind.HOLD)
+    }
+
+    @Test
+    fun `under the glass it takes longer until the app says so`() {
+        for (late in listOf(1_800L, 2_600L)) assertWithMessage("$late").that(slow(late, glass = true).last().kind).isEqualTo(StepKind.PRESS)
+        assertThat(slow(2_600, glass = true)).hasSize(2)
+        assertThat(slow(2_600, sameNode = false, glass = true).last().kind).isEqualTo(StepKind.HOLD)
+        assertThat(slow(6_000, glass = true).last().kind).isEqualTo(StepKind.HOLD)
     }
 
     // ---- The tour ----------------------------------------------------------------------------------------------------------------------------

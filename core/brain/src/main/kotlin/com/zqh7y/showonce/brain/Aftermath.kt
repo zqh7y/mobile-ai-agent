@@ -99,7 +99,10 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         val changed = now.signature != before.signature
         if (step.once) return changed && wentOut(before, target, now)
         val e = step.expected
-        if (e.newScreen) return isNewPage(before, now) || changed && target != null && isElsewhere(before, target, now, since)
+        if (e.newScreen) {
+            return isNewPage(before, now) || changed && isNextChat(before, now) ||
+                since >= SHORT && target != null && isHisAlready(before, target.at, now) || changed && target != null && isElsewhere(before, target, now, since)
+        }
         val after = step.mark?.after
         if (after != null && target != null) {
             val twin = twin(now, target) ?: return changed
@@ -203,6 +206,20 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         val all = a.ids.size + a.texts.size + b.ids.size + b.texts.size
         val same = 2 * (a.ids.count { it in b.ids } + a.texts.count { it in b.texts })
         return all > 0 && same * 3 < all * 2
+    }
+
+    /** His chat was open beside the list all the time, so the press on his row changes nothing. */
+    private fun isHisAlready(before: Look, node: Int, now: Look): Boolean {
+        if (Persons.beside(now) == null || !Persons.isChat(now)) return false
+        val name = before.rowOf(node)?.second?.let(before::rowName)?.let { before.screen.nodes[it].text } ?: return false
+        return Persons.heading(now)?.let { Clean.text(it) == Clean.text(name) } == true
+    }
+
+    /** Beside the list only the chat changes, and two chats look much alike. But another name stands above it now. */
+    private fun isNextChat(before: Look, now: Look): Boolean {
+        if (Persons.beside(now) == null || !Persons.isChat(before) || !Persons.isChat(now)) return false
+        val name = Persons.heading(now)
+        return name != null && Persons.heading(before).let { it != null && Clean.text(it) != Clean.text(name) }
     }
 
     private fun windows(l: Look): Int = l.screen.windows.count { it.kind == WindowKind.APP }

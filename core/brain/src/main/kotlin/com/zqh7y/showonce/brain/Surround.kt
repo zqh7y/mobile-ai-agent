@@ -49,7 +49,7 @@ internal object Surround {
             val b = nodes[i].box
             nodes[i].window == window && i != node && look.visible(i) && !nodes[i].editable && !nodes[i].password && nodes[i].role != Role.PROGRESS &&
                 (list == null || b.centerX !in list.left..list.right) && ChatLines.written(look, i) != null &&
-                look.rowOf(i) == null && (name == null || b.bottom > name.top || b.height >= name.height) &&
+                look.rowOf(i) == null && !isInHeap(look, i, field) && (name == null || b.bottom > name.top || b.height >= name.height) &&
                 // On a loose page the last message stands right above the field, and nothing tells it from a strip. There only the app's own
                 // sentences are found.
                 (b.centerY <= end || b.bottom >= bar.top - bar.height && (hasList || b.top >= bar.top) && !isInTalk(look, i, field))
@@ -207,7 +207,7 @@ internal object Surround {
             ChatLines.isTyping(part) ||
             Network.isMissing(part) ||
             PostSigns.read(part) != null ||
-            isTool(part) || isButton && Label(part).reading.meanings.isNotEmpty()
+            isTool(part) || isButton && '@' !in part && Label(part).reading.meanings.isNotEmpty()
 
     /** A button that is called something else after an update of the app, and everybody knows what it does. That is no name of an account. */
     private fun isTool(part: String): Boolean = part in photo || Label(part).reading.let { it.rest.isEmpty() && it.meanings.isNotEmpty() }
@@ -229,6 +229,8 @@ internal object Surround {
             Persons.heading(look)?.let { h ->
                 nodes.indices.firstOrNull {
                     nodes[it].window == window &&
+                        // A web page has the name of the site, and so it is as high as everything on it.
+                        nodes[it].box.height * UPPER <= look.screen.height &&
                         (list == null || nodes[it].box.centerX !in list.left..list.right) &&
                         look.visible(it) &&
                         ChatLines.written(look, it) == h
@@ -248,15 +250,25 @@ internal object Surround {
         val nodes = look.screen.nodes
         val bar = nodes[field].box
         if (look.screen.upwards(i).drop(1).any { isTalk(look, it, field) }) return true
+        if (isInHeap(look, i, field)) return true
         // Without a list: whatever has the hour of a message beside or below it.
         val list = Persons.beside(look)
         return nodes[i].box.bottom <= bar.top && nodes.indices.any { h ->
             val b = nodes[h].box
             h != i && nodes[h].window == nodes[i].window && look.visible(h) && b.bottom <= bar.top && b.bottom > nodes[i].box.top &&
                 (list == null || b.centerX !in list.left..list.right) &&
-                nodes[h].text?.let { Numbers.hasTime(Clean.text(it)) && it.length <= SHORT } == true
+                isHour(nodes[h].text)
         }
     }
+
+    /** A web page calls nothing a list. But what holds the hours of several messages is the talk. */
+    private fun isInHeap(look: Look, i: Int, field: Int): Boolean {
+        val nodes = look.screen.nodes
+        val hours = nodes.indices.filter { h -> look.visible(h) && nodes[h].box.bottom <= nodes[field].box.top && isHour(nodes[h].text) }
+        return look.screen.upwards(i).drop(1).takeWhile { !look.screen.isAbove(it, field) }.any { up -> hours.count { look.screen.isAbove(up, it) } > 1 }
+    }
+
+    private fun isHour(text: String?): Boolean = text != null && text.length <= SHORT && Numbers.hasTime(Clean.text(text))
 
     private fun isTalk(look: Look, i: Int, field: Int): Boolean {
         val n = look.screen.nodes[i]
