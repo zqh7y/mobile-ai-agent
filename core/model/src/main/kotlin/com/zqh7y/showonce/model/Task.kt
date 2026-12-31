@@ -70,6 +70,8 @@ data class Expected(
     val newScreen: Boolean = false,
     /** Anything at all changed on the screen. If not, nothing is expected in a run either. */
     val anyChange: Boolean = false,
+    /** Something moved, but no word and no state on the page became another one: a frame around "Week" in place of "Month". */
+    val silent: Boolean = false,
     val screen: ScreenPrint? = null,
     val title: Long? = null,
 )

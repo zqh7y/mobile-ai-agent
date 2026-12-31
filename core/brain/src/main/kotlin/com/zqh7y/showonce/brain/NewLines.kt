@@ -232,6 +232,7 @@ object NewLines {
             if (Numbers.hasPrice(part)) return sign
             if (isMorePeople(part)) return sign
             if (isTitle || isRunning(part)) return null
+            if (!step.once && !isDialog && isEmptyList(part)) return null
             // "Now: The late concert" where "Now: Morning with Ida" stood.
             if (!step.once && isLabelled(part)) return null
             if (Numbers.isNews(part) || Numbers.isAmount(part) || Words.isOnlyAdvice(part)) return null
@@ -252,6 +253,10 @@ object NewLines {
             (part.endsWith("...") || part.endsWith('…')) && part.length <= RUNNING && part.none(Char::isDigit) &&
                 Clean.words(part).take(2).any { waits.matches(it) } &&
                 ',' !in part && !Charges.isIn(part) && !Binding.countsSomething(part) && !namesIt(part)
+
+        /** "No timers yet", "This album is empty": the list has nothing to show today. "No refunds" isn't that. */
+        private fun isEmptyList(part: String): Boolean = nothing.matches(part) && size(part) <= SENTENCE + 2 && part.none { it.isDigit() || it in ":@,;" } &&
+            !Charges.isIn(part) && !Money.isNamed(part) && !Binding.countsSomething(part) && !namesIt(part)
 
         /** Something else behind the same short word with a colon. Not when it counts something or names the button. */
         private fun isLabelled(part: String): Boolean {
@@ -337,6 +342,11 @@ object NewLines {
         "conectando", "actualizando", "esperando", "espera",
         "recherche*", "chargement", "connexion", "actualisation", "patientez", "attente", "yükleniyor", "aranıyor", "bağlanıyor", "caricamento",
         "ricerca", "ładowanie", "szukanie", "łączenie", "шука*", "завантаж*", "з'єднан*", "очікуван*",
+    )
+    private val nothing = Regex(
+        "(?:no|you have no|you don't have any|there are no) .+ (?:yet|found)|nothing (?:here|found|yet|here yet|to show)|.+ (?:is|are) empty|" +
+            "(?:здесь )?(?:пока )?(?:ничего )?(?:пока )?(?:нет|пусто)|.+ (?:не найдены|не найдено|пока нет)|пока нет .+|ничего не найдено|" +
+            "אין .+ עדיין|עדיין אין .+|לא נמצאו .+|.+ (?:ריק|ריקה)|noch keine .+|keine .+ gefunden",
     )
     private const val GAP = 20
     private const val BLOCK = 0.4f

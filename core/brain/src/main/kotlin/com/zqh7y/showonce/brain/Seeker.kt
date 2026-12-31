@@ -739,7 +739,13 @@ class Seeker(
 
     /** Pages behind tabs share their bar, so they look more alike than others. But the open tab says which one it is. */
     private fun isTabOpen(look: Look): Boolean =
-        step.mark?.let { it.role == Role.TAB && hash.line(it.name) != null && hash.line(it.name) == look.openTab(hash) } == true
+        step.mark?.let { m ->
+            val name = hash.line(m.name)
+            name != null && (
+                m.role == Role.TAB && name == look.openTab(hash) ||
+                    (step.expected.newScreen || m.after?.selected == true) && name == look.openInBar?.let { hash.line(look.face(it).name) }
+                )
+        } == true
 
     /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
     private fun ourTab(look: Look): Int? {

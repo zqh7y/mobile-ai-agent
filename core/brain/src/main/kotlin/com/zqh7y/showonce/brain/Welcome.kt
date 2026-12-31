@@ -6,7 +6,7 @@ internal object Welcome {
     private val phrases = setOf(
         "get started", "lets get started", "lets go", "lets start", "start exploring", "explore", "explore the app", "understood",
         "i understand", "no thanks", "dismiss", "go to app",
-        "enter the app", "go to the app", "start using the app", "take me in", "all right", "great", "sounds good",
+        "awesome", "enter the app", "go to the app", "start using the app", "take me in", "all right", "great", "sounds good",
         "начнем", "начнём", "поехали", "начать пользоваться", "начать работу", "вперед", "вперёд", "все понятно", "всё понятно", "ясно",
         "спасибо", "нет спасибо", "приступить",
         "בואו נתחיל", "בוא נתחיל", "קדימה", "יאללה", "הבנתי", "לא תודה", "דלג", "דלגו",
@@ -14,11 +14,24 @@ internal object Welcome {
         "omitir", "cest parti", "commençons", "compris", "passer",
     ).mapTo(HashSet()) { Clean.words(Clean.text(it)).joinToString(" ") }
 
+    /** What is left out with "Skip": the tour, and not the song or the day. */
+    private val tours = setOf(
+        "setup", "set up", "intro", "introduction", "tutorial", "tour", "onboarding", "guide", "sign in", "login", "log in", "registration",
+        "настройку", "введение", "обучение", "вступление", "вход", "регистрацию",
+        "הדרכה", "הגדרה", "התחברות",
+    ).mapTo(HashSet()) { Clean.words(Clean.text(it)).joinToString(" ") }
+    private val little = setOf("the", "this", "for", "now", "пока", "את", "ה")
+
+    private fun skipsTour(words: List<String>): Boolean = (1..2).any { n ->
+        words.size > n && Meaning.read(words.take(n)).let { it.rest.isEmpty() && it.meanings == setOf(Meaning.SKIP) } &&
+            words.drop(n).filterNot(little::contains).joinToString(" ").let { it.isEmpty() || it in tours }
+    }
+
     /** "Continue", "Got it", "Get started": only leads on, and nothing is chosen, counted or begun with it. */
     fun isWayOn(name: String?): Boolean {
         val words = Clean.words(Clean.text(name ?: return false))
         if (words.isEmpty()) return false
-        return words.joinToString(" ") in phrases ||
+        return words.joinToString(" ") in phrases || skipsTour(words) ||
             Meaning.read(words).let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all(ways::contains) }
     }
 }
