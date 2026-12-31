@@ -2529,6 +2529,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return yourTurn(i, YourTurnReason.KEYBOARD, field, look, now, blocks = false)
         }
         if (!reach.out[i] && !step.once && !mayTakeText(step) && opensAPage(i, step) && wasThereAlready(i, step, look)) return next(now)
+        if (!reach.out[i] && isChosenAlready(step, look) && since >= patience.shortest) return next(now)
         val opens = leadsOn(step) || opensByName(i)
         val harmless = opens && isHarmless(i, step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
@@ -2609,7 +2610,27 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val tabs = node?.let(b::tabsBeside).orEmpty().mapNotNull { b.face(it).name }.map(hash::line)
         val was = step.mark?.screen ?: return false
         val then = step.expected.screen ?: steps.getOrNull(i + 1)?.step?.mark?.screen ?: return false
-        return tabs.isNotEmpty() && was.texts.intersect(then.texts).all { it in tabs }
+        // A title and the buttons at the top may stay as well, as long as most of the page is another one.
+        val stays = was.texts.intersect(then.texts).count { it !in tabs }
+        val came = (then.texts - was.texts).size
+        val went = (was.texts - then.texts).size
+        return tabs.isNotEmpty() && (stays == 0 || minOf(came, went) >= FEW_SIGNS && stays * 2 <= minOf(came, went))
+    }
+
+    /**
+     * One of several, and it is the one that is chosen: the open tab, or "Week" below "What should open first?". Once more changes nothing.
+     * Some apps only draw a frame around it. Then the show has seen that nothing on the page says so.
+     */
+    private fun isChosenAlready(step: Step, look: Look): Boolean {
+        if (step.kind != StepKind.PRESS || step.once || step.person != null) return false
+        val b = before ?: return false
+        val n = node ?: return false
+        val nodes = b.screen.nodes
+        val isChosen = listOf(n, nodes[n].parent).filter { it >= 0 && nodes[it].selected }
+            .any { i -> b.alikeBeside(i).let { all -> all.isNotEmpty() && all.none { nodes[it].selected } } }
+        if (isChosen && step.mark?.after?.selected == true) return true
+        val isWord = step.mark?.name?.let { it.count(Char::isLetter) >= 2 && !Compare.begins(it) } == true
+        return isWord && step.expected.silent && b.alikeBeside(n).size >= 2 && b.says == look.says
     }
 
     /**
@@ -2638,7 +2659,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      */
     private fun cameOnlyOnce(i: Int, look: Look): Boolean {
         fun onlyLeads(k: Int) = steps[k].let { f ->
-            f.member == null && f.step.kind == StepKind.PRESS && f.step.doer == Doer.APP && f.step.person == null &&
+            f.member == null && f.step.kind == StepKind.PRESS && f.step.doer == Doer.APP && !f.step.once &&
                 Welcome.isWayOn(f.step.mark?.name) && leadsOn(f.step)
         }
         if ((0 until i).reversed().firstOrNull { it !in welcomes }?.let { steps[it].step.kind } != StepKind.OPEN_APP || !onlyLeads(i)) return false

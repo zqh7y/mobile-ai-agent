@@ -32,6 +32,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -177,6 +178,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 8125730092629386338,
@@ -309,6 +311,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -449,6 +452,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -573032409386839849,
@@ -569,6 +573,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -5832909440828115976
@@ -700,6 +705,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -838,6 +844,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": true,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -982,6 +989,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [],
                             "texts": [
@@ -1095,6 +1103,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -573032409386839849,
@@ -1259,6 +1268,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -1409,6 +1419,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [],
                             "texts": []
@@ -1454,6 +1465,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -1496,6 +1508,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -1538,6 +1551,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -1664,6 +1678,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -7306267225599243674,
@@ -1793,6 +1808,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 608516555376332310,
@@ -1932,6 +1948,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -7306267225599243674,
@@ -2067,6 +2084,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -2193,6 +2211,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": true,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -2235,6 +2254,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -2392,6 +2412,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 608516555376332310,
@@ -2531,6 +2552,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -986057040086580281,
@@ -2671,6 +2693,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -7306267225599243674
@@ -3051,6 +3074,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -3172,6 +3196,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -3293,6 +3318,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 -3238655773175735515,
@@ -3357,6 +3383,7 @@
                     "expected": {
                         "newScreen": false,
                         "anyChange": false,
+                        "silent": false,
                         "screen": null,
                         "title": null
                     },
@@ -3508,6 +3535,7 @@
                     "expected": {
                         "newScreen": true,
                         "anyChange": true,
+                        "silent": false,
                         "screen": {
                             "ids": [
                                 1400214743176793535,

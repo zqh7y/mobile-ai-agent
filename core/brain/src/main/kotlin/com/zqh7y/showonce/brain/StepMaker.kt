@@ -335,6 +335,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (touch == null || e.at - touch.at > FINGER_MILLIS) return
         // With the glass on, the finger already told us. The event only repeats it.
         if (touch.kind != TouchKind.OUTSIDE) return
+        // An app that has nothing for a long press lets the phone make a short one of it as soon as the finger is gone.
+        if (!e.hold && touch.at == usedTouchAt && wasShort(e, l)) return
         // One finger, one press. A row that presses its own switch tells about both.
         if (touch.at == usedTouchAt) return
         val node = e.node ?: return
@@ -346,6 +348,26 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val b = l.screen.nodes[node].box
         usedTouchAt = touch.at
         press(e.at, l, if (e.hold) node else l.pressable(node) ?: node, b.centerX, b.centerY, e.hold)
+    }
+
+    /** The long press of the same finger on the same button was none. @return whether it was put right */
+    private fun wasShort(e: RawClick, l: Look): Boolean {
+        val o = open?.takeIf { it.step.kind == StepKind.HOLD && it.at == lastPressAt && e.at - it.at <= HOLD_ENDS_MILLIS } ?: return false
+        val before = o.before ?: return false
+        val node = e.node ?: return false
+        val held = o.node ?: return false
+        if (o.step.expected.newScreen || l.screen.packageName != before.screen.packageName) return false
+        val twin = l.screen.nodes[node]
+        if (before.screen.nodes[held].let {
+                it.box != twin.box || it.viewId != twin.viewId || it.text != twin.text || it.description != twin.description
+            }
+        ) {
+            return false
+        }
+        open = null
+        val b = twin.box
+        press(o.at, before, before.pressable(held) ?: held, b.centerX, b.centerY, hold = false)
+        return true
     }
 
     private fun press(at: Long, l: Look, node: Int?, x: Int, y: Int, hold: Boolean) {
@@ -1048,17 +1070,22 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
         val newScreen = now.screen.packageName != before.screen.packageName || changed(before, now) || isOtherChatBeside(mark, before, now)
-        val named = if (newScreen && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
+        val isTab = newScreen && isTab(before, o.node, now)
+        val named = if (newScreen && !isTab && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now) else null
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
             mark = SameFriend.shown((named ?: mark).copy(after = after, came = came(o, before, now, newScreen)), before, o.node, now),
             expected = Expected(
                 newScreen = newScreen,
                 anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
+                silent = !newScreen && (o.step.expected.silent || !o.step.expected.anyChange) && now.signature != before.signature && now.says == before.says,
                 screen = if (newScreen) now.print(hash) else null,
                 title = if (newScreen) hash.line(now.screen.title) else null,
             ),
         )
+        // Behind "Bonds" at the bottom is a page of the app, and nobody called Bonds.
+        if (isTab && s.kind == StepKind.PICK_IN_LIST) s = s.copy(kind = StepKind.PRESS)
+        if (isTab) s = s.copy(mark = s.mark?.copy(row = null))
         if (newScreen && !s.once && s.kind == StepKind.PRESS) {
             val way = done.takeLastWhile { it.kind !in opens }.mapNotNull { it.mark?.screen }
             // Whoever leaves can do that in anybody's chat.
@@ -1067,6 +1094,20 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val state = after?.checked
         if (s.kind == StepKind.SET_SWITCH && state != null) s = s.copy(values = s.values.copy(switchOn = state))
         open = Open(s, o.at, o.before, o.node, o.fieldKey)
+    }
+
+    /** In a bar of three or more another one was open before, and now it is this one. Friends to share with are ticked one after the other. */
+    private fun isTab(before: Look, node: Int, now: Look): Boolean {
+        val old = before.openInBar ?: return false
+        val new = now.openInBar ?: return false
+        val name = before.face(node).name
+        return node in before.tabsBeside(old) && old != node && name != null && now.face(new).name == name && before.face(old).name != name &&
+            now.screen.nodes[new].box.let { b ->
+                before.screen.nodes[node].box.let {
+                    abs(it.top - b.top) * 5 <= it.height &&
+                        abs(it.left - b.left) * 5 <= it.width
+                }
+            }
     }
 
     private fun changed(before: Look, now: Look): Boolean {
@@ -1164,6 +1205,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
         const val FINGER_MILLIS = 2_500L
         const val SAME_PRESS_MILLIS = 120L
+
+        /** From the word about a long press to the end of the finger. A slow phone needs about half a second. */
+        private const val HOLD_ENDS_MILLIS = 1_200L
         const val APP_FILLS_MILLIS = 900L
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L

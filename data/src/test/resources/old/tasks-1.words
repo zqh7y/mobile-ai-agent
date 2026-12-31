@@ -156,6 +156,7 @@ WaitProfile.shownMillis: Long
 Step.expected: Expected
 Expected.newScreen: Boolean
 Expected.anyChange: Boolean
+Expected.silent: Boolean
 Expected.screen: ScreenPrint?
 Expected.title: Long?
 Step.doer: Doer

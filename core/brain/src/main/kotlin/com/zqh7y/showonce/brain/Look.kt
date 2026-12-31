@@ -857,13 +857,38 @@ class Look(private val raw: Screen) {
         return texts.any { nodes[it].text.orEmpty().any(Char::isLetter) && nodes[it].box.height * 2 >= nodes[t].box.height * 3 }
     }
 
+    /** The others in the same holder that look the same and have a name of their own: the choices of one question. */
+    fun alikeBeside(i: Int): List<Int> {
+        val n = nodes[i]
+        if (n.parent < 0 || n.box.isEmpty) return emptyList()
+        return screen.children(n.parent).filter { k ->
+            val o = nodes[k]
+            k != i && visible(k) && o.clickable && o.role == n.role && face(k).hasName && face(k).name != face(i).name &&
+                abs(o.box.height - n.box.height) * 10 <= n.box.height
+        }.toList()
+    }
+
+    /** The open one in a bar of tabs, also in an app that calls them buttons. Null when none or several say so. */
+    val openInBar: Int? by lazy(LazyThreadSafetyMode.NONE) {
+        nodes.indices.filter { visible(it) && nodes[it].selected && tabsBeside(it).size >= TABS }
+            .singleOrNull()?.takeIf { face(it).hasName }
+    }
+
+    /** Every word and state on the page, wherever it stands. */
+    val says: List<String> by lazy(LazyThreadSafetyMode.NONE) {
+        nodes.filter { it.visible }.mapNotNull { n ->
+            "${n.text.orEmpty()}|${n.description.orEmpty()}|${n.state.orEmpty()}|${n.checked}|${n.selected}|${n.enabled}".takeIf { it != "|||false|false|true" }
+        }.sorted()
+    }
+
     /** One of three or more of the same size beside each other, at the very bottom or the very top: the tabs of an app that calls them buttons. */
     fun tabsBeside(i: Int): List<Int> {
         val b = nodes[i].box
         if (b.isEmpty || b.top < area.top + area.height * 8 / 10 && b.bottom > area.top + area.height * 2 / 10) return emptyList()
         return nodes.indices.filter { k ->
             val n = nodes[k]
-            visible(k) && n.clickable && !n.box.isEmpty && n.window == nodes[i].window && abs(n.box.top - b.top) * 10 <= b.height &&
+            // The open one often can't be pressed.
+            visible(k) && (n.clickable || n.selected) && !n.box.isEmpty && n.window == nodes[i].window && abs(n.box.top - b.top) * 10 <= b.height &&
                 abs(n.box.height - b.height) * 10 <= b.height &&
                 abs(n.box.width - b.width) * 3 <= b.width
         }.takeIf { it.size >= TABS }.orEmpty()
