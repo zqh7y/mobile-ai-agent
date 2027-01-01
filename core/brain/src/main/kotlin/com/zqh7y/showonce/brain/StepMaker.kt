@@ -6,6 +6,7 @@ import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
 import com.zqh7y.showonce.model.RawClick
 import com.zqh7y.showonce.model.RawKey
@@ -627,6 +628,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val byKey = !untouched && lastTouch?.let { e.at - it.at < KEY_MILLIS } == true
         if (byKey && e.text.isNullOrEmpty()) carried.clear()
         if (o != null && !sameField && o.step.kind in pressing && o.fieldKey != key && untouched && e.at - o.at < APP_FILLS_MILLIS) return
+        // Some apps tell the text of a field again when the cursor comes into it. Nobody typed what stood there before the finger came.
+        if (o != null && !sameField && !e.password && o.step.kind in pressing && untouched && stoodThere(o, s.nodes[node], e.text)) return
         // Some editors put an empty line into a new page by themselves. Nobody typed that.
         if (!sameField && e.text.isNullOrBlank() && !e.password) return
         typedSincePress = true
@@ -675,6 +678,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      * The user types the whole password in one go, and the whole code. Pressing the little eye in between, or going to the next
      * small box, isn't a second time.
      */
+    private fun stoodThere(o: Open, field: Node, text: String?): Boolean {
+        val before = o.before ?: return false
+        return !text.isNullOrBlank() && SentText.field(before, field)?.let { before.screen.nodes[it].text } == text
+    }
+
     private fun isTypedAlready(l: Look, node: Int, key: String): Boolean {
         val t = typedSecret ?: return false
         val after = steps.takeLastWhile { it.id != t.step }
