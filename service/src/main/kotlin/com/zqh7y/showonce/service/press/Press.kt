@@ -48,6 +48,7 @@ sealed interface Target {
         val hold: Boolean = false,
         val byFinger: Boolean = false,
         val spot: Pair<Float, Float>? = null,
+        val twice: Boolean = false,
     ) : Target
 
     class Field(val at: Snapshot, val look: Look, val node: Int, val text: String) : Target
@@ -55,7 +56,7 @@ sealed interface Target {
     class Scroller(val at: Snapshot, val look: Look, val node: Int, val forward: Boolean) : Target
 
     /** Just a place, in an app that has no buttons. */
-    class Place(val look: Look, val x: Float, val y: Float) : Target
+    class Place(val look: Look, val x: Float, val y: Float, val twice: Boolean = false) : Target
 
     /** @param look the page it is on. Only what the user did himself is passed on without one. */
     class Fingers(val tracks: List<Track>, val look: Look? = null) : Target
@@ -197,7 +198,7 @@ class Press(
             val (x, y) = free(t.look, t.node, t.spot) ?: return Outcome.REFUSED
             // "Slide to pay" pays at its end.
             if (t.spot != null && reason == Reason.RUN && Guard.finger(t.look, listOf(x to y)) != null) return Outcome.CHANGED
-            return fingers(listOf(Track(listOf(x to y), 0, if (t.hold) HOLD_MILLIS else TAP_MILLIS)), reason)
+            return fingers(if (t.hold) listOf(Track(listOf(x to y), 0, HOLD_MILLIS)) else taps(x to y, t.twice), reason)
         }
         val action = if (t.hold) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
         return act(live, action, null, reason)
@@ -333,7 +334,7 @@ class Press(
     private fun place(t: Target.Place, reason: Reason): Outcome {
         val here = listOf(t.x to t.y)
         if (Guard.finger(t.look, here) != null || meetsNotice(t.look, here)) return Outcome.CHANGED
-        return fingers(listOf(Track(here, 0, TAP_MILLIS)), reason)
+        return fingers(taps(t.x to t.y, t.twice), reason)
     }
 
     /** And for a finger that moves, all along its way: "Slide to pay" isn't pressed, but it pays. */
@@ -342,6 +343,9 @@ class Press(
 
     /** A notification that slid in would get the finger, and with it whatever it opens. */
     private fun meetsNotice(look: Look, way: List<Pair<Float, Float>>): Boolean = way.any { (x, y) -> look.noticeAt(x.toInt(), y.toInt()) != null }
+
+    private fun taps(at: Pair<Float, Float>, twice: Boolean): List<Track> =
+        listOfNotNull(Track(listOf(at), 0, TAP_MILLIS), Track(listOf(at), SECOND_TAP, TAP_MILLIS).takeIf { twice })
 
     private fun fingers(tracks: List<Track>, reason: Reason): Outcome {
         if (reason == Reason.RUN && explores()) return Outcome.HIS
@@ -398,6 +402,9 @@ class Press(
 
     companion object {
         const val TAP_MILLIS = 60L
+
+        /** Android takes two presses for one thing when the second begins 40 to 300 milliseconds after the first ended. */
+        const val SECOND_TAP = 190L
         const val HOLD_MILLIS = 750L
         private const val SCROLL_MILLIS = 320L
 

@@ -1194,7 +1194,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (step.values.isWide.let { it != null && it != width > height }) {
                 return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
             }
-            val touch = Action.PressPlace(x, y)
+            val touch = Action.PressPlace(x, y, step.values.twice)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
             val hit = Guard.finger(look, touch.way(width, height))
@@ -1383,8 +1383,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                     n,
                     hold = step.kind == StepKind.HOLD,
                     byFinger =
-                    byFinger || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step),
+                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step),
                     at = at,
+                    twice = step.values.twice,
                 )
             }
         }

@@ -96,6 +96,8 @@
     <string name="step_press_next">Press the button next to “%1$s”</string>
     <string name="step_press_row">Press “%1$s” in the row “%2$s”</string>
     <string name="step_press_first">Press “%1$s” on the first one in the list</string>
+    <string name="step_twice">Tap twice on “%1$s”</string>
+    <string name="step_twice_at">Tap twice %1$s</string>
     <string name="step_hold">Hold “%1$s”</string>
     <string name="step_hold_at">Hold the button %1$s</string>
     <string name="step_on">Turn on “%1$s”</string>

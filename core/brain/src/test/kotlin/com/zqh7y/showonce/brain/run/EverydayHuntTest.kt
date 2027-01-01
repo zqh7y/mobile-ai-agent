@@ -310,6 +310,13 @@ internal class Hands(private val app: Made) {
         see()
     }
 
+    /** Two quick ones on the same place. */
+    fun twice(x: Int, y: Int) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.TWICE, x, y, x, y, 300)
+        see()
+    }
+
     /** A finger somewhere, whatever lies there. */
     fun place(x: Int, y: Int) {
         now += 1_500

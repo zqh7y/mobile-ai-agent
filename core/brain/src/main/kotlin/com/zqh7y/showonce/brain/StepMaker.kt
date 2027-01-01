@@ -334,6 +334,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val l = look ?: return
         when (e.kind) {
             TouchKind.TAP -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false)
+            TouchKind.TWICE -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false, twice = true)
             TouchKind.HOLD -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = true)
             TouchKind.MOVE -> moved(l, e)
             TouchKind.PINCH, TouchKind.OUTSIDE -> Unit
@@ -384,7 +385,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         return true
     }
 
-    private fun press(at: Long, l: Look, node: Int?, x: Int, y: Int, hold: Boolean) {
+    private fun press(at: Long, l: Look, node: Int?, x: Int, y: Int, hold: Boolean, twice: Boolean = false) {
         lastPressAt = at
         lastPressNode = node
         typedSincePress = false
@@ -405,7 +406,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 Step(
                     nextId(),
                     StepKind.PRESS_PLACE,
-                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg),
+                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg, twice = twice),
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
                     // A game that is one big picture has no names to miss.
@@ -420,7 +421,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         ) {
             forbidden(rule, at, l, node)
         } else {
-            start(pressStep(at, l, node, MarkMaker.mark(l, node, hash, context.signer(pkg)), hold).copy(doubt = doubt(l, node)), at, l, node)
+            start(pressStep(at, l, node, MarkMaker.mark(l, node, hash, context.signer(pkg)), hold, twice).copy(doubt = doubt(l, node)), at, l, node)
         }
     }
 
@@ -464,12 +465,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
     }
 
-    private fun pressStep(at: Long, l: Look, node: Int, mark: Mark, hold: Boolean): Step {
+    private fun pressStep(at: Long, l: Look, node: Int, mark: Mark, hold: Boolean, twice: Boolean): Step {
         val s = l.screen
         val n = s.nodes[node]
         val once = Danger.isOnce(l, node)
         val base = Step(nextId(), StepKind.PRESS, mark, wait = waited(at), once = once)
         if (hold) return base.copy(kind = StepKind.HOLD)
+        if (twice) return base.copy(values = StepValues(twice = true))
         val holder = l.stateHolder(node)
         if (holder != null && s.nodes[holder].role != Role.RADIO) {
             // Until we see what it became, assume that it flipped.

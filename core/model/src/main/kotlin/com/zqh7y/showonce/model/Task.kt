@@ -55,6 +55,8 @@ data class StepValues(
     val y: Float? = null,
     /** PRESS_PLACE: the page lay on its side, wider than high. A place means nothing on a page that stands. Null when nobody noted it. */
     val isWide: Boolean? = null,
+    /** PRESS and PRESS_PLACE: two short presses, quickly, like for a heart on a film. */
+    val twice: Boolean = false,
     val yourTurn: YourTurnReason? = null,
     /** OPEN_APP: the certificate of the app, so that a fake one is noticed. Null when it isn't known yet. */
     val signer: String? = null,

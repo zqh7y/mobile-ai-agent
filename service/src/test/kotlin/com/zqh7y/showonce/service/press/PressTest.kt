@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityNodeInfo
+import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.run.Outcome
@@ -225,6 +226,16 @@ class PressTest {
         val slider = page.look.screen.nodes.indexOfFirst { it.role == Role.SLIDER }
         assertThat(press.press(Target.Thing(page.snapshot, page.look, slider, byFinger = true, spot = 0.96f to 0.5f), Reason.RUN)).isEqualTo(Outcome.CHANGED)
         assertThat(fingers).isEmpty()
+    }
+
+    @Test
+    fun `two quick presses are two fingers of one gesture`() {
+        var film = 0
+        val page = Page { film = group(clickable = true, box = Box(0, 200, 1_080, 2_000)) { text("Cats", box = Box(40, 1_800, 500, 1_880)) } }
+        press.press(Target.Thing(page.snapshot, page.look, film, byFinger = true, twice = true), Reason.RUN)
+        val gesture = shadowOf(service).gesturesDispatched.single().description()
+        assertThat(gesture.strokeCount).isEqualTo(2)
+        assertThat(gesture.getStroke(1).startTime - gesture.getStroke(0).duration).isIn(Range.closed(40L, 290L))
     }
 
     @Test

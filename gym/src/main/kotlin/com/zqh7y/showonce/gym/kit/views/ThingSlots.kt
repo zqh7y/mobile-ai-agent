@@ -1,7 +1,10 @@
 package com.zqh7y.showonce.gym.kit.views
 
+import android.annotation.SuppressLint
 import android.text.TextUtils
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.Button
@@ -20,6 +23,7 @@ import com.zqh7y.showonce.gym.page.Measures
 import com.zqh7y.showonce.gym.page.Part
 import com.zqh7y.showonce.gym.page.TextSize
 import com.zqh7y.showonce.gym.page.Thing
+import com.zqh7y.showonce.gym.stage.GymLog
 
 /**
  * A view that can be pressed. The secret id is kept in a tag, which stays inside this app: accessibility services see
@@ -176,6 +180,23 @@ internal class TabSlot(slots: Slots) : ThingSlot(slots, LinearLayout(slots.style
 internal class AreaSlot(slots: Slots) : ThingSlot(slots, MapView(slots.style)) {
     init {
         pressable()
+        listenForTwo()
+    }
+
+    /** Two quick presses, as on every map. Each of them is a press as well. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun listenForTwo() {
+        val listener = object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                GymLog.tell("press", "id" to "map.twice")
+                return true
+            }
+        }
+        val fingers = GestureDetector(view.context, listener)
+        view.setOnTouchListener { _, e ->
+            fingers.onTouchEvent(e)
+            false
+        }
     }
 
     override fun draw(thing: Thing) = (view as MapView).zoom(thing.value.toIntOrNull() ?: 1)

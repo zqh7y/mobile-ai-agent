@@ -97,6 +97,8 @@
     <string name="step_press_next">Нажать кнопку рядом с «%1$s»</string>
     <string name="step_press_row">Нажать «%1$s» в строке «%2$s»</string>
     <string name="step_press_first">Нажать «%1$s» у первого в списке</string>
+    <string name="step_twice">Дважды нажать «%1$s»</string>
+    <string name="step_twice_at">Дважды нажать %1$s</string>
     <string name="step_hold">Удерживать «%1$s»</string>
     <string name="step_hold_at">Удерживать кнопку %1$s</string>
     <string name="step_on">Включить «%1$s»</string>

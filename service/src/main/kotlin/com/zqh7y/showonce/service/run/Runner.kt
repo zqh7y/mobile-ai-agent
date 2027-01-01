@@ -382,13 +382,13 @@ internal class Runner(
         return when (a) {
             is Action.Open -> if (body.phone.open(a.packageName, a.atStart)) Outcome.DONE else Outcome.REFUSED
 
-            is Action.Press -> press(Target.Thing(snapshot, last, a.node, a.hold, a.byFinger, a.at))
+            is Action.Press -> press(Target.Thing(snapshot, last, a.node, a.hold, a.byFinger, a.at, a.twice))
 
             is Action.Write -> press(Target.Field(snapshot, last, a.node, a.text))
 
             is Action.Enter -> press(Target.EnterKey(snapshot, last, a.node))
 
-            is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y)) }
+            is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y, a.twice)) }
 
             is Action.SwipeOver -> press(Target.Fingers(listOf(Track(a.way(s.width, s.height), 0, SWIPE_MILLIS)), last))
 

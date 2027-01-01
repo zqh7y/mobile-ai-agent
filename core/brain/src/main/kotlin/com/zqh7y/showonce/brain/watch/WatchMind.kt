@@ -537,7 +537,7 @@ open class WatchMind(
         silent = null
         // On our own page. It never becomes a step.
         if (!hasNumbers) {
-            if (s.at > numberedAt && (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD)) {
+            if (s.at > numberedAt && s.touch.kind.isPress) {
                 onOwnPage += Doubtful(s, look, maker.steps.size, numberedAt)
             }
             return
@@ -579,17 +579,17 @@ open class WatchMind(
 
     private fun met(s: Sign.OnGlass, out: MutableList<Order>) {
         val l = look
-        if (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD) {
+        if (s.touch.kind.isPress) {
             nextFinger(out)
             isExplained(out)
         }
-        if (l == null && !onlyOne && (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD)) {
+        if (l == null && !onlyOne && s.touch.kind.isPress) {
             out += Order.Missed
         } else if (onlyOne) {
             val t = s.touch
             // The app is about to say which of the two it was. Otherwise the message is learned instead of the button below it.
             if (l != null && l.isUnsureAt(t.x, t.y)) return
-            if (l != null && (t.kind == TouchKind.TAP || t.kind == TouchKind.HOLD)) l.pressedAt(t.x, t.y)?.let { out += Order.Pressed(l, it) }
+            if (l != null && t.kind.isPress) l.pressedAt(t.x, t.y)?.let { out += Order.Pressed(l, it) }
         } else if (l != null && !knows(l, s.touch)) {
             missed(l)
             out += Order.Missed
@@ -603,7 +603,7 @@ open class WatchMind(
 
     /** While an app is still starting, it doesn't say what is where. A place on such a page means nothing the next time. */
     private fun knows(l: Look, t: RawTouch): Boolean {
-        if (t.kind != TouchKind.TAP && t.kind != TouchKind.HOLD) return true
+        if (!t.kind.isPress) return true
         if (l.screen.nodes.isEmpty()) return false
         return !l.screen.cut || l.pressedAt(t.x, t.y)?.let { l.screen.nodes[it].clickable } == true
     }
@@ -635,7 +635,7 @@ open class WatchMind(
             onlyOne -> if (s.node != null && isHis(touch, s)) out += Order.Pressed(l, l.pressable(s.node) ?: s.node)
 
             // The app only confirmed it. Where the finger was says more than the middle of the thing.
-            s.node != null && touch?.place != null -> make(touch.place.copy(at = touch.at, kind = if (s.hold) TouchKind.HOLD else TouchKind.TAP))
+            s.node != null && touch?.place != null -> make(touch.place.copy(at = touch.at, kind = if (s.hold) TouchKind.HOLD else touch.place.kind.takeIf { it == TouchKind.TWICE } ?: TouchKind.TAP))
 
             s.node != null && late == null -> make(RawClick(s.at, s.packageName, s.node, s.hold))
 

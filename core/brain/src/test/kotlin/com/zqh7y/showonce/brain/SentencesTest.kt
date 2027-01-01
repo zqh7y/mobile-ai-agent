@@ -33,6 +33,7 @@ class SentencesTest {
         assertThat(say(step(StepKind.PRESS, mark()))).isEqualTo(StepLine(Say.PRESS_AT, corner = Corner.BOTTOM_RIGHT))
         assertThat(say(step(StepKind.PRESS, mark(label = "Lamp")))).isEqualTo(StepLine(Say.PRESS_NEXT_TO, "Lamp"))
         assertThat(say(step(StepKind.HOLD, mark("Photo")))).isEqualTo(StepLine(Say.HOLD, "Photo"))
+        assertThat(say(step(StepKind.PRESS, mark("Photo"), StepValues(twice = true)))).isEqualTo(StepLine(Say.PRESS_TWICE, "Photo"))
         assertThat(say(step(StepKind.SET_SWITCH, mark("Wi-Fi"), StepValues(switchOn = true))).say).isEqualTo(Say.TURN_ON)
         assertThat(say(step(StepKind.SET_SWITCH, mark("Wi-Fi"), StepValues(switchOn = false))).say).isEqualTo(Say.TURN_OFF)
         assertThat(say(step(StepKind.SET_SWITCH, mark("Wi-Fi"))).say).isEqualTo(Say.FLIP)

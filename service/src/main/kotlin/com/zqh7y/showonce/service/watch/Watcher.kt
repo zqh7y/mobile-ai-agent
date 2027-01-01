@@ -34,6 +34,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     private val clock = body.clock
 
     /** The last look that the mind took. What the app says about its buttons is about this one. */
+    @Volatile
     private var snapshot: Snapshot? = null
 
     /** How much later than it happened we hear of something. A few milliseconds, or a second on a very slow phone. */
@@ -487,6 +488,20 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         return mind.stillKnows(t.x.toInt(), t.y.toInt(), newest.screen)
     }
 
+    /**
+     * A film, a picture, a whole post: two quick presses on it mean something else than one. A button does its work twice then, and a game
+     * can't wait. So only here a press waits a moment for the next one.
+     */
+    private fun mayBeTwo(x: Float, y: Float): Boolean {
+        val s = snapshot?.screen ?: return false
+        if (s.hidden || body.kinds.isGame(s.packageName)) return false
+        val small = s.nodes.indices.filter { i ->
+            val n = s.nodes[i]
+            n.visible && (n.clickable || n.checkable || n.editable) && n.box.contains(x.toInt(), y.toInt())
+        }
+        return small.none { s.nodes[it].let { n -> n.editable || n.checkable || n.box.height * BIG < s.height || n.role == Role.SLIDER || n.role == Role.PICKER } }
+    }
+
     private fun isOurs(t: Touch): Boolean {
         t.finger?.let { return !it }
         val own = ownFinger ?: return false
@@ -572,7 +587,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             old.whenFree { body.overlays.remove(old) }
             return
         }
-        val g = Glass(body.words.context, clock, ::onScreen, ::onGlass, ::taken)
+        val g = Glass(body.words.context, clock, ::onScreen, ::onGlass, ::taken, ::mayBeTwo)
         val byHand = body.overlays.appArea() != null
         val p = body.overlays.window(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_NOT_TOUCH_MODAL, whole = byHand)
         p.gravity = Gravity.TOP or Gravity.START
@@ -661,6 +676,9 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
         /** Whoever presses the same button again within this time wasn't happy with the first press. */
         const val SOON = 3_000L
+
+        /** A post with its picture is at least such a part of the page, and a button never is. */
+        const val BIG = 6
 
         /** Where exactly the finger lands matters here. */
         val needFinger = setOf(Role.SLIDER, Role.PICKER, Role.WEB, Role.PAGER, Role.LIST, Role.GRID)
