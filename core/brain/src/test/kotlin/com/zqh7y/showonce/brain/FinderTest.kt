@@ -386,4 +386,47 @@ class FinderTest {
         assertThat((same as Answer.Found).node).isEqualTo(second)
         assertThat(Finder().find(page("Delete them?"), step, hash)).isNotInstanceOf(Answer.Found::class.java)
     }
+
+    @Test
+    fun `the shelf of favourites is no row itself, and doesn't compete with the first thing on it`() {
+        var ping = -1
+        val page = screen("com.tools", title = "Tools") {
+            list(box = Box(0, 300, 1080, 2300)) {
+                text("Favorites", box = Box(42, 1354, 886, 1395))
+                list(box = Box(42, 1469, 1038, 1651)) {
+                    for ((i, name) in listOf("Ping", "Scan", "Lookup").withIndex()) {
+                        val n = row(box = Box(42 + 231 * i, 1469, 252 + 231 * i, 1651)) { text(name, box = Box(100 + 231 * i, 1580, 200 + 231 * i, 1619)) }
+                        if (i == 0) ping = n
+                    }
+                }
+                text("Recent", box = Box(42, 1704, 1038, 1745))
+                list(box = Box(42, 1777, 1038, 1959)) {
+                    row(box = Box(42, 1777, 252, 1959)) { text("My address", box = Box(96, 1888, 198, 1927)) }
+                }
+            }
+        }
+        assertThat(finder.find(page, step(page, ping, StepKind.PICK_IN_LIST), hash)).isInstanceOf(Answer.Found::class.java)
+    }
+
+    @Test
+    fun `a row with a date and a size is called what its title says, when that is only read aloud`() {
+        fun page(titles: List<String>) = screen("com.radio", title = "Radio") {
+            list(id = "episodes") {
+                for (title in titles) {
+                    row {
+                        node(Node(role = Role.IMAGE, description = title, box = Box(74, 500, 85, 700)))
+                        text("Dec 26, 2026")
+                        text("44 MB")
+                        text("00:46:07")
+                    }
+                }
+            }
+        }
+        fun rows(s: Screen) = Look(s).let { l -> l.rows(s.nodes.indexOfFirst { it.role == Role.LIST }) }
+        val shown = page(listOf("The person", "The player", "The manager"))
+        assertThat(rows(shown).map { it.name }).containsExactly("The person", "The player", "The manager").inOrder()
+        val player = step(shown, rows(shown)[1].node, StepKind.PICK_IN_LIST)
+        val later = page(listOf("The son", "The person", "The player", "The manager"))
+        assertThat((finder.find(later, player, hash) as Answer.Found).node).isEqualTo(rows(later)[2].node)
+    }
 }

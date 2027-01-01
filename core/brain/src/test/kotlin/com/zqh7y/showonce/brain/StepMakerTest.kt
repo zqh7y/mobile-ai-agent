@@ -33,6 +33,7 @@ private const val OWN = "com.zqh7y.showonce"
 /** Writes a show down the way it happens: look, press, look. */
 private class Show {
     val events = ArrayList<Raw>()
+    var isFree = false
     var now = 1_000L
 
     fun see(s: Screen, after: Long = 400) {
@@ -80,7 +81,7 @@ private class Show {
         events += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, 200)
     }
 
-    fun maker(): StepMaker = StepMaker(ShowContext(OWN, setOf(HOME), LocalDate.of(2026, 12, 25)), WordHash("t")).also { m -> events.forEach(m::add) }
+    fun maker(): StepMaker = StepMaker(ShowContext(OWN, setOf(HOME), LocalDate.of(2026, 12, 25), isFree = { isFree }), WordHash("t")).also { m -> events.forEach(m::add) }
     fun steps(): List<Step> = maker().finish()
 }
 
@@ -1025,5 +1026,71 @@ class StepMakerTest {
         }.steps().last { it.kind == StepKind.PRESS }.expected.anyChange
         assertThat(anyChange(scrolls = true)).isFalse()
         assertThat(anyChange(scrolls = false)).isTrue()
+    }
+
+    @Test
+    fun `a switch that never tells that it was moved`() {
+        fun page(on: Boolean) = screen("com.some", title = "Some") {
+            text("Some")
+            switchRow("Sound", checked = on)
+        }
+        fun silent(after: Boolean, soon: Boolean = false): Boolean = Show().apply {
+            see(home)
+            see(page(true))
+            tap(page(true), page(true).nodes.indexOfFirst { it.checkable })
+            see(page(after))
+            if (!soon) now += 2_000
+            see(page(after))
+        }.steps().last { it.kind == StepKind.SET_SWITCH }.expected.silent
+        assertThat(silent(after = true)).isTrue()
+        assertThat(silent(after = false)).isFalse()
+        // The app may only be slow.
+        assertThat(silent(after = true, soon = true)).isFalse()
+    }
+
+    @Test
+    fun `how long he thought about a page is no waiting for the app`() {
+        fun page(title: String, button: String) = screen("com.some", title = title) {
+            text(title)
+            button(button)
+        }
+        val step = Show().apply {
+            see(home)
+            see(page("One", "Go on"))
+            tap(page("One", "Go on"), page("One", "Go on").nodes.indexOfFirst { it.clickable })
+            now += 1_000
+            see(page("Two", "Finish"))
+            now += 30_000
+            see(page("Two", "Finish"))
+            tap(page("Two", "Finish"), page("Two", "Finish").nodes.indexOfFirst { it.clickable })
+        }.steps().last { it.kind == StepKind.PRESS }
+        assertThat(step.mark?.name).isEqualTo("Finish")
+        assertThat(step.wait.shownMillis).isIn(com.google.common.collect.Range.closed(1_000L, 4_000L))
+    }
+
+    @Test
+    fun `a text that stays in the app, and a number for it, go to nobody`() {
+        fun last(text: String, isFree: Boolean): Step {
+            var field = -1
+            var ok = -1
+            fun page(written: String) = screen("com.units") {
+                field = field(hint = "Amount", text = written.ifEmpty { null }, id = "amount")
+                ok = button("Submit", id = "ok", box = Box(40, 1_500, 400, 1_620))
+            }
+
+            return Show().apply {
+                this.isFree = isFree
+                see(home)
+                see(page(""))
+                type(field, text, "com.units")
+                see(page(text))
+                tap(page(text), ok)
+                see(page(""))
+                see(page(""), after = 2_000)
+            }.steps().last()
+        }
+        assertThat(last("see you at 5", isFree = false).doer).isEqualTo(Doer.USER)
+        assertThat(last("see you at 5", isFree = true).doer).isEqualTo(Doer.APP)
+        assertThat(last("72.5", isFree = false).doer).isEqualTo(Doer.APP)
     }
 }

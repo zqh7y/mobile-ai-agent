@@ -548,7 +548,11 @@ class Seeker(
             return Move.HideKeyboard
         }
         val limit = limit(look)
-        if (reason == NotHere.DISABLED) return askWhenLate(look, now)
+        // The open tab often can't be pressed, and it doesn't have to be.
+        if (reason == NotHere.DISABLED) {
+            val isOpen = passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && isTabOpen(look) && alreadyThere(look)
+            return if (isOpen) Move.Skip else askWhenLate(look, now)
+        }
 
         if (reason != NotHere.OTHER_APP && !(scrolling == null && isBehindOurList(look))) {
             val known = sameAs(step.mark?.screen, look)

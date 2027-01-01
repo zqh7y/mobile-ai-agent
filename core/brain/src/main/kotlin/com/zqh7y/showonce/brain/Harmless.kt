@@ -372,13 +372,14 @@ internal object Harmless {
     }
 
     /** It opens something, changes a choice or goes back. The sentences of the page aren't about that. */
-    private fun isWay(s: Step, proof: LastPress.Proof): Boolean = s.onlyLeaves || proof.onlyLeaves || proof.isTab || s.mark?.role == Role.TAB || s.mark?.role?.hasState == true ||
+    private fun isWay(s: Step, proof: LastPress.Proof): Boolean = s.onlyLeaves || isDoor(s) || proof.onlyLeaves || proof.isTab || s.mark?.role == Role.TAB || s.mark?.role?.hasState == true ||
         s.kind == StepKind.PICK_IN_LIST || s.mark?.row?.whole == true || proof.entry != null || proof.isReacting ||
         LastPress.namesOf(s).let { all -> all.isNotEmpty() && all.all(::onlyForLater) } ||
         LastPress.namesOf(s).let { all -> all.isNotEmpty() && all.all { WayOut.isWhole(it) } }
 
     private fun isKnown(s: Step, proof: LastPress.Proof?, offers: Boolean, isCalm: Boolean, isSwitched: Boolean, takes: Boolean): Boolean {
         val names = LastPress.namesOf(s)
+        if (isDoor(s)) return true
         // "Zoom in" only changes what he sees.
         if (names.isNotEmpty() && names.all { n -> Clean.words(n).let { views.lengthAt(it, 0) == it.size } }) return true
         if (proof?.isTab == true && s.mark?.after?.selected == true && !proof.isPaid && !takes) return true
@@ -448,6 +449,31 @@ internal object Harmless {
 
     private val informs = WordList("tell", "inform", "report", "let them know", "сообщить", "предупредить", "דיווח", "לדווח", "להודיע", "повідомити", "melden", "bescheid", "avisar", "informar", "prévenir", "signaler", "avvisa", "zgłoś", "bildir", loose = true)
     private val closing = setOf(Meaning.OK, Meaning.DONE, Meaning.SAVE, Meaning.CLOSE)
+
+    /** Rooms that are in nearly every app and only opened to look at. Said alone and as a whole, whatever the page around it speaks of. */
+    private val doors = WordList(
+        "settings", "open settings", "app settings", "preferences", "options", "more options", "menu", "main menu", "show menu", "open menu", "open navigation drawer", "open navigation menu", "navigation menu",
+        "statistics", "stats", "show statistics", "score", "scores", "high score", "high scores", "scoreboard", "leaderboard", "achievements", "tutorial", "rules", "rules and guides", "how to play", "instructions",
+        "help", "faq", "about", "about this app", "logs", "language", "languages", "theme", "themes", "appearance", "dark theme", "light theme", "dark mode", "light mode", "history", "search", "show password", "hide password",
+        "next day", "previous day", "next week", "previous week", "next month", "previous month", "change to next month", "change to previous month", "show more", "show less", "licenses", "open source licenses", "changelog", "what s new", "privacy policy",
+        "настройки", "открыть настройки", "параметры", "ещё", "другие параметры", "меню", "открыть меню", "главное меню", "статистика", "счет", "рекорды", "рекорд", "таблица лидеров", "достижения", "обучение", "правила", "как играть", "помощь", "справка",
+        "о приложении", "журнал", "язык", "тема", "темы", "оформление", "внешний вид", "темная тема", "светлая тема", "история", "поиск", "показать пароль", "скрыть пароль", "следующий день", "предыдущий день", "следующий месяц", "предыдущий месяц",
+        "показать больше", "лицензии", "что нового", "политика конфиденциальности",
+        "הגדרות", "פתח הגדרות", "העדפות", "אפשרויות", "אפשרויות נוספות", "תפריט", "פתח תפריט", "תפריט ראשי", "סטטיסטיקה", "ניקוד", "שיאים", "טבלת המובילים", "הישגים", "מדריך", "חוקים", "איך משחקים", "עזרה", "שאלות נפוצות", "אודות", "יומן",
+        "שפה", "ערכת נושא", "מראה", "מצב כהה", "מצב בהיר", "היסטוריה", "חיפוש", "הצג סיסמה", "הסתר סיסמה", "החודש הבא", "החודש הקודם", "היום הבא", "היום הקודם", "הצג עוד", "רישיונות", "מה חדש", "מדיניות פרטיות",
+        "налаштування", "статистика", "рекорди", "довідка", "допомога", "про додаток", "мова", "вигляд", "темна тема", "світла тема", "історія", "пошук",
+        "einstellungen", "weitere optionen", "statistik", "statistiken", "anleitung", "regeln", "hilfe", "über", "sprache", "design", "darstellung", "dunkles design", "verlauf", "suche", "passwort anzeigen",
+        "ajustes", "configuración", "más opciones", "menú", "estadísticas", "puntuaciones", "reglas", "ayuda", "acerca de", "idioma", "apariencia", "tema oscuro", "historial", "buscar",
+        "paramètres", "réglages", "plus d'options", "statistiques", "règles", "aide", "à propos", "langue", "apparence", "thème sombre", "historique", "recherche",
+        "impostazioni", "altre opzioni", "statistiche", "regole", "aiuto", "informazioni", "lingua", "aspetto", "tema scuro", "cronologia", "cerca",
+        "configurações", "mais opções", "estatísticas", "regras", "ajuda", "sobre", "aparência", "tema escuro", "histórico", "pesquisar",
+        "ustawienia", "więcej opcji", "statystyki", "zasady", "pomoc", "o aplikacji", "język", "wygląd", "ciemny motyw", "historia", "szukaj",
+        "ayarlar", "diğer seçenekler", "menü", "istatistikler", "kurallar", "yardım", "hakkında", "dil", "görünüm", "koyu tema", "geçmiş", "الإعدادات", "القائمة", "الإحصائيات", "المساعدة", "حول", "اللغة", "المظهر", "السجل", "بحث",
+    )
+
+    private fun isDoor(s: Step): Boolean = s.kind == StepKind.PRESS && LastPress.namesOf(s).let { all ->
+        all.isNotEmpty() && all.all { n -> Clean.words(n).let { it.isNotEmpty() && doors.lengthAt(it, 0) == it.size } }
+    }
 
     private val views = WordList(
         "while using the app", "only this time", "don't allow", "при использовании приложения", "только в этот раз", "בזמן השימוש באפליקציה", "רק הפעם",

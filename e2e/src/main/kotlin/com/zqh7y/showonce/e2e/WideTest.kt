@@ -52,6 +52,12 @@ class WideTest {
 
     /** @property inside the words that lie in a thing without a name, like the row around a switch */
     private class Spot(val how: How, val word: Phone.Word?, val x: Int, val y: Int, val text: String = "", var inside: Set<String> = emptySet()) {
+        /** The words on the same line, for a thing without a name on a page that was moved, like a round button before "Feet". */
+        var beside: Set<String> = emptySet()
+
+        /** He pressed beside everything that can be pressed, and nothing changed, or into a field without writing. There is nothing to learn from that. */
+        var isIdle = false
+
         val name = word?.run { text.ifBlank { if (id.isNotEmpty()) "@$id" else "no name" }.take(40) } ?: "$how"
         override fun toString() = when (how) {
             How.WRITE -> "$name=$text"
@@ -198,6 +204,9 @@ class WideTest {
                 }
             }
             val before = print(page) to pixels()
+            val line = spot.word?.box ?: Rect(0, spot.y, Phone.size.x, spot.y + 1)
+            spot.beside = page.filter { it.text.isNotBlank() && it.box.top < line.bottom && it.box.bottom > line.top }
+                .map { it.text.lowercase(Locale.ROOT).trim() }.toSet()
             goes(spot)
             page = quiet()
             trace("$spot of ${all.size}")
@@ -289,6 +298,8 @@ class WideTest {
             hasItsPage()
             for (s in way) {
                 quiet()
+                val here = Phone.words().flatten().filter { it.app == app }
+                val (x, y) = find(s)?.let { it.x to it.y } ?: (s.x to s.y)
                 when (s.how) {
                     How.PLACE -> {
                         // The page has its words by now. Tomorrow the same row may lie lower.
@@ -307,6 +318,7 @@ class WideTest {
                     else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
+                s.isIdle = s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here)
             }
             end = texts()
             missed = OurApp.ordersSince(0).count { it is Order.Missed }
@@ -318,7 +330,7 @@ class WideTest {
             return
         }
         // Moving a page and going back may be left out, a press may not.
-        val shown = way.count { !it.how.moves && it.how != How.BACK }
+        val shown = way.count { !it.how.moves && it.how != How.BACK && !it.isIdle }
         val learned = OurApp.learnt.count { it.kind !in setOf(StepKind.OPEN_APP, StepKind.SWIPE, StepKind.BACK, StepKind.HOME, StepKind.ENTER) }
         line.put("learned", "$learned of $shown")
         line.put("steps", "${OurApp.words(task)}").put("missed", missed).put("doubt", "${OurApp.doubted}").put(
@@ -328,6 +340,14 @@ class WideTest {
             }}",
         )
         for (day in listOf("again", "later", "left open")) note(JSONObject("$line").put("day", day).also { run(n, way, task, end, day, it) })
+    }
+
+    private fun isIdle(x: Int, y: Int, here: List<Phone.Word>): Boolean {
+        val under = here.filter { it.box.contains(x, y) }
+        // A button inside a field, like the one that shows the password, opens no keyboard.
+        if (under.any { it.editable }) return Phone.until(KEYBOARD) { Phone.keyboardTop < Phone.size.y }
+        if (under.any { it.pressable } || here.count { it.pressable } < A_PAGE) return false
+        return Phone.words().flatten().filter { it.app == app }.map { it.text } == here.map { it.text }
     }
 
     private fun texts() = quiet().filter { it.app == app }.map { it.text }.filter { it.isNotBlank() }
@@ -398,8 +418,11 @@ class WideTest {
                 // A row has many words, and he may have aimed at any of them.
                 val inside = l.screen.nodes.filter { n -> n.box.let { box.contains(it.left, it.top, it.right, it.bottom) } }
                     .flatMap { listOfNotNull(it.text, it.description) }.map { it.lowercase(Locale.ROOT).trim() }
+                val beside = l.screen.nodes.filter { n -> n.box.top < b.bottom && n.box.bottom > b.top && maxOf(b.height, n.box.height) < Phone.size.y / 8 }
+                    .flatMap { listOfNotNull(it.text, it.description) }.map { it.lowercase(Locale.ROOT).trim() }
                 val fits = way.any { s ->
                     val w = s.word
+                    if (w?.text.isNullOrBlank() && s.beside.isNotEmpty() && s.beside.all { it in beside }) return@any true
                     when {
                         w == null -> s.how == How.PLACE && (box.contains(s.x, s.y) || s.inside.isNotEmpty() && s.inside.all { it in inside })
                         w.text.isNotBlank() && w.text.lowercase(Locale.ROOT).trim() in inside -> true
@@ -469,6 +492,8 @@ class WideTest {
         const val MOST_PAGES = 14
         const val SMALL = 30
         const val EDGE = 90
+        const val A_PAGE = 3
+        const val KEYBOARD = 1_500L
         const val FEW = 4
         const val ALIKE = 0.5
         const val WIDE = 36

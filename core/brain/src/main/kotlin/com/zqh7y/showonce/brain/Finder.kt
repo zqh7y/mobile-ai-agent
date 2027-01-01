@@ -123,10 +123,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.screen != scene.print || scene.s.cut || scene.look.isLoading || Persons.isChat(scene.look)) return null
         // Whoever has all of it lies exactly where it lay, beside the same words as before.
         val best = all.singleOrNull { c -> c.why.all { it.points > it.of - 0.01 } && placeSigns.all { s -> c.why.any { it.sign == s } } } ?: return null
+        // A web page that hides the name of a link may have another link there by now. What a step is called has to be all that is known about it.
+        if (scene.s.isInWeb(best.node) || !isCalledTheSame(mark, MarkMaker.mark(scene.look, best.node, scene.hash))) return null
         val isAlone = best.why.any { it.sign == "neighbours" } && all.all { it === best || it.score < best.score - config.lead * 2 }
         if (mark.screen.texts.size < WHOLE_PAGE && !isAlone) return null
         return press(scene, step, best).takeIf { it is Answer.Found }
     }
+
+    private fun isCalledTheSame(a: Mark, b: Mark): Boolean = a.text == b.text && a.description == b.description && a.hint == b.hint && a.title == b.title &&
+        a.label == b.label && a.line == b.line && a.row == b.row
 
     /** On two days he said that "Anna 46" and "Anna 47" are Anna, who was "Anna 45" in the show. Then the number is none of her name. */
     private fun isCounting(step: Step): Boolean {
@@ -1294,7 +1299,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (row.name == null) return Answer.Unsure(emptyList())
         val searched = if (list != null) listOf(list) else lists
         // When no id says that this is the list, the little pictures of the stories at the top are no chats.
-        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (isListOf(scene, l) || isLikeShown(scene, it.node)) } }
+        // A shelf in the list is no row itself. It would be called like the first thing on it.
+        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && it.node !in lists && (isListOf(scene, l) || isLikeShown(scene, it.node)) } }
         fun name(r: Row): String? = CalledToday.nameOf(r, row.name)
         val hits = all.filter { Compare.names(name(it), row.name) }.ifEmpty { all.filter { Compare.rows(name(it), row.name) } }
         // The exact name wins over the name with a changed counter.

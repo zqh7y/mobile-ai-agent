@@ -86,6 +86,56 @@ class AppKindsTest {
         }
     }
 
+    private fun asks(app: String, vararg permissions: String, shares: String? = null, how: ApplicationInfo.() -> Unit = {}) = shadowOf(packages).installPackage(
+        PackageInfo().apply {
+            packageName = app
+            requestedPermissions = permissions.takeIf { it.isNotEmpty() }?.let { arrayOf(*it) }
+            @Suppress("DEPRECATION")
+            sharedUserId = shares
+            applicationInfo = ApplicationInfo().apply {
+                packageName = app
+                how()
+            }
+        },
+    )
+
+    @Test
+    fun `an app that can't go online, bill, call or send costs nothing`() {
+        asks("com.dice")
+        asks("com.torch", "android.permission.CAMERA", "android.permission.VIBRATE")
+        asks("com.news", "android.permission.INTERNET")
+        asks("com.texts", "android.permission.SEND_SMS")
+        asks("com.dialer", "android.permission.CALL_PHONE")
+        asks("com.shop", "com.android.vending.BILLING")
+        asks("com.family", shares = "com.maker")
+        for ((app, isFree) in listOf(
+            "com.dice" to true,
+            "com.torch" to true,
+            "com.news" to false,
+            "com.texts" to false,
+            "com.dialer" to false,
+            "com.shop" to false,
+            "com.family" to false,
+            "com.gone" to false,
+        )) {
+            assertWithMessage(app).that(kinds.isFree(app)).isEqualTo(isFree)
+        }
+    }
+
+    @Test
+    fun `a game sells only when it can bill`() {
+        val game: ApplicationInfo.() -> Unit = { category = ApplicationInfo.CATEGORY_GAME }
+        asks("com.kingdom", "android.permission.INTERNET", "com.android.vending.BILLING", how = game)
+        asks("com.galaxy", "com.sec.android.iap.permission.BILLING", how = game)
+        asks("com.sudoku", "android.permission.INTERNET", how = game)
+        asks("com.maker.one", shares = "com.maker", how = game)
+        asks("com.bank", "com.android.vending.BILLING")
+        for ((app, sells) in listOf("com.kingdom" to true, "com.galaxy" to true, "com.sudoku" to false, "com.maker.one" to true, "com.bank" to false, "com.gone" to false)) {
+            assertWithMessage(app).that(kinds.isSellingGame(app)).isEqualTo(sells)
+            assertWithMessage(app).that(kinds.isFree(app)).isEqualTo(app == "com.sudoku")
+        }
+    }
+
     @Test
     fun `an app that isn't there or can't be read is a usual one`() {
         assertThat(kinds.hides("com.gone")).isFalse()

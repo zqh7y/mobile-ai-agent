@@ -840,6 +840,7 @@ class Look(private val raw: Screen) {
         if (first != null && nodes[row].box.width * 10 < area.width * 6 && isTinyNumber(first, texts)) {
             return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
         }
+        if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
         val said = (sequenceOf(row) + screen.below(row)).filter {
@@ -848,6 +849,18 @@ class Look(private val raw: Screen) {
         // "Collapsed" around "Calendar, 0 items" says how the row stands, and not what it is.
         return said.firstOrNull { Clean.text(nodes[it].description) !in openOrClosed } ?: said.firstOrNull()
     }
+
+    /** "Dec 26, 2026", "44 MB", "46:07": such words stand in many rows. */
+    private fun saysNoName(i: Int): Boolean = Clean.text(nodes[i].text).let { s ->
+        Numbers.isNews(s) || Numbers.isAmount(s) || Numbers.isOnlyDay(s) || s.none(Char::isLetter)
+    }
+
+    /** The title was only read aloud, or its text didn't come. */
+    private fun titleBeside(row: Int): Int? = screen.below(row).filter {
+        val n = nodes[it]
+        n.visible && n.text.usable() == null && !n.clickable && !n.editable && n.role != Role.BUTTON &&
+            n.description.usable()?.let { d -> d.count(Char::isLetter) >= 3 && Clean.text(d) !in openOrClosed && !Numbers.isNews(Clean.text(d)) } == true
+    }.singleOrNull()
 
     private val openOrClosed = setOf(
         "collapsed", "expanded", "свернуто", "развернуто", "свёрнуто", "развёрнуто", "מכווץ", "מורחב", "згорнуто", "розгорнуто", "contraído", "contraída",
@@ -1082,7 +1095,7 @@ class Look(private val raw: Screen) {
         sign(nodes.indices.asSequence().filterNot { i -> nodes[i].text?.let { it.length <= LONGEST_CLOCK && clock.matches(it.trim()) } == true })
     }
 
-    private val clock = Regex("(?:\\d{1,3}[:.]){1,3}\\d{1,3}|\\d{1,4}(?:[.,]\\d)? ?(?:s|sec|с|сек|שנ')")
+    private val clock = Regex("(?:\\d{1,3}[.:]){1,3}\\d{1,3}|\\d{1,4}(?:[.,]\\d)? ?(?:s|sec|с|сек|שנ')")
 
     /** The same for one part of the screen, for example a list. */
     fun signatureOf(i: Int): Long = sign(screen.below(i))
@@ -1348,7 +1361,10 @@ class Look(private val raw: Screen) {
     /** The name of the open tab. Null when no tab says that it is open. */
     fun openTab(hash: WordHash): Long? {
         val tabs = nodes.indices.filter { nodes[it].role == Role.TAB && visible(it) }
-        val open = tabs.singleOrNull { nodes[it].selected }?.takeIf { tabs.size > 1 }?.let { face(it).name }
+        val chosen = tabs.filter { nodes[it].selected }
+        // Some apps call the others tabs, and the open one nothing at all, because it can't be pressed.
+        val bare = openInBar?.takeIf { o -> chosen.isEmpty() && tabsBeside(o).count { it in tabs } > 1 }
+        val open = (chosen.singleOrNull()?.takeIf { tabs.size > 1 } ?: bare)?.let { face(it).name }
         // "December" is open today and "January" next month. It is the same page.
         return open?.takeIf { Months.heading(it) == null }?.let(hash::line)
     }
