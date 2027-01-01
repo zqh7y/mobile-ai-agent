@@ -313,7 +313,7 @@ class WideTest {
 
                     How.UP, How.SIDE -> finger.moves(across(s.how))
 
-                    How.BACK -> finger.back()
+                    How.BACK -> Phone.backByFinger().also { SystemClock.sleep(BACK_MILLIS) }
 
                     else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
@@ -500,6 +500,7 @@ class WideTest {
         const val BARE = 7_000L
         const val MOST_TRIES = 10
         const val MOST_PAGES = 14
+        const val BACK_MILLIS = 700L
         const val SMALL = 30
         const val EDGE = 90
         const val A_PAGE = 3

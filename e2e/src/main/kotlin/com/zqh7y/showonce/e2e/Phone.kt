@@ -135,6 +135,12 @@ object Phone {
 
     fun back() = ui.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 
+    /** Goes back like a person: with the button of the bar below, or with a swipe from the edge. */
+    fun backByFinger() {
+        val button = words(nameless = true).flatten().firstOrNull { it.app == "com.android.systemui" && it.id.substringAfter('/') == "back" }
+        if (button != null) tap(button.box.centerX(), button.box.centerY()) else swipe(1, size.y / 2, size.x / 2, size.y / 2, 180)
+    }
+
     /** Writes into the field that has the cursor. The command of Android only knows English letters. */
     fun write(text: String) {
         if (text.all { it in ' '..'~' }) {

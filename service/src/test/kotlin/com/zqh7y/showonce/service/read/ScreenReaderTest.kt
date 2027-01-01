@@ -85,6 +85,20 @@ class ScreenReaderTest {
         assertThat(s.width to s.height).isEqualTo(m.widthPixels to m.heightPixels)
     }
 
+    /** While a page slides in, its window sticks out to the side. A place is counted from the screen, and not from that. */
+    @Test
+    fun `a page that is still sliding in doesn't change the size of the screen`() {
+        val m = service.resources.displayMetrics
+        for (aside in listOf(m.widthPixels / 10, -m.widthPixels / 10)) {
+            val box = Rect(maxOf(aside, 0), 0, m.widthPixels + aside, m.heightPixels)
+            val page = window(node(null, box), 1, active = true)
+            shadowOf(page).setBoundsInScreen(box)
+            shadowOf(service).setWindows(listOf(page))
+            val s = reader.read().screen
+            assertThat(s.width to s.height).isEqualTo(m.widthPixels to m.heightPixels)
+        }
+    }
+
     @Test
     fun `a page is read up to its two thousandth thing and not further`() {
         show(page(Screen.MAX_NODES + 1_000))

@@ -104,6 +104,29 @@ class StepMakerTest {
         icon("Bank")
     }
 
+    /** Some apps tell what stands in a field again as soon as the cursor comes into it. */
+    @Test
+    fun `a finger on a field that is already filled types nothing`() {
+        var field = -1
+        var save = -1
+        val page = screen(CHAT, title = "Team") {
+            text("Team", id = "toolbar_title")
+            field = field(text = "Night riders", hint = "Team name")
+            save = button("Save")
+        }
+        fun steps(told: String) = Show().apply {
+            see(home)
+            see(page)
+            tap(page, field)
+            events += RawText(now + 20, CHAT, field, told)
+            see(page)
+            tap(page, save)
+        }.steps().line()
+        assertThat(steps("Night riders")).doesNotContain("type(")
+        assertThat(steps("Night riders")).contains("press(Save)")
+        assertThat(steps("Night riders 2")).contains("type(Night riders 2)")
+    }
+
     private class Chats(vararg names: String) {
         val rows = ArrayList<Int>()
         val screen = screen(CHAT, title = "Chats") {

@@ -1,8 +1,10 @@
 package com.zqh7y.showonce.service.read
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -14,6 +16,7 @@ import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
+import kotlin.math.abs
 
 /** The screen at one moment, and Android's own things behind it. Only the newest one is kept, because those get old. */
 class Snapshot(
@@ -124,11 +127,30 @@ class ScreenReader(
         // on its side isn't taken for a part of itself.
         val isOnlyPart = seen != null && seen.area * 10 < metrics.widthPixels.toLong() * metrics.heightPixels * 7
         val whole = if (seen != null && active != null && hasSize(active) && !isOnlyPart) {
-            seen
+            settled(seen)
         } else {
             Box(0, 0, maxOf(metrics.widthPixels, seen?.right ?: 0), maxOf(metrics.heightPixels, seen?.bottom ?: 0))
         }
         return out.done(whole, split, service.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL)
+    }
+
+    /**
+     * A page that slides in or shrinks away still moves its window, and for a moment it sticks out of the screen or doesn't reach its edge.
+     * A place on the page would be counted from that, and the finger lands beside it.
+     */
+    private fun settled(seen: Box): Box {
+        val real = display()
+        val isNear = abs(seen.right - real.right) * 5 < real.right && abs(seen.bottom - real.bottom) * 5 < real.bottom
+        return if (isNear) real else seen
+    }
+
+    private fun display(): Box {
+        val windows = service.getSystemService(WindowManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) return windows.maximumWindowMetrics.bounds.let { Box(0, 0, it.width(), it.height()) }
+        val size = Point()
+        @Suppress("DEPRECATION")
+        windows.defaultDisplay.getRealSize(size)
+        return Box(0, 0, size.x, size.y)
     }
 
     private fun hasSize(w: AccessibilityWindowInfo): Boolean = Rect().also(w::getBoundsInScreen).let { it.width() > 0 && it.height() > 0 }
