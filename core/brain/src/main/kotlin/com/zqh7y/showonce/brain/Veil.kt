@@ -21,7 +21,8 @@ internal object Veil {
     private const val LONGEST = 3
 
     private val closes = WordList(
-        "dismiss", "close", "close sheet", "scrim", "закрыть", "סגירה", "סגור", "סגירת", "schließen", "cerrar", "fermer", "chiudi", "ignora", "fechar", "dispensar",
+        "dismiss", "close", "close sheet", "scrim", "закрыть", "סגירה", "סגור", "סגירת", "schließen", "cerrar", "fermer", "chiudi", "ignora", "fechar",
+        "dispensar",
         "zamknij", "kapat", "sluiten", "stäng", "luk", "lukk", "sulje", "закрити", "إغلاق", "رفض", "閉じる", "关闭", "關閉", "닫기", "zavřít", "bezárás", "închideți",
         "κλείσιμο", "tutup", "đóng", "ปิด", "बंद करें", "खारिज करें", "descartar", "ignorer", "afvis", "avvis", "verwerfen",
     )

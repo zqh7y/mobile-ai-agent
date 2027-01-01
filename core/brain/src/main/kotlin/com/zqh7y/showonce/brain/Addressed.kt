@@ -74,7 +74,7 @@ internal object Addressed {
         words[0].endsWith(name[0]) && words[0].length - name[0].length <= 2
 
     /** "Nice 6:11 am" is a message with its hour, and the hour says nothing about anybody. */
-    private val halves = setOf("am", "pm", "a.m.", "p.m.")
+    private val halves = setOf("\u0635", "\u0645", "am", "pm", "a.m.", "p.m.")
     private const val LONGEST = 8
     private const val KNOWN = "somebody is named"
 }

@@ -165,6 +165,7 @@ internal object Presence {
             päivä päivää viikko viikkoa kuukausi kuukautta vuosi vuotta kaksi kolme neljä viisi kuusi puoli muutama
             τελευταία φορά σύνδεση εμφάνιση ενεργός ενεργή εδώ τώρα μόλις πρόσφατα πολύ λίγο ώρα ώρες ώρας σήμερα χθες εχθές προχθές πρωί μεσημέρι απόγευμα βράδυ νύχτα μεσάνυχτα λεπτό λεπτά
             λεπτών δευτερόλεπτα μέρα μέρες ημέρα ημέρες εβδομάδα εβδομάδες μήνα μήνες χρόνο χρόνια δύο τρεις τέσσερις πέντε έξι επτά οκτώ μισή
+            قبل منذ حوالي د س ث ي
             آخر ظهور متصل متصلة نشط نشطة متاح متاحة هنا الآن للتو قليل طويل وقت لحظات لحظة اليوم أمس البارحة صباحا صباح ظهرا ظهر مساء ليلا ليل ساعة ساعات ساعتين دقيقة دقائق دقيقتين
             ثانية ثوان ثواني يوم يومين أيام أسبوع أسبوعين أسابيع شهر شهرين أشهر سنة سنوات ص م نصف ربع بضع
             terakhir dilihat terlihat aktif daring online sini sekarang baru saja tadi lalu hari kemarin pagi siang sore malam jam menit detik minggu bulan tahun satu dua tiga empat lima setengah

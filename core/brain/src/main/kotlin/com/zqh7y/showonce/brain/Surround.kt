@@ -64,6 +64,11 @@ internal object Surround {
             if (isButton && nodes[i].box.centerY > end && nodes[i].text.isNullOrBlank().not()) return@flatMap emptyList()
             if (offers.any { o -> nodes[o].box.let { it.top < nodes[i].box.bottom && it.bottom > nodes[i].box.top } }) return@flatMap emptyList()
             val raw = ChatLines.written(look, i).orEmpty()
+            if (ChatLines.isKnown(Clean.text(raw), known, hash)) return@flatMap emptyList()
+            // Who taps Enter in the show never pressed the button that sends. It is there all the same.
+            if (isButton && Meaning.SEND in Label(raw).reading.meanings && nodes[i].box.centerY in bar.top - bar.height..bar.bottom + bar.height) {
+                return@flatMap emptyList()
+            }
             if (isBelowName(look, i, names)) {
                 // What her own address is nobody knows in a chat that was never open before.
                 val isAddress = !isSeen && Clean.words(raw).size == 1 && raw.trim().startsWith('@')

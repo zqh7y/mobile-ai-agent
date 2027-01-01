@@ -31,7 +31,9 @@ internal object States {
         if (name.none(Char::isLetter) || rest.none(Char::isLetterOrDigit) || rest.length > LONGEST) return null
         val isBelow = title.substring(at.range).contains('\n')
         return name.takeIf {
-            isState(rest) || isBelow && (isSince(rest) || isSeenAt(rest)) || '\n' in at.value && Presence.isQuiet(rest) || Kinds.inLine(rest) != null ||
+            isState(rest) || isBelow && (isSince(rest) || isSeenAt(rest)) ||
+                ('\n' in at.value || rest.any(Char::isDigit) && rest.any(Char::isLetter)) && Presence.isQuiet(rest) ||
+                Kinds.inLine(rest) != null ||
                 isSmall(rest) && !isSmall(name) && (isBusy(rest) || clock.containsMatchIn(rest))
         }
     }

@@ -860,9 +860,20 @@ class Look(private val raw: Screen) {
         if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
-        val said = (sequenceOf(row) + screen.below(row)).filter {
-            nodes[it].description.usable()?.let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } == true
-        }.toList()
+        val said = (sequenceOf(row) + screen.below(row)).filter { nodes[it].description.usable() != null }
+            .partition { nodes[it].description.orEmpty().let { d -> '\n' in d || d.count { c -> c == ',' } < 2 } }
+            // The camera beside such a line isn't called like the friend.
+            .let { (said, whole) ->
+                (
+                    if (whole.isEmpty()) {
+                        said
+                    } else {
+                        said.filterNot { k ->
+                            screen.upwards(k).takeWhile { it != row }.firstOrNull { nodes[it].clickable }?.let { isWholeRow(it, row) } == false
+                        }
+                    }
+                    )
+            }
         // "Collapsed" around "Calendar, 0 items" says how the row stands, and not what it is.
         return said.firstOrNull { Clean.text(nodes[it].description) !in openOrClosed } ?: said.firstOrNull()
     }
@@ -1424,10 +1435,23 @@ class Look(private val raw: Screen) {
             val n = nodes[o]
             if (n.window != nodes[i].window || !n.visible || !n.box.contains(x, y)) continue
             if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
-            if (Sheets.isWrittenOn(screen, i, o)) continue
+            if (Sheets.isWrittenOn(screen, i, o) || isFaceOf(i, o)) continue
             if (solid(o) && !Veil.isOne(screen, o)) return Cover.Thing(o)
         }
         return noticeAt(x, y)?.let(Cover::Notice)
+    }
+
+    /**
+     * Many sites lay one big link over a whole row, and the name and the words are drawn beside it in the same box. They are what the link looks
+     * like, and not something above it. Nothing in them can be pressed.
+     */
+    private fun isFaceOf(button: Int, i: Int): Boolean {
+        val row = nodes[button].parent
+        val box = nodes[button].box
+        if (row < 0 || !nodes[button].clickable || nodes[row].box != box || !screen.isAbove(row, i)) return false
+        val piece = screen.upwards(i).first { nodes[it].parent == row }
+        return screen.children(row).count { nodes[it].clickable && nodes[it].box == box } == 1 && box.contains(nodes[piece].box) && nodes[piece].box != box &&
+            (sequenceOf(piece) + screen.below(piece)).none { nodes[it].clickable || nodes[it].longClickable || nodes[it].editable }
     }
 
     /** A small window of the system at this point, like a notification that slid in. A finger would hit it and not the page. */

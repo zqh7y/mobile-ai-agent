@@ -734,6 +734,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return Compare.onlyByCounter(scene.look.rows(list).firstOrNull { it.node == row }?.name, name)
     }
 
+    /** "Ben (2)", and "Options for Ben" on the small button in the same row. The second Ben would be called "Ben (2)" there as well. */
+    private fun saysBareName(look: Look, row: Int, name: String): Boolean {
+        val bare = Clean.text(name).takeIf { it == Numbers.withoutCounter(it) && it.isNotEmpty() } ?: return false
+        return look.screen.below(row).any { i ->
+            look.screen.nodes[i].clickable && look.visible(i) && Clean.text(look.screen.nodes[i].description).let { it != bare && it.endsWith(" $bare") }
+        }
+    }
+
+    /**
+     * "Ben (2)" in the list, and in the show his chat was called only "Ben": here the number counts what is new. Or several others in the list carry
+     * one today. Whose chat it is stands above it once it is open, and that is read before anything is written.
+     */
+    private fun countsNews(scene: Scene, now: String?, shown: String?, title: String?): Boolean {
+        if (title == null || !Compare.names(title, shown) || Compare.onlyByCounter(title, Numbers.withoutCounter(Clean.text(title)))) return false
+        if (Compare.onlyByCounter(title, shown)) return true
+        val others = scene.s.nodes.indices.filter { scene.s.nodes[it].role.holdsRows }.flatMap(scene.look::rows).mapNotNull { it.name }.distinct()
+        return others.count { !Compare.names(it, now) && Compare.onlyByCounter(it, Numbers.withoutCounter(Clean.text(it))) } >= 2
+    }
+
     // ---- Pages that were only read in part ------------------------------------------------------------------------
 
     /**
@@ -1338,7 +1357,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (exact.size > 1 && !s.cut && SameFriend.isTwice(look, scene.mark, exact, scene.hash)) return press(scene, step, sameFriend(scene, exact))
         if (exact.size > 1 && !s.cut) sameChoice(scene, exact)?.let { return press(scene, step, it) }
         fun isUnsureName(now: String?) = if (streak.isEmpty()) {
-            Compare.onlyByCounter(now, row.name)
+            Compare.onlyByCounter(now, row.name) && !countsNews(scene, now, row.name, title) && !saysBareName(look, exact[0].node, row.name.orEmpty())
         } else {
             !isCounting &&
                 !CalledToday.isSameButNumber(now, row.name, title)

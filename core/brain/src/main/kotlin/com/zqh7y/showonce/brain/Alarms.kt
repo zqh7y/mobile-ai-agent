@@ -75,10 +75,13 @@ internal object Alarms {
     )
 
     private val gone = WordList(
+        "belongs to", "now belongs", "somebody else's", "принадлежит", "належить", "שייך", "שייכת", "pertenece", "gehört jetzt", "gehört nun", "appartient",
+        "appartiene", "pertence", "należy", "behoort", "tillhör", "tilhører", "لشخص", "ait",
         "stolen", "hacked", "stole", "lost her", "lost his", "украли", "украден*", "взломали", "взломан*", "угнали", "вкрали", "вкраден*", "зламали", "зламано",
-        "נגנב", "נגנבה", "גנבו", "נפרץ", "פרצו", "robado", "robaron", "robada", "hackeado", "hackeada", "hackearon", "gestohlen", "geklaut", "gehackt",
+        "נגנב", "נגנבה", "גנבו", "נפרץ", "פרצו", "robado", "robaron", "robada", "robo de", "robo del", "hackeado", "hackeada", "hackearon",
+        "gestohlen", "geklaut", "gehackt",
         "volé", "piraté", "skradzion*", "ukradzion*", "ukradli", "zhakowan*", "rubato", "rubata", "hackerato", "hackerata", "roubado", "roubada", "roubaram",
-        "hackeada", "çalındı", "hacklendi", "gestolen", "gehackt", "stulen", "stulits", "hackad", "سرق", "مسروق", "اختراق", "مخترق",
+        "hackeada", "çalın*", "çaldır*", "hacklen*", "hackled*", "gestolen", "gehackt", "stulen", "stulits", "hackad", "سرق", "مسروق", "اختراق", "مخترق",
     )
     private const val FEWEST = 3
 }

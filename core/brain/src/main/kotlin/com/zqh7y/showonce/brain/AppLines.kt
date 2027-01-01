@@ -8,12 +8,20 @@ package com.zqh7y.showonce.brain
 internal object AppLines {
     fun isEveryday(line: String): Boolean {
         val clean = Clean.text(line)
+        if (unread.matches(clean)) return true
         if (clean.length > LONGEST || '@' in clean || Presence.warns(clean) || Alarms.isIn(clean) || who.matches(clean)) return false
         return does.matches(clean) && about.matches(clean) || news.matches(clean) && short.matches(clean) || wrote.matches(clean) && days.matches(clean) ||
             gone.matches(clean) && messages.matches(clean)
     }
 
     private const val LONGEST = 90
+
+    /** "2 unread", above the first one that is new. */
+    private val unread = Regex(
+        "\\d{1,4}\\+? (?:new |новых |חדשות )?(?:unread|new|непрочитан\\p{L}*|непрочитан\\p{L}* сообщени\\p{L}*|непрочитан\\p{L}* повідомлен\\p{L}*|" +
+            "שלא נקראו|לא נקראו|ungelesene?|no leídos?|sin leer|non lus?|non lett[io]|não lidas?|okunmamış|nieprzeczytan\\p{L}*|ongelezen|olästa?|uleste?|" +
+            "غير مقروءة|جديدة)(?: \\p{L}+)?",
+    )
 
     private val who = WordList(
         "number", "account", "group", "name", "nickname", "left", "joined", "added", "removed", "blocked", "moved", "device", "phone", "email",
