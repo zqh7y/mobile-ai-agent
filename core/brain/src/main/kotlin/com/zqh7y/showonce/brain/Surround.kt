@@ -66,7 +66,8 @@ internal object Surround {
             val raw = ChatLines.written(look, i).orEmpty()
             if (ChatLines.isKnown(Clean.text(raw), known, hash)) return@flatMap emptyList()
             // Who taps Enter in the show never pressed the button that sends. It is there all the same.
-            if (isButton && Meaning.SEND in Label(raw).reading.meanings && nodes[i].box.centerY in bar.top - bar.height..bar.bottom + bar.height) {
+            // "Send as Robin", "Send as SMS" and "Send later" say more than that.
+            if (isButton && isPlainSend(raw) && nodes[i].box.centerY in bar.top - bar.height..bar.bottom + bar.height) {
                 return@flatMap emptyList()
             }
             if (isBelowName(look, i, names)) {
@@ -85,6 +86,13 @@ internal object Surround {
             }.map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
         }.distinctBy { it.sign }
     }
+
+    /** "Send", or "Press Enter to send", and not one word more. */
+    private fun isPlainSend(raw: String): Boolean = Clean.words(Clean.text(raw)).filter { it !in enterWords }.let { left ->
+        left.size == 1 && Meaning.SEND in Label(left[0]).reading.meanings
+    }
+
+    private val enterWords = "press hit tap enter to нажмите нажми чтобы для".split(" ").toSet()
 
     private fun isNameAndQuiet(raw: String, names: List<String>): Boolean = raw.lines().filter(String::isNotBlank).let { all ->
         all.size in 2..3 && Clean.text(all[0]) in names && all.drop(1).all(Presence::isQuiet)
