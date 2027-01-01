@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.Place
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
@@ -39,6 +40,8 @@ class ShowContext(
     val inMiddle: Boolean = false,
     /** Android itself calls this app a game. */
     val isGame: (String) -> Boolean = { false },
+    /** Android never lets this app go online, bill, call or send a text message, or it is a game that can't bill. Nothing in it can cost anything. */
+    val isFree: (String) -> Boolean = { false },
 )
 
 /** Why watching has to end by itself. */
@@ -91,6 +94,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private var lastPressNode: Int? = null
     private var usedTouchAt = Long.MIN_VALUE
     private var lastStepAt = 0L
+
+    /** Since then the page stands there as it is. */
+    private var cameAt = 0L
 
     /** The last press that could choose something. Typing only ends with the press after it, so it doesn't count. */
     private var lastChoiceAt = 0L
@@ -214,7 +220,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         done.replaceAll { s ->
             val app = s.mark?.packageName ?: s.values.appPackage
             if (s.doer != Doer.APP || app == null || s.id !in last && !LastPress.isPress(s)) return@replaceAll s
-            val isOpened = justOpened(s)
+            val isOpened = justOpened(s) || context.isFree(app) && endsNothing(s)
             val known = (s.doubt ?: Doubt()).let { if (isOpened) Doubt(fine = it.open + it.fine) else it }
             val takes = s.id in last && money.takes(app) && !isOpened
             val asks = takes || s.id in unknown && !isOpened
@@ -230,6 +236,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             )
         }
     }
+
+    /** Nothing is lost by it either, as far as the button and the page tell. */
+    private fun endsNothing(s: Step): Boolean = s.doubt?.open.isNullOrEmpty() &&
+        LastPress.namesOf(s).none { Words.erasing.matches(it) } && proofs[s.id]?.let { it.endsHere || it.endsIts || it.isBinding } != true
 
     /** An entry with a price led to a page about it, and nothing there says that it was bought. */
     private fun onlyOpened(s: Step): Boolean = s.expected.newScreen && proofs[s.id]?.let { it.isOpened && !it.isTaken && !it.isPaid && !it.isTold } == true
@@ -265,6 +275,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         sentWithEnter(at, now)
         entered(at, now)
         sentWithPress(at, now)
+        if (now.still != look?.still) cameAt = at
         look = now
         lookAt = at
         menus.values.forEach { it.see(now) }
@@ -395,7 +406,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
                     // A game that is one big picture has no names to miss.
-                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { isPicture(l, it) } != true) Doer.USER else Doer.APP,
+                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { Place.isPicture(l, it) } != true) Doer.USER else Doer.APP,
                 )
             start(step, at, l, null)
             return
@@ -762,7 +773,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val picked = whose(before)
         val isUnnamed = (picked ?: openedByName(before))?.let { isUnnamed(step, before, it, hasText = true) } == true
         carriers[step.id] = if (isUnnamed) null else picked ?: leftOpen(before)
-        if (carriers[step.id] == null && !isUnnamed && !isOnlyTheApp(before) && !isAddressed(step, before)) nobodyKnows += step.id
+        if (carriers[step.id] == null && !isUnnamed && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before)) {
+            nobodyKnows += step.id
+        }
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway, step.mark?.let { it.row?.name ?: it.title ?: it.text ?: it.description })
     }
 
@@ -819,10 +832,18 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         return !hasText && step.kind !in writing || inChat.drop(at).any { it.expected.newScreen }
     }
 
+    /**
+     * Outside of a chat, most texts are for the app itself. That is sure when it can't go online and can't send anything,
+     * and when only a number was written, like "72.5".
+     */
+    private fun isForSomebody(before: Look, texts: List<SentText.Typed>): Boolean = Persons.isChat(before) ||
+        !context.isFree(before.screen.packageName.orEmpty()) && texts.any { t -> t.text.none(Char::isDigit) || t.text.any(Char::isLetter) }
+
     private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
 
     /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
-    private fun forPerson(step: Step, before: Look, hasText: Boolean): Step {
+    private fun forPerson(step: Step, before: Look, texts: List<SentText.Typed>): Step {
+        val hasText = texts.isNotEmpty()
         val picked = whose(before)
         (picked ?: openedByName(before))?.let { if (isUnnamed(step, before, it, hasText)) return step }
         // Above a list with a button for everybody stands "Chats", and that is nobody.
@@ -840,7 +861,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 } else {
                     null
                 }
-        val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && !isOnlyTheApp(before) && !isAddressed(step, before))
+        val nobodyKnows =
+            person == null &&
+                (isBlind && step.isCareful || step.once && hasText && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
 
@@ -945,7 +968,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             if (careful &&
                 before != null
             ) {
-                forPerson(step, before, texts.isNotEmpty())
+                forPerson(step, before, texts)
             } else {
                 step
             }
@@ -1094,13 +1117,19 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val named = if (!isTab && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now, isBeside = !isOther) else null
         // The list stands beside the chat, and only by the name of the row it can be told that the chat is another one.
         val newScreen = isOther || named != null
+        // He scrolled on in the meantime, and that is no work of the press.
+        val moves = now.signature != before.signature && (lastTouch?.at ?: o.at) <= o.at
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
             mark = SameFriend.shown((named ?: mark).copy(after = after, came = came(o, before, now, newScreen)), before, o.node, now),
             expected = Expected(
                 newScreen = newScreen,
-                anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
-                silent = !newScreen && (o.step.expected.silent || !o.step.expected.anyChange) && now.signature != before.signature && now.says == before.says,
+                anyChange = o.step.expected.anyChange || newScreen || moves,
+                silent = if (o.step.kind == StepKind.SET_SWITCH) {
+                    after == null && !newScreen && staysAsItIs(o, before, now)
+                } else {
+                    !newScreen && (o.step.expected.silent || !o.step.expected.anyChange) && moves && now.says == before.says
+                },
                 screen = if (newScreen) now.print(hash) else null,
                 title = if (newScreen) hash.line(now.screen.title) else null,
             ),
@@ -1116,6 +1145,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val state = after?.checked
         if (s.kind == StepKind.SET_SWITCH && state != null) s = s.copy(values = s.values.copy(switchOn = state))
         open = Open(s, o.at, o.before, o.node, o.fieldKey)
+    }
+
+    /** Some switches never tell that they were moved. That counts only when the app had its time, and nothing else on the page is new. */
+    private fun staysAsItIs(o: Open, before: Look, now: Look): Boolean {
+        val n = o.node ?: return false
+        val a = before.screen.nodes
+        val b = now.screen.nodes
+        if (lookAt - o.at < A_WHILE || a.size != b.size || before.says != now.says) return false
+        return a[n].box == b[n].box && a[n].checked == b[n].checked && a[n].state == b[n].state
     }
 
     /** In a bar of three or more another one was open before, and now it is this one. Friends to share with are ticked one after the other. */
@@ -1194,7 +1232,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     private fun nextId(): String = "s${++ids}"
 
-    private fun waited(at: Long): WaitProfile = WaitProfile(if (lastStepAt == 0L) 0 else (at - lastStepAt).coerceIn(0, 60_000))
+    /** Until the page was there. How long he thought about it after that says nothing about the app. */
+    private fun waited(at: Long): WaitProfile = WaitProfile(if (lastStepAt == 0L) 0 else (minOf(at, cameAt) - lastStepAt).coerceIn(0, 60_000))
 
     private fun fieldKey(l: Look, node: Int): String = l.screen.nodes[node].let { n -> n.viewId ?: "${l.face(node).hint}@${n.box.left},${n.box.width}" }
 
@@ -1211,17 +1250,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val face = l.face(node)
         val big = n.box.area * 3 > l.area.area
         val nameless = !face.hasName && n.viewId == null && face.label == null
-        if (isPicture(l, node)) return true
+        if (Place.isPicture(l, node)) return true
         if (n.clickable) {
             val isCalled = l.rowOf(node) != null || face.text != null || n.role == Role.BUTTON && face.hasName
             return big && l.screen.children(node).isEmpty() && !isCalled
         }
         return big || nameless
-    }
-
-    /** One picture, and nearly nothing else on the page: "Break Through game". Its name says nothing about where the finger was. */
-    private fun isPicture(l: Look, node: Int): Boolean = l.screen.nodes[node].let { n ->
-        n.role == Role.IMAGE && l.screen.children(node).isEmpty() && n.box.area * 5 > l.area.area * 4 && l.rowOf(node) == null
     }
 
     companion object {
@@ -1241,6 +1275,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L
         private const val MOST_OWN = 12
+        private const val A_WHILE = 1_500L
         private val writing = setOf(StepKind.TYPE, StepKind.ENTER)
         private val opens = setOf(StepKind.OPEN_APP, StepKind.HOME)
         private val pressing =

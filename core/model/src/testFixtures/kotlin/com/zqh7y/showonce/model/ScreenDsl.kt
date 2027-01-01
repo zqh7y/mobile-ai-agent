@@ -126,8 +126,20 @@ class ScreenBuilder(private val packageName: String, private val title: String?,
     /** Any other node, written out completely. Parent, number and window are filled in. */
     fun node(node: Node): Int = add(node.copy(parent = parent))
 
-    fun group(id: String? = null, clickable: Boolean = false, description: String? = null, role: Role = Role.GROUP, box: Box? = null, inside: ScreenBuilder.() -> Unit): Int =
-        nest(Node(role = role, viewId = id(id), clickable = clickable, description = description, box = Box(0, 0, 1, 1)), box, sideways = false, inside)
+    fun group(
+        id: String? = null,
+        clickable: Boolean = false,
+        description: String? = null,
+        role: Role = Role.GROUP,
+        box: Box? = null,
+        isSelected: Boolean = false,
+        inside: ScreenBuilder.() -> Unit,
+    ): Int = nest(
+        Node(role = role, viewId = id(id), clickable = clickable, selected = isSelected, description = description, box = Box(0, 0, 1, 1)),
+        box,
+        sideways = false,
+        inside,
+    )
 
     fun horizontal(id: String? = null, clickable: Boolean = false, box: Box? = null, inside: ScreenBuilder.() -> Unit): Int =
         nest(Node(role = Role.GROUP, viewId = id(id), clickable = clickable, box = Box(0, 0, 1, 1)), box, sideways = true, inside)

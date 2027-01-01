@@ -3,10 +3,14 @@ package com.zqh7y.showonce.brain
 import com.google.common.truth.Truth.assertThat
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Mark
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
+import com.zqh7y.showonce.model.WindowInfo
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.screen
 import org.junit.Test
 import java.time.LocalDate
@@ -343,5 +347,40 @@ class LookAlikesTest {
         val now = chats("Dana", "Lea", "Anna")
         val a = finder.find(now.screen, Step("s1", StepKind.PICK_IN_LIST, mark(shown, "0"), values = StepValues(byPosition = true)), hash)
         assertFound(a, now, "0")
+    }
+
+    /** A web page rounds up: the picture that fills it is two dots wider than the frame it lies in. */
+    @Test
+    fun `the finger hits the picture and not the frame around it`() {
+        val whole = Box(0, 0, 1_080, 2_400)
+        val more = Box(0, 0, 1_082, 2_402)
+        val nodes = arrayOf(
+            Node(role = Role.WEB, box = whole),
+            Node(parent = 0, role = Role.IMAGE, text = "Some game", box = more, clickable = true),
+        )
+        val s = Screen("com.some.game", width = 1_080, height = 2_400, nodes = nodes.toList(), windows = listOf(WindowInfo(WindowKind.APP, "com.some.game", box = whole)))
+        assertThat(Look(s).at(500, 900)).isEqualTo(1)
+    }
+
+    /** New apps say in an empty thing inside of it that something is a tab. */
+    @Test
+    fun `a bar told in two parts is a bar and no list of people`() {
+        fun tab(k: Int) = Box(k * 270, 2_127, k * 270 + 255, 2_337)
+        val nodes = ArrayList<Node>()
+        nodes += Node(role = Role.GROUP, box = Box(0, 0, 1_080, 2_400))
+        nodes += Node(parent = 0, role = Role.LIST, box = Box(0, 2_127, 1_080, 2_337), rows = 1)
+        for ((k, name) in listOf("Calls", "Contacts", "Bonds", "Width").withIndex()) {
+            val me = nodes.size
+            nodes += Node(parent = 1, child = k, box = tab(k), clickable = true, row = 0)
+            nodes += Node(parent = me, role = Role.TEXT, text = name, box = tab(k).copy(top = 2_253, bottom = 2_295))
+            nodes += Node(parent = me, child = 1, role = Role.TAB, box = tab(k))
+        }
+        val windows = listOf(WindowInfo(WindowKind.APP, "com.calls", box = Box(0, 0, 1_080, 2_400)))
+        val s = Screen("com.calls", width = 1_080, height = 2_400, nodes = Roles.joined(nodes), windows = windows)
+        assertThat(Look(s).rowOf(2)).isNull()
+        assertThat(s.nodes.filter { it.clickable }.map { it.role }.distinct()).containsExactly(Role.TAB)
+        // One that says itself what it is stays what it is.
+        val other = nodes.map { if (it.clickable) it.copy(role = Role.IMAGE) else it }
+        assertThat(Roles.joined(other)).isEqualTo(other)
     }
 }

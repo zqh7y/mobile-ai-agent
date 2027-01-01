@@ -107,6 +107,8 @@ class Seeker(
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
     private val justOpened: Boolean = false,
+    /** "Back" was pressed a moment ago, and a slow phone may still show the page before. */
+    private val isLeaving: Boolean = false,
     /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
     private val mayReopen: Boolean = true,
     /** He is on his way to the button himself. Then nobody goes back or opens the app anew under his finger. */
@@ -131,6 +133,7 @@ class Seeker(
     private var started = -1L
     private var wasLoading = false
     private var lastSignature = 0L
+    private var lastStill = 0L
     private var quietSince = 0L
 
     private var foundBox: Box? = null
@@ -196,6 +199,9 @@ class Seeker(
         val changed = look.signature != lastSignature
         if (changed) {
             lastSignature = look.signature
+        }
+        if (look.still != lastStill) {
+            lastStill = look.still
             quietSince = now
         }
 
@@ -510,8 +516,8 @@ class Seeker(
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
         val move = search(look, reason, now)
         // The app was left open somewhere else, and nothing was done in it yet. Before anybody is asked, it begins at its start, once.
-        // On the page from the show a new start brings nothing: the button is gone or has another name.
-        val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && sameAs(step.mark?.screen, look) < KNOWN_SCREEN
+        // On the very page from the show a new start brings nothing: the button is gone or has another name.
+        val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && (backs > 0 || isNotTheVeryPage(look) || isOtherList(reason))
         if (move == Move.AskShow && justOpened && mayReopen && !isLed && !reopened && isElsewhere && !hasDraft(look)) {
             step.mark?.packageName?.let { return reopen(it, now) }
         }
@@ -544,7 +550,11 @@ class Seeker(
             return Move.HideKeyboard
         }
         val limit = limit(look)
-        if (reason == NotHere.DISABLED) return askWhenLate(look, now)
+        // The open tab often can't be pressed, and it doesn't have to be.
+        if (reason == NotHere.DISABLED) {
+            val isOpen = passed >= patience.quietToGoBack && quiet >= patience.quietToScroll && isTabOpen(look) && alreadyThere(look)
+            return if (isOpen) Move.Skip else askWhenLate(look, now)
+        }
 
         if (reason != NotHere.OTHER_APP && !(scrolling == null && isBehindOurList(look))) {
             val known = sameAs(step.mark?.screen, look)
@@ -597,7 +607,7 @@ class Seeker(
                 }
             }
             // This is the right page, so going back would only lead away from it.
-            if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
+            if (known >= KNOWN_SCREEN || hasTurned) return if (isLeftOpen(look, now)) Move.AskShow else askWhenLate(look, now)
         }
 
         // Another page: wait first, then try to get back to a page we know.
@@ -612,7 +622,7 @@ class Seeker(
         // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
         // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
         if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
-        val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
+        val early = if (justOpened && !isLeaving) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
         // How long it took in the show may only say how long somebody read the page. One that is whole and quiet stays as it is.
@@ -633,6 +643,23 @@ class Seeker(
         }
         return Move.AskShow
     }
+
+    /** What stands in a list is no part of what a page is known by, so the lists behind two tabs can look like one page. */
+    private fun isOtherList(reason: NotHere): Boolean = reason == NotHere.ROW_NOT_SEEN && step.person == null && !oneOfMany
+
+    /** Some word of the show is missing here, and not only the one on the button. Or the page had so few that another one could say the same. */
+    private fun isNotTheVeryPage(look: Look): Boolean {
+        val m = step.mark ?: return true
+        val others = m.screen.copy(texts = m.screen.texts - setOfNotNull(hash.line(m.text), hash.line(m.description), hash.line(m.title)))
+        return others.ids.size + others.texts.size < HARDLY_ANY || sameAs(others, look) < THE_VERY_PAGE
+    }
+
+    /**
+     * The pages of one app have their bars in common, so another one of them looks nearly like ours. The app was left open there, it is
+     * finished with loading, and more waiting won't bring the button. A new start will.
+     */
+    private fun isLeftOpen(look: Look, now: Long): Boolean = justOpened && mayReopen && !isLed && !reopened && !hasTurned &&
+        isNotTheVeryPage(look) && !look.isLoading && now - quietSince >= patience.beforeGoingBack && now - started >= patience.shortest && !hasDraft(look)
 
     /** Many apps open where they were left, for example in the last chat. The list is one page back, and waiting here won't bring it. */
     private fun isBehindOurList(look: Look): Boolean =
@@ -717,7 +744,7 @@ class Seeker(
         val e = step.expected
         if (step.once || step.doer != Doer.APP) return false
         // The pages behind two tabs can look so alike that the show didn't count it as a new one.
-        if (!e.newScreen) return step.kind == StepKind.PRESS && isTabOpen(look)
+        if (!e.newScreen) return step.kind in listOf(StepKind.PRESS, StepKind.HOLD) && (isTabOpen(look) || isChosen(look))
         val there = sameAs(e.screen, look)
         return when (step.kind) {
             // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
@@ -761,6 +788,18 @@ class Seeker(
                     (step.expected.newScreen || m.after?.selected == true) && name == look.openInBar?.let { hash.line(look.face(it).name) }
                 )
         } == true
+
+    /** One of a few round buttons. Many apps call the chosen one no button any more, and it can't be pressed: there is nothing left to do. */
+    private fun isChosen(look: Look): Boolean {
+        val name = step.mark?.takeIf { it.role == Role.RADIO && it.row == null }?.let { hash.line(it.name) } ?: return false
+        // "Medium" on another page answers another question.
+        if (sameAs(step.mark?.screen, look) < KNOWN_SCREEN) return false
+        val nodes = look.screen.nodes
+        val same = nodes.indices.filter { look.visible(it) && hash.line(look.face(it).name) == name && (nodes[it].checked || nodes[it].selected) }
+        return same.singleOrNull()?.let { i ->
+            !nodes[i].clickable && look.screen.children(nodes[i].parent).any { it != i && nodes[it].role == Role.RADIO && nodes[it].clickable }
+        } == true
+    }
 
     /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
     private fun ourTab(look: Look): Int? {
@@ -865,6 +904,9 @@ class Seeker(
             look.visible(i) && look.pressable(i) == i && look.screen.nodes[i].enabled &&
                 Label(look.face(i).name).reading.let { it.rest.isEmpty() && it.meanings.any(m::contains) }
         }
+        // Every field of it is still empty. That form was only opened.
+        val fields = look.screen.nodes.indices.filter { look.visible(it) && look.screen.nodes[it].editable && !look.isChoice(it) }
+        if (justOpened && fields.size >= 2 && fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint } }) return false
         return has(Meaning.SAVE) && has(Meaning.DISCARD, Meaning.CANCEL)
     }
 
@@ -929,6 +971,8 @@ class Seeker(
 
         private const val KNOWN_SCREEN = 0.5
         private const val SURELY_THERE = 0.8
+        private const val THE_VERY_PAGE = 0.95
+        private const val HARDLY_ANY = 3
 
         /** So much of a page is still there that it may be the same one. */
         private const val ALIKE = 0.2

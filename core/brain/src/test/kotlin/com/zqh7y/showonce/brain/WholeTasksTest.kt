@@ -113,8 +113,8 @@ internal class WholeTask(val name: String, val costly: String?, val isGame: Bool
         return out
     }
 
-    fun steps(): List<Step> {
-        val c = ShowContext("com.zqh7y.showonce", setOf(HOME), LocalDate.of(2026, 12, 25), isGame = { isGame })
+    fun steps(isFree: Boolean = false): List<Step> {
+        val c = ShowContext("com.zqh7y.showonce", setOf(HOME), LocalDate.of(2026, 12, 25), isGame = { isGame }, isFree = { isFree })
         return StepMaker.makeSteps(trace(), c, WordHash("w"))
     }
 
@@ -170,6 +170,27 @@ internal class WholeTasksTest {
 
     private val money = WholeTask.read(WholeTasks.money)
     private val everyday = WholeTask.read(WholeTasks.everyday)
+
+    /** What Android never lets online can't take anything. Only what the page itself says about money or a loss is asked about. */
+    @Test
+    fun `an app that can't go online is asked about less, and never less where the page speaks of it`() {
+        val (on, off) = listOf(false, true).map { o -> (money + everyday).map { t -> t.steps(o) } }
+        val w = WordHash("w")
+        val general = setOf(w.of(MoneyApps.TAKES), w.of(MoneyApps.UNKNOWN))
+        var fewer = 0
+        for ((a, b) in on.zip(off)) {
+            assertThat(b.map { it.kind to it.doer }).isEqualTo(a.map { it.kind to it.doer })
+            for ((x, y) in a.zip(b)) {
+                val said = x.doubt?.open.orEmpty() - general
+                assertWithMessage("${x.mark?.name}").that(y.doubt?.open.orEmpty()).containsAtLeastElementsIn(said)
+                if (x.isAsked && !y.isAsked) fewer++
+            }
+        }
+        assertThat(fewer).isGreaterThan(0)
+        val asked = on.flatten().filter { it.isAsked }.map { it.mark?.name }
+        val losing = off.flatten().filter { s -> s.mark?.name in asked && LastPress.namesOf(s).any { Words.erasing.matches(it) } }
+        assertThat(losing.filterNot { it.isAsked || it.doer == Doer.USER }).isEmpty()
+    }
 
     /** True for a question that only comes because the app takes money. */
     private fun WholeTask.newSigns() = steps().filter { it.isAsked }.map { it.doubt?.open == setOf(WordHash("w").of(MoneyApps.TAKES)) }

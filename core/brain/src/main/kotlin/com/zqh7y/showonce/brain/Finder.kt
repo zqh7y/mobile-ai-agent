@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain
 
 import com.zqh7y.showonce.model.AfterPress
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Neighbour
 import com.zqh7y.showonce.model.Node
@@ -104,11 +105,33 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (step.kind == StepKind.PICK_DATE && (step.values.date ?: step.values.dateLabel) != null) return pickDay(scene, step, today)
 
         val fits = candidates(scene, step.kind).filter { killedBy(scene, it, null) == null }
-        val answer = decide(scene, step, fits.map { score(scene, it) }.sortedByDescending { it.score })
+        val answer = decide(scene, step, fits.map { score(scene, it) }.sortedByDescending { it.score }).let { samePlace(scene, step, it) ?: it }
         // A press on a switch that is right already would make it wrong.
         val holder = (answer as? Answer.Found)?.takeIf { step.kind == StepKind.SET_SWITCH }?.let { look.stateHolder(it.node) }
         return if (holder != null && s.nodes[holder].checked == step.values.switchOn) Answer.AlreadyDone else answer
     }
+
+    /**
+     * Every word on the page is what it was in the show, and one of them stands exactly where it stood. Then a button without a name is that
+     * button, and of two called "02" it is the one for the minutes. Never for what counts, for somebody, or in a chat, where the stickers move up.
+     * On a page with hardly a word the thing beside it has to be the same one, and nobody else may come near.
+     */
+    private fun samePlace(scene: Scene, step: Step, answer: Answer): Answer? {
+        val all = (answer as? Answer.Unsure)?.candidates ?: return null
+        val mark = scene.mark
+        if (step.once || step.person != null || step.doer != Doer.APP || step.kind !in placed || mark.row != null || mark.after != null) return null
+        if (mark.screen != scene.print || scene.s.cut || scene.look.isLoading || Persons.isChat(scene.look)) return null
+        // Whoever has all of it lies exactly where it lay, beside the same words as before.
+        val best = all.singleOrNull { c -> c.why.all { it.points > it.of - 0.01 } && placeSigns.all { s -> c.why.any { it.sign == s } } } ?: return null
+        // A web page that hides the name of a link may have another link there by now. What a step is called has to be all that is known about it.
+        if (scene.s.isInWeb(best.node) || !isCalledTheSame(mark, MarkMaker.mark(scene.look, best.node, scene.hash))) return null
+        val isAlone = best.why.any { it.sign == "neighbours" } && all.all { it === best || it.score < best.score - config.lead * 2 }
+        if (mark.screen.texts.size < WHOLE_PAGE && !isAlone) return null
+        return press(scene, step, best).takeIf { it is Answer.Found }
+    }
+
+    private fun isCalledTheSame(a: Mark, b: Mark): Boolean = a.text == b.text && a.description == b.description && a.hint == b.hint && a.title == b.title &&
+        a.label == b.label && a.line == b.line && a.row == b.row
 
     /** On two days he said that "Anna 46" and "Anna 47" are Anna, who was "Anna 45" in the show. Then the number is none of her name. */
     private fun isCounting(step: Step): Boolean {
@@ -1063,7 +1086,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun popup(look: Look, window: Int?, node: Int?, hash: WordHash): PopupInfo {
         val s = look.screen
         val info = window?.let { s.windows[it] }
-        val sheet = node?.let { n -> s.upwards(n).takeWhile { s.nodes[it].box.area * 10 < look.area.area * 9 }.last() }
+        val sheet = node?.let { n -> s.upwards(n).takeWhile { s.nodes[it].box.area * 10 < look.area.area * 9 }.lastOrNull() ?: n }
         val print = if (window != null) {
             look.print(hash, window)
         } else {
@@ -1276,7 +1299,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (row.name == null) return Answer.Unsure(emptyList())
         val searched = if (list != null) listOf(list) else lists
         // When no id says that this is the list, the little pictures of the stories at the top are no chats.
-        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && (isListOf(scene, l) || isLikeShown(scene, it.node)) } }
+        // A shelf in the list is no row itself. It would be called like the first thing on it.
+        val all = searched.flatMap { l -> look.rows(l).filter { !it.ad && it.node !in lists && (isListOf(scene, l) || isLikeShown(scene, it.node)) } }
         fun name(r: Row): String? = CalledToday.nameOf(r, row.name)
         val hits = all.filter { Compare.names(name(it), row.name) }.ifEmpty { all.filter { Compare.rows(name(it), row.name) } }
         // The exact name wins over the name with a changed counter.
@@ -1398,6 +1422,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     private companion object {
+        private val placeSigns = setOf("path", "place")
+        private val placed = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.TYPE)
+
+        /** With fewer words than this many pages look the same. */
+        private const val WHOLE_PAGE = 5
+
         /** With fewer ids than this a page can't be told from another one. */
         private const val FEW_IDS = 4
 

@@ -10,6 +10,16 @@ internal object Place {
     /** Not one word and nothing to press: a drawing, or an app that is still loading. */
     fun isUntold(look: Look): Boolean = look.screen.nodes.none { it.visible && (it.clickable || !it.text.isNullOrBlank() || !it.description.isNullOrBlank()) }
 
+    /** A web page, and not one word of it is there. */
+    fun isEmptyWeb(look: Look): Boolean = look.screen.nodes.let { all ->
+        all.any { it.role == Role.WEB } && all.none { it.visible && (!it.text.isNullOrBlank() || !it.description.isNullOrBlank()) }
+    }
+
+    /** One picture, and nearly nothing else on the page: "Break Through game". Its name says nothing about where the finger was. */
+    fun isPicture(l: Look, node: Int): Boolean = l.screen.nodes[node].let { n ->
+        n.role == Role.IMAGE && l.screen.children(node).isEmpty() && n.box.area * 5 > l.area.area * 4 && l.rowOf(node) == null
+    }
+
     /** A small thing on a map or a drawing that says what it is. */
     private fun isOnDrawing(look: Look, i: Int): Boolean = look.screen.upwards(i).drop(1).any { up ->
         val n = look.screen.nodes[up]
@@ -20,6 +30,7 @@ internal object Place {
     fun isCovered(look: Look, x: Int, y: Int): Boolean {
         val s = look.screen
         val hit = look.at(x, y) ?: return false
+        if (isPicture(look, hit)) return false
         // A web page has names. If it told none during the show, it was slow or failed to, and nobody knows what lay there.
         if (s.isInWeb(hit)) return true
         val n = look.pressable(hit) ?: hit

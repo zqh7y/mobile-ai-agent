@@ -560,4 +560,40 @@ class SeekerTest {
         assertThat(later.play()).isNotEqualTo(Move.NobodyThere)
         assertThat(later.reopened).isEqualTo(0)
     }
+
+    /** A game counts the seconds. That is no page that still moves, and he doesn't wait two minutes for the question. */
+    @Test
+    fun `a clock that runs on the page doesn't keep it waiting`() {
+        fun waited(clock: Boolean): Long {
+            val p = Play(Seeker(pick("Anna"), hash)) { p ->
+                screen("com.chat", title = "Game") {
+                    text("Blocks", id = "title")
+                    text(if (clock) "0:%02d".format(p.now / 100 % 60) else "0:00", id = "time")
+                    button("Undo", id = "undo")
+                }
+            }
+            p.play()
+            return p.now
+        }
+        assertThat(waited(clock = true)).isAtMost(waited(clock = false) + 1_000)
+    }
+
+    /** The bars at the top and at the bottom are the same on every page of the app. It is another page all the same, and waiting won't bring the button. */
+    @Test
+    fun `an app that was left open on a page with the same bars begins at its start`() {
+        fun page(vararg own: String) = screen("com.photos", title = "Photos") {
+            for (t in listOf("Photos", "Albums", "Search", "Settings", "Help")) text(t)
+            for ((k, t) in own.withIndex()) button(t, id = null, box = Box(40, 900 + k * 200, 500, 1_020 + k * 200))
+        }
+        val shown = page("Today", "By date")
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(shown, shown.nodes.indexOfLast { it.clickable }, hash))
+        val p = Play(Seeker(step, hash, justOpened = true)) { if (it.reopened > 0) shown else page("New album") }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.reopened).isEqualTo(1)
+        assertThat(p.now).isLessThan(20_000)
+        // What was done in the app already would be lost.
+        val later = Play(Seeker(step, hash, justOpened = false)) { page("New album") }
+        assertThat(later.play()).isEqualTo(Move.AskShow)
+        assertThat(later.reopened).isEqualTo(0)
+    }
 }

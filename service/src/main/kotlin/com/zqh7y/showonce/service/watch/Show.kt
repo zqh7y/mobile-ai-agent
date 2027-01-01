@@ -346,7 +346,8 @@ internal class Show(
                 appName = body.phone::name,
                 signer = body.phone::signer,
                 inMiddle = inMiddle,
-                isGame = body.kinds::isGame,
+                isGame = body.kinds::isSellingGame,
+                isFree = body.kinds::isFree,
             )
         }
     }

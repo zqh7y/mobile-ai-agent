@@ -302,6 +302,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private class Left(val to: Int, val heading: String?, val hadKeyboard: Boolean, val things: Int)
     private var left: Left? = null
 
+    /** The step for which a page was left last. */
+    private var leftFor = -1
+
     /** What stood at the top in place of the name from the show, and he was asked about it. */
     private val places = HashSet<String>()
 
@@ -911,6 +914,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             replaceText,
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
+            isLeaving = leftFor == i,
             mayReopen = losesNothing(i),
             isLed = ledAt == i,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
@@ -1176,7 +1180,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
             }
             // A page that is just closing gets a moment to go.
-            return if (now - stateSince < patience.unsureFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+            // And a web page that hasn't told anything yet is still on its way.
+            val limit = if (Place.isEmptyWeb(look)) patience.shortest else patience.unsureFor
+            return if (now - stateSince < limit) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
         }
         val shown = Action.SwipeOver(step.values.swipe ?: Swipe.UP, x, y)
         if (step.values.swipe == Swipe.LEFT || step.values.swipe == Swipe.RIGHT) {
@@ -2597,8 +2603,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val field = before?.let { b -> node?.let { SentText.field(look, b.screen.nodes[it]) } }?.takeUnless { isOtherChat(step, look) }
             return yourTurn(i, YourTurnReason.KEYBOARD, field, look, now, blocks = false)
         }
-        if (!reach.out[i] && !step.once && !mayTakeText(step) && opensAPage(i, step) && wasThereAlready(i, step, look)) return next(now)
+        if (!reach.out[i] && !step.once && !mayTakeText(step) && opensAPage(i, step) && wasThereAlready(i, step, look, since)) return next(now)
         if (!reach.out[i] && isChosenAlready(step, look) && since >= patience.shortest) return next(now)
+        // In the show this switch never told that it was moved, and the page is as it was then.
+        if (step.kind == StepKind.SET_SWITCH && step.expected.silent && since >= patience.shortest && before?.says == look.says) return next(now)
         val opens = leadsOn(step) || opensByName(i)
         val harmless = opens && isHarmless(i, step)
         // A slow page may still come, and after the last step nothing else would tell. A second press could do it twice.
@@ -2706,12 +2714,18 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      * The app was left on the very page this button leads to, like a tab at the bottom. So the press changed nothing, and nothing is missing.
      * What came with the press in the show is here, and what went with it isn't.
      */
-    private fun wasThereAlready(i: Int, step: Step, look: Look): Boolean {
+    private fun wasThereAlready(i: Int, step: Step, look: Look, since: Long): Boolean {
         val was = step.mark?.screen ?: return false
         val then = step.expected.screen ?: steps.getOrNull(i + 1)?.step?.mark?.takeIf { it.packageName == look.screen.packageName }?.screen ?: return false
         val here = look.print(hash)
         val came = (then.ids - was.ids).map { it in here.ids } + (then.texts - was.texts).map { it in here.texts }
         val went = (was.ids - then.ids).map { it in here.ids } + (was.texts - then.texts).map { it in here.texts }
+        // Some pages only have the words of the bar that is on all of them. Then the next button has to be here as well,
+        // the page had its time, and nothing is sent next.
+        if (came.isEmpty()) {
+            val isLate = since >= patience.shortest && steps.getOrNull(i + 1)?.step?.once == false
+            return isLate && went.size >= FEW_SIGNS * 2 && went.none { it } && Reach.isSame(then, here) && nextIsHere(i, look)
+        }
         return came.any { it } && came.size + went.size >= FEW_SIGNS && came.count { !it } * 5 <= came.size && went.count { it } * 5 <= went.size
     }
 
@@ -2791,6 +2805,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun leave(to: Int, look: Look): List<RunEffect> {
+        leftFor = to
         left = Left(to, Persons.heading(look), look.screen.keyboard != null, look.screen.nodes.count { it.visible })
         return aside(Action.Back, look)
     }

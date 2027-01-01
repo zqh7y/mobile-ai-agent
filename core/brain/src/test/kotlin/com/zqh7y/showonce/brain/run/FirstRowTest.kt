@@ -120,14 +120,14 @@ internal class FirstRowTest {
     }
 
     /** A list of episodes as some apps show it: the title is only read aloud, and beside the day stands how big the file is. */
-    private fun files(n: Int, titles: Map<Int, String>) = Made(Day(n)) {
+    private fun files(n: Int, titles: Map<Int, String>, isAloud: Boolean = false) = Made(Day(n)) {
         page("home", "Radio") {
             bar("Garden radio")
             list(id = "all", box = Box(0, 300, 1080, 300 + titles.size * 200)) {
                 titles.entries.sortedByDescending { it.key }.forEachIndexed { k, (day, title) ->
                     val y = 300 + k * 200
                     row(id = "item", clickable = true, box = Box(0, y, 1080, y + 190)) {
-                        node(Node(viewId = "com.chat:id/padding", description = title, box = Box(32, y + 5, 43, y + 185)))
+                        if (isAloud) node(Node(viewId = "com.chat:id/padding", description = title, box = Box(32, y + 5, 43, y + 185)))
                         text("Dec $day", id = "published", box = Box(230, y + 60, 330, y + 100))
                         text("1.4 MB", id = "size", box = Box(360, y + 60, 460, y + 100))
                         icon("Play", id = "go", box = Box(900, y + 30, 1040, y + 150))
@@ -147,6 +147,18 @@ internal class FirstRowTest {
         val now = run(files(1, old + (22 to "Snow in the garden")), t, null)
         assertThat(now.got).isEmpty()
         assertThat(now.asked).isEqualTo(1)
+    }
+
+    @Test
+    fun `a title that is only read aloud says which one it is`() {
+        val old = mapOf(21 to "Bees in winter", 14 to "Planting bulbs", 7 to "The first frost")
+        val t = shown(files(0, old, isAloud = true)) { touch("newest", false) { l, i -> l.face(i).name == "Play" } }
+        assertThat(t.item.mark?.row?.name).isEqualTo("Bees in winter")
+        assertThat(run(files(1, old + (22 to "Snow in the garden"), isAloud = true), t, null).got).containsExactly("Bees in winter")
+        // It is gone, and the one on top is another one.
+        val gone = run(files(1, old - 21 + (22 to "Snow in the garden"), isAloud = true), t, null)
+        assertThat(gone.got).isEmpty()
+        assertThat(gone.asked).isEqualTo(1)
     }
 
     @Test
