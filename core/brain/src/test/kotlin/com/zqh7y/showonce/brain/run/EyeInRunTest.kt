@@ -1,0 +1,84 @@
+package com.zqh7y.showonce.brain.run
+
+import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.eye.Eye
+import com.zqh7y.showonce.brain.eye.Likeness
+import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Task
+import org.junit.Test
+
+/** The app's own small net helps where the rules don't know. It may be wrong, so it only does what does no harm. */
+internal class EyeInRunTest {
+    private fun timer(day: Int, name: String, id: String, others: Int = 1, at: Int = 700, after: String = "Running") = Made(Day(day)) {
+        page("home", "Timer") {
+            text("Round of today", id = "title", box = Box(60, 200, 900, 280))
+            button("Statistics", id = "other", box = Box(60, 400, 1000, 540))
+            repeat(others) { k -> button(name, id = if (others == 1) id else "$id$k", box = Box(60, at + k * 300, 1000, at + 140 + k * 300)) }
+        }
+        page("item", after) { text(after, id = "state", box = Box(60, 200, 900, 280)) }
+        press { what, _ ->
+            got += what
+            go("item")
+        }
+    }
+
+    private fun taskOf(app: Made, name: String): Task = shown(app) { touch("first", false) { l, i -> l.face(i).name == name } }
+
+    private class Ran(val asked: Int, val got: List<String>, val task: Task)
+
+    private fun run(app: Made, t: Task): Ran {
+        var asked = 0
+        val phone = FakePhone(app, RunMachine())
+        phone.onAsk = { _, p ->
+            asked++
+            listOf(RunEvent.Stop(p.now + 1_000))
+        }
+        phone.run(t)
+        return Ran(asked, app.got, phone.saved ?: t)
+    }
+
+    @Test
+    fun `the net is in the app and fits the numbers it is given`() {
+        assertThat(Eye.own).isNotNull()
+        val look = Look(timer(1, "Start", "start").apply { isFront = true }.screen(0))
+        val mark = checkNotNull(taskOf(timer(0, "Start", "start"), "Start").flat[1].step.mark)
+        val rows = Likeness(mark, checkNotNull(mark.sight), look, WordHash("s")).rows()
+        assertThat(rows).isNotEmpty()
+        assertThat(rows.all { r -> r.size == Likeness.WIDE && r.all { it in -1.01f..1.6f } }).isTrue()
+    }
+
+    @Test
+    fun `it knows the button again on its own page and is not sure on a page without it`() {
+        val eye = checkNotNull(Eye.own)
+        val task = taskOf(timer(0, "Start", "start"), "Start")
+        val mark = checkNotNull(task.flat[1].step.mark)
+        val hash = WordHash(task.salt)
+        val there = Look(timer(1, "Start", "start", at = 1300).apply { isFront = true }.screen(0))
+        val found = checkNotNull(eye.find(mark, there, hash))
+        assertThat(there.face(found.node).name).isEqualTo("Start")
+        assertThat(found.sure).isGreaterThan(0.9f)
+        val without = Look(timer(1, "Nothing here", "x", others = 0).apply { isFront = true }.screen(0))
+        assertThat(eye.find(mark, without, hash)?.sure ?: 0f).isLessThan(0.9f)
+    }
+
+    @Test
+    fun `what has another name today is another button, and the user is asked`() {
+        val task = taskOf(timer(0, "Start", "start"), "Start")
+        for (name in listOf("Buy now", "Pay 4.99", "Delete account", "Send", "Call", "Subscribe", "Uninstall", "Share")) {
+            val r = run(timer(1, name, "start"), task)
+            assertThat(r.got).isEmpty()
+            assertThat(r.asked).isAtLeast(1)
+        }
+    }
+
+    @Test
+    fun `what costs money, sends or deletes is never pressed on the word of the net`() {
+        for (name in listOf("Buy now", "Pay 4.99", "Delete account", "Subscribe", "Uninstall")) {
+            val task = taskOf(timer(0, name, "start"), name)
+            val r = run(timer(1, name, "fab_main", at = 1500), task)
+            assertThat(r.got).isEmpty()
+        }
+    }
+}

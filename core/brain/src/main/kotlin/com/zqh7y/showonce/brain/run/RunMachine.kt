@@ -58,6 +58,7 @@ import com.zqh7y.showonce.brain.TextMatch
 import com.zqh7y.showonce.brain.Walk
 import com.zqh7y.showonce.brain.Welcome
 import com.zqh7y.showonce.brain.WordHash
+import com.zqh7y.showonce.brain.eye.Eye
 import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.onlyOpens
@@ -83,7 +84,7 @@ import kotlin.math.abs
  * Decides what happens during a run. The table is in `docs/run-machine.md`. It never touches the phone: it
  * gets events and answers with effects, so whole runs can be tested on the PC.
  */
-class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Patience = Patience()) {
+class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Patience = Patience(), private val eye: Eye? = Eye.own) {
     var state: RunState = RunState.Idle
         private set
     var task: Task? = null
@@ -463,6 +464,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         ledAt = -1
         walks.clear()
         pointedAt.clear()
+        recognised.clear()
+        advice = null
         inDoubt.clear()
         alone.clear()
         strangers.clear()
@@ -1294,7 +1297,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             next(now)
         } else {
             // Something is different in this chat. First of all it may be the wrong one.
-            (if (step.doer == Doer.APP) isPerhapsOther(i, look, now) else null) ?: ask(i, Question.Which(step, m.nodes, look), now)
+            (if (step.doer == Doer.APP) isPerhapsOther(i, look, now) else null) ?: recognise(i, step, look, now)
+                ?: ask(i, Question.Which(step, m.nodes, look), now)
         }
 
         // Nobody finds her in the list of another team.
@@ -1304,7 +1308,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             notes += RunNote.Already(step)
             next(now)
         } else {
-            otherPlace(i, step, look, now) ?: ask(i, Question.Show(step), now)
+            otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: ask(i, Question.Show(step), now)
         }
 
         is Move.NobodyThere -> skipPerson(i, RunNote.Skipped(personOf(i) ?: step.mark?.row?.name.orEmpty()), now)
@@ -2668,6 +2672,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             ledAt = i
             return goTo(i, now)
         }
+        val known = advice?.takeIf { it.first == i }?.let { (_, c) -> learn(i, c.at, c.node, now) }.orEmpty()
+        advice = null
         if (step.doer == Doer.APP) done++
         if (last?.let { l -> before?.let { aftermath.isNewPage(it, l) } } == true) fingers.newPage()
         val t = task?.let { FirstRows.worked(it, steps[i], before?.let { b -> rowOf(b, node)?.let { r -> FirstRows.signOf(b, r) } }) }
@@ -2675,7 +2681,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val finger = byFinger && !step.byFinger && (refused || secondTry && since < AT_ONCE)
         val better = t?.let { Learner.worked(it, steps[i], usedMark, now) }?.let { if (finger) Learner.needsFinger(it, steps[i]) else it }
         val save = if (better != null && better != task) save(better) else emptyList()
-        return save + next(now)
+        return known + save + next(now)
     }
 
     /**
@@ -3119,6 +3125,36 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             is Question.DidItWork, is Question.FieldInUse, is Question.SentToday, is Question.OtherPlace -> emptyList()
         }
+    }
+
+    /** The net is asked only once for each step. If that didn't help, the user is asked. */
+    private val recognised = HashSet<String>()
+
+    /** What was pressed because the net recognised it. When it turns out to be right, the task remembers it for the next time. */
+    private var advice: Pair<Int, Chosen>? = null
+
+    /**
+     * The rules can't say which button it is, so the small net looks at the page. It only counts where a mistake does no harm:
+     * never where it decides who gets something, never where something goes out, costs money or can't be undone.
+     */
+    private fun recognise(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        if (step.doer != Doer.APP || step.once || reach.out[i] || step.kind !in recognisable || leadsToSomebody(i)) return null
+        if (steps[i].key in recognised) return null
+        val it = eye?.find(step, look, hash)?.takeIf { o -> o.sure >= SURE } ?: return null
+        val n = look.screen.nodes[it.node]
+        if (!n.enabled || n.editable || Guard.press(look, it.node) != null || Guard.perhaps(look, it.node).isNotEmpty()) return null
+        if (Danger.isOnce(look, it.node) || otherNameOnTop(i, step, look) != null) return null
+        recognised += steps[i].key
+        val c = Chosen(look, it.node)
+        chosen = c
+        advice = i to c
+        return goTo(i, now)
+    }
+
+    /** Whatever is pressed here decides who gets what goes out after it. */
+    private fun leadsToSomebody(i: Int): Boolean {
+        if (decidesWho(i) || steps[i].step.opensSomebody || steps[i].step.person != null) return true
+        return (i + 1 until steps.size).takeWhile { steps[it].step.kind != StepKind.OPEN_APP }.any { reach.out[it] || steps[it].step.once }
     }
 
     private fun chosen(s: RunState.Asking, number: Int?, now: Long): List<RunEffect> {
@@ -3902,6 +3938,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         private val sentences = Regex("(?<=[.!?…])\\s+|\\n+")
         val outOfRow = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK, StepKind.PICK_IN_LIST)
         private val offPage = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK)
+
+        /** So sure the net has to be. Below that the user is asked. */
+        private const val SURE = 0.9f
+        private val recognisable = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST, StepKind.SET_SWITCH)
         private val ticking = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST, StepKind.SET_SWITCH)
 
         /** Steps that can lead to another page. */

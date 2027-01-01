@@ -75,6 +75,40 @@ data class ScreenPrint(val ids: Set<Long> = emptySet(), val texts: Set<Long> = e
     val isEmpty: Boolean get() = ids.isEmpty() && texts.isEmpty()
 }
 
+/**
+ * What the small net of the app compares: where the button stood, how big it was and what was written around it. Words only as
+ * hashes, like everywhere in a [Mark].
+ */
+@Serializable
+data class Sight(
+    /** Everything that is written on it. */
+    val words: List<Long> = emptyList(),
+    /** The lines next to it, the nearest first. */
+    val near: List<Long> = emptyList(),
+    val left: List<Long> = emptyList(),
+    val right: List<Long> = emptyList(),
+    val above: List<Long> = emptyList(),
+    val below: List<Long> = emptyList(),
+    /** What its row is called. */
+    val row: List<Long> = emptyList(),
+    /** The id of what it lies in. */
+    val holder: Long? = null,
+    val x: Float,
+    val y: Float,
+    val fromBottom: Float,
+    val width: Float,
+    val height: Float,
+    val path: List<Int> = emptyList(),
+    /** The how-manieth row of its list, and the how-manieth of its kind on the page. */
+    val place: Int = -1,
+    val order: Int = 0,
+    /** So many things could be pressed on the page, and so many of them had the same name. */
+    val things: Int = 0,
+    val twins: Int = 0,
+    /** Can it be pressed, held, checked, written into, used now, and is it chosen? One bit for each. */
+    val can: Int = 0,
+)
+
 /** Everything the app remembers about one pressed button so that it can find it again. */
 @Serializable
 data class Mark(
@@ -125,6 +159,7 @@ data class Mark(
     val path: List<PathStep> = emptyList(),
     val row: RowMark? = null,
     val place: Place,
+    val sight: Sight? = null,
     val after: AfterPress? = null,
     val rtl: Boolean = false,
     /** How many windows of apps lay above this button's window. One more than that is a pop-up. */
