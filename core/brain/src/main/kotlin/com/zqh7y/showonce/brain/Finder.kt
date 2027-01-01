@@ -402,7 +402,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val own = look.headline(list, row)
         val was = mark.headline
         // Anna was one of the people at the top, and today she only stands below "People you may know". A headline out of view says nothing.
-        if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list)
+        if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list) && !look.isBehindSection(list, row)
         val now = own ?: look.shelf(list) ?: return false
         if (scene.hash.line(now) == was) return false
         return own == null || look.stateHolder(i) != null || !Headlines.isPassing(own) && !Headlines.isPassing(was, scene.hash)

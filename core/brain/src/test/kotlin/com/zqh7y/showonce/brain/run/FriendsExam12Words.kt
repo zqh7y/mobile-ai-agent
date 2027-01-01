@@ -170,18 +170,18 @@ internal object Words12 {
     private val otherNames = mapOf(
         "en" to
             "Dr Lind,Mom work,Flat 12,Dan,Hannah Price,Year 6 parents,Joel,Max gym,Piano Ms Gray,Rosa Quinn,Plumber,Hiking,Anna Lee,Band,Friday football,Viktor," +
-                "Street party,Tobias,Night shift,Aunt Joy",
+            "Street party,Tobias,Night shift,Aunt Joy",
         "he" to
             "ד\"ר לינד,אמא עבודה,דירה 12,דן,חנה פרי,הורי כיתה ו,יואל,מקס חדר כושר,פסנתר גב' גריי,רוזה קווין,שרברב,מטיילים,אנה לי,הלהקה,כדורגל שישי,ויקטור,מסיבת רחוב,טליה,משמרת לילה,דודה שמחה",
         "de" to
             "Dr. Lind,Mama Arbeit,Haus 12,Len,Hanna Preis,Eltern 6b,Joel,Jan Training,Klavier Frau Grau,Rosa Quast,Klempner,Wandern,Anna Lehmann,Band,Fußball Freitag," +
-                "Viktor,Straßenfest,Ina,Nachtschicht,Tante Jutta",
+            "Viktor,Straßenfest,Ina,Nachtschicht,Tante Jutta",
         "pt" to
             "Dr. Lima,Mãe trabalho,Prédio 12,Jo,Helena Paz,Pais do 6º ano,Joel,Rui academia,Piano Dona Graça,Rosa Quintas,Encanador,Trilhas,Ana Lia,Banda," +
-                "Futebol de sexta,Vítor,Festa da rua,Tobias,Turno da noite,Tia Alegria",
+            "Futebol de sexta,Vítor,Festa da rua,Tobias,Turno da noite,Tia Alegria",
         "uk" to
             "Лікар Линд,Мама робота,Будинок 12,Олег,Ганна Прус,Батьки 6-Б,Йосип,Марко спортзал,Піаніно пані Сіра,Роза Квітка,Сантехнік,Походи,Анна Лі,Гурт," +
-                "Футбол п'ятниця,Віктор,Свято вулиці,Тарасик,Нічна зміна,Тітка Рада",
+            "Футбол п'ятниця,Віктор,Свято вулиці,Тарасик,Нічна зміна,Тітка Рада",
     )
 
     fun friends(lang: String) = friendNames.getValue(lang).split(",")

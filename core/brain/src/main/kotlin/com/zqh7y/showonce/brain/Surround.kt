@@ -70,6 +70,8 @@ internal object Surround {
                 if (isAddress || Presence.isQuiet(raw) || isHerOwnLine(raw, from) || isShortOffer(look, i, raw)) return@flatMap emptyList()
                 return@flatMap news(raw, names, known, hash, isButton, isHers = true).map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
             }
+            // The same in one piece: the name, and below it in the same text what he does right now.
+            if (nodes[i].box.centerY <= end && isNameAndQuiet(raw, names)) return@flatMap emptyList()
             // "Anna" and "active 2 hours ago", or "Anna" and "en línea", in one piece of text. The small letter says that it isn't a name.
             val behind = if (nodes[i].box.centerY <= end) names.firstOrNull { Clean.text(raw).startsWith(it) }?.let { raw.trim().drop(it.length) } else null
             val isSmall = behind != null && behind.firstOrNull(Char::isLetter)?.isLowerCase() == true && Clean.words(behind).size <= WITH_TIME && '@' !in behind
@@ -77,6 +79,10 @@ internal object Surround {
                 behind != null && (isSmall || isSince(it)) && !Presence.warns(it)
             }.map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
         }.distinctBy { it.sign }
+    }
+
+    private fun isNameAndQuiet(raw: String, names: List<String>): Boolean = raw.lines().filter(String::isNotBlank).let { all ->
+        all.size in 2..3 && Clean.text(all[0]) in names && all.drop(1).all(Presence::isQuiet)
     }
 
     /** "at the sea": the few words that every row in the list shows below a name, and hers stood there as well. */

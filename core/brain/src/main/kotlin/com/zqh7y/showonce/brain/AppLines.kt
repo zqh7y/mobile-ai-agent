@@ -9,7 +9,8 @@ internal object AppLines {
     fun isEveryday(line: String): Boolean {
         val clean = Clean.text(line)
         if (clean.length > LONGEST || '@' in clean || Presence.warns(clean) || Alarms.isIn(clean) || who.matches(clean)) return false
-        return does.matches(clean) && about.matches(clean) || news.matches(clean) && short.matches(clean) || wrote.matches(clean) && days.matches(clean)
+        return does.matches(clean) && about.matches(clean) || news.matches(clean) && short.matches(clean) || wrote.matches(clean) && days.matches(clean) ||
+            gone.matches(clean) && messages.matches(clean)
     }
 
     private const val LONGEST = 90
@@ -63,6 +64,19 @@ internal object AppLines {
         "בקצרה", "סיכום", "תקציר", "en resumen", "resumen", "resumir", "resumidos", "w skrócie", "podsumowanie", "streszczenie", "zusammengefasst",
         "zusammenfassung",
         "en bref", "résumé", "résumer", "in breve", "riepilogo", "em resumo", "resumo", "özet*", "samenvatting", "samengevat", "стисло", "підсумок",
+    )
+
+    /** "Messages here disappear after they were seen": so the app is set, and the next one goes to the same friend. */
+    private val gone = WordList(
+        "disappear", "disappearing", "vanish", "vanish mode", "disappear after", "delete after viewing", "deleted after viewing", "expire", "self destruct*",
+        "исчез*", "пропада*", "самоуничтож*", "удаляются", "נעלמות", "ייעלמו", "יימחקו", "נמחקות", "desaparec*", "temporales", "efímer*", "temporári*", "somem",
+        "verschwinden*", "selbstlöschende", "éphémères", "disparaiss*", "disparaîtr*", "effimeri", "scompai*", "znikają*", "znikając*", "kaybol*", "süreli",
+        "verdwijn*", "зника*", "тимчасові",
+    )
+
+    private val messages = WordList(
+        "message", "messages", "chats", "snaps", "сообщени*", "чаты", "הודעות", "ההודעות", "הודעה", "mensajes", "mensagens", "nachrichten", "messaggi",
+        "wiadomoś*", "mesaj*", "berichten", "повідомлен*",
     )
 
     private val wrote = WordList(

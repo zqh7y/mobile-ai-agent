@@ -120,8 +120,19 @@ object Learner {
         s.copy(mark = s.mark?.let { m -> m.copy(chosen = m.chosen?.let { it.take(1) + (it.drop(1) + listOf(chosen)).takeLast(MOST_CHOSEN) }) })
     }
 
-    /** The user said that it worked, although nothing was to be seen. So nothing has to be seen from now on. */
-    fun showsNothing(task: Task, at: FlatStep): Task = step(task, at) { it.copy(expected = it.expected.copy(anyChange = false)) }
+    /**
+     * The user said that it worked, although what came in the show didn't come. From now on any change will do. And when he says it once
+     * more, without any change, then nothing has to be seen at all.
+     */
+    fun showsLess(task: Task, at: FlatStep): Task {
+        val s = at.step
+        // What may go out has to be seen, if it was seen in the show.
+        if (s.once) return if (s.expected.newScreen || s.expected.anyChange) task else step(task, at) { it.copy(expected = it.expected.copy(silent = true)) }
+        val isPlain = !s.expected.newScreen && (s.mark?.after == null && s.learned.all { it.mark.after == null })
+        val calm = step(task, at) { it.copy(expected = it.expected.copy(newScreen = false, anyChange = !isPlain, screen = null, title = null)) }
+        if (isPlain) return calm
+        return changeMark(calm, at, s.mark?.copy(after = null), s.learned.map { it.copy(mark = it.mark.copy(after = null)) })
+    }
 
     /** The chat behind this row said nothing about whose it is. From now on the list is looked through before it is opened. */
     fun looksFirst(task: Task, at: FlatStep, now: Boolean = true): Task = mark(task, at) { m -> m.copy(row = m.row?.copy(looksFirst = now)) }

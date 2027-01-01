@@ -445,7 +445,9 @@ class LeftElsewhereTest {
         val start = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.memo", appName = "Memo Game"))
         val drawer = Step("s2", StepKind.PRESS, marks.of(w.page("play"), "Open navigation drawer"), expected = Expected(newScreen = true, anyChange = true))
         val menu = Step(
-            "s3", StepKind.PICK_IN_LIST, marks.of(w.page("drawer"), "Main menu"),
+            "s3",
+            StepKind.PICK_IN_LIST,
+            marks.of(w.page("drawer"), "Main menu"),
             expected = Expected(newScreen = true, anyChange = true, screen = Look(w.page("menu")).print(hash)),
         )
         val new = Step("s4", StepKind.PRESS, marks.of(w.page("menu"), "New game"), expected = Expected(anyChange = false))

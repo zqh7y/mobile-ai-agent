@@ -26,7 +26,7 @@ class BrokeOffTest {
         return (0..1_000).first { n -> lab.copy().also { it.run(request, n) }.isSo() }
     }
 
-    private fun Phone.whenGot(n: Int) = whenever { got.size == n }
+    private fun Phone.whenGot(n: Int) = lab.got.size.let { before -> whenever { got.size == before + n } }
 
     /** The note is written, and a moment later it would have gone out. */
     private fun Phone.whenNoted(n: Int) = whenever { far?.sent?.size == n }

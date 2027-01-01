@@ -441,8 +441,9 @@ class Lab(var people: List<String> = listOf("Anna", "Ben", "Dana", "Mia", "Noa",
         it.help = help
     }
 
-    /** The same, with the pages open that are open here. */
+    /** The same, with the pages open that are open here, and with everything in the chats that stands there by now. */
     fun copy(): Lab = twin().also {
+        it.got += got
         it.app = app
         it.chat = chat
         it.mail = mail

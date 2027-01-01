@@ -986,8 +986,10 @@ internal object SentText {
         fun isAlone(i: Int) = nodes[i].box.width * 3 < l.screen.width &&
             above.none { it != i && nodes[it].clickable && nodes[it].box.centerY in nodes[i].box.top..nodes[i].box.bottom }
         val crosses = above.filter { i ->
-            nodes[i].clickable && (isCalledClose(l, i) || !Bubble.has(l, i, field) &&
-                !isOfMessage(l, i, field) && l.face(i).name?.let(Clean::text) !in pressed) &&
+            nodes[i].clickable && (
+                isCalledClose(l, i) || !Bubble.has(l, i, field) &&
+                    !isOfMessage(l, i, field) && l.face(i).name?.let(Clean::text) !in pressed
+                ) &&
                 (
                     isAlone(i) || isCross(l, i) ||
                         nodes[i].box.let { it.width * FEW <= l.screen.width } && quotes.any { abs(nodes[it].box.centerY - nodes[i].box.centerY) <= bar.height }

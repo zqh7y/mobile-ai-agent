@@ -230,6 +230,8 @@ object Numbers {
         "now", "just now", "today", "yesterday", "online", "сейчас", "только что", "сегодня", "вчера", "в сети", "онлайн",
         "עכשיו", "הרגע", "היום", "אתמול", "מחובר",
         "heute", "gestern", "gerade eben", "hoy", "ayer", "aujourd'hui", "hier", "щойно", "сьогодні", "вчора",
+        "учора", "hoje", "ontem", "agora mesmo", "oggi", "ieri", "bugün", "dün", "dziś", "dzisiaj", "wczoraj", "vandaag", "gisteren", "idag", "i dag",
+        "igår", "i går", "اليوم", "أمس",
     )
 
     private val nowWords = setOf("now", "online", "сейчас", "в сети", "онлайн", "עכשיו", "מחובר")

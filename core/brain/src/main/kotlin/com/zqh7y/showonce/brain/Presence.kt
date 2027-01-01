@@ -20,6 +20,7 @@ internal object Presence {
         val words = Clean.words(clean)
         if (words.isEmpty()) return true
         if (States.isState(line) || begins.lengthAt(words, 0) > 0 && clock.containsMatchIn(clean) || isPreset(clean) || isTyping(clean, words)) return true
+        if (isSong.containsMatchIn(said) || isPower.matches(clean) || silence.matches(clean) && Clean.words(silence.cut(clean)).size <= 2) return true
         return line.count(Char::isDigit) < PHONE && words.all(::isAboutTime) && words.any { w -> w.any(Char::isDigit) || w in time || w !in glue }
     }
 
@@ -56,6 +57,18 @@ internal object Presence {
 
     private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)")
     private val digits = Regex("\\d+")
+
+    /** "♪ Stop Calling Me" is what he listens to, whatever the song is called. */
+    private val isSong = Regex("^\\s*[♪♫♬🎵🎶🎧]")
+    private val isPower = Regex(
+        "(?:phone |his |her )?(?:battery|power|батарея|заряд|батарейка|סוללה|הסוללה|akku|batterie|batería|bateria|" +
+            "batteria|pil|şarj|batterij|batteri|بطارية|البطارية)" +
+            "(?: (?:is )?(?:at|on|low|almost empty))?:? ?\\d{1,3} ?%",
+    )
+    private val silence = WordList(
+        "do not disturb", "don't disturb", "не беспокоить", "נא לא להפריע", "לא להפריע", "nicht stören", "bitte nicht stören", "não perturbe", "não incomodar",
+        "не турбувати", "no molestar", "ne pas déranger", "non disturbare", "rahatsız etme", "nie przeszkadzać", "niet storen", "stör ej", "عدم الإزعاج",
+    )
 
     /** "פעיל/ה", "был(а)": an app that doesn't know whether it is a he or a she. */
     private val orHer = Regex("(?<=\\p{L}{2})(?:/\\p{L}{1,2}|\\(\\p{L}{1,2}\\))(?!\\p{L})")

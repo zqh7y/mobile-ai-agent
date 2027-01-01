@@ -1048,6 +1048,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val first = (i + 1 until steps.size).takeWhile { reach.opener[it] == i && (!reach.out[it] || isReply(it)) }
         if (first.none { steps[it].step.kind == StepKind.TYPE }) return null
         val free = nodes.filter { n -> look.rowOf(n) == null && look.namesOf(n).any { Clean.text(it) == name } }
+
         // A web page doesn't say what a row is. But below the name in a row stands what was written last, and in the little picture stands nothing.
         fun isBare(n: Int) = look.screen.below(n).none { k -> look.visible(k) && look.screen.nodes[k].text?.let { Clean.text(it) != name } == true }
         return free.singleOrNull() ?: if (s.mark?.text == null) free.singleOrNull(::isBare) else null
@@ -1894,7 +1895,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         if (n !in same || same.size < 2 || rowOf(look, n)?.takeIf { it.node != n }?.name != null) return null
         val width = look.screen.width
-        val x = (if (mark.rtl != look.screen.rtl) 1 - mark.place.centerX else mark.place.centerX) * width
+        fun at(m: Mark): Float = (if (m.rtl != look.screen.rtl) 1 - m.place.centerX else m.place.centerX) * width
+        // Where he has pointed at it since then is right as well.
+        if (step.learned.any { Label(it.mark.name).clean == Label(mark.name).clean && abs(me.centerX - at(it.mark)) * 2 < me.width }) return null
+        val x = at(mark)
         return if (abs(me.centerX - x) * 2 < me.width) null else same.sortedBy { abs(nodes[it].box.centerX - x) }.take(MOST_ASKED)
     }
 
@@ -3386,8 +3390,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         } else if (yes) {
             done++
             val f = steps[s.i].step
-            val silent = !f.once && f.kind != StepKind.SET_SWITCH && !f.expected.newScreen && f.mark?.after == null
-            val save = task?.takeIf { silent }?.let { save(Learner.showsNothing(it, steps[s.i])) }.orEmpty()
+            val save = task?.takeIf { f.kind != StepKind.SET_SWITCH }?.let { save(Learner.showsLess(it, steps[s.i])) }.orEmpty()
             save + RunEffect.GoesOn + next(now)
         } else if (isUnproven && !isStillHis(s.i) ||
             reach.out[s.i] && (last?.let(Persons::isChat) == false || typedFor(s.i) == null) && nameAt(s.i, before) != null

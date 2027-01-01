@@ -267,13 +267,17 @@ object Persons {
         nodes.indices.filter { i ->
             nodes[i].clickable && nodes[i].role != Role.TAB && !nodes[i].editable && look.visible(i) && look.rowOf(i) == null &&
                 nodes[i].box.top < look.screen.height * TITLE_PART
-        }.mapNotNull { nodes[it].text.usable() }.filterTo(LinkedHashSet()) { t ->
+        }.mapNotNull { nodes[it].text.usable() }.filterNot { isOpenBeside(look, it) }.filterTo(LinkedHashSet()) { t ->
             val words = Clean.words(Clean.text(t))
             words.size in 1..MOST_LINES && t.any(Char::isLetter) && t.none(Char::isDigit) && Label(t).reading.meanings.isEmpty() && !Network.isMissing(t) &&
                 !isOnlyChanging(t) &&
                 !onlyStatus(Clean.text(t))
         }
     }
+
+    /** On a wide page the chat of somebody is open beside the list, and his name above it says nothing about the list: he is one of those in it. */
+    private fun isOpenBeside(look: Look, name: String): Boolean = beside(look) != null && heading(look) == name &&
+        look.screen.nodes.indices.any { look.screen.nodes[it].text == name && look.rowOf(it) != null }
 
     /** A word or two at the top beside the title, that is no button with a known word and doesn't tell the time, a number or how things are going. */
     fun linesOnTop(look: Look): Set<String> = look.screen.nodes.let { nodes ->

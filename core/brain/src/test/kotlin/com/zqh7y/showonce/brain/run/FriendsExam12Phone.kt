@@ -1032,7 +1032,13 @@ internal class Phone12(val job: Job12, val day: Int, val twist: Twist12) : World
 
     private fun row(c: Chat12): Row12 {
         val press = { enters(c.id) }
-        val badge = if (c.isPinned) w.getValue("pinned") else if (c.isMuted) w.getValue("muted") else null
+        val badge = if (c.isPinned) {
+            w.getValue("pinned")
+        } else if (c.isMuted) {
+            w.getValue("muted")
+        } else {
+            null
+        }
         val l = c.lines.lastOrNull { !it.isOfApp } ?: return Row12("chat:${c.id}", c.name, "", badge = badge, press = press)
         val hides = style.hidesWords && !l.state.isLost
         val isDraft = c.draft.isNotBlank() && c.id != who
@@ -1070,7 +1076,13 @@ internal class Phone12(val job: Job12, val day: Int, val twist: Twist12) : World
 
     private fun howLong(ago: Int, minute: Int): String {
         val hours = (ago * 1_440 + minuteNow - minute) / 60
-        return if (hours < 1) w.getValue("now") else if (hours < 24) say("hours", hours) else say("days", hours / 24)
+        return if (hours < 1) {
+            w.getValue("now")
+        } else if (hours < 24) {
+            say("hours", hours)
+        } else {
+            say("days", hours / 24)
+        }
     }
 
     private fun dayOf(ago: Int, isShort: Boolean) = when (ago) {
@@ -1136,13 +1148,19 @@ internal class Phone12(val job: Job12, val day: Int, val twist: Twist12) : World
         var before: Line12? = null
         for (l in c.lines) {
             val isNewDay = before?.ago != l.ago
-            val isPause = isNewDay || l.minute - before!!.minute > PAUSE
+            val isPause = isNewDay || l.minute - before.minute > PAUSE
             if (isNewDay || isPause && style.times == Times12.PAUSES) {
                 val day = dayOf(l.ago, isShort = false)
-                val says = if (style.times != Times12.PAUSES) day else if (l.ago == 0 && !isNewDay) l.at else "$day, ${l.at}"
+                val says = if (style.times != Times12.PAUSES) {
+                    day
+                } else if (l.ago == 0 && !isNewDay) {
+                    l.at
+                } else {
+                    "$day, ${l.at}"
+                }
                 out += Piece(DATE) { y -> style.run { note(p, says, "date_divider", at(340, y, 740, y + DATE - 4)) } }
             }
-            if (style.headsSenders && !l.isOfApp && (isPause || before!!.mine != l.mine || before!!.isOfApp || before!!.from != l.from)) {
+            if (style.headsSenders && !l.isOfApp && (isPause || before.mine != l.mine || before.isOfApp || before.from != l.from)) {
                 val name = if (l.mine) w.getValue("you") else l.from ?: c.name
                 out += Piece(DATE) { y -> style.run { sender(p, name, l.at, if (l.mine) at(330, y, 1050, y + DATE - 4) else at(30, y, 750, y + DATE - 4)) } }
             }
@@ -1178,7 +1196,10 @@ internal class Phone12(val job: Job12, val day: Int, val twist: Twist12) : World
         val room = low - top - 5
         fun fits(of: List<Piece>): Int {
             var high = 0
-            return of.takeWhile { high += it.high; high <= room }.size
+            return of.takeWhile {
+                high += it.high
+                high <= room
+            }.size
         }
         chatUp = chatUp.coerceIn(0, maxOf(0, all.size - fits(all)))
         val upTo = all.dropLast(chatUp)
@@ -1435,7 +1456,11 @@ internal class Phone12(val job: Job12, val day: Int, val twist: Twist12) : World
                 enter()
             }
 
-            is Action.Scroll -> if (a.node in listNodes) scroll(a.forward) else if (a.node == chatNode) scrollChat(a.forward)
+            is Action.Scroll -> if (a.node in listNodes) {
+                scroll(a.forward)
+            } else if (a.node == chatNode) {
+                scrollChat(a.forward)
+            }
 
             is Action.SwipeOver -> {
                 val isInChat = page in setOf("chat", "stickers") && (!isWide || (a.x > 0.5f) != rtl)

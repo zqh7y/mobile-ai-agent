@@ -1,6 +1,8 @@
 package com.zqh7y.showonce.brain
 
 import com.google.common.truth.Truth.assertThat
+import com.zqh7y.showonce.model.AfterPress
+import com.zqh7y.showonce.model.Expected
 import com.zqh7y.showonce.model.LearnedMark
 import com.zqh7y.showonce.model.Mark
 import com.zqh7y.showonce.model.Member
@@ -41,6 +43,26 @@ class LearnerTest {
     private fun Task.main(id: String = "s2", member: Int? = null) = at(id, member).step.mark?.text
 
     private fun back(t: Task, now: Long = 99): Task = checkNotNull(Learner.undoLast(t, now))
+
+    // ---- "Yes, it worked" --------------------------------------------------------------------------------------------
+
+    @Test
+    fun `he says that it worked, and every time less has to be seen`() {
+        val seen = go.copy(expected = Expected(newScreen = true, anyChange = true), mark = mark("Go online").copy(after = AfterPress(text = "Go offline")))
+        val once = Learner.showsLess(alone.copy(steps = listOf(open, seen)), alone.at("s2").copy(step = seen))
+        assertThat(once.at("s2").step.expected).isEqualTo(Expected(anyChange = true))
+        assertThat(once.at("s2").step.mark?.after).isNull()
+        assertThat(Learner.showsLess(once, once.at("s2")).at("s2").step.expected).isEqualTo(Expected())
+    }
+
+    @Test
+    fun `what goes out has to be seen every time, when it was seen in the show`() {
+        val out = go.copy(once = true, expected = Expected(anyChange = true))
+        val t = alone.copy(steps = listOf(open, out))
+        assertThat(Learner.showsLess(t, t.at("s2"))).isEqualTo(t)
+        val quiet = t.copy(steps = listOf(open, out.copy(expected = Expected())))
+        assertThat(Learner.showsLess(quiet, quiet.at("s2")).at("s2").step.expected).isEqualTo(Expected(silent = true))
+    }
 
     // ---- Learning ---------------------------------------------------------------------------------------------------
 

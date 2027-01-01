@@ -165,6 +165,9 @@ class Seeker(
     private var nudged = 0
     private var backs = 0
     private var reopened = false
+
+    /** The page that was there when the app was opened anew. */
+    private var reopenedOn: ScreenPrint? = null
     private var tabPressed = false
     private var folderPressed = false
     private var sawOtherNumber = false
@@ -533,7 +536,13 @@ class Seeker(
         // On the very page from the show a new start brings nothing: the button is gone or has another name.
         val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && (backs > 0 || isNotTheVeryPage(look) || isOtherList(reason))
         if (move == Move.AskShow && justOpened && mayReopen && !isLed && !reopened && isElsewhere && !hasDraft(look)) {
-            step.mark?.packageName?.let { return reopen(it, now) }
+            step.mark?.packageName?.let { return reopen(it, now, look) }
+        }
+        // A browser comes back with the very page it was left on, like the chat of somebody else. From there "Back" leads to the list.
+        if (move == Move.AskShow && justOpened && isElsewhere && !isLed && isStillThere(look) && backs < patience.maxBacks && !hasDraft(look)) {
+            backs++
+            again(now)
+            return Move.Back
         }
         if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
         // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
@@ -736,8 +745,12 @@ class Seeker(
     private fun systemDialog(look: Look): Move? =
         if (look.isSystemAsking) Move.Forbidden(Rule.SYSTEM_DIALOG, null) else null
 
-    private fun reopen(app: String, now: Long): Move {
+    private fun isStillThere(look: Look): Boolean =
+        reopenedOn != null && sameAs(reopenedOn, look) >= SURELY_THERE && Persons.isChat(look) && look.screen.nodes.any { it.role == Role.WEB && it.visible }
+
+    private fun reopen(app: String, now: Long, look: Look? = null): Move {
         reopened = true
+        reopenedOn = look?.print(hash)
         again(now)
         return Move.Reopen(app)
     }

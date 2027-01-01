@@ -164,7 +164,7 @@ class Look(private val raw: Screen) {
      */
     private fun isUnder(i: Int, o: Int): Boolean =
         o > i && nodes[o].window == nodes[i].window && !screen.isAbove(i, o) && !screen.isAbove(o, i) && solid(o) &&
-            screen.upwards(i).none { nodes[it].role == Role.WEB }
+            screen.upwards(i).none { nodes[it].role == Role.WEB } && !Veil.isOne(screen, o)
 
     /** Something without a press of its own that lies completely in [i] belongs to it, like the word on a button. The finger goes through. */
     private fun goesThrough(o: Int, i: Int): Boolean {
@@ -736,6 +736,23 @@ class Look(private val raw: Screen) {
      * the rows, and tomorrow the same row stands below another one.
      */
     fun section(list: Int, row: Int): String? = headline(list, row)?.takeUnless(Headlines::isPassing)
+
+    /**
+     * "People you may know" with two strangers, and then the chats go on. The row says when something was written there, like those above the
+     * headline, and the first one right below the headline doesn't.
+     */
+    fun isBehindSection(list: Int, row: Int): Boolean {
+        val all = rows(list)
+        val head = all.indexOfLast { !it.ad && looksLikeHeader(it.node) && it.node < row }
+        val first = all.drop(head + 1).firstOrNull()?.node
+        return head > 0 && first != null && first != row && saysWhen(row) && !saysWhen(first) && all.take(head).any { it.real && saysWhen(it.node) }
+    }
+
+    private fun saysWhen(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).filter(::visible)
+        .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }.flatMap { it.split(partOfLine) }
+        .map(Clean::text).any { t -> Numbers.isNews(t) && (Numbers.hasTime(t) || t.any(Char::isDigit) && t.any(Char::isLetter)) }
+
+    private val partOfLine = Regex("\\n|\\s*[·•|]\\s*|,\\s+")
 
     /** Something can be pressed above the first headline of this list, so the rows there have none. */
     fun beginsWithout(list: Int): Boolean = rows(list).firstOrNull { !it.ad && it.name != null }?.let { !looksLikeHeader(it.node) } == true
@@ -1408,7 +1425,7 @@ class Look(private val raw: Screen) {
             if (n.window != nodes[i].window || !n.visible || !n.box.contains(x, y)) continue
             if (screen.isAbove(i, o) || screen.isAbove(o, i) || n.box.contains(nodes[i].box) && !solid(o)) continue
             if (Sheets.isWrittenOn(screen, i, o)) continue
-            if (solid(o)) return Cover.Thing(o)
+            if (solid(o) && !Veil.isOne(screen, o)) return Cover.Thing(o)
         }
         return noticeAt(x, y)?.let(Cover::Notice)
     }
