@@ -163,6 +163,10 @@ internal class Hints private constructor(
         return l.words.size <= SENTENCE && '?' !in l.text
     }
 
+    /** "10 %", "15 %" and "20 %" to choose from. The music and the other sounds at 0 % both are no choice. */
+    private fun shares(): Int = lines.filter { it.words.size <= 2 && percent.matches(it.text) }
+        .map { it.text.filter(Char::isDigit).trimStart('0') }.filter(String::isNotEmpty).distinct().size
+
     private fun money(): Set<String> {
         // Nothing is bought where somebody writes down what he spent, or says how much a thing may cost.
         if (isFilter || isAlert) return emptySet()
@@ -189,7 +193,7 @@ internal class Hints private constructor(
             if (Words.isTip(l.text)) out += "tip"
         }
         if (asksAmount) out += "amount"
-        if (lines.count { it.words.size <= 2 && percent.matches(it.text) } >= 2) out += "tip"
+        if (shares() >= 2) out += "tip"
         val basket = listOf<
             (
                 Line,

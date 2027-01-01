@@ -145,8 +145,6 @@ class Seeker(
     private var doneSince = -1L
     private var unsureSince = -1L
 
-    /** The page was here without anything on it. So what lies on it now came just now. */
-    private var hasSeenPage = false
     private var popupSince = -1L
     private var wrongSince = -1L
     private var otherSince = -1L
@@ -189,6 +187,9 @@ class Seeker(
     class SeenNames {
         var met = 0
         var inView = false
+
+        /** The app showed a page of its own, and no window that lies there since yesterday. */
+        var hasPage = false
     }
 
     private var toppedUp = false
@@ -219,7 +220,7 @@ class Seeker(
         if (answer !is Answer.Unsure && !(answer is Answer.Found && isSecond(look))) unsureSince = -1
         if (answer !is Answer.InTheWay) {
             popupSince = -1
-            if (!look.isLoading && look.saysMuch) hasSeenPage = true
+            if (answer is Answer.Found || !look.isLoading && look.saysMuch) seen.hasPage = true
         }
         if (answer !is Answer.OtherMonth) otherSince = -1
         if (answer !is Answer.InTheWay && answer !is Answer.Forbidden) {
@@ -436,7 +437,7 @@ class Seeker(
         if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
         a.candidates.firstOrNull()?.let { intoView(look, it.node) }?.let { return it }
         // The app was left open on another page, and something there is nearly like it. From its start the right one may come, so it begins there, once.
-        val isElsewhere = justOpened && mayReopen && !isLed && !reopened && !hasTurned && step.doer == Doer.APP && sameAs(step.mark?.screen, look) < KNOWN_SCREEN
+        val isElsewhere = justOpened && mayReopen && !isLed && !reopened && !hasTurned && step.doer == Doer.APP && isNotTheVeryPage(look)
         if (isElsewhere && !look.isLoading && !hasDraft(look)) step.mark?.packageName?.takeIf { it == look.screen.packageName }?.let { return reopen(it, now) }
         return if (a.candidates.isEmpty()) Move.AskShow else Move.AskWhich(a.candidates.map { it.node })
     }
@@ -487,7 +488,7 @@ class Seeker(
         if (now - popupSince < patient || loading && now - started < patience.longest) return wait(now)
         // Perhaps it is open since yesterday. Nothing was done here yet, so the app begins at its start, once. What comes again is asked about.
         val app = step.mark?.packageName?.takeIf { it == look.screen.packageName && it == p.packageName }
-        val isOld = justOpened && !hasSeenPage && mayReopen && !isLed && !reopened
+        val isOld = justOpened && !seen.hasPage && scrolling == null && !scrolledThrough && mayReopen && !isLed && !reopened
         if (isOld && app != null && step.doer == Doer.APP && !look.isLoading && !hasDraft(look)) return reopen(app, now)
         return Move.AskPopup(p)
     }
@@ -635,6 +636,8 @@ class Seeker(
         // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
         // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
         if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
+        // A game that only paints says no word either. "Back" was tried and it stayed as it is, so it isn't tried again and again.
+        if (backs > 0 && !reopened && app != null && look.isSilent && quiet >= patience.silentFor) return if (mayReopen) reopen(app, now) else Move.AskShow
         val early = if (justOpened && !isLeaving) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
@@ -951,6 +954,12 @@ class Seeker(
         return null
     }
 
+    /** The list of all chats beside the one that is open, when what we look for stood on that side of the page in the show. The chat is often larger. */
+    private fun listBeside(look: Look): Box? {
+        val place = step.mark?.takeIf { it.row?.whole == true }?.place ?: return null
+        return Persons.beside(look)?.takeIf { (place.left + place.right) / 2 * look.screen.width in it.left.toFloat()..it.right.toFloat() }
+    }
+
     private fun scrollable(look: Look): Int? {
         val s = look.screen
         val top = s.windows.withIndex().filter { it.value.kind == WindowKind.APP }.maxByOrNull { it.value.layer }?.index
@@ -959,7 +968,8 @@ class Seeker(
             n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6
         }
         val id = listId(look)
-        return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: all.maxByOrNull { s.nodes[it].box.area }
+        return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: listBeside(look)?.let { l -> all.firstOrNull { s.nodes[it].box == l } }
+            ?: all.maxByOrNull { s.nodes[it].box.area }
     }
 
     // ---- Time -------------------------------------------------------------------------------------------------------

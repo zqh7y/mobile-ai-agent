@@ -177,7 +177,9 @@ object NewLines {
         }
 
         /** With the time below it, in a chat, or in one bubble of several that are built alike: somebody wrote it. */
-        private fun isSaid(i: Int) = isChat && (isInBubble(i) || hasTimeBelow(i) || hasHour(look, i, hours))
+        private fun isSaid(i: Int) = isChat && (isInBubble(i) || hasTimeBelow(i) || hasHour(look, i, hours) || i in belowName)
+
+        private val belowName: Set<Int> by lazy(LazyThreadSafetyMode.NONE) { SentText.saidBelowName(look) }
 
         /** "Anna · 9:05", "9:05 Delivered", "9:05": the little lines that stand at every message of a talk. */
         private val hours: List<Int> by lazy(LazyThreadSafetyMode.NONE) { hours(look, window) }

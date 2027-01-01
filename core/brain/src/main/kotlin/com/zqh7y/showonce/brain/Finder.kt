@@ -510,7 +510,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             val weight = if (mark.idIsUnique) c.idOnce else c.idMany
             val count = scene.look.idCount[id] ?: 0
             when {
-                n.viewId == id && (count <= 1 || isInOne(mark) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
+                n.viewId == id && (count <= 1 || (isInOne(mark) || scene.inside != null) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
 
                 n.viewId == id -> why += Reason("id", min(weight, c.idMany), weight)
 
@@ -1019,7 +1019,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (step.kind !=
             StepKind.PICK_DATE
         ) {
-            elsewhere(scene, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
+            elsewhere(scene, step, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
     }
@@ -1048,15 +1048,22 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /**
-     * "Dec 21" is no name. When that row has moved, the user may have meant the newest one or just this day.
-     * @return the button in the row that stands in the old place now. Null when the row has a real name or stands where it was.
+     * "Dec 21" is no name. When that row has moved, the user may have meant the newest one or just this day. The same goes for a list where every row
+     * has its day, when something newer came on top of it.
+     * @return the button in the row that stands in the old place now. Null when this can only be the right row, or when it stands where it was.
      */
-    private fun elsewhere(scene: Scene, node: Int): Int? {
+    private fun elsewhere(scene: Scene, step: Step, node: Int): Int? {
         val row = scene.mark.row ?: return null
-        if (row.name == null || !Numbers.isOnlyDay(Clean.text(row.name))) return null
+        if (row.name == null) return null
         val (list, mine) = scene.look.rowOf(node) ?: return null
         val rows = scene.look.rows(list).filter { it.real && !it.ad }
-        if (rows.firstOrNull { it.node == mine }?.position.let { it == null || it == row.position }) return null
+        val here = rows.firstOrNull { it.node == mine }
+        if (here?.position.let { it == null || it == row.position }) return null
+        if (!Numbers.isOnlyDay(Clean.text(row.name)) &&
+            (step.once || step.person != null || here == null || FirstRows.newerThan(scene.look, list, here, step, scene.hash) == null)
+        ) {
+            return null
+        }
         val there = rows.firstOrNull { it.position == row.position }?.node ?: return node
         if (row.whole) return scene.look.pressable(there) ?: there
         val id = scene.s.nodes[node].viewId

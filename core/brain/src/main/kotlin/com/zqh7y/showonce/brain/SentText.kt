@@ -461,6 +461,7 @@ internal object SentText {
         return box.size in 2..MOST_IN_BOX && box.first() != i && Clean.text(s.nodes[box.first()].text).replace(hour, "").trimEnd(':', ',', ' ') in youWords
     }
 
+    private val atHour = Regex("^\\d{1,2}[.:]\\d{2}(?:\\s?[ap]\\.?m\\.?)?\\s+")
     private val hour = Regex("[ ,·•|]+\\d{1,2}[.:]\\d{2}$")
     private val youWords = setOf(
         "you", "me", "вы", "ты", "я", "אתה", "את", "אני", "ви", "ти", "tú", "yo", "du", "ich", "vous", "moi", "tu", "io", "sen", "siz", "ben", "ty", "ja",
@@ -472,8 +473,12 @@ internal object SentText {
 
     private fun saidAt(l: Look, i: Int): List<String> = listOfNotNull(l.screen.nodes[i].text, l.screen.nodes[i].description).filter { t ->
         val clean = Clean.text(t)
-        PostSigns.read(clean) == null && !Numbers.isNews(clean) && clean !in todayWords
+        PostSigns.read(clean) == null && !Numbers.isNews(clean) && !isTodayLine(clean) && !isHourAndSign(clean)
     }.map(::words)
+
+    /** "9:04 ✓✓" in one text: when it went out and how far it is, and nothing that anybody said. */
+    private fun isHourAndSign(clean: String): Boolean =
+        atHour.replaceFirst(clean, "").let { it != clean && PostSigns.read(it) != null }
 
     /** The lines he wrote or sent himself, as hashes. Short ones like "ok" stand in every chat and prove nothing. */
     fun ownLines(l: Look, hash: WordHash, isProof: Boolean): Set<Long> =
@@ -492,6 +497,7 @@ internal object SentText {
 
     /** A chat in which nobody has written anything yet. */
     fun isEmpty(l: Look): Boolean {
+        if (saidBelowName(l).isNotEmpty()) return false
         val page = pageOf(l)
         return l.screen.nodes.indices.none { i ->
             val n = l.screen.nodes[i]
@@ -513,7 +519,9 @@ internal object SentText {
     private fun isBig(l: Look, i: Int): Boolean = l.screen.nodes[i].box.let { it.width * PICTURE >= l.screen.width && it.height * PICTURE >= l.screen.width }
 
     /** Is one of these hashes the line "Today" of a page? */
-    fun hasDayLine(known: Set<Long>, hash: WordHash): Boolean = todayWords.any { hash.line(it) in known }
+    fun hasDayLine(known: Set<Long>, hash: WordHash): Boolean = todayWords.any { t ->
+        hash.line(t) in known || behindToday.any { hash.line(t + it) in known }
+    }
 
     /**
      * Does one of these stand there on his side, below "Today"?
@@ -600,11 +608,126 @@ internal object SentText {
     /** Where the messages of today begin. */
     private fun dayLine(l: Look): Int? = l.screen.nodes.indices.filter { i ->
         val n = l.screen.nodes[i]
-        l.visible(i) && !n.editable && listOfNotNull(n.text, n.description).any { Clean.text(it) in todayWords }
+        l.visible(i) && !n.editable && listOfNotNull(n.text, n.description).any(::isTodayLine)
     }.minOfOrNull { l.screen.nodes[it].box.bottom }
 
     private val todayWords =
         setOf("today", "сегодня", "היום", "сьогодні", "hoy", "heute", "aujourd'hui", "oggi", "bugün", "dzisiaj", "hoje", "vandaag", "idag", "i dag", "اليوم")
+
+    /** "Today", and "Today, 7:58 AM" where the hour stands above the messages and not beside each of them. */
+    private fun isTodayLine(raw: String): Boolean = Clean.text(raw).let { t ->
+        t in todayWords || todayAt.matchEntire(t)?.groupValues?.get(1)?.trim() in todayWords
+    }
+
+    private val todayAt = Regex("(\\p{L}[\\p{L}' ]*?)(?:[,.·•|:–-]? | (?:at|в|о|ב-?|a las|um|à|alle|às|om|kl\\.?) ?)\\d{1,2}[.:]\\d{2}(?:\\s?[ap]\\.?m\\.?)?")
+
+    /** Hashes leave out the digits, so one hour stands for all. */
+    private val behindToday = listOf(" 7:58", ", 7:58", " · 7:58", ", 7:58 am", " 7:58 am", ", 7:58 pm", " 7:58 pm", " at 7:58", " at 7:58 am", " at 7:58 pm")
+
+    private val yesterdayWords = setOf(
+        "yesterday", "вчера", "אתמול", "вчора", "учора", "ayer", "hier", "gestern", "dün", "ieri", "wczoraj", "ontem", "gisteren", "igår", "i går", "أمس",
+    )
+    private val hourAtEnd = Regex("(?:[,.·•|:–-]? | (?:at|в|о|ב-?|a las|um|à|alle|às|om|kl\\.?) ?)\\d{1,2}[.:]\\d{2}(?:\\s?[ap]\\.?m\\.?)?$")
+
+    /**
+     * The messages fill the page, and no line says from which day they are. So "Today" may lie above, and what he sent himself this morning with it.
+     * Two long messages may leave no room even for an hour.
+     */
+    fun hidesToday(l: Look, list: Int): Boolean {
+        val said = l.screen.below(list).filter(l::visible).flatMap { sequenceOf(l.screen.nodes[it].text, l.screen.nodes[it].description) }
+            .filterNotNull().map(Clean::text).filter { it.isNotEmpty() }.toList()
+        if (said.any { isTodayLine(it) || isOtherDay(it) }) return false
+        val box = l.screen.nodes[list].box
+        val top = l.screen.below(list).filter { l.visible(it) && (l.screen.nodes[it].text ?: l.screen.nodes[it].description) != null }
+            .minOfOrNull { l.screen.nodes[it].box.top } ?: return false
+        return top - box.top < box.height / ROOM
+    }
+
+    fun hasHours(l: Look, list: Int): Boolean =
+        l.screen.below(list).any { i -> l.visible(i) && l.screen.nodes[i].let { it.text ?: it.description }?.let(hourOfDay::containsMatchIn) == true }
+
+    /** A chat that is shorter than its page has nothing above, and that room is empty. */
+    private const val ROOM = 5
+
+    /**
+     * The lines that stand right below the name of who said them, where a talk is written like a play: "Jan", and below it what he said. Only the
+     * first one, and what shares its little box. What the app itself says further down has no name above it.
+     */
+    fun saidBelowName(l: Look): Set<Int> {
+        val nodes = l.screen.nodes
+        val field = fieldOf(l) ?: return emptySet()
+        val page = pageOf(l)
+        val lines = nodes.indices.filter { i ->
+            l.visible(i) && !nodes[i].editable && nodes[i].window == nodes[field].window && nodes[i].box.centerX in page &&
+                nodes[i].box.bottom <= nodes[field].box.top && (nodes[i].text.usable() ?: nodes[i].description.usable()) != null
+        }.sortedBy { nodes[it].box.top }
+        val who = Senders.of(l, lines) ?: return emptySet()
+        fun isSender(i: Int) = who.isOne(i)
+        val out = HashSet<Int>()
+        // "Anna, see you there" is only read aloud around what she said.
+        for (i in nodes.indices) {
+            val aloud = nodes[i].description?.let(Clean::text)?.takeIf { l.visible(i) && it.contains(", ") && who.isName(it.substringBefore(", ")) } ?: continue
+            out += l.screen.below(i).filter { it in lines && Clean.text(nodes[it].text).let { t -> t.isNotEmpty() && t in aloud.substringAfter(", ") } }
+        }
+        if (lines.count(::isSender) < 2) return out
+        for ((k, i) in lines.withIndex()) {
+            if (!isSender(i)) continue
+            val below = lines.drop(k + 1).firstOrNull { nodes[it].box.top >= nodes[i].box.bottom - 2 } ?: continue
+            if (isSender(below) || nodes[below].box.top - nodes[i].box.bottom > nodes[i].box.height * 2) continue
+            out += below
+            val box = nodes[below].parent.takeIf { it >= 0 && it != nodes[i].parent && !l.screen.isAbove(it, i) } ?: continue
+            out += l.screen.below(box).filter { it in lines }
+        }
+        // The name above the first one may be out of view already. Its bubble is built like hers further down.
+        fun bubble(i: Int) = nodes[i].parent.takeIf { p -> p >= 0 && l.screen.below(p).count { it in lines } <= IN_BUBBLE }
+            ?.let { p -> listOf(l.screen.upwards(i).count(), nodes[p].box.left, nodes[p].box.right) }
+        val bubbles = out.mapNotNullTo(HashSet(), ::bubble)
+        val first = lines.firstOrNull(::isSender) ?: return out
+        out += lines.takeWhile { it != first }.filter { it != who.title && l.pressable(it) == null && bubble(it) in bubbles }
+        return out
+    }
+
+    /** What a message may have besides its words: how long it is, when it came, that it was read. */
+    private const val IN_BUBBLE = 4
+
+    /** The title of a chat, and the small names above the messages. */
+    private class Senders(private val l: Look, val title: Int) {
+        private val name = Clean.text(l.screen.nodes[title].text)
+
+        fun isName(t: String) = t == name || t in youWords
+
+        fun isOne(i: Int) = i != title && l.pressable(i) == null && isName(Clean.text(l.screen.nodes[i].text).trimEnd(':'))
+
+        companion object {
+            /** @param lines from the top to the bottom */
+            fun of(l: Look, lines: List<Int>): Senders? {
+                val titles = Persons.titles(l, windows = false).mapTo(HashSet(), Clean::text)
+                return lines.firstOrNull { l.pressable(it) == null && Clean.text(l.screen.nodes[it].text) in titles }?.let { Senders(l, it) }
+            }
+        }
+    }
+
+    /**
+     * Whether [button] belongs to a message, in a chat where a name stands above each of them. The messages lie side by side in one box, one name in
+     * each. A bar at the field that shows the answered message once more has a name as well, but it lies beside the whole talk.
+     */
+    private fun isOfMessage(l: Look, button: Int, field: Int): Boolean {
+        val nodes = l.screen.nodes
+        val lines = nodes.indices.filter { l.visible(it) && !nodes[it].editable && nodes[it].window == nodes[field].window && nodes[it].text.usable() != null }
+            .sortedBy { nodes[it].box.top }
+        val who = Senders.of(l, lines) ?: return false
+        val names = lines.filter(who::isOne)
+        fun namesIn(box: Int) = names.count { it == box || l.screen.isAbove(box, it) }
+        val message = l.screen.upwards(button).drop(1).firstOrNull { namesIn(it) > 0 } ?: return false
+        val talk = nodes[message].parent.takeIf { it >= 0 } ?: return false
+        return namesIn(message) == 1 && !l.screen.isAbove(message, field) &&
+            nodes.indices.any { it != message && nodes[it].parent == talk && nodes[it].box.bottom <= nodes[message].box.top && namesIn(it) == 1 }
+    }
+
+    /** "Yesterday", "Saturday, 6:10", "24 December". */
+    private fun isOtherDay(clean: String): Boolean = clean.replace(hourAtEnd, "").let { t ->
+        t in yesterdayWords || Numbers.isWeekday(t) || Weekdays.isWhole(t) || Numbers.isOnlyDay(t)
+    }
 
     /**
      * Do exactly these words stand in the chat below "Today", and not on the side of the other one? Without that line nobody can tell
@@ -618,7 +741,7 @@ internal object SentText {
         // On a wide page the list of all chats says the same words, and "Today" as well.
         val page = pageOf(l)
         val seen = s.nodes.indices.filter { l.visible(it) && !s.nodes[it].editable && s.nodes[it].box.centerX in page }
-        val day = seen.filter { i -> lines(i).any { Clean.text(it) in todayWords } }.minOfOrNull { s.nodes[it].box.bottom } ?: return false
+        val day = seen.filter { i -> lines(i).any(::isTodayLine) }.minOfOrNull { s.nodes[it].box.bottom } ?: return false
         return seen.any { i ->
             val box = s.nodes[i].box
             val gap = if (s.rtl) box.left - page.first else page.last - box.right
@@ -780,16 +903,24 @@ internal object SentText {
 
     /** What stands in the chat above the field, line by line, the newest at the end. */
     private fun talk(l: Look): List<String>? {
+        val field = fieldOf(l) ?: return null
+        return chatList(l)?.let { rowsIn(l, it, APART) } ?: looseChat(l, field, APART).messages
+    }
+
+    private fun fieldOf(l: Look): Int? =
+        l.screen.nodes.indices.filter { l.screen.nodes[it].editable && l.visible(it) && !isSearch(l, it) }.maxByOrNull { l.screen.nodes[it].box.bottom }
+
+    /** What the messages lie in: the biggest list above the field. */
+    fun chatList(l: Look): Int? {
         val s = l.screen
-        val field = s.nodes.indices.filter { s.nodes[it].editable && l.visible(it) && !isSearch(l, it) }.maxByOrNull { s.nodes[it].box.bottom } ?: return null
+        val field = fieldOf(l) ?: return null
         val at = s.nodes[field].box
-        val list = s.nodes.indices.filter { i ->
+        return s.nodes.indices.filter { i ->
             s.nodes[i].let { n ->
                 (n.role.holdsRows || n.scrollable) && n.role != Role.WEB && l.visible(i) && !s.isAbove(i, field) && at.centerX in n.box.left..n.box.right &&
                     n.box.top < at.top - at.height * Surround.TRAY
             }
-        }.maxByOrNull { s.nodes[it].box.area } ?: return looseChat(l, field, APART).messages
-        return rowsIn(l, list, APART)
+        }.maxByOrNull { s.nodes[it].box.area }
     }
 
     private fun rowsIn(l: Look, from: Int, apart: String = " "): List<String> {
@@ -855,7 +986,8 @@ internal object SentText {
         fun isAlone(i: Int) = nodes[i].box.width * 3 < l.screen.width &&
             above.none { it != i && nodes[it].clickable && nodes[it].box.centerY in nodes[i].box.top..nodes[i].box.bottom }
         val crosses = above.filter { i ->
-            nodes[i].clickable && (isCalledClose(l, i) || !Bubble.has(l, i, field) && l.face(i).name?.let(Clean::text) !in pressed) &&
+            nodes[i].clickable && (isCalledClose(l, i) || !Bubble.has(l, i, field) &&
+                !isOfMessage(l, i, field) && l.face(i).name?.let(Clean::text) !in pressed) &&
                 (
                     isAlone(i) || isCross(l, i) ||
                         nodes[i].box.let { it.width * FEW <= l.screen.width } && quotes.any { abs(nodes[it].box.centerY - nodes[i].box.centerY) <= bar.height }

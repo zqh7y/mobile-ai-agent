@@ -353,7 +353,13 @@ class LeftElsewhereTest {
             if (a !is Action.Press) return
             val name = Look(on).face(a.node).name.orEmpty()
             presses += name
-            at = if (name != "New") name else if (isMenu) "menu" else "Canvas"
+            at = if (name != "New") {
+                name
+            } else if (isMenu) {
+                "menu"
+            } else {
+                "Canvas"
+            }
         }
     }
 
@@ -376,7 +382,9 @@ class LeftElsewhereTest {
         val w = Notes("Canvas", isMenu = false)
         val page = w.page("Canvas")
         val new = Step(
-            "s2", StepKind.PRESS, marks.of(w.page("Notes"), "New"),
+            "s2",
+            StepKind.PRESS,
+            marks.of(w.page("Notes"), "New"),
             expected = Expected(newScreen = true, anyChange = true, screen = Look(page).print(hash)),
         )
         val pen = Step("s3", StepKind.PRESS, marks.of(page, "Pen"), expected = Expected(anyChange = true))
@@ -394,6 +402,56 @@ class LeftElsewhereTest {
             assertWithMessage(left).that(phone.run(task(notes, search, secure))).isInstanceOf(RunResult.Done::class.java)
             assertWithMessage(left).that(w.at).isEqualTo("Secure")
         }
+    }
+
+    /** The drawer of a game is headed with the name of the game, and so is the page that "Main menu" leads to. */
+    private class Game : World() {
+        var at = "play"
+        var presses = ArrayList<String>()
+
+        fun page(at: String) = screen("com.memo", title = "Memo Game") {
+            if (at == "drawer") {
+                list(id = "nav", box = Box(0, 120, 800, 2_340)) {
+                    row(box = Box(0, 120, 800, 400), clickable = false) { text("Memo Game") }
+                    row(box = Box(0, 400, 800, 540)) { text("Main menu") }
+                    row(box = Box(0, 540, 800, 680)) { text("Help") }
+                }
+            } else {
+                icon("Open navigation drawer", box = Box(0, 120, 140, 260))
+                text("Memo Game", box = Box(180, 150, 700, 230))
+                text(if (at == "play") "Moves: 12" else "Single player", box = Box(100, 500, 900, 580))
+                button("New game", id = "new", box = Box(100, 1_500, 980, 1_650))
+            }
+        }
+
+        override fun screen(now: Long) = page(at)
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a is Action.Back) at = "play"
+            if (a !is Action.Press) return
+            val name = Look(on).face(a.node).name.orEmpty()
+            presses += name
+            at = when (name) {
+                "Open navigation drawer" -> "drawer"
+                "Main menu" -> "menu"
+                else -> at
+            }
+        }
+    }
+
+    @Test
+    fun `a page that is called like the game belongs to nobody`() {
+        val w = Game()
+        val start = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.memo", appName = "Memo Game"))
+        val drawer = Step("s2", StepKind.PRESS, marks.of(w.page("play"), "Open navigation drawer"), expected = Expected(newScreen = true, anyChange = true))
+        val menu = Step(
+            "s3", StepKind.PICK_IN_LIST, marks.of(w.page("drawer"), "Main menu"),
+            expected = Expected(newScreen = true, anyChange = true, screen = Look(w.page("menu")).print(hash)),
+        )
+        val new = Step("s4", StepKind.PRESS, marks.of(w.page("menu"), "New game"), expected = Expected(anyChange = false))
+        val phone = FakePhone(w).apply { onAsk = { q, _ -> error("$q ${w.presses}") } }
+        assertThat(phone.run(task(start, drawer, menu, new))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.presses).containsExactly("Open navigation drawer", "Main menu", "New game").inOrder()
     }
 
     /** "Add a folder" stands above the library, and a button that says nearly the same stands on the page of the folders. */

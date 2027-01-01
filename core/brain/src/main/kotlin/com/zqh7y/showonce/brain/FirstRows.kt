@@ -15,7 +15,8 @@ import kotlin.math.abs
  * "The newest one". One show can't tell the episode of Friday from the newest episode. When he is asked and takes the first one of the list on
  * two days, and each time it is another one, the first one is meant from then on.
  *
- * Only for lists where every row is called the same but for its day or number. In a list of people every row is somebody else.
+ * Only for lists where every row is called the same but for its day or number, or where every row has a day of its own and the newest one stands on top.
+ * In a list of people every row is somebody else.
  */
 internal object FirstRows {
     /** Whether this step may ever mean "the first one". */
@@ -23,7 +24,7 @@ internal object FirstRows {
         val s = at.step
         val row = s.mark?.row ?: return false
         if (s.kind != StepKind.PRESS && s.kind != StepKind.PICK_IN_LIST || s.doer != Doer.APP || s.once || s.sometimes) return false
-        if (at.member != null || s.group != null || s.person != null || row.position != 0 || !saysDay(shownName(s.mark))) return false
+        if (at.member != null || s.group != null || s.person != null || row.position != 0) return false
         if (!row.whole && s.mark?.name == null) return false
         val i = task.steps.indexOfFirst { it.id == s.id }
         // What comes next is done to that very row. Writing there means that somebody is behind it, and what can't be undone needs the right one.
@@ -42,6 +43,33 @@ internal object FirstRows {
 
     fun nameOf(look: Look, row: Row): String? = row.name ?: (look.pressable(row.node) ?: row.node).let { look.face(it).name }
 
+    /** The day or the number of a row: its name when that says it, otherwise the one line in it that is nothing but a day. */
+    fun signOf(look: Look, row: Row): String? = nameOf(look, row)?.takeIf(::saysDay) ?: dayIn(look, row)
+
+    private fun dayIn(look: Look, row: Row): String? = look.screen.below(row.node).filter(look::visible).mapNotNull { i ->
+        look.screen.nodes[i].let { n -> n.text ?: n.description }?.takeIf { Numbers.isOnlyDay(Clean.text(it)) && dayOf(Dates.figures(Clean.text(it))) != null }
+    }.distinct().singleOrNull()
+
+    /** "Snow in the garden, Dec 22", "Bees in winter, Dec 21": every row has a day, and the newest one stands on top. */
+    private fun isByDay(look: Look, list: Int): Boolean = look.rows(list).filter { it.real && !it.ad }.let { rows ->
+        rows.size > 1 && rows.all { dayIn(look, it) != null } && falls(look, list) == true
+    }
+
+    /**
+     * Since the show something newer came on top of what was the first one then. Did he mean the newest one, or this one?
+     * @param mine the row that is called like the one of the show
+     * @return the newest one, or nothing when nothing new came. Nor when he has pointed at this one before, while another one stood on top
+     */
+    fun newerThan(look: Look, list: Int, mine: Row, step: Step, hash: WordHash): Row? {
+        val shown = step.mark ?: return null
+        if (shown.row?.position != 0 || mine.position == 0 || !isByDay(look, list)) return null
+        val later = step.learned.map { it.mark }
+        if (later.any { m -> (m.row?.position ?: 0) != 0 && Clean.text(shownName(m)) == Clean.text(nameOf(look, mine)) }) return null
+        val top = look.rows(list).firstOrNull { it.real && !it.ad } ?: return null
+        val name = nameOf(look, top) ?: return null
+        return top.takeIf { (later + shown).none { m -> hash.line(name) in m.screen.texts } && (compare(signOf(look, top), signOf(look, mine)) ?: 0) > 0 }
+    }
+
     /**
      * Is the first row of this list surely the one he means? It has to be called like the one from the show, the others as well, they all have
      * to stand in the same order as on the days he answered, and nothing may be older than what he had before.
@@ -52,6 +80,10 @@ internal object FirstRows {
         if (rows.size < 2 || rows[0].node != first.node || !isAtTop(look, list, rows)) return false
         val name = nameOf(look, first)
         val was = shownName(shown) ?: return false
+        if (!saysDay(was)) {
+            val before = known.answers.lastOrNull()?.name
+            return isByDay(look, list) && (before == null || (compare(signOf(look, first), before) ?: -1) >= 0)
+        }
         if (!isAlike(name, was) || !isAlike(nameOf(look, rows[1]), was) || rows.count { isAlike(nameOf(look, it), was) } * 2 <= rows.size) return false
         val falls = falls(look, list) ?: return false
         if (known.falls != null && known.falls != falls) return false
@@ -61,7 +93,7 @@ internal object FirstRows {
 
     /** Does the newest stand on top? Null when the rows don't say it, or not all of them the same. */
     private fun falls(look: Look, list: Int): Boolean? {
-        val signs = look.rows(list).filter { it.real }.mapNotNull { nameOf(look, it) }.filter(::saysDay).zipWithNext { a, b -> compare(a, b) ?: return null }
+        val signs = look.rows(list).filter { it.real }.mapNotNull { signOf(look, it) }.filter(::saysDay).zipWithNext { a, b -> compare(a, b) ?: return null }
         return if (signs.isEmpty() || signs[0] == 0) null else (signs[0] > 0).takeIf { f -> signs.all { it == 0 || it > 0 == f } }
     }
 
@@ -175,9 +207,11 @@ internal object FirstRows {
         val name = nameOf(look, row)
         if (found == null || name == null || button(found) != button(node)) return none
         if (Clean.text(name) == Clean.text(shownName(s.mark))) return none
-        val answers = known.answers.filter { it.day != day.toEpochDay() && Clean.text(it.name) != Clean.text(name) } + FirstAnswer(day.toEpochDay(), name)
-        val isSure = answers.size >= FirstRow.ENOUGH
         val list = look.rowOf(node)?.first ?: return none
+        if (!saysDay(shownName(s.mark)) && !isByDay(look, list)) return none
+        val sign = if (saysDay(shownName(s.mark))) name else signOf(look, row) ?: return none
+        val answers = known.answers.filter { it.day != day.toEpochDay() && Clean.text(it.name) != Clean.text(sign) } + FirstAnswer(day.toEpochDay(), sign)
+        val isSure = answers.size >= FirstRow.ENOUGH
         val new = FirstRow(answers.takeLast(FirstRow.ENOUGH), falls(look, list), if (isSure) now else 0)
         return change(task, s) {
             if (isSure) it.copy(values = it.values.copy(byPosition = true), first = new, learned = emptyList()) else it.copy(first = new)

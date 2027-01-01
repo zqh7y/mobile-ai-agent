@@ -33,6 +33,7 @@ internal object PostSigns {
         val clean = Clean.text(raw)
         if (clean.isEmpty() || clean.length > LONGEST) return null
         if (clean in marks) return PostSign.LOST
+        if (clean in clocks) return PostSign.ON_ITS_WAY
         return when {
             isOnly(clean, waiting) || isPlanned(clean) -> PostSign.WAITING
             isOnly(clean, lost) -> PostSign.LOST
@@ -64,6 +65,9 @@ internal object PostSigns {
 
     private const val LONGEST = 90
     private val marks = setOf("!", "!!", "⚠", "❗", "❕", "⛔")
+
+    /** The little clock where the ticks come later. */
+    private val clocks = (0x1F550..0x1F567).mapTo(hashSetOf("⏳", "⌛")) { String(Character.toChars(it)) }
 
     private val ticks = setOf("✓", "✓✓", "✔", "✔✔")
 

@@ -46,11 +46,14 @@ private val Mark.isWayBack: Boolean get() {
  * how all apps in all languages call it. A word that is known and means something else is no way back.
  * @param before the pages from the start of the app until now
  */
-internal fun Mark.leadsBack(now: ScreenPrint, before: List<ScreenPrint>): Boolean {
+internal fun Mark.leadsBack(now: ScreenPrint, before: List<ScreenPrint>, hash: WordHash): Boolean {
     if (row != null || place.centerY > TOP || role !in small && role != Role.TEXT || place.right - place.left > NARROW) return false
     if ((if (rtl) Direction.RIGHT else Direction.LEFT) !in place.sticksTo) return false
     val isWord = listOfNotNull(text, description).map(::Label).all { l -> l.reading.meanings.all { it in ways } }
-    return isWord && !Reach.isSame(screen, now) && before.any { Reach.isSame(it, now) }
+    if (!isWord || Reach.isSame(screen, now)) return false
+    // The little picture of Anna in the corner led to a page that looks like the chat before it. But now "Anna" stands there, and then it didn't.
+    val name = listOfNotNull(text, description).mapNotNull(hash::line).filter { it in now.texts }
+    return before.any { b -> Reach.isSame(b, now) && name.all { it in b.texts } }
 }
 
 private const val NARROW = 0.35f

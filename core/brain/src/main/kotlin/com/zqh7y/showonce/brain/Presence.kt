@@ -12,8 +12,9 @@ import java.util.Locale
  */
 internal object Presence {
     /** Nothing but when he was there, or one of the few things that phones say by themselves about how somebody is. */
-    fun isQuiet(line: String): Boolean {
-        if (warns(line)) return false
+    fun isQuiet(said: String): Boolean {
+        if (warns(said)) return false
+        val line = said.replace(orHer, "")
         // "on-line"
         val clean = Clean.text(line).replace("-", "").let { if (States.isState(it)) return true else Clean.text(line) }
         val words = Clean.words(clean)
@@ -55,6 +56,9 @@ internal object Presence {
 
     private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)")
     private val digits = Regex("\\d+")
+
+    /** "פעיל/ה", "был(а)": an app that doesn't know whether it is a he or a she. */
+    private val orHer = Regex("(?<=\\p{L}{2})(?:/\\p{L}{1,2}|\\(\\p{L}{1,2}\\))(?!\\p{L})")
 
     /** "In", "the", "and" and the like hang in front of the word in Hebrew and Arabic. */
     private val fronts = listOf("ול", "וב", "שב", "ב", "ל", "ה", "מ", "ו", "כ", "ש", "وال", "بال", "ال", "ب", "و", "ل", "ق")

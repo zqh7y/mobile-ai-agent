@@ -1140,7 +1140,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (newScreen && !s.once && s.kind == StepKind.PRESS) {
             val way = done.takeLastWhile { it.kind !in opens }.mapNotNull { it.mark?.screen }
             // Whoever leaves can do that in anybody's chat.
-            if (s.mark?.leadsBack(now.print(hash), way) == true) s = s.copy(mark = s.mark?.copy(ledBack = true), person = null)
+            if (s.mark?.leadsBack(now.print(hash), way, hash) == true) s = s.copy(mark = s.mark?.copy(ledBack = true), person = null)
         }
         val state = after?.checked
         if (s.kind == StepKind.SET_SWITCH && state != null) s = s.copy(values = s.values.copy(switchOn = state))

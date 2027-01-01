@@ -138,7 +138,8 @@ object Persons {
     /** "From me@home.org" where something is written. Nothing else may stand in that line: above a mail to read it is somebody else. */
     private fun writtenAs(look: Look): String? {
         val nodes = look.screen.nodes
-        if (nodes.indices.none { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }) return null
+        val fields = nodes.indices.filter { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }.ifEmpty { return null }
+        fields.firstNotNullOfOrNull { Accounts.writer(nodes[it].hint) }?.let { return it }
         return nodes.indices.filter { look.visible(it) && !nodes[it].editable && look.rowOf(it) == null }
             .mapNotNull { from.matchEntire(Clean.text(nodes[it].text ?: nodes[it].description))?.groupValues?.get(1) }.distinct().singleOrNull()
     }
@@ -155,7 +156,7 @@ object Persons {
 
     /** What the page says right below the name about who that is. "Online" and the like say only what he does. */
     fun about(look: Look, name: String): List<String> = names(look, windows = false).flatMap(String::lines).map(String::trim).filterNot {
-        it.isEmpty() || Compare.names(it, name) || holds(it, name) || States.isState(it) || Network.isMissing(it)
+        it.isEmpty() || Compare.names(it, name) || holds(it, name) || States.isState(it) || Presence.isQuiet(it) || Network.isMissing(it)
     }
 
     /** Messages are written here: a text field in the lower half of the page, or right above the keyboard. */
