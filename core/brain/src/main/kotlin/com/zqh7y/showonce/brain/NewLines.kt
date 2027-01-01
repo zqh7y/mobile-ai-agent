@@ -261,15 +261,14 @@ object NewLines {
         /** One of three or more buttons that look alike and stand in a row, a column or a grid, and nobody knows it as one that goes on. */
         private val isOneChoice: Boolean by lazy(LazyThreadSafetyMode.NONE) {
             val kind = ButtonKind.of(called)
-            if (step.once || isDialog || step.kind == StepKind.ENTER || called.isEmpty() || kind != ButtonKind.CALM && kind != ButtonKind.UNKNOWN) return@lazy false
-            val me = nodes[node].box
-            val others = nodes.indices.filter { i ->
-                val b = nodes[i].box
-                i != node && nodes[i].window == window && look.visible(i) && nodes[i].clickable && !nodes[i].editable && nodes[i].role == nodes[node].role &&
-                    look.namesOf(i).isNotEmpty() && abs(b.height - me.height) * 5 <= me.height &&
-                    (abs(b.centerY - me.centerY) * 5 <= me.height || abs(b.left - me.left) * 5 <= me.height || abs(b.centerX - me.centerX) * 5 <= me.height)
+            if (step.once || isDialog || step.kind == StepKind.ENTER || called.isEmpty() ||
+                kind != ButtonKind.CALM && kind != ButtonKind.UNKNOWN
+            ) {
+                return@lazy false
             }
-            others.size >= ALIKE && others.none { i -> ButtonKind.of(look.namesOf(i).map(Clean::text)).let { it == ButtonKind.COMMITS || it == ButtonKind.TAKES } }
+            val others = look.alike(node)
+            others.size >= ALIKE &&
+                others.none { i -> ButtonKind.of(look.namesOf(i).map(Clean::text)).let { it == ButtonKind.COMMITS || it == ButtonKind.TAKES } }
         }
 
         /** "Looking for rooms nearby…": what the app is doing right now. In a moment something else stands there. "Your account is being closed…" isn't that. */

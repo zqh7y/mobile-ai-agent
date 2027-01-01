@@ -35,6 +35,8 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += "release"
             versionNameSuffix = "-own"
+            // What is kept about a run is read by a person.
+            proguardFile("src/own/names.pro")
         }
     }
 }

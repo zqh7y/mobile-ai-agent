@@ -198,9 +198,30 @@ class Look(private val raw: Screen) {
         if (n.editable) return Face(null, n.description, n.hint.usable() ?: hintInside(i), label(i))
         val inside = inside(i)
         val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
-        val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
+        val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() } ?: if (text == null) wrapped(i) else null
         val named = text != null || description != null
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
+    }
+
+    /** The other buttons with a name that look like this one and stand with it in a row, a column or a grid. */
+    fun alike(node: Int): List<Int> {
+        val me = nodes[node].box
+        return nodes.indices.filter { i ->
+            val b = nodes[i].box
+            i != node && nodes[i].window == nodes[node].window && visible(i) && nodes[i].clickable && !nodes[i].editable && nodes[i].role == nodes[node].role &&
+                namesOf(i).isNotEmpty() && abs(b.height - me.height) * 5 <= me.height &&
+                (abs(b.centerY - me.centerY) * 5 <= me.height || abs(b.left - me.left) * 5 <= me.height || abs(b.centerX - me.centerX) * 5 <= me.height)
+        }
+    }
+
+    /** Some apps write the name on the frame around the button: the frame says "Play", and the button that fills it says nothing. */
+    private fun wrapped(i: Int): String? {
+        val p = nodes[i].parent.takeIf { it in nodes.indices } ?: return null
+        val frame = nodes[p]
+        val name = frame.text.usable() ?: frame.description.usable() ?: return null
+        if (frame.clickable || frame.editable || frame.password || frame.scrollable || frame.role.holdsRows || frame.window != nodes[i].window) return null
+        if (!(nodes[i].clickable || nodes[i].longClickable) || nodes[i].box.area * 2 < frame.box.area) return null
+        return name.takeIf { screen.below(p).none { it != i && (nodes[it].clickable || nodes[it].editable) } }
     }
 
     /** Some apps lay the hint into the field as a text of its own. It is the topmost one that isn't what was typed. */
@@ -1171,10 +1192,22 @@ class Look(private val raw: Screen) {
         get() = nodes.none { it.text.usable() != null || it.description.usable() != null || it.editable || it.role == Role.PROGRESS || it.role == Role.METER }
 
     /** A field with something in it that a person may have written. */
-    fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
+    fun writtenText(except: Set<String> = emptySet(), isKnown: (String) -> Boolean = { false }): Boolean = nodes.indices.any { i ->
         val n = nodes[i]
-        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i)
+        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i) &&
+            !isKnown(n.text.orEmpty())
     }
+
+    /** What stands in the fields of this page, as hashes. Nothing that could be a code, a card or a phone number. */
+    fun stood(hash: WordHash): Set<Long> = nodes.indices.mapNotNullTo(HashSet()) { i ->
+        val n = nodes[i]
+        n.text.usable()?.takeIf { n.editable && !n.password && visible(i) && it != n.hint && !isSecret(it) }?.let { stoodAs(it, hash) }
+    }
+
+    private fun isSecret(text: String): Boolean = text.count(Char::isDigit) >= CODE
+
+    /** Not the same number as for a word on the page: it is another thing to have stood in a field. */
+    fun stoodAs(text: String, hash: WordHash): Long = hash.of("field " + Clean.text(text))
 
     /** A box that opens a list, like "Auto": some apps build it as a field, but what stands in it was chosen and not written. */
     fun isChoice(i: Int): Boolean {
@@ -1509,6 +1542,9 @@ class Look(private val raw: Screen) {
 
         /** What can be chosen is short. Longer texts were written by somebody. */
         private const val CHOICE_WORDS = 3
+
+        /** So many digits may be a code, and what may be a code isn't kept. */
+        private const val CODE = 4
         private const val SIGN_LENGTH = 24
         private const val SHORT_LINE = 40
 

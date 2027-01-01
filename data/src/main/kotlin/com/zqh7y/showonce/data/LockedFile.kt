@@ -58,7 +58,7 @@ internal object LockedFile {
 
     fun open(file: ByteArray, password: String): Opened {
         val end = file.size - SUM_BYTES
-        if (end < HEAD_BYTES + Seal.PROOF_BYTES || !file.copyOf(MAGIC.size).contentEquals(MAGIC) || file[MAGIC.size] != VERSION) return Opened.Broken
+        if (end < HEAD_BYTES + Seal.PROOF_BYTES || !file.copyOf(MAGIC.size).contentEquals(MAGIC) || file[MAGIC.size] !in 1..VERSION) return Opened.Broken
         if (!sum(file, end).contentEquals(file.copyOfRange(end, file.size)) || rounds(file) !in 1..MOST_ROUNDS) return Opened.Broken
         // Android throws at an empty one.
         if (password.isEmpty()) return Opened.WrongPassword
@@ -97,7 +97,7 @@ internal object LockedFile {
     const val MOST_ROUNDS = 3_000_000
 
     /** Goes up with every change, also of the contents. Only so an older app can say that it is too old. */
-    const val VERSION: Byte = 1
+    const val VERSION: Byte = 2
     val MAGIC = "TASKFILE".encodeToByteArray()
     val START_BYTES = MAGIC.size + 1
     private const val SALT_BYTES = 16

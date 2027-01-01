@@ -74,6 +74,8 @@ data class Expected(
     val silent: Boolean = false,
     val screen: ScreenPrint? = null,
     val title: Long? = null,
+    /** What came on the same page with the press, as hashes. Stands it there already, the page is the way he wants it. */
+    val shows: Set<Long> = emptySet(),
 )
 
 /** A mark the app learned when the user showed the right button during a run. */

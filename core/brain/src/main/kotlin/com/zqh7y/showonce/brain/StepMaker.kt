@@ -628,6 +628,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val byKey = !untouched && lastTouch?.let { e.at - it.at < KEY_MILLIS } == true
         if (byKey && e.text.isNullOrEmpty()) carried.clear()
         if (o != null && !sameField && o.step.kind in pressing && o.fieldKey != key && untouched && e.at - o.at < APP_FILLS_MILLIS) return
+        // "Who picks the movie?" was pressed, and now it stands in the field. However slow the app is, nobody has typed that.
+        if (o != null && !sameField && o.step.kind in pressing && o.fieldKey != key && untouched && saysIt(o.step, e.text)) return
         // Some apps tell the text of a field again when the cursor comes into it. Nobody typed what stood there before the finger came.
         if (o != null && !sameField && !e.password && o.step.kind in pressing && untouched && stoodThere(o, s.nodes[node], e.text)) return
         // Some editors put an empty line into a new page by themselves. Nobody typed that.
@@ -672,6 +674,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         start(step, e.at, l, node, key)
         val typed = Typed(step.id, l, node, key)
         if (secret != null) typedSecret = typed else typedText = typed
+    }
+
+    private fun saysIt(step: Step, text: String?): Boolean {
+        val clean = Clean.text(text).ifEmpty { return false }
+        val m = step.mark ?: return false
+        return listOf(m.text, m.title, m.description, m.row?.name).any { Clean.text(it) == clean }
     }
 
     /**
@@ -1140,6 +1148,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 },
                 screen = if (newScreen) now.print(hash) else null,
                 title = if (newScreen) hash.line(now.screen.title) else null,
+                shows = if (newScreen || !moves) emptySet() else (now.print(hash).texts - before.print(hash).texts).take(MOST_SHOWS).toSet(),
             ),
         )
         // Behind "Bonds" at the bottom is a page of the app, and nobody called Bonds.
@@ -1291,6 +1300,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         private const val HOLD_ENDS_MILLIS = 1_200L
         private const val HOLD_AGAIN_MILLIS = 4_000L
         const val APP_FILLS_MILLIS = 900L
+
+        /** So many lines tell enough about what a press brought. */
+        const val MOST_SHOWS = 12
         const val KEY_MILLIS = 500L
         const val ARRIVES_MILLIS = 5_000L
         private const val MOST_OWN = 12

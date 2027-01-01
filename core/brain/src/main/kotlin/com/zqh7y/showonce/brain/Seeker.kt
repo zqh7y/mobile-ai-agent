@@ -123,6 +123,8 @@ class Seeker(
     private val walk: Walk? = null,
     /** Whoever comes by on the way is written down here, also while nobody has to look through the list. */
     private val met: Walk? = walk,
+    /** What stood in the fields of this app during the show, as hashes. */
+    private val stood: Set<Long> = emptySet(),
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -547,7 +549,7 @@ class Seeker(
         if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
         // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
         val app = step.mark?.packageName
-        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && !look.writtenText(ownTexts)) return reopen(app, now)
+        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && !isWritten(look)) return reopen(app, now)
         // The one who is missing may be the one whose name didn't come.
         return Move.AskShow
     }
@@ -638,7 +640,7 @@ class Seeker(
         // Going back led out of the app, so there is nothing to wait for out here.
         // But somebody may have been writing there. Then the user is asked, like everywhere else.
         if (reason == NotHere.OTHER_APP && backs > 0 && mayReopen && !reopened && app != null && quiet >= patience.quietToScroll &&
-            !look.writtenText(ownTexts)
+            !isWritten(look)
         ) {
             return reopen(app, now)
         }
@@ -833,7 +835,7 @@ class Seeker(
     /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
     private fun ourTab(look: Look): Int? {
         val tab = step.mark?.tab ?: return null
-        if (look.openTab(hash).let { it == null || it == tab } || look.writtenText(ownTexts)) return null
+        if (look.openTab(hash).let { it == null || it == tab } || isWritten(look)) return null
         val nodes = look.screen.nodes
         val all = nodes.indices.filter { nodes[it].role == Role.TAB && look.visible(it) && hash.line(look.face(it).name) == tab }
         return all.singleOrNull()?.takeIf { i ->
@@ -919,10 +921,16 @@ class Seeker(
     }
 
     /** Somebody may have written here, and going back would lose it. What was looked up is no loss. */
-    private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
+    private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || isWritten(look) && look.screen.nodes.indices.any { i ->
         look.screen.nodes[i].let { it.editable && !it.text.isNullOrBlank() && it.text != it.hint } && look.visible(i) && !SentText.isSearch(look, i) &&
-            !look.isChoice(i) && !isPreset(look.screen.nodes[i].text)
+            !look.isChoice(i) && !isPreset(look.screen.nodes[i].text) && !isKnown(look, look.screen.nodes[i].text.orEmpty())
     }
+
+    /** Something stands in a field that neither this run has written nor the app itself puts there. */
+    private fun isWritten(look: Look): Boolean = look.writtenText(ownTexts) { isKnown(look, it) }
+
+    /** It stood in such a field during the show, too: "20" minutes, "New folder". */
+    private fun isKnown(look: Look, text: String): Boolean = stood.isNotEmpty() && look.stoodAs(text, hash) in stood
 
     /** "120" in a window that this run opened itself a moment ago: it stood there from the start, and nobody has typed it. */
     private fun isPreset(text: String?): Boolean = !justOpened && text.orEmpty().let { it.length <= PRESET && it.all(Char::isDigit) }
@@ -936,6 +944,13 @@ class Seeker(
         // Every field of it is still empty. That form was only opened.
         val fields = look.screen.nodes.indices.filter { look.visible(it) && look.screen.nodes[it].editable && !look.isChoice(it) }
         if (justOpened && fields.size >= 2 && fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint } }) return false
+        // Or nothing else stands in it than what this task has written the last time, and what stood there before.
+        fun isOurs(text: String) = Clean.text(text) in ownTexts || isKnown(look, text)
+        if (justOpened && fields.any { !look.screen.nodes[it].text.isNullOrBlank() } &&
+            fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint || isOurs(it.text.orEmpty()) } }
+        ) {
+            return false
+        }
         return has(Meaning.SAVE) && has(Meaning.DISCARD, Meaning.CANCEL)
     }
 

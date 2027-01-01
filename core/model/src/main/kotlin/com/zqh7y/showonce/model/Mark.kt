@@ -179,6 +179,11 @@ data class Mark(
     val heading: Long? = null,
     /** For what sends: how many text fields were filled, and not by the show. One more is something the user began to write. */
     val filled: Int? = null,
+    /**
+     * What stood in the text fields of the page, as hashes: "20" minutes, "New folder". Found there again it is nothing that somebody has
+     * begun to write. Passwords and longer numbers, which may be codes, aren't kept.
+     */
+    val stood: Set<Long> = emptySet(),
     /** For what sends, after something was checked: everything with a check mark, as hashes. */
     val checks: Set<Long>? = null,
     /** For what sends: the names around the fields at the top, as hashes. One more is somebody who is still in "To" from the last time. */

@@ -930,6 +930,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             seen = seen,
             walk = walkFor(i),
             met = if (decidesWho(i)) walkOf(i) else null,
+            stood = steps.flatMapTo(HashSet()) { s -> s.step.mark?.takeIf { it.packageName == step.mark?.packageName }?.stood.orEmpty() },
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
     }
@@ -1375,7 +1376,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             else -> {
                 val at = Sliders.place(step, look.screen.nodes[n])
-                Action.Press(n, hold = step.kind == StepKind.HOLD, byFinger = byFinger || at != null || !canPress(look, n, step), at = at)
+                Action.Press(
+                    n,
+                    hold = step.kind == StepKind.HOLD,
+                    byFinger =
+                    byFinger || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step),
+                    at = at,
+                )
             }
         }
         if (step.expected.newScreen || step.kind == StepKind.PICK_IN_LIST) {
@@ -2203,6 +2210,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun canPress(look: Look, n: Int, step: Step): Boolean =
         look.screen.upwards(n).any { look.screen.nodes[it].let { x -> if (step.kind == StepKind.HOLD) x.longClickable else x.clickable } }
 
+    /** "Production date" is a field that only opens a calendar. Told to press it, many apps just put the cursor in, and a finger opens it. */
+    private fun isDoorLikeAField(step: Step, look: Look, n: Int): Boolean =
+        step.kind == StepKind.PRESS && look.screen.nodes[n].editable && step.expected.newScreen && !step.once
+
     private fun act(i: Int, action: Action, look: Look, n: Int?, step: Step): List<RunEffect> {
         before = look
         node = n
@@ -2754,12 +2765,33 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         // The page before said that there is no network. Then it is no wonder that nothing happens, and a second press would send it twice.
         if (reach.out[i] && post.isOffline) return next(now)
-        if (isWithoutEffect(i, step, look) || isLast && endsQuietly(i, step, look)) {
+        if (isWithoutEffect(i, step, look) || isThereAlready(i, step, look, isLast) || isLast && endsQuietly(i, step, look)) {
             notes += RunNote.NoChange(step)
             return next(now)
         }
         pressedAt = stateSince
         return ask(i, if (harmless && !isLast) Question.Show(step) else Question.DidItWork(step), now)
+    }
+
+    /**
+     * The app was left open on "Settings", and "Settings" is pressed: the page that came with the press in the show is the one that is open.
+     * The next button is here, or there is none. "Add a glass" opens the page with the glasses as well, and lost it would be missing there. So
+     * this is only for what surely is a door, and for one of several buttons that look alike, like the names of games.
+     */
+    private fun isThereAlready(i: Int, step: Step, look: Look, isLast: Boolean): Boolean {
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.HOLD || step.doer != Doer.APP || step.once || reach.out[i]) return false
+        if (hasShownIt(step) || leadsToSomebody(i) || decidesWho(i) || mayTakeText(step) || before?.says != look.says || look.isLoading) return false
+        val now = look.print(hash)
+        val e = step.expected
+        val at = before
+        val button = node?.takeIf { at != null && it in at.screen.nodes.indices } ?: return false
+        val names = checkNotNull(at).namesOf(button)
+        val isDoor = Harmless.isDoor(names)
+        if (!isDoor && (!e.newScreen || names.any { Label(it).reading.meanings.isNotEmpty() } || at.alike(button).size < ALIKE)) return false
+        if (!e.newScreen) return isLast && e.shows.isNotEmpty() && now.texts.containsAll(e.shows)
+        val page = e.screen?.takeIf { it.texts.size >= ENOUGH_LINES } ?: return false
+        if (!Reach.isSame(page, now) || Reach.isSame(page, step.mark?.screen) || e.title != null && e.title != hash.line(look.screen.title)) return false
+        return isLast || nextIsHere(i, look)
     }
 
     /**
@@ -3985,6 +4017,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So sure the net has to be. Below that the user is asked. */
         private const val SURE = 0.9f
+
+        /** A page with fewer lines says too little to be known by them. */
+        private const val ENOUGH_LINES = 3
+
+        /** With so many others it is one of several. */
+        private const val ALIKE = 2
         private val recognisable = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.PICK_IN_LIST, StepKind.SET_SWITCH)
         private val ticking = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST, StepKind.SET_SWITCH)
 

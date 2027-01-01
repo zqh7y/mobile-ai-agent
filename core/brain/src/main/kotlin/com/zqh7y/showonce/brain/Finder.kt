@@ -656,6 +656,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
         if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
         sameFriend(scene, scored)?.let { return press(scene, step, it) }
+        inItsBar(scene, step, scored)?.let { return press(scene, step, it) }
         val enough = when {
             isOnlyOneInCard(scene, scored) -> config.unsure
 
@@ -682,7 +683,51 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
+        onItsSpot(scene, best.node)?.let { return Answer.Unsure(listOf(best) + it) }
         return press(scene, step, best)
+    }
+
+    /**
+     * Two little pictures without a name at the top, right of "Diary". Below them every day looks different, but the bar says the same, it
+     * has as many of them as in the show, and a bar doesn't scroll: the one that stands on the very spot is meant.
+     */
+    private fun inItsBar(scene: Scene, step: Step, scored: List<Candidate>): Candidate? {
+        val mark = scene.mark
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.HOLD || step.once || mark.doubles == 0 || mark.line == null || mark.row != null) return null
+        if (mark.role == Role.FIELD || mark.role.hasState || mark.viewId != null || !scene.text.isEmpty || !scene.description.isEmpty) return null
+        val was = scene.place
+        if (was.top > BAR && was.bottom < 1 - BAR || scene.s.cut || scene.s.keyboard != null) return null
+        val (here, others) = scored.partition { away(scene, it.node) <= VERY_SPOT }
+        val it = here.firstOrNull()?.takeIf { c -> here.all { sameSpot(scene, it.node, c.node) } } ?: return null
+        if (!scene.look.face(it.node).let { f -> f.textLabel.isEmpty && f.descriptionLabel.isEmpty } ||
+            others.any { o -> away(scene, o.node) < SLACK }
+        ) {
+            return null
+        }
+        val bar = scene.look.place(it.node)
+        val beside = others.filter { o -> abs(scene.look.place(o.node).centerY - bar.centerY) <= VERY_SPOT }
+        return it.takeIf { apart(scene, beside) == mark.doubles }
+    }
+
+    /**
+     * A picture without a name is called after the word beside it, like the headline of the bar. When the bar gets one more, the new one may
+     * stand beside that word, and ours is still where it was.
+     */
+    private fun onItsSpot(scene: Scene, best: Int): Candidate? {
+        val mark = scene.mark
+        if (mark.label == null || mark.viewId != null || mark.role == Role.FIELD || mark.role.hasState || mark.row != null) return null
+        if (!scene.text.isEmpty || !scene.description.isEmpty || away(scene, best) < SLACK) return null
+        return scene.s.nodes.indices.firstOrNull { i ->
+            scene.look.visible(i) && scene.s.nodes[i].role == mark.role && scene.look.pressable(i) == i && away(scene, i) <= VERY_SPOT &&
+                !sameSpot(scene, i, best) &&
+                scene.look.face(i).let { it.textLabel.isEmpty && it.descriptionLabel.isEmpty }
+        }?.let { score(scene, it) }
+    }
+
+    /** How far this thing is from where the button stood, as a part of the page. */
+    private fun away(scene: Scene, i: Int): Float {
+        val was = scene.place
+        return scene.look.place(i).let { maxOf(abs(it.left - was.left), abs(it.top - was.top), abs(it.right - was.right), abs(it.bottom - was.bottom)) }
     }
 
     /** One friend stands below two headlines. What the page says after the press proves that it is one. */
@@ -1496,6 +1541,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         const val SURELY_COUNTING = 3
         const val SLACK = 0.03f
+
+        /** A bar at the top or at the bottom is this much of the page. */
+        const val BAR = 0.15f
+
+        /** The same spot, up to the rounding. */
+        const val VERY_SPOT = 0.006f
 
         /** The line for writing stands right above the keyboard, or at the very bottom. */
         const val NEAR_KEYS = 0.12f

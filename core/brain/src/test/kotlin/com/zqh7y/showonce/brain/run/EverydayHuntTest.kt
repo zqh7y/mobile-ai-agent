@@ -310,6 +310,12 @@ internal class Hands(private val app: Made) {
         see()
     }
 
+    /** The app says by itself that another text stands in this field. */
+    fun fills(id: String, text: String) {
+        raw += RawText(now, "com.chat", app.screen(now).nodes.indexOfFirst { it.editable && it.viewId?.endsWith("/$id") == true }, text)
+        see()
+    }
+
     fun back() {
         now += 900
         raw += RawKey(now, Key.BACK)

@@ -57,6 +57,7 @@ object MarkMaker {
             row = row,
             place = look.place(node),
             sight = Sights(look, hash).of(node),
+            stood = look.stood(hash),
             after = after?.let { afterPress(Look(it), look, node, hash) },
             rtl = screen.rtl,
             windowsAbove = look.windowsAbove(node).size,
