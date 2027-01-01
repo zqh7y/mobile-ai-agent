@@ -189,6 +189,11 @@ internal object Weekdays {
         "sunday sun su s вс воскресенье в א d domingo dom do dimanche dim di domenica niedz niedziela nd n paz pazar p sonntag so zo z zondag нд н неділя",
     ).map { l -> l.split(' ').map(Clean::text).toSet() }
 
+    /** "Saturday", "terça-feira": a whole name and nothing else. Short ones are words of their own in other languages. */
+    fun isWhole(clean: String): Boolean = clean.length > SHORT && clean.removeSuffix("-feira").let { w -> names.any { w in it } }
+
+    private const val SHORT = 3
+
     class Label(val node: Int, val box: Box, val day: DayOfWeek)
 
     /** The names above the days: seven in a line, and all of them together can only mean one thing. "M" alone is a Monday or a Wednesday. */

@@ -63,6 +63,14 @@ class ChargesTest {
     }
 
     @Test
+    fun `shares to choose from, and how loud the music is`() {
+        assertThat(asks("Max FPS", "10%", "15%", "20%")).isTrue()
+        assertThat(asks("Max FPS", "0%", "10 %", "15 %")).isTrue()
+        assertThat(asks("Max FPS", "Music volume", "0%", "Sound effects volume", "0%")).isFalse()
+        assertThat(asks("Max FPS", "Music volume", "0%", "Sound effects volume", "70%")).isFalse()
+    }
+
+    @Test
     fun `the way out stays free`() {
         assertThat(asks("Not now", "Museum day", "£14 will be added to your bill in May")).isFalse()
         assertThat(asks("Cancel", "Desk 9", "From the wallet")).isFalse()

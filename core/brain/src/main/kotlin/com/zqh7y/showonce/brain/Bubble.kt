@@ -111,7 +111,7 @@ internal object Bubble {
     }
 
     private val clock = Regex("(?<![\\d.:])\\d{1,2}[.:]\\d{2}(?![\\d.:])")
-    private val spoken = Regex("^([^,]{1,60}), \\d{1,2}[.:]\\d{2}(?:\\s?[AaPp]\\.?[Mm]\\.?)?, (.+)$")
+    private val spoken = Regex("^([^,]{1,60}), \\d{1,2}[.:]\\d{2}(?:\\s?$HALF_DAY)?, (.+)$")
     private val digits = Regex("\\d+")
     private const val EDGE = 100
 }

@@ -127,7 +127,8 @@ internal object CalledToday {
     /** A name, and behind it what was written there last and when. */
     fun isWholeChat(line: String): Boolean {
         val parts = Clean.text(line).split(between)
-        return parts.size > 2 && parts.drop(1).any { Numbers.hasTime(it) || Numbers.isNews(it) || Persons.isOnlyChanging(it) }
+        return parts.size > 2 && parts.drop(1).flatMap { listOf(it, it.substringAfter(": ")) }
+            .any { Numbers.hasTime(it) || Numbers.isNews(it) || Persons.isOnlyChanging(it) }
     }
 
     private const val MOST_PARTS = 3

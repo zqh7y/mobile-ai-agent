@@ -12,13 +12,15 @@ import java.util.Locale
  */
 internal object Presence {
     /** Nothing but when he was there, or one of the few things that phones say by themselves about how somebody is. */
-    fun isQuiet(line: String): Boolean {
-        if (warns(line)) return false
+    fun isQuiet(said: String): Boolean {
+        if (warns(said)) return false
+        val line = said.replace(orHer, "")
         // "on-line"
         val clean = Clean.text(line).replace("-", "").let { if (States.isState(it)) return true else Clean.text(line) }
         val words = Clean.words(clean)
         if (words.isEmpty()) return true
         if (States.isState(line) || begins.lengthAt(words, 0) > 0 && clock.containsMatchIn(clean) || isPreset(clean) || isTyping(clean, words)) return true
+        if (isSong.containsMatchIn(said) || isPower.matches(clean) || silence.matches(clean) && Clean.words(silence.cut(clean)).size <= 2) return true
         return line.count(Char::isDigit) < PHONE && words.all(::isAboutTime) && words.any { w -> w.any(Char::isDigit) || w in time || w !in glue }
     }
 
@@ -55,6 +57,21 @@ internal object Presence {
 
     private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)")
     private val digits = Regex("\\d+")
+
+    /** "♪ Stop Calling Me" is what he listens to, whatever the song is called. */
+    private val isSong = Regex("^\\s*[♪♫♬🎵🎶🎧]")
+    private val isPower = Regex(
+        "(?:phone |his |her )?(?:battery|power|батарея|заряд|батарейка|סוללה|הסוללה|akku|batterie|batería|bateria|" +
+            "batteria|pil|şarj|batterij|batteri|بطارية|البطارية)" +
+            "(?: (?:is )?(?:at|on|low|almost empty))?:? ?\\d{1,3} ?%",
+    )
+    private val silence = WordList(
+        "do not disturb", "don't disturb", "не беспокоить", "נא לא להפריע", "לא להפריע", "nicht stören", "bitte nicht stören", "não perturbe", "não incomodar",
+        "не турбувати", "no molestar", "ne pas déranger", "non disturbare", "rahatsız etme", "nie przeszkadzać", "niet storen", "stör ej", "عدم الإزعاج",
+    )
+
+    /** "פעיל/ה", "был(а)": an app that doesn't know whether it is a he or a she. */
+    private val orHer = Regex("(?<=\\p{L}{2})(?:/\\p{L}{1,2}|\\(\\p{L}{1,2}\\))(?!\\p{L})")
 
     /** "In", "the", "and" and the like hang in front of the word in Hebrew and Arabic. */
     private val fronts = listOf("ול", "וב", "שב", "ב", "ל", "ה", "מ", "ו", "כ", "ש", "وال", "بال", "ال", "ب", "و", "ل", "ق")
@@ -148,6 +165,7 @@ internal object Presence {
             päivä päivää viikko viikkoa kuukausi kuukautta vuosi vuotta kaksi kolme neljä viisi kuusi puoli muutama
             τελευταία φορά σύνδεση εμφάνιση ενεργός ενεργή εδώ τώρα μόλις πρόσφατα πολύ λίγο ώρα ώρες ώρας σήμερα χθες εχθές προχθές πρωί μεσημέρι απόγευμα βράδυ νύχτα μεσάνυχτα λεπτό λεπτά
             λεπτών δευτερόλεπτα μέρα μέρες ημέρα ημέρες εβδομάδα εβδομάδες μήνα μήνες χρόνο χρόνια δύο τρεις τέσσερις πέντε έξι επτά οκτώ μισή
+            قبل منذ حوالي د س ث ي
             آخر ظهور متصل متصلة نشط نشطة متاح متاحة هنا الآن للتو قليل طويل وقت لحظات لحظة اليوم أمس البارحة صباحا صباح ظهرا ظهر مساء ليلا ليل ساعة ساعات ساعتين دقيقة دقائق دقيقتين
             ثانية ثوان ثواني يوم يومين أيام أسبوع أسبوعين أسابيع شهر شهرين أشهر سنة سنوات ص م نصف ربع بضع
             terakhir dilihat terlihat aktif daring online sini sekarang baru saja tadi lalu hari kemarin pagi siang sore malam jam menit detik minggu bulan tahun satu dua tiga empat lima setengah

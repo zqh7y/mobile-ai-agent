@@ -4,6 +4,7 @@ import com.zqh7y.showonce.brain.Aftermath
 import com.zqh7y.showonce.brain.CalledToday
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
+import com.zqh7y.showonce.brain.HALF_DAY
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.Network
 import com.zqh7y.showonce.brain.NewLines
@@ -33,6 +34,7 @@ internal object PostSigns {
         val clean = Clean.text(raw)
         if (clean.isEmpty() || clean.length > LONGEST) return null
         if (clean in marks) return PostSign.LOST
+        if (clean in clocks) return PostSign.ON_ITS_WAY
         return when {
             isOnly(clean, waiting) || isPlanned(clean) -> PostSign.WAITING
             isOnly(clean, lost) -> PostSign.LOST
@@ -51,7 +53,7 @@ internal object PostSigns {
         return rest != clean && isOnly(Clean.text(rest), later)
     }
 
-    private val hour = Regex("(?:-|\\b)\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\b\\.?)?(?:'\\p{L}+)?")
+    private val hour = Regex("(?:-|\\b)\\d{1,2}[.:]\\d{2}(?:\\s*$HALF_DAY)?(?:'\\p{L}+)?")
     private val later = WordList(
         "goes out", "will go out", "going out", "will be sent", "to be sent", "scheduled", "will send", "sends", "waits until", "уйдёт", "уйдет", "отправится",
         "будет отправлено", "запланировано", "יישלח", "תישלח", "מתוזמן", "partira", "sera envoyé", "sera envoyée", "envoi prévu", "programmé", "programmée",
@@ -65,12 +67,16 @@ internal object PostSigns {
     private const val LONGEST = 90
     private val marks = setOf("!", "!!", "⚠", "❗", "❕", "⛔")
 
+    /** The little clock where the ticks come later. */
+    private val clocks = (0x1F550..0x1F567).mapTo(hashSetOf("⏳", "⌛")) { String(Character.toChars(it)) }
+
     private val ticks = setOf("✓", "✓✓", "✔", "✔✔")
 
     private val out = WordList(
         "sent", "delivered", "seen", "read", "opened", "received", "отправлено", "доставлено", "прочитано", "просмотрено", "открыто", "נשלח", "נשלחה",
         "נמסר", "נמסרה",
-        "נקרא", "נקראה", "נצפה", "נפתח", "надіслано", "доставлено", "прочитано", "enviado", "entregado", "leído", "visto", "envoyé", "distribué", "lu",
+        "נקרא", "נקראה", "נצפה", "נצפתה", "נפתח", "נפתחה", "הגיע", "הגיעה", "надіслано", "доставлено", "прочитано", "enviado", "entregado", "leído",
+        "visto", "envoyé", "distribué", "lu",
         "vu", "gesendet",
         "zugestellt", "gelesen", "gesehen", "gönderildi", "iletildi", "görüldü", "okundu", "inviato", "consegnato", "letto", "wysłano", "dostarczono",
         "wyświetlono", "прочитано", "відкрито", "enviada", "entregada", "leída", "vista", "distribuée", "envoyée", "lue", "vue", "inviata", "consegnata",

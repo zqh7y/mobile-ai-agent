@@ -138,7 +138,8 @@ object Persons {
     /** "From me@home.org" where something is written. Nothing else may stand in that line: above a mail to read it is somebody else. */
     private fun writtenAs(look: Look): String? {
         val nodes = look.screen.nodes
-        if (nodes.indices.none { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }) return null
+        val fields = nodes.indices.filter { nodes[it].editable && look.visible(it) && !SentText.isSearch(look, it) }.ifEmpty { return null }
+        fields.firstNotNullOfOrNull { Accounts.writer(nodes[it].hint) }?.let { return it }
         return nodes.indices.filter { look.visible(it) && !nodes[it].editable && look.rowOf(it) == null }
             .mapNotNull { from.matchEntire(Clean.text(nodes[it].text ?: nodes[it].description))?.groupValues?.get(1) }.distinct().singleOrNull()
     }
@@ -155,7 +156,7 @@ object Persons {
 
     /** What the page says right below the name about who that is. "Online" and the like say only what he does. */
     fun about(look: Look, name: String): List<String> = names(look, windows = false).flatMap(String::lines).map(String::trim).filterNot {
-        it.isEmpty() || Compare.names(it, name) || holds(it, name) || States.isState(it) || Network.isMissing(it)
+        it.isEmpty() || Compare.names(it, name) || holds(it, name) || States.isState(it) || Presence.isQuiet(it) || Network.isMissing(it)
     }
 
     /** Messages are written here: a text field in the lower half of the page, or right above the keyboard. */
@@ -266,13 +267,17 @@ object Persons {
         nodes.indices.filter { i ->
             nodes[i].clickable && nodes[i].role != Role.TAB && !nodes[i].editable && look.visible(i) && look.rowOf(i) == null &&
                 nodes[i].box.top < look.screen.height * TITLE_PART
-        }.mapNotNull { nodes[it].text.usable() }.filterTo(LinkedHashSet()) { t ->
+        }.mapNotNull { nodes[it].text.usable() }.filterNot { isOpenBeside(look, it) }.filterTo(LinkedHashSet()) { t ->
             val words = Clean.words(Clean.text(t))
             words.size in 1..MOST_LINES && t.any(Char::isLetter) && t.none(Char::isDigit) && Label(t).reading.meanings.isEmpty() && !Network.isMissing(t) &&
                 !isOnlyChanging(t) &&
                 !onlyStatus(Clean.text(t))
         }
     }
+
+    /** On a wide page the chat of somebody is open beside the list, and his name above it says nothing about the list: he is one of those in it. */
+    private fun isOpenBeside(look: Look, name: String): Boolean = beside(look) != null && heading(look) == name &&
+        look.screen.nodes.indices.any { look.screen.nodes[it].text == name && look.rowOf(it) != null }
 
     /** A word or two at the top beside the title, that is no button with a known word and doesn't tell the time, a number or how things are going. */
     fun linesOnTop(look: Look): Set<String> = look.screen.nodes.let { nodes ->

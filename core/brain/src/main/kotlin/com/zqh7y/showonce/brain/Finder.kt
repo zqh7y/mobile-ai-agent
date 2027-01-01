@@ -402,7 +402,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val own = look.headline(list, row)
         val was = mark.headline
         // Anna was one of the people at the top, and today she only stands below "People you may know". A headline out of view says nothing.
-        if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list)
+        if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list) && !look.isBehindSection(list, row)
         val now = own ?: look.shelf(list) ?: return false
         if (scene.hash.line(now) == was) return false
         return own == null || look.stateHolder(i) != null || !Headlines.isPassing(own) && !Headlines.isPassing(was, scene.hash)
@@ -510,7 +510,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             val weight = if (mark.idIsUnique) c.idOnce else c.idMany
             val count = scene.look.idCount[id] ?: 0
             when {
-                n.viewId == id && (count <= 1 || isInOne(mark) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
+                n.viewId == id && (count <= 1 || (isInOne(mark) || scene.inside != null) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
 
                 n.viewId == id -> why += Reason("id", min(weight, c.idMany), weight)
 
@@ -734,6 +734,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return Compare.onlyByCounter(scene.look.rows(list).firstOrNull { it.node == row }?.name, name)
     }
 
+    /** "Ben (2)", and "Options for Ben" on the small button in the same row. The second Ben would be called "Ben (2)" there as well. */
+    private fun saysBareName(look: Look, row: Int, name: String): Boolean {
+        val bare = Clean.text(name).takeIf { it == Numbers.withoutCounter(it) && it.isNotEmpty() } ?: return false
+        return look.screen.below(row).any { i ->
+            look.screen.nodes[i].clickable && look.visible(i) && Clean.text(look.screen.nodes[i].description).let { it != bare && it.endsWith(" $bare") }
+        }
+    }
+
+    /**
+     * "Ben (2)" in the list, and in the show his chat was called only "Ben": here the number counts what is new. Or several others in the list carry
+     * one today. Whose chat it is stands above it once it is open, and that is read before anything is written.
+     */
+    private fun countsNews(scene: Scene, now: String?, shown: String?, title: String?): Boolean {
+        if (title == null || !Compare.names(title, shown) || Compare.onlyByCounter(title, Numbers.withoutCounter(Clean.text(title)))) return false
+        if (Compare.onlyByCounter(title, shown)) return true
+        val others = scene.s.nodes.indices.filter { scene.s.nodes[it].role.holdsRows }.flatMap(scene.look::rows).mapNotNull { it.name }.distinct()
+        return others.count { !Compare.names(it, now) && Compare.onlyByCounter(it, Numbers.withoutCounter(Clean.text(it))) } >= 2
+    }
+
     // ---- Pages that were only read in part ------------------------------------------------------------------------
 
     /**
@@ -863,9 +882,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun mayBeDouble(scene: Scene, scored: List<Candidate>): Boolean {
         val mark = scene.mark
         if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER) return false
+        // The look-alike was a line in a list that is gone. A bar with tabs stays where it is, and so does each of its tabs.
+        if (isSameTab(scene, scored[0])) return false
         // All of them are here again, and this one is clearly the best.
         return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
     }
+
+    private fun isSameTab(scene: Scene, c: Candidate): Boolean = scene.mark.role == Role.TAB && scene.s.nodes[c.node].role == Role.TAB &&
+        c.why.any { it.sign == "place" && it.points >= it.of * SAME_PLACE }
 
     /**
      * Neither the page nor anything around the button changed, and there are as many look-alikes on it as during the show. Then the
@@ -1014,7 +1038,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (step.kind !=
             StepKind.PICK_DATE
         ) {
-            elsewhere(scene, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
+            elsewhere(scene, step, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
     }
@@ -1043,15 +1067,22 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /**
-     * "Dec 21" is no name. When that row has moved, the user may have meant the newest one or just this day.
-     * @return the button in the row that stands in the old place now. Null when the row has a real name or stands where it was.
+     * "Dec 21" is no name. When that row has moved, the user may have meant the newest one or just this day. The same goes for a list where every row
+     * has its day, when something newer came on top of it.
+     * @return the button in the row that stands in the old place now. Null when this can only be the right row, or when it stands where it was.
      */
-    private fun elsewhere(scene: Scene, node: Int): Int? {
+    private fun elsewhere(scene: Scene, step: Step, node: Int): Int? {
         val row = scene.mark.row ?: return null
-        if (row.name == null || !Numbers.isOnlyDay(Clean.text(row.name))) return null
+        if (row.name == null) return null
         val (list, mine) = scene.look.rowOf(node) ?: return null
         val rows = scene.look.rows(list).filter { it.real && !it.ad }
-        if (rows.firstOrNull { it.node == mine }?.position.let { it == null || it == row.position }) return null
+        val here = rows.firstOrNull { it.node == mine }
+        if (here?.position.let { it == null || it == row.position }) return null
+        if (!Numbers.isOnlyDay(Clean.text(row.name)) &&
+            (step.once || step.person != null || here == null || FirstRows.newerThan(scene.look, list, here, step, scene.hash) == null)
+        ) {
+            return null
+        }
         val there = rows.firstOrNull { it.position == row.position }?.node ?: return node
         if (row.whole) return scene.look.pressable(there) ?: there
         val id = scene.s.nodes[node].viewId
@@ -1326,7 +1357,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (exact.size > 1 && !s.cut && SameFriend.isTwice(look, scene.mark, exact, scene.hash)) return press(scene, step, sameFriend(scene, exact))
         if (exact.size > 1 && !s.cut) sameChoice(scene, exact)?.let { return press(scene, step, it) }
         fun isUnsureName(now: String?) = if (streak.isEmpty()) {
-            Compare.onlyByCounter(now, row.name)
+            Compare.onlyByCounter(now, row.name) && !countsNews(scene, now, row.name, title) && !saysBareName(look, exact[0].node, row.name.orEmpty())
         } else {
             !isCounting &&
                 !CalledToday.isSameButNumber(now, row.name, title)
@@ -1461,6 +1492,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** The signs that say where something stands. All others say who it is. */
         val WHERE = setOf("neighbours", "path", "place")
+
+        /** A tab that stands this well where it stood is the same one. */
+        private const val SAME_PLACE = 0.95
     }
 
     private fun samePackage(scene: Scene, i: Int): Boolean =

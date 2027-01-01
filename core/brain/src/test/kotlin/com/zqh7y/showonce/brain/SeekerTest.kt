@@ -529,6 +529,18 @@ class SeekerTest {
     }
 
     /** The browser forgot what is in Anna's row and says only the whole of it. */
+    @Test
+    fun `a game that only paints isn't waited for again and again`() {
+        fun play(mayReopen: Boolean) = Play(Seeker(pick("Zoe"), hash, mayReopen = mayReopen)) { screen("com.chat", title = "Chats") { group(box = Box(0, 0, 1080, 2400)) {} } }
+        for (mayReopen in listOf(true, false)) {
+            val p = play(mayReopen)
+            assertThat(p.play()).isInstanceOf(Move.AskShow::class.java)
+            assertThat(p.backs).isEqualTo(1)
+            assertThat(p.reopened).isEqualTo(if (mayReopen) 1 else 0)
+            assertThat(p.now).isLessThan(110_000)
+        }
+    }
+
     private fun webList(isWhole: Boolean) = screen("com.web", title = "Web") {
         group(role = Role.WEB, box = Box(0, 128, 1080, 2337)) {
             text("Chats", id = "title", box = Box(168, 167, 790, 235))

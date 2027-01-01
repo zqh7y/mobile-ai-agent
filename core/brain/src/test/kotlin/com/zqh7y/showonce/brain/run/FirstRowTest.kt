@@ -13,9 +13,13 @@ import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.Task
 import org.junit.Test
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** He took the first one of the list whenever he was asked. When does the app know what he means, and when must it go on asking? */
 internal class FirstRowTest {
+    private val titles = listOf("Bees in winter", "Planting bulbs", "The first frost", "Snow in the garden", "Old apple trees", "A pond for frogs", "Seeds to keep")
+
     private class Item(val name: String, val note: String = "20 min", val isAd: Boolean = false)
 
     private fun days(n: Int) = (0..3).map { Item(Day(n - it).long) }
@@ -84,6 +88,61 @@ internal class FirstRowTest {
     private val Task.item: Step get() = steps.last { it.mark?.row != null }
     private val Task.isFirst: Boolean get() = item.values.byPosition
 
+    /** Every episode has a title, and its day stands in a line of its own. */
+    private fun titled(n: Int) = (0..3).map { k ->
+        Item(titles[(n - k + 10) % titles.size], Day(n - k).date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)))
+    }
+
+    @Test
+    fun `a newer one with a title came on top`() {
+        for (button in listOf("Play", null)) {
+            val shown = task(titled(0), button)
+            // The same list again: nothing to ask.
+            run(app(0, titled(0), button), shown, 0).let { r ->
+                assertThat(r.asked).isEqualTo(0)
+                assertThat(r.got).containsExactly(titled(0)[0].name)
+            }
+            // He takes the newest one twice.
+            val one = run(app(1, titled(1), button), shown, 0)
+            assertThat(one.asked).isEqualTo(1)
+            assertThat(one.got).containsExactly(titled(1)[0].name)
+            val two = run(app(2, titled(2), button), one.task, 0)
+            assertThat(two.asked).isEqualTo(1)
+            assertThat(two.task.isFirst).isTrue()
+            run(app(3, titled(3), button), two.task, null).let { r ->
+                assertThat(r.asked).isEqualTo(0)
+                assertThat(r.got).containsExactly(titled(3)[0].name)
+            }
+            // Something older on top is not the newest one.
+            run(app(3, titled(3).reversed(), button), two.task, null).let { r ->
+                assertThat(r.asked).isEqualTo(1)
+                assertThat(r.got).isEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun `this one and not the newest one`() {
+        val shown = task(titled(0))
+        val one = run(app(1, titled(1)), shown, 1)
+        assertThat(one.asked).isEqualTo(1)
+        assertThat(one.got).containsExactly(titled(0)[0].name)
+        assertThat(one.task.isFirst).isFalse()
+        // He has said it. The next new one is no reason to ask again.
+        val two = run(app(2, titled(2)), one.task, null)
+        assertThat(two.asked).isEqualTo(0)
+        assertThat(two.got).containsExactly(titled(0)[0].name)
+    }
+
+    @Test
+    fun `without a day at every row a title is a title`() {
+        val none = titled(1).map { Item(it.name) }
+        run(app(1, none), task(titled(0).map { Item(it.name) }), null).let { r ->
+            assertThat(r.asked).isEqualTo(0)
+            assertThat(r.got).containsExactly(titled(0)[0].name)
+        }
+    }
+
     @Test
     fun `after two days with the first one it is the first one`() {
         for (button in listOf("Play", null)) {
@@ -150,11 +209,15 @@ internal class FirstRowTest {
     }
 
     @Test
-    fun `a title that is only read aloud says which one it is`() {
+    fun `a title that is only read aloud says which one it is, but a newer one on top may be meant`() {
         val old = mapOf(21 to "Bees in winter", 14 to "Planting bulbs", 7 to "The first frost")
         val t = shown(files(0, old, isAloud = true)) { touch("newest", false) { l, i -> l.face(i).name == "Play" } }
         assertThat(t.item.mark?.row?.name).isEqualTo("Bees in winter")
-        assertThat(run(files(1, old + (22 to "Snow in the garden"), isAloud = true), t, null).got).containsExactly("Bees in winter")
+        // On a real phone this was wrong: he meant the newest one, and the app took the one of the show without asking.
+        val newer = run(files(1, old + (22 to "Snow in the garden"), isAloud = true), t, null)
+        assertThat(newer.asked).isEqualTo(1)
+        assertThat(newer.got).isEmpty()
+        assertThat(run(files(1, old, isAloud = true), t, null).got).containsExactly("Bees in winter")
         // It is gone, and the one on top is another one.
         val gone = run(files(1, old - 21 + (22 to "Snow in the garden"), isAloud = true), t, null)
         assertThat(gone.got).isEmpty()

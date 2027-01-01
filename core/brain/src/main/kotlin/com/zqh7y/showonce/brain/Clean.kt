@@ -3,6 +3,9 @@ package com.zqh7y.showonce.brain
 import java.text.Normalizer
 import java.util.Locale
 
+/** "8:30 pm", and the same in Arabic, Greek and the Spanish of America. It comes behind an hour. */
+internal const val HALF_DAY = "(?:[AaPp]\\.?[Mm]\\b\\.?|[ap]\\. m\\.|[\u0635\u0645](?!\\p{L})|[\u03c0\u03bc]\\.?\u03bc(?!\\p{L})\\.?)"
+
 /** Makes texts comparable: same letters, same case, no invisible marks. */
 object Clean {
     private val spaces = Regex("[\\s\\u00A0]+")
@@ -146,7 +149,7 @@ object Numbers {
         // 25.12.2026 before the times, or 25.12 would be one
         Regex("(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}(?!\\d)"),
         // 8:30, 08:30 pm, 8 am
-        Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?)?(?![\\d\\p{L}])"),
+        Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?::\\d{2})?\\s*(?:$HALF_DAY)?(?![\\d\\p{L}])"),
         Regex("(?<!\\d)\\d{1,2}\\s*[ap]\\.?m\\.?(?!\\p{L})"),
         // 2026-12-25, 12/25
         Regex("(?<!\\d)\\d{1,4}[./-]\\d{1,2}(?:[./-]\\d{2,4})?(?!\\d)"),
@@ -183,7 +186,7 @@ object Numbers {
 
     /** A clock time, or a number with what it counts. Not when it says how much is left or how long ago it was. */
     private val dose = Regex(
-        "(?<![\\d\\p{L}.,:])(?:\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$UNITS|$MORE_UNITS))(?![\\d\\p{L}:%])" +
+        "(?<![\\d\\p{L}.,:])(?:\\d{1,2}[.:]\\d{2}(?:\\s*$HALF_DAY)?|\\d+(?:[.,]\\d+)?\\s*(?:$UNITS|$MORE_UNITS))(?![\\d\\p{L}:%])" +
             "(?!\\.?\\s+(?:left|ago|remaining|to go|осталось|назад|тому|נותרו|נותר))",
     )
     private val loneNumber = Regex("^\\D*?(?<![\\p{L}(\\[])(\\d+)$")
@@ -230,6 +233,8 @@ object Numbers {
         "now", "just now", "today", "yesterday", "online", "сейчас", "только что", "сегодня", "вчера", "в сети", "онлайн",
         "עכשיו", "הרגע", "היום", "אתמול", "מחובר",
         "heute", "gestern", "gerade eben", "hoy", "ayer", "aujourd'hui", "hier", "щойно", "сьогодні", "вчора",
+        "учора", "hoje", "ontem", "agora mesmo", "oggi", "ieri", "bugün", "dün", "dziś", "dzisiaj", "wczoraj", "vandaag", "gisteren", "idag", "i dag",
+        "igår", "i går", "اليوم", "أمس",
     )
 
     private val nowWords = setOf("now", "online", "сейчас", "в сети", "онлайн", "עכשיו", "מחובר")
@@ -292,7 +297,7 @@ object Numbers {
     /** "3 messages", "12 new": how much there is to see. It says nothing about what a press takes. */
     fun isCounted(clean: String): Boolean = counted.matches(clean)
 
-    private const val HOUR_OR_LONG = "\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\.?)?|\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)"
+    private const val HOUR_OR_LONG = "\\d{1,2}[.:]\\d{2}(?:\\s*$HALF_DAY)?|\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)"
     private val newsOfChoice = listOf(
         Regex("(?:in |через |за |בעוד )?(?:\\d+(?:[.,]\\d+)?\\s*(?:$HOW_FAR)\\.?\\s*){1,2}(?:away|left|ago|remaining|осталось|назад|charged|battery)?"),
         Regex("\\d{1,3}(?:[.,]\\d{3})*\\+? (?:new |unread |нов(?:ых|ое|ая) )?(?:$COUNTED)"),

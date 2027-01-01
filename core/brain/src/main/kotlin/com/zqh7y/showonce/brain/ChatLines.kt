@@ -24,10 +24,16 @@ internal object ChatLines {
         val said = said(look, lines - aloud, hours - aloud) + aloud
         // The hour of a message ends anywhere in its bubble.
         val talk = (said - hours.toSet()).ifEmpty { lines.filter { !isDay(written(look, it).orEmpty()) } }.toList()
+        // "You sent", "Anna sent": what stands there again and again only belongs to the messages.
+        val again = lines.mapNotNull { written(look, it)?.let(Clean::text) }.groupingBy { it }.eachCount().filter {
+            it.value > 1 &&
+                NewLines.size(it.key) <= SENTENCE
+        }
         return lines.filter { i ->
-            i !in said && !isOneOfThem(look, i, talk) && !isInColumn(look, i, lines) && !look.inAd(i) && !isOlder(look, i, texts) &&
+            i !in said && Clean.text(written(look, i)) !in again && !isOneOfThem(look, i, talk) && !isInColumn(look, i, lines) && !look.inAd(i) &&
+                !isOlder(look, i, texts) &&
                 !NewLines.isInBubble(look, i, node) &&
-                !isCard(look, i, node) &&
+                !isCard(look, i, node) && !isAddress(written(look, i)) && !isCardOfAddress(look, i) && !isBuiltLike(look, i, said, hours) &&
                 (look.pressable(i) == null || NewLines.size(Clean.text(written(look, i))) >= SENTENCE) && !look.screen.isAbove(i, node)
         }.mapNotNull { i ->
             val line = Clean.text(written(look, i))
@@ -47,6 +53,26 @@ internal object ChatLines {
         }.filterValues { it != null }.mapValues { it.value.orEmpty() }
         val him = pieces.values.filter { p -> p[2].split(comma).any { it.trim() in mine } }.map { it[1] }
         return pieces.filterValues { it[1] in him || it[1] in mine }.keys
+    }
+
+    /** The app calls this piece of its page the same as the words of two messages with their hour, however much hangs on this one. */
+    private fun isBuiltLike(look: Look, i: Int, said: Collection<Int>, hours: List<Int>): Boolean {
+        val id = look.screen.nodes[i].viewId ?: return false
+        return said.count { it != i && it !in hours && look.screen.nodes[it].viewId == id } >= 2
+    }
+
+    /** "heron.example/walks" and nothing else. Nobody is told anything by that. */
+    private fun isAddress(raw: String?): Boolean = address.matches(Clean.text(raw))
+
+    /** What can be pressed among the messages beside an address, in the same little group, is the page behind it. */
+    private fun isCardOfAddress(look: Look, i: Int): Boolean {
+        val card = look.pressable(i) ?: return false
+        val s = look.screen
+        // Outside of a talk nothing tells it from a card of the app.
+        if (s.upwards(i).none { s.nodes[it].scrollable || s.nodes[it].role.holdsRows } && SentText.saidBelowName(look).isEmpty()) return false
+        val group = s.nodes[card].parent.takeIf { it >= 0 && s.nodes[it].let { g -> !g.role.holdsRows && !g.scrollable && g.box.height * 4 < s.height } }
+            ?: return false
+        return s.below(group).any { it != i && !s.isAbove(card, it) && isAddress(written(look, it)) }
     }
 
     /** The title of a page that somebody sent: a card inside of a message, wherever that one stands in the chat. */
@@ -272,12 +298,13 @@ internal object ChatLines {
         Numbers.without(line).let { it.isEmpty() || hash.of(it) in known }
 
     private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?![\\d.:])")
-    private val atEnd = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?:\\s*[ap]\\.?m\\.?)?(?:[\\s,·•|]+[\\p{L}✓✔]+){0,3}$")
-    private val spokenBy = Regex("^([^,]{1,60}), \\d{1,2}[.:]\\d{2}(?: ?[ap]\\.?m\\.?)?, (.+)$")
+    private val atEnd = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?:\\s*$HALF_DAY)?(?:[\\s,·•|]+[\\p{L}✓✔]+){0,3}$")
+    private val spokenBy = Regex("^([^,]{1,60}), \\d{1,2}[.:]\\d{2}(?: ?$HALF_DAY)?, (.+)$")
     private val comma = Regex(",\\s*")
     private val pieces = Regex("\\n|\\s*[,;·•|]\\s+")
     private const val MOST_IN_BUBBLE = 4
     private const val FEWEST = 3
+    private val address = Regex("(?:https?://)?(?:[\\p{L}\\d-]+\\.)+\\p{L}{2,}(?:/\\S*)?")
     private const val SENTENCE = 4
     private const val BAR = 0.12f
     private const val WIDTHS = 4

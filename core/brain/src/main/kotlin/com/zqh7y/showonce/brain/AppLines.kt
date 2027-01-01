@@ -8,11 +8,20 @@ package com.zqh7y.showonce.brain
 internal object AppLines {
     fun isEveryday(line: String): Boolean {
         val clean = Clean.text(line)
+        if (unread.matches(clean)) return true
         if (clean.length > LONGEST || '@' in clean || Presence.warns(clean) || Alarms.isIn(clean) || who.matches(clean)) return false
-        return does.matches(clean) && about.matches(clean) || news.matches(clean) && short.matches(clean) || wrote.matches(clean) && days.matches(clean)
+        return does.matches(clean) && about.matches(clean) || news.matches(clean) && short.matches(clean) || wrote.matches(clean) && days.matches(clean) ||
+            gone.matches(clean) && messages.matches(clean)
     }
 
     private const val LONGEST = 90
+
+    /** "2 unread", above the first one that is new. */
+    private val unread = Regex(
+        "\\d{1,4}\\+? (?:new |новых |חדשות )?(?:unread|new|непрочитан\\p{L}*|непрочитан\\p{L}* сообщени\\p{L}*|непрочитан\\p{L}* повідомлен\\p{L}*|" +
+            "שלא נקראו|לא נקראו|ungelesene?|no leídos?|sin leer|non lus?|non lett[io]|não lidas?|okunmamış|nieprzeczytan\\p{L}*|ongelezen|olästa?|uleste?|" +
+            "غير مقروءة|جديدة)(?: \\p{L}+)?",
+    )
 
     private val who = WordList(
         "number", "account", "group", "name", "nickname", "left", "joined", "added", "removed", "blocked", "moved", "device", "phone", "email",
@@ -63,6 +72,19 @@ internal object AppLines {
         "בקצרה", "סיכום", "תקציר", "en resumen", "resumen", "resumir", "resumidos", "w skrócie", "podsumowanie", "streszczenie", "zusammengefasst",
         "zusammenfassung",
         "en bref", "résumé", "résumer", "in breve", "riepilogo", "em resumo", "resumo", "özet*", "samenvatting", "samengevat", "стисло", "підсумок",
+    )
+
+    /** "Messages here disappear after they were seen": so the app is set, and the next one goes to the same friend. */
+    private val gone = WordList(
+        "disappear", "disappearing", "vanish", "vanish mode", "disappear after", "delete after viewing", "deleted after viewing", "expire", "self destruct*",
+        "исчез*", "пропада*", "самоуничтож*", "удаляются", "נעלמות", "ייעלמו", "יימחקו", "נמחקות", "desaparec*", "temporales", "efímer*", "temporári*", "somem",
+        "verschwinden*", "selbstlöschende", "éphémères", "disparaiss*", "disparaîtr*", "effimeri", "scompai*", "znikają*", "znikając*", "kaybol*", "süreli",
+        "verdwijn*", "зника*", "тимчасові",
+    )
+
+    private val messages = WordList(
+        "message", "messages", "chats", "snaps", "сообщени*", "чаты", "הודעות", "ההודעות", "הודעה", "mensajes", "mensagens", "nachrichten", "messaggi",
+        "wiadomoś*", "mesaj*", "berichten", "повідомлен*",
     )
 
     private val wrote = WordList(

@@ -38,6 +38,21 @@ internal object Accounts {
         return value.groupValues[1].trim().takeIf { v -> v.any(Char::isLetter) && v.none(Char::isDigit) && !change.matches(v) && !isNews(v) }
     }
 
+    private val writes = Regex(
+        "(?:write|reply|answer|comment|post|send|message|chat|type|speak)\\b.{0,24}? as (.+)|" +
+            "(?:als|as|как|как бы|від імені|как пользователь|от имени|від|як|בתור|en tant que|como|come|jako|som) (.+?) " +
+            "(?:schreiben|antworten|kommentieren|senden|posten|reageren|schrijven|antwoorden|yaz\\p{L}*)|" +
+            "(?:напис\\p{L}*|писать|ответ\\p{L}*|сообщение|коммент\\p{L}*|відповіс\\p{L}*|писати|повідомлення) (?:от имени|від імені|как|як) (.+)|" +
+            "(?:לכתוב|כתיבה|כתוב|כתבו|להשיב|תגובה|הגב|הודעה) (?:בתור|בשם) (.+)|" +
+            "(?:escrib\\p{L}*|respond\\p{L}*|coment\\p{L}*|mensa\\p{L}*|escrev\\p{L}*|envi\\p{L}*) (?:como) (.+)|" +
+            "(?:écri\\p{L}*|répond\\p{L}*|comment\\p{L}*|message) en tant que (.+)|(?:scriv\\p{L}*|rispond\\p{L}*|comment\\p{L}*) come (.+)|" +
+            "(?:napisz|odpowiedz|skomentuj) jako (.+)",
+    )
+
+    /** "Write as Frida" in an empty field. */
+    fun writer(hint: String?): String? = hint?.let { writes.matchEntire(Clean.text(it).trimEnd('.', '…', ' ')) }?.groupValues?.drop(1)
+        ?.firstOrNull(String::isNotEmpty)?.trim()?.takeIf { it.length <= LONGEST && it.any(Char::isLetter) }
+
     /** "@anna" or "anna@home.example", also inside of a line. */
     internal val address = Regex("(?<![\\w.])(?:[\\w.+-]+)?@[\\w-]+(?:\\.[\\w-]+)*")
 

@@ -97,8 +97,8 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
 
     private fun pressed(step: Step, before: Look, target: Target?, now: Look, since: Long): Boolean {
         val changed = now.signature != before.signature
-        if (step.once) return changed && wentOut(before, target, now)
         val e = step.expected
+        if (step.once) return changed && wentOut(before, target, now) || !e.anyChange && !e.newScreen && since >= patience && isNobodys(step, before)
         if (e.newScreen) {
             return isNewPage(before, now) || changed && isNextChat(before, now) ||
                 since >= SHORT && target != null && isHisAlready(before, target.at, now) || changed && target != null && isElsewhere(before, target, now, since)
@@ -123,6 +123,13 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
         if (!e.anyChange) return since >= SHORT
         return (changed || saysSomethingElse(before, target, now)) && since >= SHORT / 2
     }
+
+    /**
+     * "Apply", and nothing that goes to anybody. In the show nothing was to be seen after it, so there is nothing to ask about either.
+     * With a text in a field he has to say so once.
+     */
+    private fun isNobodys(step: Step, before: Look): Boolean =
+        step.person == null && step.group == null && !Persons.isChat(before) && (step.expected.silent || written(before).isEmpty())
 
     /** Above the keyboard the field stands somewhere else, and many apps give it no name. Then it is the only one on the page to write into. */
     private fun movedField(now: Look, old: Node): Int? = SentText.field(now, old)

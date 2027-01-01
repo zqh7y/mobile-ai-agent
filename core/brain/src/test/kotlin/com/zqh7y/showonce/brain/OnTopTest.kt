@@ -62,6 +62,16 @@ class OnTopTest {
         assertThat(page.pressed(300, 600)?.viewId).endsWith("row")
     }
 
+    /** Some apps lay a button called "Dismiss" over the whole window, and the window of their question lies on it. */
+    @Test
+    fun `a veil that closes a window hides nothing, and a real button over the page does`() {
+        fun page(says: String) = rows {
+            node(Node(role = Role.GROUP, clickable = true, description = says, box = Box(0, 0, 1_080, 2_400)))
+        }
+        for (says in listOf("Dismiss", "Close sheet", "Закрыть")) assertWithMessage(says).that(page(says).pressed(300, 600)?.viewId).endsWith("row")
+        assertThat(page("Start the big game now").pressed(300, 600)?.description).isEqualTo("Start the big game now")
+    }
+
     @Test
     fun `the word on a button lets the finger through`() {
         // The part that takes the press is empty, and the picture and the word are drawn over it.

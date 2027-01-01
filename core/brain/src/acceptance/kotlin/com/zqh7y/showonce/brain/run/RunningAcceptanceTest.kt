@@ -33,7 +33,9 @@ class RunningAcceptanceTest {
     private val marks = Marks(WordHash("m"))
 
     /** Some pages. A press on a name does what stands in [does]. */
-    private class Pages(var page: Screen, vararg val apps: Pair<String, Screen>) : World() {
+    private class Pages(var page: Screen, vararg apps: Pair<String, Screen>) : World() {
+        /** The page that an app shows when it is opened. */
+        val starts = hashMapOf(*apps)
         val does = HashMap<String, (Long) -> Unit>()
         private val later = ArrayList<Pair<Long, () -> Unit>>()
 
@@ -51,7 +53,7 @@ class RunningAcceptanceTest {
 
         override fun act(a: Action, on: Screen, node: Int?, now: Long) {
             when (a) {
-                is Action.Open -> page = apps.first { it.first == a.packageName }.second
+                is Action.Open -> page = starts.getValue(a.packageName)
                 is Action.Press -> press(on, checkNotNull(node), now)
                 is Action.PressPlace -> Look(on).at((a.x * on.width).toInt(), (a.y * on.height).toInt())?.let { press(on, it, now) }
                 Action.Back -> note("back")
@@ -161,20 +163,31 @@ class RunningAcceptanceTest {
         repeat(buttons) { button("Send") }
     }
 
-    /** The question stands for up to two minutes. Meanwhile Ben writes, and a finger on his notification opens his chat. */
-    @Test
-    fun `a number that answers a question is only good for the chat it was asked in`() {
+    /**
+     * The question stands for up to two minutes. Meanwhile Ben writes, and a finger on his notification opens his chat.
+     * Gives back whose chat was on the screen at each press of "Send". Every time the app asks for the number, Ben's chat opens.
+     *
+     * This used to be a note "Ben's chat is open" that stayed when the app was opened anew. Since the app may do that here
+    , a right press in Anna's chat counted as one in Ben's. So now the page itself is read at every press.
+     * The app may not even set out to press in Ben's chat: the last look before a press is a second net and not the only one.
+     */
+    private fun whoGotIt(staysWithBen: Boolean): List<String> {
         val w = Pages(home, "com.chat" to chat("Anna", buttons = 2))
         val mark = marks.of(chat("Anna", buttons = 1), "Send")
         val send = Step("send", StepKind.PRESS, mark, expected = Expected(anyChange = true), once = true, person = "Anna")
         val phone = FakePhone(w)
-        var inChatOf = "Anna"
         val gotIt = ArrayList<String>()
-        w.does["Send"] = { gotIt += inChatOf }
+        fun whoseChat() = w.page.nodes.firstOrNull { it.viewId?.endsWith("/name") == true }?.text.orEmpty()
+        w.does["Send"] = { gotIt += whoseChat() }
+        val aimedIn = ArrayList<String>()
+        phone.before = { e, _ ->
+            if (e is RunEffect.Act && e.action.isAimed) aimedIn += whoseChat()
+            emptyList()
+        }
         phone.onAsk = { q, p ->
             if (q is Question.Which) {
-                inChatOf = "Ben"
                 w.page = chat("Ben", buttons = 2)
+                if (staysWithBen) w.starts["com.chat"] = w.page
                 listOf(RunEvent.Chosen(0, p.now))
             } else {
                 emptyList()
@@ -182,7 +195,20 @@ class RunningAcceptanceTest {
         }
         phone.run(task(open("com.chat"), send))
         assertThat(phone.questions.first()).isInstanceOf(Question.Which::class.java)
-        assertThat(gotIt).doesNotContain("Ben")
+        expect.that(aimedIn).doesNotContain("Ben")
+        return gotIt
+    }
+
+    /** Opened anew, the app shows Anna's chat, where the question was asked. There it may be pressed, but only once. */
+    @Test
+    fun `a number that answers a question is only good for the chat it was asked in`() {
+        assertThat(whoGotIt(staysWithBen = false)).isIn(listOf(emptyList(), listOf("Anna")))
+    }
+
+    /** Many apps come back with the chat that was open last. Then nobody gets anything. */
+    @Test
+    fun `a number for Anna's chat presses nothing when the app stays in Ben's`() {
+        assertThat(whoGotIt(staysWithBen = true)).isEmpty()
     }
 
     /** The list moved in the last moment. "Anna 2" is the other phone of Anna, or another Anna. */

@@ -1049,6 +1049,29 @@ class StepMakerTest {
     }
 
     @Test
+    fun `a press on a button that was off and stayed off is no step`() {
+        fun page(on: Boolean) = screen("com.some", title = "Some") {
+            text("Some")
+            button("Search", enabled = on)
+            button("More")
+        }
+        fun pressed(before: Boolean, after: Boolean, soon: Boolean = false): Int = Show().apply {
+            see(home)
+            see(page(before))
+            tap(page(before), page(before).nodes.indexOfFirst { it.text == "Search" })
+            see(page(after))
+            if (!soon) now += 2_000
+            see(page(after))
+        }.steps().count { it.kind == StepKind.PRESS }
+        assertThat(pressed(before = false, after = false)).isEqualTo(0)
+        // It came on a moment later, or it was on: then the press may have done something that can't be seen.
+        assertThat(pressed(before = false, after = true)).isEqualTo(1)
+        assertThat(pressed(before = true, after = true)).isEqualTo(1)
+        assertThat(pressed(before = true, after = false)).isEqualTo(1)
+        assertThat(pressed(before = false, after = false, soon = true)).isEqualTo(1)
+    }
+
+    @Test
     fun `how long he thought about a page is no waiting for the app`() {
         fun page(title: String, button: String) = screen("com.some", title = title) {
             text(title)

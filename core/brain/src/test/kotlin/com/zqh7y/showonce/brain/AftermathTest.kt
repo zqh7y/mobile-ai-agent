@@ -256,4 +256,23 @@ class AftermathTest {
         assertThat(check("Remove")).isEqualTo(After.FINE)
         assertThat(check("Add")).isNotEqualTo(After.FINE)
     }
+
+    /** "Apply" changed nothing that could be seen in the show. A message in its field is another matter. */
+    @Test
+    fun `what showed nothing in the show needs no question, as long as it is nobody's`() {
+        fun page(vararg text: String) = screen("com.tool", title = "Look") {
+            for ((k, t) in text.withIndex()) node(Node(role = Role.FIELD, text = t, editable = true, box = Box(0, 300 + k * 200, 720, 400 + k * 200)))
+            button("Apply", box = Box(0, 900, 720, 1_000))
+        }
+        fun after(page: Screen, step: (Step) -> Step = { it }): After {
+            val l = Look(page)
+            val n = page.nodes.indexOfFirst { it.text == "Apply" }
+            return Aftermath(hash).check(step(Step("s1", StepKind.PRESS, MarkMaker.mark(l, n, hash), once = true)), l, n, Look(page), 3_000)
+        }
+        assertThat(after(page())).isEqualTo(After.FINE)
+        assertThat(after(page()) { it.copy(person = "Anna") }).isEqualTo(After.NOTHING)
+        assertThat(after(page()) { it.copy(expected = Expected(anyChange = true)) }).isEqualTo(After.NOTHING)
+        assertThat(after(page("See you at six"))).isEqualTo(After.NOTHING)
+        assertThat(after(page("See you at six")) { it.copy(expected = Expected(silent = true)) }).isEqualTo(After.FINE)
+    }
 }

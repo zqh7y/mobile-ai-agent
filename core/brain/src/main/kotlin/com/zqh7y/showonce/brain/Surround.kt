@@ -64,12 +64,20 @@ internal object Surround {
             if (isButton && nodes[i].box.centerY > end && nodes[i].text.isNullOrBlank().not()) return@flatMap emptyList()
             if (offers.any { o -> nodes[o].box.let { it.top < nodes[i].box.bottom && it.bottom > nodes[i].box.top } }) return@flatMap emptyList()
             val raw = ChatLines.written(look, i).orEmpty()
+            if (ChatLines.isKnown(Clean.text(raw), known, hash)) return@flatMap emptyList()
+            // Who taps Enter in the show never pressed the button that sends. It is there all the same.
+            // "Send as Robin", "Send as SMS" and "Send later" say more than that.
+            if (isButton && isPlainSend(raw) && nodes[i].box.centerY in bar.top - bar.height..bar.bottom + bar.height) {
+                return@flatMap emptyList()
+            }
             if (isBelowName(look, i, names)) {
                 // What her own address is nobody knows in a chat that was never open before.
                 val isAddress = !isSeen && Clean.words(raw).size == 1 && raw.trim().startsWith('@')
                 if (isAddress || Presence.isQuiet(raw) || isHerOwnLine(raw, from) || isShortOffer(look, i, raw)) return@flatMap emptyList()
                 return@flatMap news(raw, names, known, hash, isButton, isHers = true).map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
             }
+            // The same in one piece: the name, and below it in the same text what he does right now.
+            if (nodes[i].box.centerY <= end && isNameAndQuiet(raw, names)) return@flatMap emptyList()
             // "Anna" and "active 2 hours ago", or "Anna" and "en línea", in one piece of text. The small letter says that it isn't a name.
             val behind = if (nodes[i].box.centerY <= end) names.firstOrNull { Clean.text(raw).startsWith(it) }?.let { raw.trim().drop(it.length) } else null
             val isSmall = behind != null && behind.firstOrNull(Char::isLetter)?.isLowerCase() == true && Clean.words(behind).size <= WITH_TIME && '@' !in behind
@@ -77,6 +85,17 @@ internal object Surround {
                 behind != null && (isSmall || isSince(it)) && !Presence.warns(it)
             }.map { NewLines.New(it, "around: ${Clean.text(who)}: $it") }
         }.distinctBy { it.sign }
+    }
+
+    /** "Send", or "Press Enter to send", and not one word more. */
+    private fun isPlainSend(raw: String): Boolean = Clean.words(Clean.text(raw)).filter { it !in enterWords }.let { left ->
+        left.size == 1 && Meaning.SEND in Label(left[0]).reading.meanings
+    }
+
+    private val enterWords = "press hit tap enter to нажмите нажми чтобы для".split(" ").toSet()
+
+    private fun isNameAndQuiet(raw: String, names: List<String>): Boolean = raw.lines().filter(String::isNotBlank).let { all ->
+        all.size in 2..3 && Clean.text(all[0]) in names && all.drop(1).all(Presence::isQuiet)
     }
 
     /** "at the sea": the few words that every row in the list shows below a name, and hers stood there as well. */
