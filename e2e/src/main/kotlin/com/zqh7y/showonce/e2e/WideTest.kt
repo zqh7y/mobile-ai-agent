@@ -318,7 +318,7 @@ class WideTest {
                     else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
-                s.isIdle = s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here)
+                s.isIdle = if (s.how == How.WRITE) isNoField(s.text) else s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here)
             }
             end = texts()
             missed = OurApp.ordersSince(0).count { it is Order.Missed }
@@ -349,6 +349,10 @@ class WideTest {
         if (under.any { it.pressable } || here.count { it.pressable } < A_PAGE) return false
         return Phone.words().flatten().filter { it.app == app }.map { it.text } == here.map { it.text }
     }
+
+    /** Some menus that open below a line call themselves a field. Nothing can be written there, so nothing was. */
+    private fun isNoField(text: String): Boolean =
+        Phone.keyboardTop >= Phone.size.y && Phone.words().flatten().filter { it.app == app }.none { text in it.text || '•' in it.text }
 
     private fun texts() = quiet().filter { it.app == app }.map { it.text }.filter { it.isNotBlank() }
 
@@ -424,9 +428,15 @@ class WideTest {
                     val w = s.word
                     if (w?.text.isNullOrBlank() && s.beside.isNotEmpty() && s.beside.all { it in beside }) return@any true
                     when {
+                        // Android takes a swipe to the side for a press on the row, as long as the finger never leaves it.
+                        s.how == How.SIDE -> across(s.how).let { box.contains(it[0], it[1]) && box.contains(it[2], it[3]) }
+
                         w == null -> s.how == How.PLACE && (box.contains(s.x, s.y) || s.inside.isNotEmpty() && s.inside.all { it in inside })
+
                         w.text.isNotBlank() && w.text.lowercase(Locale.ROOT).trim() in inside -> true
+
                         s.inside.isNotEmpty() && s.inside.all { it in inside } -> true
+
                         else -> isSame(w, box, name, node.viewId?.substringAfter('/').orEmpty())
                     }
                 }

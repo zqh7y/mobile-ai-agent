@@ -107,6 +107,8 @@ class Seeker(
     private val oneOfMany: Boolean = false,
     /** The step right before only opened the app. Then nobody loses anything when we go back early. */
     private val justOpened: Boolean = false,
+    /** "Back" was pressed a moment ago, and a slow phone may still show the page before. */
+    private val isLeaving: Boolean = false,
     /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
     private val mayReopen: Boolean = true,
     /** He is on his way to the button himself. Then nobody goes back or opens the app anew under his finger. */
@@ -142,6 +144,9 @@ class Seeker(
     private var closeAt = 0L
     private var doneSince = -1L
     private var unsureSince = -1L
+
+    /** The page was here without anything on it. So what lies on it now came just now. */
+    private var hasSeenPage = false
     private var popupSince = -1L
     private var wrongSince = -1L
     private var otherSince = -1L
@@ -212,7 +217,10 @@ class Seeker(
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
         if (answer !is Answer.Unsure && !(answer is Answer.Found && isSecond(look))) unsureSince = -1
-        if (answer !is Answer.InTheWay) popupSince = -1
+        if (answer !is Answer.InTheWay) {
+            popupSince = -1
+            if (!look.isLoading && look.saysMuch) hasSeenPage = true
+        }
         if (answer !is Answer.OtherMonth) otherSince = -1
         if (answer !is Answer.InTheWay && answer !is Answer.Forbidden) {
             when (turner?.state(look, now, isLate = now - started >= limit(look))) {
@@ -427,6 +435,9 @@ class Seeker(
         val settled = waited >= patience.unsureFor && (now - quietSince >= patience.quietToScroll || waited >= patience.unsureFor * 3)
         if (!settled || look.isLoading && now - started < limit(look)) return wait(now)
         a.candidates.firstOrNull()?.let { intoView(look, it.node) }?.let { return it }
+        // The app was left open on another page, and something there is nearly like it. From its start the right one may come, so it begins there, once.
+        val isElsewhere = justOpened && mayReopen && !isLed && !reopened && !hasTurned && step.doer == Doer.APP && sameAs(step.mark?.screen, look) < KNOWN_SCREEN
+        if (isElsewhere && !look.isLoading && !hasDraft(look)) step.mark?.packageName?.takeIf { it == look.screen.packageName }?.let { return reopen(it, now) }
         return if (a.candidates.isEmpty()) Move.AskShow else Move.AskWhich(a.candidates.map { it.node })
     }
 
@@ -474,6 +485,10 @@ class Seeker(
         val loading = p.window != null && look.screen.nodes.any { it.window == p.window && it.role == Role.PROGRESS && it.visible }
         val patient = if (isMessage(look, p) || isKnownBelowMessage(look)) patience.messageFor else patience.popupFor
         if (now - popupSince < patient || loading && now - started < patience.longest) return wait(now)
+        // Perhaps it is open since yesterday. Nothing was done here yet, so the app begins at its start, once. What comes again is asked about.
+        val app = step.mark?.packageName?.takeIf { it == look.screen.packageName && it == p.packageName }
+        val isOld = justOpened && !hasSeenPage && mayReopen && !isLed && !reopened
+        if (isOld && app != null && step.doer == Doer.APP && !look.isLoading && !hasDraft(look)) return reopen(app, now)
         return Move.AskPopup(p)
     }
 
@@ -620,7 +635,7 @@ class Seeker(
         // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
         // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
         if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
-        val early = if (justOpened) patience.beforeGoingBack / 2 else patience.beforeGoingBack
+        val early = if (justOpened && !isLeaving) patience.beforeGoingBack / 2 else patience.beforeGoingBack
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
         // How long it took in the show may only say how long somebody read the page. One that is whole and quiet stays as it is.
@@ -742,7 +757,7 @@ class Seeker(
         val e = step.expected
         if (step.once || step.doer != Doer.APP) return false
         // The pages behind two tabs can look so alike that the show didn't count it as a new one.
-        if (!e.newScreen) return step.kind == StepKind.PRESS && isTabOpen(look)
+        if (!e.newScreen) return step.kind in listOf(StepKind.PRESS, StepKind.HOLD) && (isTabOpen(look) || isChosen(look))
         val there = sameAs(e.screen, look)
         return when (step.kind) {
             // The camera in Anna's row opens the camera for Anna. It may still be open for somebody else.
@@ -786,6 +801,18 @@ class Seeker(
                     (step.expected.newScreen || m.after?.selected == true) && name == look.openInBar?.let { hash.line(look.face(it).name) }
                 )
         } == true
+
+    /** One of a few round buttons. Many apps call the chosen one no button any more, and it can't be pressed: there is nothing left to do. */
+    private fun isChosen(look: Look): Boolean {
+        val name = step.mark?.takeIf { it.role == Role.RADIO && it.row == null }?.let { hash.line(it.name) } ?: return false
+        // "Medium" on another page answers another question.
+        if (sameAs(step.mark?.screen, look) < KNOWN_SCREEN) return false
+        val nodes = look.screen.nodes
+        val same = nodes.indices.filter { look.visible(it) && hash.line(look.face(it).name) == name && (nodes[it].checked || nodes[it].selected) }
+        return same.singleOrNull()?.let { i ->
+            !nodes[i].clickable && look.screen.children(nodes[i].parent).any { it != i && nodes[it].role == Role.RADIO && nodes[it].clickable }
+        } == true
+    }
 
     /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
     private fun ourTab(look: Look): Int? {

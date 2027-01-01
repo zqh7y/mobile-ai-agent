@@ -302,6 +302,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private class Left(val to: Int, val heading: String?, val hadKeyboard: Boolean, val things: Int)
     private var left: Left? = null
 
+    /** The step for which a page was left last. */
+    private var leftFor = -1
+
     /** What stood at the top in place of the name from the show, and he was asked about it. */
     private val places = HashSet<String>()
 
@@ -911,6 +914,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             replaceText,
             oneOfMany = steps[i].member != null,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
+            isLeaving = leftFor == i,
             mayReopen = losesNothing(i),
             isLed = ledAt == i,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
@@ -1268,6 +1272,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         } else if (step.doer == Doer.APP && inNoRow(i, look, m.nodes) != null) {
             alone += steps[i].key
             press(i, step, checkNotNull(inNoRow(i, look, m.nodes)), look, now)
+        } else if (isItsMenuOpen(i, step, look)) {
+            notes += RunNote.Already(step)
+            next(now)
         } else {
             // Something is different in this chat. First of all it may be the wrong one.
             (if (step.doer == Doer.APP) isPerhapsOther(i, look, now) else null) ?: ask(i, Question.Which(step, m.nodes, look), now)
@@ -1276,7 +1283,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // Nobody finds her in the list of another team.
         is Move.AskShow -> if (step.doer == Doer.USER) {
             hisTurn(i, step, null, look, now)
-        } else if (cameOnlyOnce(i, look) || isOnePageFurther(i, look)) {
+        } else if (cameOnlyOnce(i, look) || isOnePageFurther(i, look) || isItsMenuOpen(i, step, look)) {
             notes += RunNote.Already(step)
             next(now)
         } else {
@@ -2599,7 +2606,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val field = before?.let { b -> node?.let { SentText.field(look, b.screen.nodes[it]) } }?.takeUnless { isOtherChat(step, look) }
             return yourTurn(i, YourTurnReason.KEYBOARD, field, look, now, blocks = false)
         }
-        if (!reach.out[i] && !step.once && !mayTakeText(step) && opensAPage(i, step) && wasThereAlready(i, step, look, since)) return next(now)
+        if (!reach.out[i] && !step.once && !mayTakeText(step) && (opensAPage(i, step) || isInBottomBar(i, step)) && wasThereAlready(i, step, look, since)) {
+            return next(now)
+        }
         if (!reach.out[i] && isChosenAlready(step, look) && since >= patience.shortest) return next(now)
         // In the show this switch never told that it was moved, and the page is as it was then.
         if (step.kind == StepKind.SET_SWITCH && step.expected.silent && since >= patience.shortest && before?.says == look.says) return next(now)
@@ -2707,6 +2716,31 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     /**
+     * The app was left with the menu open that this button opens over its page. The button itself is gone or says "Close". Never where it
+     * leads to a page of its own: what lies open there may be the note of yesterday.
+     */
+    private fun isItsMenuOpen(i: Int, step: Step, look: Look): Boolean {
+        val from = step.mark?.takeIf { it.row == null && !it.saysNothing } ?: return false
+        val then = steps.getOrNull(i + 1)?.step?.takeIf { it.kind == StepKind.PRESS && !it.once && it.doer == Doer.APP && it.mark?.row == null } ?: return false
+        if (steps.getOrNull(i - 1)?.step?.kind != StepKind.OPEN_APP || step.kind != StepKind.PRESS || step.doer != Doer.APP || step.once) return false
+        if (step.expected.newScreen || step.person != null || mayTakeText(step) || look.isLoading || Persons.isChat(look)) return false
+        val name = hash.line(from.name) ?: return false
+        if (look.screen.nodes.indices.any { look.visible(it) && hash.line(look.face(it).name) == name }) return false
+        val came = then.mark?.screen?.texts.orEmpty() - from.screen.texts
+        val isOnIt = then.mark?.let { m -> listOf(m.text, m.description, m.name) }.orEmpty().none { hash.line(it) in from.screen.texts }
+        return came.size >= FEW_SIGNS && isOnIt && wasThereAlready(i, step, look, 0) && nextIsHere(i, look)
+    }
+
+    /** One of three or more at the very bottom, and in the show a good part of the page went away with it. Not "Feed", which only says thanks. */
+    private fun isInBottomBar(i: Int, step: Step): Boolean {
+        val b = before ?: return false
+        val n = node?.takeIf { b.place(it).top > BOTTOM } ?: return false
+        val was = step.mark?.screen ?: return false
+        val then = steps.getOrNull(i + 1)?.step?.mark?.screen ?: return false
+        return b.tabsBeside(n).isNotEmpty() && (then.texts - was.texts).isNotEmpty() && (was.texts - then.texts).size >= FEW_SIGNS
+    }
+
+    /**
      * The app was left on the very page this button leads to, like a tab at the bottom. So the press changed nothing, and nothing is missing.
      * What came with the press in the show is here, and what went with it isn't.
      */
@@ -2801,6 +2835,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun leave(to: Int, look: Look): List<RunEffect> {
+        leftFor = to
         left = Left(to, Persons.heading(look), look.screen.keyboard != null, look.screen.nodes.count { it.visible })
         return aside(Action.Back, look)
     }
@@ -3740,6 +3775,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So many things have to tell two pages apart. */
         const val FEW_SIGNS = 3
+
+        /** Below this part of the page stands the bar with the tabs. */
+        private const val BOTTOM = 0.8
 
         /** So long the page gets to show that his own press worked. */
         const val HIS_PRESS_MILLIS = 2_000L

@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Expected
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
@@ -279,6 +280,159 @@ class LeftElsewhereTest {
             phone.run(task(start, off, louder))
             assertWithMessage("$isSilent ${w.log}").that(w.log.count { it == "press First" }).isEqualTo(1)
             assertWithMessage("$isSilent ${w.log}").that("press Louder" in w.log).isEqualTo(isSilent)
+        }
+    }
+
+    /** Two round buttons. The chosen one is no button any more. */
+    private class Choice(var chosen: String) : World() {
+        var presses = 0
+
+        fun at(chosen: String) = screen("com.grid") {
+            text("How do you want to play?")
+            for ((i, name) in listOf("Classic", "Arcade").withIndex()) {
+                val box = Box(40 + 500 * i, 1_800, 520 + 500 * i, 2_050)
+                val isIt = name == chosen
+                node(
+                    Node(role = if (isIt) Role.GROUP else Role.RADIO, text = name, clickable = !isIt, checkable = true, checked = isIt, box = box),
+                )
+            }
+            button("Start", id = "start", box = Box(40, 2_150, 1_040, 2_270))
+        }
+
+        override fun screen(now: Long) = at(chosen)
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a !is Action.Press) return
+            presses++
+            Look(on).face(a.node).name?.takeIf { it != "Start" }?.let { chosen = it }
+        }
+    }
+
+    @Test
+    fun `what he chose in the show is chosen already`() {
+        for (left in listOf("Classic", "Arcade")) {
+            val w = Choice(left)
+            val arcade = Step("s2", StepKind.PRESS, marks.of(w.at("Classic"), "Arcade"), expected = Expected(anyChange = true))
+            val begin = Step("s3", StepKind.PRESS, marks.of(w.at("Arcade"), "Start"), expected = Expected(anyChange = false))
+            val start = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.grid", appName = "Grid"))
+            val phone = FakePhone(w).apply { onAsk = { q, _ -> error("$left $q") } }
+            assertWithMessage(left).that(phone.run(task(start, arcade, begin))).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(left).that(w.chosen to w.presses).isEqualTo("Arcade" to if (left == "Arcade") 1 else 2)
+        }
+    }
+
+    /** A page with a round button that opens a small menu over it, and with a bar at the bottom that says of nothing that it is a tab. */
+    private class Notes(var at: String, private val isMenu: Boolean = true) : World() {
+        var presses = ArrayList<String>()
+
+        fun page(at: String) = screen("com.notes", title = if (at == "Canvas") "Canvas" else null) {
+            when (at) {
+                "Search" -> listOf("Search for a word", "Nothing was found", "Newest first", "Only pictures").forEach { text(it) }
+                "Canvas" -> listOf("Draw something", "Pen", "Rubber").forEach { button(it) }
+                "Secure" -> text("Only with your finger")
+                else -> listOf("All notes", "Twelve of them").forEach { text(it) }
+            }
+            if (at == "menu") {
+                for ((k, name) in listOf("From template", "Canvas", "Checklist").withIndex()) {
+                    button(name, box = Box(600, 1_200 + 150 * k, 1_040, 1_320 + 150 * k))
+                }
+            }
+            if (at != "Canvas") {
+                icon(if (at == "menu") "Close" else "New", box = Box(880, 1_800, 1_040, 1_960))
+                for ((k, name) in listOf("Notes", "Search", "Secure").withIndex()) {
+                    group(clickable = true, box = Box(360 * k, 2_150, 360 * k + 360, 2_350)) {
+                        text(name, box = Box(360 * k + 100, 2_280, 360 * k + 260, 2_330))
+                    }
+                }
+            }
+        }
+
+        override fun screen(now: Long) = page(at)
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a !is Action.Press) return
+            val name = Look(on).face(a.node).name.orEmpty()
+            presses += name
+            at = if (name != "New") name else if (isMenu) "menu" else "Canvas"
+        }
+    }
+
+    private val notes = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.notes", appName = "Notes"))
+
+    @Test
+    fun `the menu of the button is open already`() {
+        for (left in listOf("Notes", "menu")) {
+            val w = Notes(left)
+            val new = Step("s2", StepKind.PRESS, marks.of(w.page("Notes"), "New"), expected = Expected(anyChange = true))
+            val canvas = Step("s3", StepKind.PRESS, marks.of(w.page("menu"), "Canvas"), expected = Expected(newScreen = true, anyChange = true))
+            val phone = FakePhone(w).apply { onAsk = { q, _ -> error("$left $q") } }
+            assertWithMessage(left).that(phone.run(task(notes, new, canvas))).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(left).that(w.presses).isEqualTo(if (left == "menu") listOf("Canvas") else listOf("New", "Canvas"))
+        }
+    }
+
+    @Test
+    fun `a page of yesterday is not the new one`() {
+        val w = Notes("Canvas", isMenu = false)
+        val page = w.page("Canvas")
+        val new = Step(
+            "s2", StepKind.PRESS, marks.of(w.page("Notes"), "New"),
+            expected = Expected(newScreen = true, anyChange = true, screen = Look(page).print(hash)),
+        )
+        val pen = Step("s3", StepKind.PRESS, marks.of(page, "Pen"), expected = Expected(anyChange = true))
+        FakePhone(w).run(task(notes, new, pen))
+        assertThat(w.presses).doesNotContain("Pen")
+    }
+
+    @Test
+    fun `the page of a button at the very bottom is open already`() {
+        for (left in listOf("Notes", "Search", "Secure")) {
+            val w = Notes(left)
+            val search = Step("s2", StepKind.PRESS, marks.of(w.page("Search"), "Notes"), expected = Expected(anyChange = true))
+            val secure = Step("s3", StepKind.PRESS, marks.of(w.page("Notes"), "Secure"), expected = Expected(anyChange = true))
+            val phone = FakePhone(w).apply { onAsk = { q, _ -> error("$left $q") } }
+            assertWithMessage(left).that(phone.run(task(notes, search, secure))).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(left).that(w.at).isEqualTo("Secure")
+        }
+    }
+
+    /** "Add a folder" stands above the library, and a button that says nearly the same stands on the page of the folders. */
+    private class Folders(var at: String) : World() {
+        var presses = ArrayList<String>()
+
+        fun page(at: String) = screen("com.books", title = if (at == "home") "Library" else "Folders") {
+            if (at == "home") {
+                text("It is empty here. Begin with a folder.")
+                text("Your books come from your folders")
+                icon("Add a folder", id = "add", box = Box(840, 130, 960, 260))
+                icon("More", id = "more", box = Box(960, 130, 1_080, 260))
+            } else {
+                icon("Navigate up", box = Box(0, 130, 140, 260))
+                text("There are no folders yet")
+                icon("Add a folder", id = "plus", box = Box(860, 2_100, 1_020, 2_260))
+            }
+        }
+
+        override fun screen(now: Long) = page(at)
+
+        override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+            if (a is Action.Open && a.atStart) at = "home"
+            if (a !is Action.Press) return
+            presses += "$at ${on.nodes[a.node].viewId}"
+            at = "folders"
+        }
+    }
+
+    @Test
+    fun `something nearly like it on another page is not asked about before the app began at its start`() {
+        for (left in listOf("home", "folders")) {
+            val w = Folders(left)
+            val start = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.books", appName = "Books"))
+            val expected = Expected(newScreen = true, anyChange = true, screen = Look(w.page("folders")).print(hash))
+            val add = Step("s2", StepKind.PRESS, marks.of(w.page("home"), "Add a folder"), expected = expected)
+            val phone = FakePhone(w).apply { onAsk = { q, _ -> error("$left $q") } }
+            assertWithMessage(left).that(phone.run(task(start, add))).isInstanceOf(RunResult.Done::class.java)
+            assertWithMessage(left).that(w.presses).containsExactly("home com.books:id/add")
         }
     }
 

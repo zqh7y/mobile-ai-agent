@@ -216,6 +216,42 @@ class FinderTest {
     }
 
     @Test
+    fun `a tab is the same one where the row that was called like it is gone`() {
+        fun page(rows: List<String>, tabs: List<String>) = screen("com.beats", title = "Settings") {
+            rows.forEachIndexed { k, name -> row(box = Box(40, 300 + k * 190, 1040, 480 + k * 190)) { text(name) } }
+            group(box = Box(0, 2160, 1080, 2340)) {
+                tabs.forEachIndexed { k, name -> node(Node(role = Role.TAB, text = name, clickable = true, box = Box(k * 360, 2160, k * 360 + 360, 2340))) }
+            }
+        }
+        val s = page(listOf("Metronome", "Tuner", "Notifications", "App info"), listOf("Metronome", "Tuner", "Help"))
+        val tuner = s.nodes.indexOfLast { it.text == "Tuner" }
+        assertThat(step(s, tuner).mark?.doubles).isEqualTo(1)
+        val now = page(listOf("Practice reminder", "Loud beats"), listOf("Metronome", "Tuner", "Help"))
+        assertThat((finder.find(now, step(s, tuner), hash) as? Answer.Found)?.node).isEqualTo(now.nodes.indexOfLast { it.text == "Tuner" })
+        // Only the row is there, or the tab stands somewhere else.
+        val row = page(listOf("Metronome", "Tuner"), listOf("Play", "Songs", "Help"))
+        assertThat(finder.find(row, step(s, tuner), hash)).isNotInstanceOf(Answer.Found::class.java)
+        val moved = page(listOf("Practice reminder", "Loud beats"), listOf("Songs", "Metronome", "Tuner"))
+        assertThat(finder.find(moved, step(s, tuner), hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+
+    @Test
+    fun `something that covers the whole page is in the way`() {
+        val (s, go) = taxi()
+        val now = screen("com.taxi", title = "Shift") {
+            text("Good morning")
+            text("You are free")
+            button("Go online", id = "go")
+            icon("Settings", id = "settings")
+            button("Help", id = "help")
+            button("", id = "shade", box = Box(0, 0, 1080, 2400))
+        }
+        val answer = finder.find(now, step(s, go), hash)
+        assertThat(answer).isInstanceOf(Answer.InTheWay::class.java)
+        assertThat((answer as Answer.InTheWay).popup.node).isEqualTo(now.nodes.lastIndex)
+    }
+
+    @Test
     fun `an unknown window on top is in the way`() {
         val (s, go) = taxi()
         val now = screen("com.taxi", title = "Shift") {

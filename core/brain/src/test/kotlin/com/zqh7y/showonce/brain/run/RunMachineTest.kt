@@ -27,7 +27,7 @@ class RunMachineTest {
     private val marks = Marks(hash)
 
     /** A taxi app with one page: a big button, a switch, a list and a pay button. */
-    private class Taxi : World() {
+    private open class Taxi : World() {
         var online = false
         var radio = false
         var button = "Go online"
@@ -653,7 +653,31 @@ class RunMachineTest {
         val phone = FakePhone(w).apply { onAsk = { _, p -> emptyList<RunEvent>().also { p.user("Later") } } }
         assertThat(phone.run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
         assertThat(phone.questions).containsExactly(Question.Popup)
-        assertThat(w.log).containsExactly("open", "user:finger Later", "press Go online").inOrder()
+        // It could have been left open. So the app began at its start once, and it was still there.
+        assertThat(w.log).containsExactly("open", "open at its start", "user:finger Later", "press Go online").inOrder()
+    }
+
+    @Test
+    fun `a window of yesterday goes away when the app begins at its start`() {
+        val w = object : Taxi() {
+            override fun act(a: Action, on: Screen, node: Int?, now: Long) {
+                if (a is Action.Open && a.atStart) extra = null
+                super.act(a, on, node, now)
+            }
+        }.apply { extra = ScreenPart("What is new", listOf("Later", "Read it")) }
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, go))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.questions).isEmpty()
+        assertThat(w.log).containsExactly("open", "open at its start", "press Go online").inOrder()
+    }
+
+    @Test
+    fun `a window where something could be lost stays open`() {
+        val w = Taxi().apply { extra = ScreenPart("Your place", listOf("Cancel", "Save")) }
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, go))).isNotInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.questions).contains(Question.Popup)
+        assertThat(w.log).containsExactly("open")
     }
 
     @Test

@@ -863,9 +863,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun mayBeDouble(scene: Scene, scored: List<Candidate>): Boolean {
         val mark = scene.mark
         if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER) return false
+        // The look-alike was a line in a list that is gone. A bar with tabs stays where it is, and so does each of its tabs.
+        if (isSameTab(scene, scored[0])) return false
         // All of them are here again, and this one is clearly the best.
         return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
     }
+
+    private fun isSameTab(scene: Scene, c: Candidate): Boolean = scene.mark.role == Role.TAB && scene.s.nodes[c.node].role == Role.TAB &&
+        c.why.any { it.sign == "place" && it.points >= it.of * SAME_PLACE }
 
     /**
      * Neither the page nor anything around the button changed, and there are as many look-alikes on it as during the show. Then the
@@ -1086,7 +1091,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun popup(look: Look, window: Int?, node: Int?, hash: WordHash): PopupInfo {
         val s = look.screen
         val info = window?.let { s.windows[it] }
-        val sheet = node?.let { n -> s.upwards(n).takeWhile { s.nodes[it].box.area * 10 < look.area.area * 9 }.last() }
+        val sheet = node?.let { n -> s.upwards(n).takeWhile { s.nodes[it].box.area * 10 < look.area.area * 9 }.lastOrNull() ?: n }
         val print = if (window != null) {
             look.print(hash, window)
         } else {
@@ -1461,6 +1466,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** The signs that say where something stands. All others say who it is. */
         val WHERE = setOf("neighbours", "path", "place")
+
+        /** A tab that stands this well where it stood is the same one. */
+        private const val SAME_PLACE = 0.95
     }
 
     private fun samePackage(scene: Scene, i: Int): Boolean =

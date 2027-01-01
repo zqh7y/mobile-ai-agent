@@ -861,7 +861,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 } else {
                     null
                 }
-        val nobodyKnows = person == null && (isBlind && step.isCareful || step.once && hasText && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
+        val nobodyKnows =
+            person == null &&
+                (isBlind && step.isCareful || step.once && hasText && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
 
@@ -1154,6 +1156,16 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         return a[n].box == b[n].box && a[n].checked == b[n].checked && a[n].state == b[n].state
     }
 
+    /** The button was off when he pressed it, and it still is. He found out that it does nothing, and the phone needn't. */
+    private fun wasOff(o: Open): Boolean {
+        val before = o.before ?: return false
+        val now = look ?: return false
+        val a = before.screen.nodes.getOrNull(o.node ?: return false) ?: return false
+        val b = now.screen.nodes.getOrNull(o.node) ?: return false
+        return !a.enabled && !b.enabled && a.box == b.box && a.role == b.role && before.says == now.says && before.signature == now.signature &&
+            lookAt - o.at >= A_WHILE
+    }
+
     /** In a bar of three or more another one was open before, and now it is this one. Friends to share with are ticked one after the other. */
     private fun isTab(before: Look, node: Int, now: Look): Boolean {
         val old = before.openInBar ?: return false
@@ -1196,6 +1208,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (s.kind == StepKind.TYPE && s.values.text.isNullOrEmpty() && s.values.intoEmpty) return
         // A press on a field without typing, and nothing happened: only the keyboard opened.
         if (s.kind == StepKind.PRESS && s.mark?.role == Role.FIELD && !s.expected.newScreen) return
+        if (s.kind == StepKind.PRESS && !s.expected.newScreen && wasOff(o)) return
         val led = s.kind == StepKind.OPEN_APP || s.expected.newScreen
         if (s.kind == StepKind.OPEN_APP) {
             asLeft = !context.inMiddle
