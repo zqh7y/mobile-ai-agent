@@ -299,14 +299,21 @@ internal class Hands(private val app: Made) {
     }
 
     /** @param taps false when the keyboard is there already, because the page was opened to write */
-    fun type(text: String, id: String? = null, taps: Boolean = true) {
+    fun type(text: String, id: String? = null, taps: Boolean = true, password: Boolean = false) {
         if (taps) touch("field", false) { l, i -> l.screen.nodes[i].let { it.editable && (id == null || it.viewId?.endsWith("/$id") == true) } }
         val s = app.screen(now)
         val field = s.nodes.indexOfFirst { it.editable && (id == null || it.viewId?.endsWith("/$id") == true) }
         raw += RawTouch(now + 200, TouchKind.OUTSIDE)
-        raw += RawText(now + 400, "com.chat", field, text)
+        raw += RawText(now + 400, "com.chat", field, text.takeUnless { password }, password)
         now += 400
         app.act(Action.Write(field, text), s, field, now)
+        see()
+    }
+
+    /** A finger somewhere, whatever lies there. */
+    fun place(x: Int, y: Int) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.TAP, x, y)
         see()
     }
 

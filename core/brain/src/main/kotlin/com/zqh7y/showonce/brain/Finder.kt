@@ -14,6 +14,7 @@ import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WindowKind
+import com.zqh7y.showonce.model.YourTurnReason
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -60,14 +61,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     /**
      * @param today only calendars need it
      * @param title what the page behind this row was called in the show, when it is somebody's
+     * @param passed the lines of this same page that were moved out of view on the way here. They still tell which page it is.
      */
-    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null, title: String? = null): Answer {
+    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null, title: String? = null, passed: Set<Long> = emptySet()): Answer {
         Guard.screen(look.screen)?.let { return Answer.Forbidden(it) }
         val main = step.mark ?: return Answer.NotHereYet()
         val isTwin = step.run { with(Learner) { isTwin } }
         val isCounting = isCounting(step)
         val answers = (listOf(main) + step.learned.map { it.mark }).map { m -> if (isTwin) m.copy(row = m.row?.copy(isTwin = true)) else m }
-            .mapIndexed { i, m -> i to findMark(look, step, m, hash, today, title, isCounting) }
+            .mapIndexed { i, m -> i to findMark(look, step, m, Words(hash, passed), today, title, isCounting) }
         answers.firstOrNull { it.second is Answer.Forbidden }?.let { return it.second }
 
         val found = answers.mapNotNull { (i, a) -> (a as? Answer.Found)?.let { i to it } }
@@ -88,12 +90,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return answers.first().second
     }
 
-    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash, today: Today?, title: String?, isCounting: Boolean): Answer {
+    private fun findMark(look: Look, step: Step, mark: Mark, words: Words, today: Today?, title: String?, isCounting: Boolean): Answer {
+        val hash = words.hash
         val s = look.screen
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
 
-        val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
+        val scene = Scene(look, Ids.asOn(mark, look, hash), hash, passed = words.passed, isPassword = step.values.yourTurn == YourTurnReason.PASSWORD)
         if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
@@ -210,7 +213,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     // ---- The scene: one screen seen with one mark -----------------------------------------------------------------
 
     /** @param inside the row that was chosen by its number. What is looked for lies in it and nowhere else. */
-    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash, val inside: Int? = null) {
+    private class Words(val hash: WordHash, val passed: Set<Long>)
+
+    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash, val inside: Int? = null, val passed: Set<Long> = emptySet(), val isPassword: Boolean = false) {
         val s = look.screen
 
         /** What was still being read when the time or the room was over: the last thing, and everything around it. Empty for a whole page. */
@@ -222,12 +227,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val hint = Label(mark.hint)
         val print: ScreenPrint by lazy(LazyThreadSafetyMode.NONE) { look.print(hash) }
 
+        private fun isOnPage(line: Long): Boolean = line in print.texts || line in passed
+
         /** How many of the recorded ids still exist. Near zero after an update that renamed them all. */
         val idTrust: Double by lazy(LazyThreadSafetyMode.NONE) {
             if (mark.screen.ids.size < 4) 1.0 else mark.screen.ids.count { it in print.ids }.toDouble() / mark.screen.ids.size
         }
         val sameTexts: Double by lazy(LazyThreadSafetyMode.NONE) {
-            if (mark.screen.texts.isEmpty()) 1.0 else mark.screen.texts.count { it in print.texts }.toDouble() / mark.screen.texts.size
+            if (mark.screen.texts.isEmpty()) 1.0 else mark.screen.texts.count(::isOnPage).toDouble() / mark.screen.texts.size
         }
 
         /** How much this screen looks like the one from the show, 0 to 1. */
@@ -251,7 +258,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         val isTranslated: Boolean by lazy(LazyThreadSafetyMode.NONE) {
             val around = mark.screen.texts - own - setOfNotNull(mark.heading)
-            around.size >= WORDS && around.count { it in print.texts } * FEW < around.size && !saysTheSame
+            around.size >= WORDS && around.count(::isOnPage) * FEW < around.size && !saysTheSame
         }
 
         /** The button still has its words in the same letters. Then nobody changed the language, and it is another page in the same frame. */
@@ -275,7 +282,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             // The same bar of tabs at the bottom, but another tab is open.
             val tab = look.openTab(hash)
             if (mark.tab != null && tab != null && tab != mark.tab) return@lazy true
-            was.size >= 2 && was.count { it in print.ids || it in print.texts } < was.size * config.otherScreen
+            was.size >= 2 && was.count { it in print.ids || isOnPage(it) } < was.size * config.otherScreen
         }
         val place: Place = if (mark.rtl != s.rtl) mirrored(mark.place) else mark.place
 
@@ -298,6 +305,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (!look.visible(i)) continue
             val pkg = look.screen.windows.getOrNull(n.window)?.packageName
             if (pkg != null && pkg != scene.mark.packageName) continue
+            // A password goes into a field for passwords, and the name into none of them. Such a field is never called anything in a task.
+            if (n.editable && (if (scene.isPassword) !n.password else n.password && kind == StepKind.TYPE)) continue
             when (kind) {
                 StepKind.TYPE, StepKind.ENTER -> if (n.editable) out += i
 
@@ -1487,7 +1496,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */
     private fun buttonInRow(scene: Scene, step: Step, row: Int): Answer {
-        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash, inside = row)
+        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash, inside = row, passed = scene.passed, isPassword = scene.isPassword)
         val fits = candidates(anyRow, StepKind.PRESS).filter { (it == row || scene.s.isAbove(row, it)) && killedBy(anyRow, it, null) == null }
         return decide(anyRow, step, fits.map { score(anyRow, it) }.sortedByDescending { it.score })
     }

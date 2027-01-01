@@ -203,6 +203,11 @@ class Look(private val raw: Screen) {
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
     }
 
+    /** A low line that goes sideways, like "All", "Music", "Games" above a list. */
+    fun isStrip(i: Int): Boolean = nodes[i].let { n ->
+        n.scrollable && n.role != Role.PAGER && n.box.height * 6 <= screen.height && n.box.width * 2 > screen.width && n.box.height * 4 < n.box.width
+    }
+
     /** The other buttons with a name that look like this one and stand with it in a row, a column or a grid. */
     fun alike(node: Int): List<Int> {
         val me = nodes[node].box
@@ -535,8 +540,9 @@ class Look(private val raw: Screen) {
         return Numbers.isAmount(x) || Numbers.withoutChanging(x) != Numbers.withoutChanging(y)
     }
 
+    /** "text_subtitle" is what stands below the title. */
     private fun isCalledName(t: Int): Boolean =
-        nodes[t].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> nameIds.any { it in id } } == true
+        nodes[t].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> nameIds.any { it in id } && lesserIds.none { it in id } } == true
 
     private fun onLine(i: Int, t: Int): Boolean {
         val b = nodes[i].box
@@ -866,11 +872,7 @@ class Look(private val raw: Screen) {
         val every = (sequenceOf(row) + screen.below(row)).filter { isWritten(it) }.toList()
         // "Follow" on a button inside the row isn't the name of the row, and neither is "2 hours ago".
         val texts = every.filterNot { isButtonInside(it, row) }.ifEmpty { every }
-        val titled = texts.firstOrNull { t ->
-            val id = nodes[t].viewId?.substringAfterLast('/')?.lowercase() ?: return@firstOrNull false
-            nameIds.any { it in id }
-        }
-        if (titled != null) return titled
+        texts.firstOrNull(::isCalledName)?.let { return it }
         val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
             .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
         // A tile with a drawing begins with a small number of the drawing. The name is what stands there in the biggest letters. In a whole
@@ -1561,6 +1563,7 @@ class Look(private val raw: Screen) {
         /** So much of the screen the bars at its edges take at most, in percent. */
         private const val BAR = 7
         private val nameIds = listOf("name", "title", "contact", "from", "sender")
+        private val lesserIds = listOf("subtitle", "sub_title", "subname", "sub_name", "title2", "title_2", "secondary")
 
         /** Where one thing ends and the next one begins when a whole entry is read aloud. */
         private val partEnds = Regex("[,،;:.!?•·|]+\\s+|\\s+[•·|–—-]\\s+")

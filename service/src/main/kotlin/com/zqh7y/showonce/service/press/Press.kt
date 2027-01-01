@@ -10,6 +10,7 @@ import android.os.Handler
 import android.view.accessibility.AccessibilityNodeInfo
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.Ticks
 import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
@@ -182,8 +183,8 @@ class Press(
         val text = live.text?.toString().takeUnless { live.isShowingHintText }
         return when {
             old.editable -> null
-            text != old.text -> "text"
-            live.contentDescription?.toString() != old.description -> "description"
+            !Ticks.isSame(text, old.text) -> "text"
+            !Ticks.isSame(live.contentDescription?.toString(), old.description) -> "description"
             else -> null
         }
     }
@@ -309,7 +310,12 @@ class Press(
         val b = t.look.screen.nodes[t.node].box.intersect(t.look.area) ?: return Outcome.REFUSED
         val low = b.top + b.height * 0.75f
         val high = b.top + b.height * 0.3f
-        val ways = columns.map { b.left + b.width * it }.map { x -> if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low) }
+        // A strip of buttons goes sideways.
+        val isStrip = t.look.isStrip(t.node)
+        val right = b.left + b.width * 0.8f
+        val left = b.left + b.width * 0.2f
+        val side = listOf(right to b.centerY.toFloat(), left to b.centerY.toFloat()).let { if (t.forward != t.look.screen.rtl) it else it.reversed() }
+        val ways = if (isStrip) listOf(side) else columns.map { b.left + b.width * it }.map { x -> if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low) }
         val way =
             ways.firstOrNull { reason != Reason.RUN || Guard.finger(t.look, it, list = t.node) == null && !meetsNotice(t.look, it) } ?: return Outcome.CHANGED
         return fingers(listOf(Track(way, 0, SCROLL_MILLIS)), reason)

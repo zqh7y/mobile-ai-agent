@@ -869,6 +869,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         if (isLeavingHim(i) && post.mustStay(look, now)) return listOf(RunEffect.LookIn(patience.fast))
         wasOnlyTheWay(i, look, now)?.let { return it }
+        // The rest of the page that doesn't come any more. Its first step was looked for everywhere.
+        if (i - 1 in welcomes && finder.find(look, step, hash, title = titleOf(i)) !is Answer.Found && cameOnlyOnce(i, look)) return next(now)
         if (isBlocked(i, step, look)) {
             if (now - stateSince < BLOCKED_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
             return skipPerson(i, RunNote.Blocked(personOf(i) ?: step.person.orEmpty()), now)
@@ -931,6 +933,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             walk = walkFor(i),
             met = if (decidesWho(i)) walkOf(i) else null,
             stood = steps.flatMapTo(HashSet()) { s -> s.step.mark?.takeIf { it.packageName == step.mark?.packageName }?.stood.orEmpty() },
+            arrived = steps.getOrNull(i - 1)?.step?.let { s -> if (s.expected.newScreen) s.expected.screen else s.mark?.screen },
         ).also { seeker = it }
         return follow(i, step, k.next(look, now), look, now)
     }
@@ -1303,7 +1306,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
 
         // Nobody finds her in the list of another team.
-        is Move.AskShow -> if (step.doer == Doer.USER) {
+        is Move.AskShow -> if (step.doer == Doer.USER && !cameOnlyOnce(i, look)) {
             hisTurn(i, step, null, look, now)
         } else if (cameOnlyOnce(i, look) || isOnePageFurther(i, look) || isItsMenuOpen(i, step, look)) {
             notes += RunNote.Already(step)
@@ -1375,7 +1378,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             StepKind.ENTER -> Action.Enter(n)
 
             else -> {
-                val at = Sliders.place(step, look.screen.nodes[n])
+                val at = Sliders.place(step, look.screen.nodes[n], look.screen)
                 Action.Press(
                     n,
                     hold = step.kind == StepKind.HOLD,
@@ -1854,6 +1857,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // "Start here: LAN Scan" opens the page "LAN Scan", like in the show, though a tile with just that name stands beside it.
         val shown = listOfNotNull(steps[p].step.expected.screen, steps[i].step.mark?.screen).flatMapTo(HashSet()) { it.texts }
         if (hash.line(title) in shown && Clean.words(Clean.text(name)).containsAll(Clean.words(Clean.text(title)))) return null
+        // "Active risk detected" opened a page called "Security" in the show, too, and another tile is called so.
+        if (!Persons.isChat(look) && hash.line(title).let { it == steps[p].step.expected.title || it == steps[i].step.mark?.heading }) return null
         // "Main menu" in the drawer of "Memo Game" leads to a page called "Memo Game", and the drawer is headed so as well. That is the app and nobody.
         val app = look.screen.title
         if (!Persons.isChat(look) && hash.line(title) in shown && app == from.look.screen.title && Compare.names(title, app)) return null
@@ -2941,28 +2946,53 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     /**
      * "Welcome", "Continue": a page that an app shows the first time and never again. Nothing was done in the app yet, this step only led
-     * on, and what comes after it is here already. "Next", "Next", "Get started" are left out together. Never a choice like "Leo" below
-     * "Who is watching?", and nothing that counts, like "Add a glass".
+     * on, and what comes after it is here already. "Next", "Next", "Get started" are left out together, and so are a tick at "I agree" and
+     * the way through a page with a password when he is signed in by now. Never a choice like "Leo" below "Who is watching?", and nothing
+     * that counts, like "Add a glass".
      */
     private fun cameOnlyOnce(i: Int, look: Look): Boolean {
-        fun onlyLeads(k: Int) = steps[k].let { f ->
-            f.member == null && f.step.kind == StepKind.PRESS && f.step.doer == Doer.APP && !f.step.once &&
-                Welcome.isWayOn(f.step.mark?.name) && leadsOn(f.step)
-        }
-        if ((0 until i).reversed().firstOrNull { it !in welcomes }?.let { steps[it].step.kind } != StepKind.OPEN_APP || !onlyLeads(i)) return false
+        if ((0 until i).reversed().firstOrNull { it !in welcomes }?.let { steps[it].step.kind } != StepKind.OPEN_APP) return false
         val now = look.print(hash)
-        for (k in i + 1 until minOf(steps.size, i + 1 + WELCOMES)) {
-            val s = steps[k].step
+        var k = doorOf(i) ?: return false
+        while (k + 1 < steps.size && k < i + WELCOMES) {
+            val s = steps[k + 1].step
             if (s.mark?.let { !it.saysNothing && Reach.isSame(it.screen, now) } == true &&
-                finder.find(look, step(k), hash, title = titleOf(k)) is Answer.Found
+                finder.find(look, step(k + 1), hash, title = titleOf(k + 1)) is Answer.Found
             ) {
                 welcomes += i
                 return true
             }
-            if (!onlyLeads(k)) return false
+            k = doorOf(k + 1) ?: return false
         }
         return false
     }
+
+    /** The button that leads on from the page of the first time on which step [i] is done. Null when it is no such page. */
+    private fun doorOf(i: Int): Int? {
+        var typed = false
+        // "Log in" itself, after the password was left out.
+        var secret = (i - 1 downTo 0).takeWhile { it in welcomes && steps[it].step.kind != StepKind.PRESS }.any { steps[it].step.doer == Doer.USER }
+        for (k in i until minOf(steps.size, i + WELCOMES)) {
+            val s = steps[k].step
+            val role = s.mark?.role ?: return null
+            if (steps[k].member != null || s.once || s.person != null) return null
+            if (s.doer == Doer.USER) {
+                if (s.values.yourTurn != YourTurnReason.PASSWORD && s.values.yourTurn != YourTurnReason.CODE) return null
+                secret = true
+            } else if (s.kind == StepKind.TYPE) {
+                typed = true
+            } else if (s.kind == StepKind.PRESS || s.kind == StepKind.ENTER) {
+                val isLogin = secret && s.expected.newScreen
+                if (isLogin || !typed && !secret && s.kind == StepKind.PRESS && Welcome.isWayOn(s.mark?.name) && leadsOn(s)) return k
+                if (!isOneOfSome(role) || s.expected.newScreen) return null
+            } else if (s.kind != StepKind.SET_SWITCH || s.expected.newScreen) {
+                return null
+            }
+        }
+        return null
+    }
+
+    private fun isOneOfSome(role: Role): Boolean = role == Role.RADIO || role == Role.CHECKBOX || role == Role.SWITCH
 
     /** The page of the next step came only now. So the press was heard, and a second one would be one too many. */
     private fun hasCome(i: Int, look: Look): Boolean =

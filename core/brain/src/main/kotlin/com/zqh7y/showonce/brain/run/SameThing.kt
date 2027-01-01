@@ -4,6 +4,7 @@ import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Compare
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.TextMatch
+import com.zqh7y.showonce.brain.Ticks
 
 /**
  * Is this still the thing that was looked at a moment ago, and still for the same person? A list can put somebody else into a
@@ -31,7 +32,8 @@ internal object SameThing {
         if (x.editable) return x.text == y.text
         val names = names(old, a)
         if (names.isEmpty() && x.viewId == null && !isSamePage(old, now)) return false
-        return names == names(now, b) && isOn(old, a) == isOn(now, b)
+        // In a list the bus of 12:31 moves to where the one of 12:30 stood. A clock that runs stands alone.
+        return (if (old.rowOf(a) == null) areSame(names, names(now, b)) else names == names(now, b)) && isOn(old, a) == isOn(now, b)
     }
 
     /** For a thing without a name: does the page still say what it said? */
@@ -45,8 +47,10 @@ internal object SameThing {
     private fun isSameOwner(old: Look, a: Int, now: Look, b: Int): Boolean {
         if (words(old.owner(a)?.name) != words(now.owner(b)?.name) || beside(old, a) != beside(now, b)) return false
         // Two rows with the same name: then only the lines below tell them apart.
-        return !hasNamesake(old, a) && !hasNamesake(now, b) || inside(old, a) == inside(now, b)
+        return !hasNamesake(old, a) && !hasNamesake(now, b) || areSame(inside(old, a), inside(now, b))
     }
+
+    private fun areSame(a: List<String>, b: List<String>): Boolean = a.size == b.size && a.indices.all { Ticks.isSame(a[it], b[it]) }
 
     private fun names(l: Look, i: Int): List<String> = l.namesOf(i).map(::words)
 

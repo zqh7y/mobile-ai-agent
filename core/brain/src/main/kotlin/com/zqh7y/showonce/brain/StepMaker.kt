@@ -392,6 +392,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val byPress = emptied?.let { e -> (lastTouch?.at ?: at) <= e.at && at - e.at < APP_FILLS_MILLIS } == true
         if (byPress) emptied = null else takeOut()
         if (isOutside(l, node)) return
+        // A finger that only waits. The page comes by itself, today and tomorrow.
+        if (node != null && l.isLoading && isWaitingCircle(l, node)) return
         if (isForbiddenApp(l, node?.let { l.screen.nodes[it].window } ?: l.windowAt(x, y))) return
         val pkg = l.screen.packageName
         val s = l.screen
@@ -435,6 +437,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         outOfView[s.id] = signs
         if (signs.any(MoneyApps.signs::contains)) money.thanked(l.screen.packageName)
     }
+
+    private fun isWaitingCircle(l: Look, node: Int): Boolean =
+        l.screen.nodes[node].role.let { it == Role.PROGRESS || it == Role.METER } && l.pressable(node) == null
 
     /** On the home screen or in our own app. What is done there is no part of the task. */
     private fun isOutside(l: Look, node: Int?): Boolean {
@@ -480,7 +485,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         return pressOrPick(base)
     }
 
-    private fun pressOrPick(s: Step): Step = if (s.mark?.row?.let { it.whole && it.name != null } == true) s.copy(kind = StepKind.PICK_IN_LIST) else s
+    /** A field that fills its row of the page, like a search above the things to find, is still a field. */
+    private fun pressOrPick(s: Step): Step = if (s.mark?.role != Role.FIELD && s.mark?.row?.let { it.whole && it.name != null } == true) s.copy(kind = StepKind.PICK_IN_LIST) else s
 
     /**
      * An alarm: the switch in its row turns it on, and the row itself opens its page. The switch never moved, so it wasn't meant.

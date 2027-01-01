@@ -325,7 +325,7 @@ object Persons {
     private fun written(look: Look): List<Int> = look.screen.nodes.let { nodes ->
         nodes.indices.filter { i ->
             look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null &&
-                !isBigPicture(look, i) && look.screen.upwards(i).none { nodes[it].editable } && !isIconAtEnd(look, i)
+                !isBigPicture(look, i) && look.screen.upwards(i).none { nodes[it].editable || look.isStrip(it) } && !isIconAtEnd(look, i)
         }.let { all -> beside(look)?.let { list -> all.filter { nodes[it].box.centerX !in list.left..list.right }.ifEmpty { null } } ?: all }
             .let { all -> all.filterNot { isStripAbove(look, it, all) } }
             .sortedBy { nodes[it].box.top / 40 }
