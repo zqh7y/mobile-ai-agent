@@ -51,8 +51,9 @@ class Fingers : Instrumentation() {
 
         "sees no" -> if (words().any { clean(words) in clean(it.first) }) "is there" else null
 
-        "presses" -> {
-            val its = { w: Pair<String, Rect> -> clean(w.first) == clean(words) }
+        // The whole name, or for what begins with a day and an hour only a part of it.
+        "presses", "presses one with" -> {
+            val its = { w: Pair<String, Rect> -> if (what == "presses") clean(w.first) == clean(words) else clean(words) in clean(w.first) }
             if (finds(its) == null) {
                 nothing()
             } else {

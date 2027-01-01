@@ -261,7 +261,8 @@ class WideTest {
     /** From where to where the finger goes. */
     private fun across(how: How): List<Int> {
         val w = Phone.size.x
-        val h = Phone.size.y
+        // Nobody scrolls across the keyboard: it takes the way of the finger for a word.
+        val h = Phone.keyboardTop
         return if (how == How.UP) listOf(w / 2, h * 3 / 4, w / 2, h / 4) else listOf(w * 4 / 5, h / 2, w / 5, h / 2)
     }
 

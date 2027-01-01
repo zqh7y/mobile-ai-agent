@@ -1380,11 +1380,15 @@ class Look(private val raw: Screen) {
         val texts = nodes.indices.filter {
             nodes[it].window == window && visible(it) && nodes[it].text.usable() != null && !nodes[it].editable &&
                 pressable(it) == null &&
-                rowOf(it) == null
+                rowOf(it) == null && !isChoiceName(it)
         }
             .sortedWith(compareBy({ nodes[it].box.top }, { nodes[it].box.left })).mapNotNull { nodes[it].text }
         return texts.ifEmpty { listOfNotNull(w.title.usable()) }.take(3)
     }
+
+    /** "Dark" beside a ring. The chosen one can't be pressed, so it looks like a text, and tomorrow another one is chosen. */
+    private fun isChoiceName(i: Int): Boolean = nodes[i].role == Role.RADIO ||
+        screen.upwards(i).any { nodes[it].role.hasState && nodes[it].window == nodes[i].window }
 
     /** The name of the open tab. Null when no tab says that it is open. */
     fun openTab(hash: WordHash): Long? {

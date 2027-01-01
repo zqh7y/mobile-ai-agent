@@ -356,7 +356,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // 1. Opposite words, wherever they are written. In the right row or card, what happens to stand next to an icon says nothing.
         val mine = listOfNotNull(scene.text, scene.description, scene.label.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
         val theirs = listOfNotNull(face.textLabel, face.descriptionLabel, face.labelLabel.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
-        if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face)) return Kill.OTHER_WORDS
+        if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face) && !isTheSearch(scene, i)) return Kill.OTHER_WORDS
         val sameTitle = sameTitle(scene, face)
         val sameName = sameTitle || asksTheSame(scene, face, n) || mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.SAME } }
         if (!mark.textVaries && sameTitle) {
@@ -420,6 +420,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val mine = listOf(scene.hint, scene.label, scene.description).filterNot { it.isEmpty }
         val theirs = listOf(face.hintLabel, face.labelLabel, face.descriptionLabel).filterNot { it.isEmpty }
         return mine.isEmpty() || theirs.isEmpty() || mine.any { a -> theirs.any { b -> Compare.hints(a, b) } }
+    }
+
+    /**
+     * The one field of this page, with a magnifier in it. Every day it suggests something else to look for: "September 26", "Thursday".
+     * What is written there only looks something up.
+     */
+    private fun isTheSearch(scene: Scene, i: Int): Boolean {
+        val look = scene.look
+        val nodes = scene.s.nodes
+        if (scene.mark.hint == null || scene.mark.row != null || scene.sameScreen < 0.5 || Persons.isChat(look)) return false
+        if (nodes.indices.any { it != i && nodes[it].editable && look.visible(it) }) return false
+        val now = look.place(i)
+        val was = scene.place
+        if (abs(now.left - was.left) > SLACK || abs(now.right - was.right) > SLACK || abs(now.centerY - was.centerY) > SLACK) return false
+        return nodes.indices.any {
+            it != i && look.visible(it) && nodes[it].window == nodes[i].window && nodes[it].box.centerY in nodes[i].box.top..nodes[i].box.bottom &&
+                nodes[i].box.left <= nodes[it].box.centerX && nodes[it].box.centerX <= nodes[i].box.right &&
+                Label(nodes[it].description ?: nodes[it].text).reading.let { r -> r.rest.isEmpty() && r.meanings == setOf(Meaning.SEARCH) }
+        }
     }
 
     /** It asks for the same thing and has an id of its own. Then the text above it, like the last message of a chat, isn't its name. */

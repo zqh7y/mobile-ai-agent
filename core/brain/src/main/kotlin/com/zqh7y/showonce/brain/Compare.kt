@@ -193,6 +193,12 @@ object Compare {
     fun hints(a: Label, b: Label): Boolean {
         val m = texts(a, b)
         if (m == TextMatch.OPPOSITE) return false
+        // "Name of the street" and "Name of the child" ask for two names.
+        if (m == TextMatch.OTHER && Meaning.NAME in a.reading.meanings && Meaning.NAME in b.reading.meanings) {
+            val mine = a.reading.rest
+            val theirs = b.reading.rest
+            if ((mine - theirs.toSet()).isNotEmpty() && (theirs - mine.toSet()).isNotEmpty()) return false
+        }
         return m != TextMatch.OTHER || longerForm(a, b) || a.reading.meanings.isNotEmpty() && a.reading.meanings == b.reading.meanings
     }
 

@@ -3,6 +3,8 @@
     ./gradlew :app:assembleRelease :gym:assembleDebug
     python tools/finished-test.py
 
+With the word "own" it takes the version that keeps the last runs on the phone (:app:assembleOwn), and looks at its page, too.
+
 Everything else is tested on the debug build. This one is smaller and has no door for tests, so a mistake in making it small
 shows only here. It is signed with the test key of this computer. Pictures and the log are put into build/finished.
 """
@@ -20,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build/finished"
 APP, GYM = "com.zqh7y.showonce", "com.zqh7y.showonce.gym"
 SERVICE = f"{APP}/{APP}.service.ShowOnceService"
+OWN = "own" in sys.argv[1:]
+KIND = "own" if OWN else "release"
 SDK = Path(os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or "")
 
 
@@ -39,7 +43,7 @@ def sh(command, **more):
 def texts():
     """The words of the app, by their names."""
     found = {}
-    for file in [*ROOT.glob("app/src/main/res/values/*.xml"), *ROOT.glob("service/src/main/res/values/*.xml")]:
+    for file in [*ROOT.glob("app/src/main/res/values/*.xml"), *ROOT.glob("app/src/own/res/values/*.xml"), *ROOT.glob("service/src/main/res/values/*.xml")]:
         for s in ET.parse(file).getroot().iter("string"):
             found[s.get("name")] = "".join(s.itertext()).replace("\\'", "'").replace("\\u00A0", "\u00a0")
     return found
@@ -49,7 +53,7 @@ def signed():
     tools = max((SDK / "build-tools").iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
     apk = OUT / "app.apk"
     said = run(tools / "apksigner", "sign", "--ks", Path.home() / ".android/debug.keystore", "--ks-pass", "pass:android", "--out", apk,
-               ROOT / "app/build/outputs/apk/release/app-release-unsigned.apk")
+               ROOT / f"app/build/outputs/apk/{KIND}/app-{KIND}-unsigned.apk")
     if not apk.exists():
         sys.exit(f"Couldn't sign the app: {said[-300:]}")
     return apk
@@ -125,6 +129,12 @@ def main():
         if pressed != ["shift.go"]:
             sys.exit(f"The wrong things were pressed: {pressed}")
         print("The finished app pressed the right button once, and nothing else.")
+        if OWN:
+            # What was kept can be looked at, and it can be saved as a file.
+            play(
+                "the last runs", ["shell", f"am start -W -n {APP}/.own.RunsActivity"], sees("own_title"), sees("own_what"), ["presses one with", "done"],
+                ["sees", "Go online"], ["sees", "order Press"], presses("own_save"), ["wait", "3000"], picture("9-save"),
+            )
         crash = sh("logcat -b crash -d")
         if APP + "," in crash:
             sys.exit(f"It crashed:\n{crash[-2000:]}")
