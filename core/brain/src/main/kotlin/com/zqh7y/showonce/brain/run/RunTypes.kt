@@ -208,9 +208,18 @@ sealed interface Action {
         fun way(width: Int, height: Int): List<Pair<Float, Float>> = listOf(x * width to y * height)
     }
 
-    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float) : Action {
+    /** With [toX] and [toY] it pulls something from one place to another, as in a game. Without them it only throws the page on. */
+    data class SwipeOver(
+        val swipe: Swipe,
+        val x: Float,
+        val y: Float,
+        val toX: Float? = null,
+        val toY: Float? = null,
+        val millis: Long? = null,
+    ) : Action {
         /** Where the finger goes: far enough to throw the page, from where it started during the show. */
         fun way(width: Int, height: Int): List<Pair<Float, Float>> {
+            if (toX != null && toY != null) return listOf(x * width to y * height, toX * width to toY * height)
             val atX = (x * width).coerceIn(width * 0.1f, width * 0.9f)
             val atY = (y * height).coerceIn(height * 0.2f, height * 0.8f)
             val from = when (swipe) {
@@ -230,7 +239,7 @@ sealed interface Action {
 
         /** The same swipe a little further on, in case that something lies on the way that must not be touched. */
         val beside: List<SwipeOver>
-            get() = when (swipe) {
+            get() = if (toX != null) emptyList() else when (swipe) {
                 Swipe.UP, Swipe.DOWN -> listOf(0.5f, 0.3f, 0.7f, 0.15f, 0.85f).map { copy(x = it) }
                 Swipe.LEFT, Swipe.RIGHT -> listOf(0.5f, 0.35f, 0.65f, 0.25f, 0.75f).map { copy(y = it) }
             }

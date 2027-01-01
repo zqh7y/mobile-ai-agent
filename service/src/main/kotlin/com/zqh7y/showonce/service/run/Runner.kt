@@ -390,7 +390,7 @@ internal class Runner(
 
             is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y, a.twice)) }
 
-            is Action.SwipeOver -> press(Target.Fingers(listOf(Track(a.way(s.width, s.height), 0, SWIPE_MILLIS)), last))
+            is Action.SwipeOver -> press(Target.Fingers(listOf(Track(a.way(s.width, s.height), 0, a.millis ?: SWIPE_MILLIS)), last))
 
             is Action.Scroll -> press(Target.Scroller(snapshot, last, a.node, a.forward))
 

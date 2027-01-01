@@ -1189,15 +1189,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val width = look.screen.width
         val height = look.screen.height
         if (isUnderNotice(look, i, step, now)) return listOf(RunEffect.LookIn(patience.fast))
-        if (step.kind == StepKind.PRESS_PLACE) {
+        if (step.kind == StepKind.PRESS_PLACE || step.values.toX != null) {
             // A game turns the page when it starts, and until then the place is somewhere else.
             if (step.values.isWide.let { it != null && it != width > height }) {
                 return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
             }
-            val touch = Action.PressPlace(x, y, step.values.twice)
+            val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice) else pull(step, x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
-            val hit = Guard.finger(look, touch.way(width, height))
+            val hit = Guard.finger(look, way(touch, look))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) {
                 val under = look.at((x * width).toInt(), (y * height).toInt())?.let(look::pressable)
@@ -1219,6 +1219,16 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val around = shown.beside.firstOrNull { page(it) == page(shown) && Guard.finger(look, it.way(width, height)) == null }
         // Without a ring: the user shall swipe, and not press what is in the way.
         return if (around != null) act(i, around, look, null, step) else notByUs(i, hit, null, look, now)
+    }
+
+    private fun pull(step: Step, x: Float, y: Float): Action =
+        step.values.let { Action.SwipeOver(it.swipe ?: Swipe.UP, x, y, it.toX, it.toY, it.millis) }
+
+    /** Where the finger goes on this page. Empty for everything that isn't done by place. */
+    private fun way(a: Action, l: Look): List<Pair<Float, Float>> = when (a) {
+        is Action.PressPlace -> a.way(l.screen.width, l.screen.height)
+        is Action.SwipeOver -> a.way(l.screen.width, l.screen.height)
+        else -> emptyList()
     }
 
     /** A notification lies where the finger would go. It leaves by itself, so it gets the time for that. */
@@ -2241,9 +2251,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val s = state
         val there = when (val a = e.action) {
             is Action.PressPlace, is Action.SwipeOver -> {
-                val way = now.screen.let { if (a is Action.PressPlace) a.way(it.width, it.height) else (a as Action.SwipeOver).way(it.width, it.height) }
+                val way = way(a, now)
                 if (step?.values?.appPackage != now.screen.packageName || Guard.finger(now, way) != null) return null
-                if (a is Action.PressPlace && way.single().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt()) }) return null
+                if ((a !is Action.SwipeOver || a.toX != null) && way.first().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt()) }) return null
                 null
             }
 

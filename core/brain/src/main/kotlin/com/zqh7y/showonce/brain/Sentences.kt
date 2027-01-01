@@ -183,7 +183,7 @@ object Sentences {
             StepKind.PRESS_PLACE -> {
                 val x = s.values.x ?: 0.5f
                 val y = s.values.y ?: 0.5f
-                StepLine(Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
+                StepLine(if (s.values.twice) Say.PRESS_TWICE_AT else Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
             }
 
             StepKind.BACK -> StepLine(Say.BACK)

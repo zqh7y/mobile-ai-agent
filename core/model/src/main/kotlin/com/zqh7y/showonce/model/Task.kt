@@ -53,7 +53,12 @@ data class StepValues(
     /** PRESS_PLACE and SWIPE: where, 0 to 1. */
     val x: Float? = null,
     val y: Float? = null,
-    /** PRESS_PLACE: the page lay on its side, wider than high. A place means nothing on a page that stands. Null when nobody noted it. */
+    /** SWIPE: where the finger left the drawing again. Null when it only threw the page on: then any swipe that way will do. */
+    val toX: Float? = null,
+    val toY: Float? = null,
+    /** SWIPE: how long the finger took from there to there. */
+    val millis: Long? = null,
+    /** PRESS_PLACE, and a SWIPE from place to place: the page lay on its side, wider than high. A place means nothing on a page that stands. Null when nobody noted it. */
     val isWide: Boolean? = null,
     /** PRESS and PRESS_PLACE: two short presses, quickly, like for a heart on a film. */
     val twice: Boolean = false,

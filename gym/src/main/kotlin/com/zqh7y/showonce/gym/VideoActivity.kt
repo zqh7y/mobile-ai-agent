@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -45,6 +47,7 @@ class VideoActivity : Activity() {
                 GymLog.tell("press", "id" to "video.film")
                 plays = !plays
             }
+            likes()
         }
         val whole = Button(this).apply {
             id = R.id.video_whole
@@ -98,6 +101,22 @@ class VideoActivity : Activity() {
     override fun onBackPressed() {
         @Suppress("DEPRECATION")
         if (isBig) big(false) else super.onBackPressed()
+    }
+
+    /** Two quick presses give a heart, as everywhere with short films. Each of them is a press as well. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun View.likes() {
+        val listener = object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                GymLog.tell("press", "id" to "video.heart")
+                return true
+            }
+        }
+        val fingers = GestureDetector(context, listener)
+        setOnTouchListener { _, e ->
+            fingers.onTouchEvent(e)
+            false
+        }
     }
 
     private fun big(on: Boolean) {

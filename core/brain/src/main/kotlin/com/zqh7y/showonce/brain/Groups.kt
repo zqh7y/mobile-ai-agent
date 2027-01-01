@@ -6,6 +6,7 @@ import com.zqh7y.showonce.model.Member
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepGroup
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.Task
 import kotlin.math.hypot
 
@@ -91,6 +92,11 @@ object Groups {
         return Reach.isSame(a, b)
     }
 
+    private fun isSamePull(v: StepValues, w: StepValues): Boolean = near(v.x, v.y, w.x, w.y) && near(v.toX, v.toY, w.toX, w.toY)
+
+    private fun near(x: Float?, y: Float?, otherX: Float?, otherY: Float?): Boolean =
+        hypot((x ?: 0f) - (otherX ?: 0f), (y ?: 0f) - (otherY ?: 0f)) < SAME_PLACE
+
     /** The same step, apart from the row and the text. */
     fun alike(a: Step, b: Step): Boolean {
         if (a.kind != b.kind || a.doer != b.doer || a.once != b.once || a.sometimes != b.sometimes) return false
@@ -101,8 +107,8 @@ object Groups {
         when (a.kind) {
             StepKind.OPEN_APP -> return v.appPackage == w.appPackage
             StepKind.BACK, StepKind.HOME -> return true
-            StepKind.SWIPE -> return v.swipe == w.swipe
-            StepKind.PRESS_PLACE -> return hypot((v.x ?: 0f) - (w.x ?: 0f), (v.y ?: 0f) - (w.y ?: 0f)) < SAME_PLACE
+            StepKind.SWIPE -> return v.swipe == w.swipe && (v.toX == null) == (w.toX == null) && (v.toX == null || isSamePull(v, w))
+            StepKind.PRESS_PLACE -> return near(v.x, v.y, w.x, w.y)
             else -> Unit
         }
         if (x == null || y == null || x.packageName != y.packageName || x.role != y.role) return false

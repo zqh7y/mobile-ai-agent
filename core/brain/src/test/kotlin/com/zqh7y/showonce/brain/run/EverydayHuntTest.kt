@@ -324,6 +324,12 @@ internal class Hands(private val app: Made) {
         see()
     }
 
+    fun pull(x: Int, y: Int, toX: Int, toY: Int, millis: Long = 300) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, millis)
+        see()
+    }
+
     /** The app says by itself that another text stands in this field. */
     fun fills(id: String, text: String) {
         raw += RawText(now, "com.chat", app.screen(now).nodes.indexOfFirst { it.editable && it.viewId?.endsWith("/$id") == true }, text)

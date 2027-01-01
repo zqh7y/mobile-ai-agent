@@ -556,12 +556,29 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val node = l.at(e.x, e.y) ?: return
         val container = l.screen.upwards(node).firstOrNull { l.screen.nodes[it].scrollable || l.screen.nodes[it].role == Role.PAGER }
         val isPages = container != null && (l.screen.nodes[container].role == Role.PAGER || bigPages(l, container))
-        val nothingThere = container == null && l.screen.children(0).isEmpty()
         if (abs(dx) > abs(dy) && !isPages && l.rowOf(node) != null && Persons.isChat(l)) {
             pushed = l
             pushedAt = e.at
         }
-        if (isPages || nothingThere) pendingSwipes += swipe to e
+        if (isPages) pendingSwipes += swipe to e else if (container == null && Place.isDrawing(l, node)) pulled(swipe, l, e, node)
+    }
+
+    /** On a drawing nothing scrolls. The finger pulled something from here to there, or the game wants to know which way it went. */
+    private fun pulled(swipe: Swipe, l: Look, e: RawTouch, node: Int) {
+        if (isOutside(l, node) || isForbiddenApp(l, l.screen.nodes[node].window)) return
+        val s = l.screen
+        lastPressAt = e.at
+        val values = StepValues(
+            swipe = swipe,
+            x = e.x.toFloat() / s.width,
+            y = e.y.toFloat() / s.height,
+            toX = (e.toX.toFloat() / s.width).coerceIn(0f, 1f),
+            toY = (e.toY.toFloat() / s.height).coerceIn(0f, 1f),
+            millis = e.millis.coerceIn(QUICK_PULL, SLOW_PULL),
+            isWide = s.width > s.height,
+            appPackage = s.packageName,
+        )
+        start(Step(nextId(), StepKind.SWIPE, values = values, wait = waited(e.at)), e.at, l, null)
     }
 
     /** "Slide to pay" is done like a press: the page answers, and in a run it is the user's turn. */
@@ -1302,6 +1319,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         private const val SLOW_APP_MILLIS = 15_000L
 
         const val FINGER_MILLIS = 2_500L
+
+        /** A finger that pulls something is never quicker and never slower than this. */
+        private const val QUICK_PULL = 80L
+        private const val SLOW_PULL = 3_000L
         const val SAME_PRESS_MILLIS = 120L
 
         /** From the word about a long press to the end of the finger. A slow phone needs about half a second. */

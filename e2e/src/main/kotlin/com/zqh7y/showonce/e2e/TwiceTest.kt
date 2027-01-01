@@ -6,7 +6,7 @@ import com.zqh7y.showonce.brain.watch.Way
 import org.junit.After
 import org.junit.Test
 
-/** Two quick presses on a map or a picture, as people do it to come closer or to give a heart. */
+/** Two quick presses on a film, as people do it to give a heart. */
 class TwiceTest {
     @After
     fun tidy() {
@@ -15,22 +15,22 @@ class TwiceTest {
 
     @Test
     fun twoQuickPressesAreRepeatedAsSuch() {
-        Gym.open("map")
-        val box = checkNotNull(Gym.quietPage()["map.area"]).box
+        Gym.openFilm()
         OurApp.show(Way.GLASS)
-        Phone.twice(box.centerX(), box.centerY())
-        assertWithMessage("the map got it").that(Phone.until(5_000) { twice() == 1 }).isTrue()
+        val (x, y) = Phone.context.resources.displayMetrics.let { it.widthPixels / 2 to it.heightPixels / 3 }
+        Phone.twice(x, y)
+        assertWithMessage("the film got it").that(Phone.until(5_000) { twice() == 1 }).isTrue()
         val task = OurApp.done()
         println(OurApp.words(task))
         assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.values.twice }).containsExactly(false, true).inOrder()
 
-        Gym.open("map", changes = "moved,counters_changed", seed = 2)
-        Phone.home()
+        // Its icon opens another page of this app. So the film is left open.
+        Gym.openFilm()
         Gym.forget()
         val r = OurApp.run(task)
         assertWithMessage(OurApp.log.joinToString("\n")).that(r).isInstanceOf(RunResult.Done::class.java)
         assertWithMessage(OurApp.log.joinToString("\n")).that(twice()).isEqualTo(1)
     }
 
-    private fun twice() = Gym.truth().count { it.id == "map.twice" }
+    private fun twice() = Gym.truth().count { it.id == "video.heart" }
 }
