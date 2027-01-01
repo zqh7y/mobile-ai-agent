@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.run.Place
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Doubt
 import com.zqh7y.showonce.model.Expected
@@ -395,7 +396,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                     wait = waited(at),
                     // In a web page only the names are missing, and a long press would be played as a short one.
                     // A game that is one big picture has no names to miss.
-                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { isPicture(l, it) } != true) Doer.USER else Doer.APP,
+                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { Place.isPicture(l, it) } != true) Doer.USER else Doer.APP,
                 )
             start(step, at, l, null)
             return
@@ -1094,13 +1095,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val named = if (!isTab && o.step.kind in rowKinds) MarkMaker.named(mark, before, o.node, now, isBeside = !isOther) else null
         // The list stands beside the chat, and only by the name of the row it can be told that the chat is another one.
         val newScreen = isOther || named != null
+        // He scrolled on in the meantime, and that is no work of the press.
+        val moves = now.signature != before.signature && (lastTouch?.at ?: o.at) <= o.at
         var s = o.step.copy(
             kind = if (named == null) o.step.kind else StepKind.PICK_IN_LIST,
             mark = SameFriend.shown((named ?: mark).copy(after = after, came = came(o, before, now, newScreen)), before, o.node, now),
             expected = Expected(
                 newScreen = newScreen,
-                anyChange = o.step.expected.anyChange || newScreen || now.signature != before.signature,
-                silent = !newScreen && (o.step.expected.silent || !o.step.expected.anyChange) && now.signature != before.signature && now.says == before.says,
+                anyChange = o.step.expected.anyChange || newScreen || moves,
+                silent = !newScreen && (o.step.expected.silent || !o.step.expected.anyChange) && moves && now.says == before.says,
                 screen = if (newScreen) now.print(hash) else null,
                 title = if (newScreen) hash.line(now.screen.title) else null,
             ),
@@ -1211,17 +1214,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val face = l.face(node)
         val big = n.box.area * 3 > l.area.area
         val nameless = !face.hasName && n.viewId == null && face.label == null
-        if (isPicture(l, node)) return true
+        if (Place.isPicture(l, node)) return true
         if (n.clickable) {
             val isCalled = l.rowOf(node) != null || face.text != null || n.role == Role.BUTTON && face.hasName
             return big && l.screen.children(node).isEmpty() && !isCalled
         }
         return big || nameless
-    }
-
-    /** One picture, and nearly nothing else on the page: "Break Through game". Its name says nothing about where the finger was. */
-    private fun isPicture(l: Look, node: Int): Boolean = l.screen.nodes[node].let { n ->
-        n.role == Role.IMAGE && l.screen.children(node).isEmpty() && n.box.area * 5 > l.area.area * 4 && l.rowOf(node) == null
     }
 
     companion object {

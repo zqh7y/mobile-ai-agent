@@ -1004,4 +1004,26 @@ class StepMakerTest {
         }.steps()
         assertThat(steps.last().mark?.row?.name).startsWith("Letters")
     }
+
+    @Test
+    fun `he scrolled after the press, and that is no work of the press`() {
+        fun page(top: Int) = screen("com.some", title = "Some") {
+            text("Some")
+            button("Copy", box = Box(40, 300, 400, 420))
+            text("Far away", box = Box(40, top, 400, top + 60))
+        }
+        fun anyChange(scrolls: Boolean): Boolean = Show().apply {
+            see(home)
+            see(page(1_900))
+            tap(page(1_900), 2)
+            see(page(1_900))
+            if (scrolls) {
+                now += 500
+                events += RawTouch(now, TouchKind.MOVE, 500, 1_800, 500, 1_000)
+            }
+            see(page(1_100))
+        }.steps().last { it.kind == StepKind.PRESS }.expected.anyChange
+        assertThat(anyChange(scrolls = true)).isFalse()
+        assertThat(anyChange(scrolls = false)).isTrue()
+    }
 }

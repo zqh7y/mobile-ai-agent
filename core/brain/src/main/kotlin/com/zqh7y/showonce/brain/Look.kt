@@ -139,9 +139,11 @@ class Look(private val raw: Screen) {
             // A round button over a list, a sheet over the page: what lies behind it is out of reach, however small it is.
             if (here.any { isUnder(i, it) }) continue
             // Later nodes are drawn on top of earlier ones, deeper ones are smaller.
-            if (n.box.area <= bestArea) {
+            // Web pages round up, so what fills the page may be a line larger than the frame around it. Only what is in sight counts.
+            val area = n.box.intersect(area)?.area ?: n.box.area
+            if (area <= bestArea) {
                 best = i
-                bestArea = n.box.area
+                bestArea = area
             }
         }
         return best
@@ -1075,6 +1077,13 @@ class Look(private val raw: Screen) {
     /** Changes whenever a person would see a change: texts, states, places. Loading circles don't count. */
     val signature: Long by lazy(LazyThreadSafetyMode.NONE) { sign(nodes.indices.asSequence()) }
 
+    /** The same, but a clock that runs on the page, like that of a game, doesn't count. With it no page would ever be still. */
+    val still: Long by lazy(LazyThreadSafetyMode.NONE) {
+        sign(nodes.indices.asSequence().filterNot { i -> nodes[i].text?.let { it.length <= LONGEST_CLOCK && clock.matches(it.trim()) } == true })
+    }
+
+    private val clock = Regex("(?:\\d{1,3}[:.]){1,3}\\d{1,3}|\\d{1,4}(?:[.,]\\d)? ?(?:s|sec|с|сек|שנ')")
+
     /** The same for one part of the screen, for example a list. */
     fun signatureOf(i: Int): Long = sign(screen.below(i))
 
@@ -1420,6 +1429,9 @@ class Look(private val raw: Screen) {
         const val MAX_TEXTS = 3
         const val MAX_NEIGHBOURS = 4
         const val MAX_PATH = 6
+
+        /** "00:01:45" */
+        private const val LONGEST_CLOCK = 12
 
         /** About as high as one line of text. */
         private const val LINE = 60

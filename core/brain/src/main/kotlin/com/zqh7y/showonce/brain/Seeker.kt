@@ -131,6 +131,7 @@ class Seeker(
     private var started = -1L
     private var wasLoading = false
     private var lastSignature = 0L
+    private var lastStill = 0L
     private var quietSince = 0L
 
     private var foundBox: Box? = null
@@ -196,6 +197,9 @@ class Seeker(
         val changed = look.signature != lastSignature
         if (changed) {
             lastSignature = look.signature
+        }
+        if (look.still != lastStill) {
+            lastStill = look.still
             quietSince = now
         }
 
@@ -510,8 +514,8 @@ class Seeker(
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
         val move = search(look, reason, now)
         // The app was left open somewhere else, and nothing was done in it yet. Before anybody is asked, it begins at its start, once.
-        // On the page from the show a new start brings nothing: the button is gone or has another name.
-        val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && sameAs(step.mark?.screen, look) < KNOWN_SCREEN
+        // On the very page from the show a new start brings nothing: the button is gone or has another name.
+        val isElsewhere = reason != NotHere.OTHER_APP && reason != NotHere.DISABLED && (backs > 0 || isNotTheVeryPage(look) || isOtherList(reason))
         if (move == Move.AskShow && justOpened && mayReopen && !isLed && !reopened && isElsewhere && !hasDraft(look)) {
             step.mark?.packageName?.let { return reopen(it, now) }
         }
@@ -597,7 +601,7 @@ class Seeker(
                 }
             }
             // This is the right page, so going back would only lead away from it.
-            if (known >= KNOWN_SCREEN || hasTurned) return askWhenLate(look, now)
+            if (known >= KNOWN_SCREEN || hasTurned) return if (isLeftOpen(look, now)) Move.AskShow else askWhenLate(look, now)
         }
 
         // Another page: wait first, then try to get back to a page we know.
@@ -633,6 +637,23 @@ class Seeker(
         }
         return Move.AskShow
     }
+
+    /** What stands in a list is no part of what a page is known by, so the lists behind two tabs can look like one page. */
+    private fun isOtherList(reason: NotHere): Boolean = reason == NotHere.ROW_NOT_SEEN && step.person == null && !oneOfMany
+
+    /** Some word of the show is missing here, and not only the one on the button. Or the page had so few that another one could say the same. */
+    private fun isNotTheVeryPage(look: Look): Boolean {
+        val m = step.mark ?: return true
+        val others = m.screen.copy(texts = m.screen.texts - setOfNotNull(hash.line(m.text), hash.line(m.description), hash.line(m.title)))
+        return others.ids.size + others.texts.size < HARDLY_ANY || sameAs(others, look) < THE_VERY_PAGE
+    }
+
+    /**
+     * The pages of one app have their bars in common, so another one of them looks nearly like ours. The app was left open there, it is
+     * finished with loading, and more waiting won't bring the button. A new start will.
+     */
+    private fun isLeftOpen(look: Look, now: Long): Boolean = justOpened && mayReopen && !isLed && !reopened && !hasTurned &&
+        isNotTheVeryPage(look) && !look.isLoading && now - quietSince >= patience.beforeGoingBack && now - started >= patience.shortest && !hasDraft(look)
 
     /** Many apps open where they were left, for example in the last chat. The list is one page back, and waiting here won't bring it. */
     private fun isBehindOurList(look: Look): Boolean =
@@ -865,6 +886,9 @@ class Seeker(
             look.visible(i) && look.pressable(i) == i && look.screen.nodes[i].enabled &&
                 Label(look.face(i).name).reading.let { it.rest.isEmpty() && it.meanings.any(m::contains) }
         }
+        // Every field of it is still empty. That form was only opened.
+        val fields = look.screen.nodes.indices.filter { look.visible(it) && look.screen.nodes[it].editable && !look.isChoice(it) }
+        if (justOpened && fields.size >= 2 && fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint } }) return false
         return has(Meaning.SAVE) && has(Meaning.DISCARD, Meaning.CANCEL)
     }
 
@@ -929,6 +953,8 @@ class Seeker(
 
         private const val KNOWN_SCREEN = 0.5
         private const val SURELY_THERE = 0.8
+        private const val THE_VERY_PAGE = 0.95
+        private const val HARDLY_ANY = 3
 
         /** So much of a page is still there that it may be the same one. */
         private const val ALIKE = 0.2

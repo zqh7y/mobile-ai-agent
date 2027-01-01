@@ -368,4 +368,22 @@ class FinderTest {
         }
         MoneyApps().seen(Look(s))
     }
+
+    /** Two buttons that only show a picture. On the very page of the show it is the one at the same place, and on a changed one nobody knows. */
+    @Test
+    fun `without a name the place counts when every word on the page is the same`() {
+        fun page(third: String) = screen("com.sounds", title = "Sounds") {
+            for (t in listOf("Listen", "Is it the same person?", "Different", "Same", third)) text(t, box = Box(40, 100, 700, 160))
+            icon(null, box = Box(400, 1_600, 520, 1_720))
+            icon(null, box = Box(560, 1_600, 680, 1_720))
+        }
+        val hash = WordHash("same")
+        val shown = page("13 of 20")
+        val second = shown.nodes.indexOfLast { it.clickable }
+        val step = Step("s", StepKind.PRESS, MarkMaker.mark(shown, second, hash))
+        val same = Finder().find(shown, step, hash)
+        assertThat(same).isInstanceOf(Answer.Found::class.java)
+        assertThat((same as Answer.Found).node).isEqualTo(second)
+        assertThat(Finder().find(page("Delete them?"), step, hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
 }

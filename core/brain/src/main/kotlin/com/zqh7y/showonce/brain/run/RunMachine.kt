@@ -1176,7 +1176,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
             }
             // A page that is just closing gets a moment to go.
-            return if (now - stateSince < patience.unsureFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+            // And a web page that hasn't told anything yet is still on its way.
+            val limit = if (Place.isEmptyWeb(look)) patience.shortest else patience.unsureFor
+            return if (now - stateSince < limit) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
         }
         val shown = Action.SwipeOver(step.values.swipe ?: Swipe.UP, x, y)
         if (step.values.swipe == Swipe.LEFT || step.values.swipe == Swipe.RIGHT) {

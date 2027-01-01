@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 
 /** Turns the class name a view gives itself into a [Role]. Every toolkit uses the names of the classic Android views. */
@@ -61,6 +62,25 @@ object Roles {
         "TimePicker" to Role.PICKER,
         "Chip" to Role.BUTTON,
     )
+
+    /**
+     * Many new apps tell a button in two parts: a thing without a role that can be pressed, and in it an empty one of the same size that says
+     * "tab" or "button". Without this a bar at the bottom looks like a list, and "Contacts" and "Calls" like two people in it.
+     */
+    fun joined(nodes: List<Node>): List<Node> {
+        val isParent = BooleanArray(nodes.size)
+        for (n in nodes) if (n.parent >= 0) isParent[n.parent] = true
+        var out: ArrayList<Node>? = null
+        for ((i, n) in nodes.withIndex()) {
+            if (n.parent < 0 || isParent[i] || n.clickable || n.text != null || n.description != null) continue
+            val whole = nodes[n.parent]
+            val tells = whole.role == Role.GROUP && (n.role == Role.TAB || n.role == Role.BUTTON) || whole.role == Role.CHECKBOX && n.role == Role.RADIO
+            if (!tells || !whole.clickable || whole.box != n.box) continue
+            val all = out ?: ArrayList(nodes).also { out = it }
+            all[n.parent] = all[n.parent].copy(role = n.role)
+        }
+        return out ?: nodes
+    }
 
     /** What a tab is called by the toolkits (Material, Compose, React Native), in the languages of the phones this app is made for. */
     private val tabs = listOf("tab", "вкладк", "כרטיסי", "לשונית")

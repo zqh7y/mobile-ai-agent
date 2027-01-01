@@ -327,7 +327,7 @@ class ScreenReader(
                 width = whole.right,
                 height = whole.bottom,
                 rtl = rtl,
-                nodes = nodes,
+                nodes = Roles.joined(nodes),
                 hidden = hidden,
                 cut = cut,
             )
