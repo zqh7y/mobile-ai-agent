@@ -1260,9 +1260,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.HideKeyboard -> aside(Action.HideKeyboard, look)
 
-        is Move.Back -> aside(Action.Back, look)
+        is Move.Back -> onItsPage(i, step, look, now) ?: aside(Action.Back, look)
 
-        is Move.Reopen -> aside(Action.Open(m.packageName, atStart = true), look)
+        is Move.Reopen -> onItsPage(i, step, look, now) ?: aside(Action.Open(m.packageName, atStart = true), look)
 
         is Move.ClosePopup -> when {
             isClosing(now) -> listOf(RunEffect.LookIn(patience.fast))
@@ -2754,8 +2754,43 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         // The page before said that there is no network. Then it is no wonder that nothing happens, and a second press would send it twice.
         if (reach.out[i] && post.isOffline) return next(now)
+        if (isWithoutEffect(i, step, look) || isLast && endsQuietly(i, step, look)) {
+            notes += RunNote.NoChange(step)
+            return next(now)
+        }
         pressedAt = stateSince
         return ask(i, if (harmless && !isLast) Question.Show(step) else Question.DidItWork(step), now)
+    }
+
+    /**
+     * Nothing comes after this press that could go wrong, and in the show nothing could be seen either. He hears at the end that nothing
+     * changed, and needn't stand by and answer.
+     */
+    private fun endsQuietly(i: Int, step: Step, look: Look): Boolean {
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.HOLD || step.doer != Doer.APP || decidesWho(i)) return false
+        // "Apply" below two numbers reaches nobody, as far as anybody can tell. A message does, and there he is asked.
+        if (reach.out[i] && (step.person != null || personOf(i) != null || Persons.isChat(look) || reach.opener[i] >= 0)) return false
+        if (step.opensSomebody || step.person != null || mayTakeText(step) && !reach.out[i] || before?.says != look.says || look.isLoading) return false
+        val e = step.expected
+        return !e.anyChange && !e.newScreen && !e.silent
+    }
+
+    /**
+     * The app took the press, and nothing on the page is different, because it is already the way the press made it in the show: "Short
+     * round" may be chosen since yesterday. Where nothing goes out, costs money or decides who gets something, and the next button is here,
+     * that is no reason to stop. It is said at the end.
+     */
+    private fun isWithoutEffect(i: Int, step: Step, look: Look): Boolean {
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.HOLD || step.doer != Doer.APP || step.once || reach.out[i]) return false
+        // "Go online" said "Go offline" in the show. When it doesn't today, it isn't done.
+        if (step.expected.newScreen || hasShownIt(step) || leadsToSomebody(i)) return false
+        if (mayTakeText(step) || leadsOn(step) || before?.says != look.says || look.isLoading) return false
+        val next = steps.getOrNull(i + 1)?.step?.takeIf { it.doer == Doer.APP && it.kind != StepKind.OPEN_APP } ?: return false
+        // What came on the page with this press in the show has to stand there today. Otherwise the press may have been lost, and what
+        // comes next would do something else: "Heat now" after "Lowest heat" that the boiler didn't hear.
+        val came = next.mark?.screen?.texts.orEmpty() - step.mark?.screen?.texts.orEmpty()
+        val now = look.print(hash)
+        return came.isNotEmpty() && now.texts.containsAll(came) && next.mark?.let { Reach.isSame(it.screen, now) } == true && nextIsHere(i, look)
     }
 
     /**
@@ -3144,12 +3179,21 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val n = look.screen.nodes[it.node]
         if (!n.enabled || n.editable || Guard.press(look, it.node) != null || Guard.perhaps(look, it.node).isNotEmpty()) return null
         if (Danger.isOnce(look, it.node) || otherNameOnTop(i, step, look) != null) return null
+        // "The newest or this one?" is about what he means, not about what it looks like.
+        if (step.first != null || look.rowOf(it.node)?.let { (list, row) -> isOlder(look, list, row, step) } == true) return null
         recognised += steps[i].key
         val c = Chosen(look, it.node)
         chosen = c
         advice = i to c
         return goTo(i, now)
     }
+
+    private fun isOlder(look: Look, list: Int, row: Int, step: Step): Boolean =
+        look.rows(list).firstOrNull { it.node == row }?.let { FirstRows.newerThan(look, list, it, step, hash) } != null
+
+    /** Before the page is left for good: it is the very one from the show, so the button is most likely on it, only changed. */
+    private fun onItsPage(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? =
+        if (step.mark?.screen?.let { Reach.isSame(it, look.print(hash)) } == true) recognise(i, step, look, now) else null
 
     /** Whatever is pressed here decides who gets what goes out after it. */
     private fun leadsToSomebody(i: Int): Boolean {

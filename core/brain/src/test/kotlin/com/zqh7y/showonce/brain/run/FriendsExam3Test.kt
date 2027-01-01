@@ -429,6 +429,7 @@ internal class Days3(private val job: Job3) {
         is RunNote.NotSent -> n.name
         is RunNote.Waiting -> n.name
         is RunNote.Already -> ""
+        is RunNote.NoChange -> ""
     }
 
     /** A day that ends in an exception is counted, too. */

@@ -2182,4 +2182,160 @@ class WatchMindTest {
         // The app tells its presses, and it told that the field is empty, but of no press: that was Enter.
         assertThat(shown(tellsEmpty = true, "Send").last().kind).isEqualTo(StepKind.ENTER)
     }
+
+    // ---- The app is too busy to be read, or doesn't say what was pressed -----------------------------------------------
+
+    /** The glass caught the finger, and the page couldn't be read. */
+    private fun WatchMind.caught(x: Int, y: Int) {
+        now += 3_000
+        tell(Sign.Down(now, caught = RawTouch(now - 2_800, TouchKind.TAP, x, y)))
+    }
+
+    private fun WatchMind.caught(s: Screen, node: Int) = s.nodes[node].box.let { caught(it.centerX, it.centerY) }
+
+    private fun busy() = mind(hiding = setOf(APP)).apply {
+        see(home)
+        tell(Sign.Opened(now + 400, APP))
+        see(list)
+        tell(Sign.Covered(now))
+    }
+
+    private fun WatchMind.learnt() = finish().map { it.kind to it.mark?.name }
+
+    @Test
+    fun `a finger on a page that couldn't be read counts when the app says the same`() {
+        val m = busy()
+        m.caught(list, newNote)
+        now += 100
+        m.tell(Sign.Clicked(now, APP, newNote))
+        m.see(editor, 1_000)
+        assertThat(orders).doesNotContain(Order.Missed)
+        assertThat(m.learnt()).containsExactly(StepKind.OPEN_APP to null, StepKind.PRESS to "New note").inOrder()
+    }
+
+    @Test
+    fun `a finger on a page that couldn't be read is missed when the app means something else`() {
+        val m = busy()
+        m.caught(list, newNote)
+        now += 100
+        m.tell(Sign.Clicked(now, APP, settings))
+        m.see(options, 1_000)
+        assertThat(orders).contains(Order.Missed)
+        assertThat(m.learnt()).containsExactly(StepKind.OPEN_APP to null)
+    }
+
+    @Test
+    fun `a finger on a page that couldn't be read is missed when nobody says anything`() {
+        for (then in listOf(editor, list, home)) {
+            orders.clear()
+            val m = busy()
+            m.caught(list, newNote)
+            m.see(then, 1_000)
+            assertThat(orders).contains(Order.Missed)
+            assertThat(m.learnt()).containsExactly(StepKind.OPEN_APP to null)
+        }
+    }
+
+    private val mail = List(3) { Triple(listOf("Summer in Rome", "Winter in Oslo", "Autumn in Wien")[it], "2$it MB", "Episode $it") }
+    private var rome = 0
+    private val shelf = screen(APP, title = "Talks") {
+        text("All talks")
+        button("Something new", id = "add")
+        list(id = "list") {
+            for ((a, b, c) in mail) {
+                val i = row(id = "row") {
+                    text(a, id = "name")
+                    text(b, id = "size")
+                    text(c, id = "number")
+                }
+                if (a == "Summer in Rome") rome = i
+            }
+        }
+    }
+
+    private fun about(vararg words: String) = screen(APP, title = "Talk") {
+        button("Play", id = "play", box = Box(700, 150, 900, 250))
+        words.forEachIndexed { i, w -> text(w, id = "w$i", box = Box(40, 300 + i * 70, 600, 360 + i * 70)) }
+        text("Stream")
+        text("Download")
+        text("Read more about it")
+    }
+
+    private fun unnamed(then: Screen, said: List<String> = emptyList(), description: String? = null): List<Pair<StepKind, String?>> {
+        orders.clear()
+        val m = mind()
+        m.see(home)
+        m.tell(Sign.Opened(now + 400, APP))
+        m.see(shelf)
+        now += 700
+        m.tell(Sign.Down(now))
+        now += 80
+        m.tell(Sign.Clicked(now, APP, null, said = said, description = description))
+        m.see(then, 600)
+        return m.learnt()
+    }
+
+    @Test
+    fun `the page that came is about one row, so that row was pressed`() {
+        val steps = unnamed(about("Summer in Rome", "Episode 0"))
+        assertThat(orders).doesNotContain(Order.Missed)
+        assertThat(steps).hasSize(2)
+        assertThat(steps.last().second).contains("Summer in Rome")
+        assertThat(unnamed(about("Summer in Rome"), said = listOf("Summer in Rome", "20 MB", "Episode 0")).last().second).contains("Summer in Rome")
+    }
+
+    @Test
+    fun `a page that only mentions a row, or two of them, says nothing about the press`() {
+        val pages = listOf(
+            about("Summer in Rome") to null,
+            about("Summer in Rome", "Episode 0", "Winter in Oslo") to null,
+            about("Summer in Rome", "Episode 0") to "Something new",
+        )
+        for ((then, name) in pages) {
+            assertThat(unnamed(then, description = name)).containsExactly(StepKind.OPEN_APP to null)
+            assertThat(orders.any { it is Order.Missed || it is Order.Which }).isTrue()
+        }
+    }
+
+    @Test
+    fun `where the finger was and what the page is about have to fit`() {
+        for ((at, isRight) in listOf(rome to true, rome + 4 to false)) {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.tell(Sign.Opened(now + 400, APP))
+            m.see(shelf)
+            m.tell(Sign.Covered(now))
+            m.caught(shelf, at)
+            now += 100
+            m.tell(Sign.Clicked(now, APP, null))
+            m.see(about("Summer in Rome"), 1_000)
+            assertThat(m.steps).hasSize(if (isRight) 2 else 1)
+            assertThat(Order.Missed in orders).isEqualTo(!isRight)
+        }
+    }
+
+    @Test
+    fun `the glass stays while there is nothing between two pages but the bars of the system`() {
+        val m = busy()
+        assertThat(glass).isTrue()
+        m.tap(list, newNote, hides = true)
+        m.see(screen("com.android.systemui") {}.copy(nodes = emptyList()), 300)
+        assertThat(glass).isTrue()
+        m.see(editor, 300, hides = true)
+        assertThat(glass).isTrue()
+        m.see(screen("com.android.systemui") { text("Notifications") }, 300)
+        assertThat(glass).isFalse()
+    }
+
+    @Test
+    fun `a page that never stands still is known where the same button still is`() {
+        val m = busy()
+        val b = list.nodes[newNote].box
+        assertThat(m.stillKnows(b.centerX, b.centerY, list.copy(cut = true))).isTrue()
+        assertThat(m.stillKnows(b.centerX, b.centerY, list.copy(cut = true, nodes = list.nodes.take(1)))).isFalse()
+        val other = list.copy(nodes = list.nodes.mapIndexed { i, n -> if (i == newNote) n.copy(text = "Delete all") else n })
+        assertThat(m.stillKnows(b.centerX, b.centerY, other)).isFalse()
+        assertThat(m.stillKnows(b.centerX, b.centerY, home)).isFalse()
+    }
 }

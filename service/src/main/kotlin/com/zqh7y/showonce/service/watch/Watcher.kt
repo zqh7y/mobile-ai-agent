@@ -102,6 +102,10 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     @Volatile
     private var passing = false
 
+    /** Nobody knows yet what the touch is that is passed on, so what the app says about it counts. */
+    @Volatile
+    private var untold = false
+
     /** Our own finger, the last time a touch was passed on. */
     private class OwnFinger(val x: Float, val y: Float, val from: Long) {
         @Volatile
@@ -226,7 +230,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         @Suppress("DEPRECATION")
         val copy = AccessibilityEvent.obtain(e)
         val at = clock.ofEvent(e.eventTime)
-        val ours = passing
+        val ours = passing && !untold
         body.worker.now {
             late(at)
             if (!ended) hear(copy, at, ours)
@@ -285,7 +289,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             // An app does its own work first. Then "Send" says "Sent" before we hear of the press, and the next look has to tell.
             val same = source?.let { snapshot?.same(it) }?.takeIf { it != node }
             val isSecret = e.isPassword || same?.let { i -> snapshot?.screen?.nodes?.get(i)?.let { it.password || it.editable } } == true
-            if (same == null || isSecret) {
+            if (isSecret || same == null && (node != null || source?.isEditable == true || source?.isPassword == true)) {
                 give(Sign.Clicked(at, pkg, node, hold))
             } else {
                 val said = e.text.mapNotNull { it?.toString() }.filter { it.isNotBlank() }
@@ -437,12 +441,27 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             // What was bare a second ago may be full by now, and he pressed something he sees.
             val known = !dirty && snapshot?.let(::isBare) != true || lookNow()
             tellAll()
-            if (known) {
-                give(Sign.OnGlass(t.downAt, RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis)))
-            } else if (t.kind == TouchKind.TAP || t.kind == TouchKind.HOLD) {
-                order(Order.Missed)
+            val touch = RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis)
+            when {
+                known || stillKnows(t) -> {
+                    give(Sign.OnGlass(t.downAt, touch))
+                    passOn(t)
+                }
+
+                // The app gets it only now, and has to tell itself what it was.
+                t.kind == TouchKind.TAP -> {
+                    downAt = clock.running()
+                    give(Sign.Down(downAt, caught = touch))
+                    untold = true
+                    byFinger(t)
+                    untold = false
+                }
+
+                else -> {
+                    if (t.kind == TouchKind.HOLD) order(Order.Missed)
+                    passOn(t)
+                }
             }
-            passOn(t)
             dirty = true
             plan(AFTER_CLICK)
         }
@@ -460,6 +479,12 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             if (clock.running() > end) return false
             pause(UNTIL_CLEAR)
         }
+    }
+
+    /** A page that never stands still, or an app that is always busy: the button under the finger can be the same all the time. */
+    private fun stillKnows(t: Touch): Boolean {
+        val newest = body.eyes.last?.takeIf { t.kind == TouchKind.TAP && it.at >= t.downAt && !it.screen.hidden } ?: return false
+        return mind.stillKnows(t.x.toInt(), t.y.toInt(), newest.screen)
     }
 
     private fun isOurs(t: Touch): Boolean {

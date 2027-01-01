@@ -471,9 +471,11 @@ internal object Harmless {
         "ayarlar", "diğer seçenekler", "menü", "istatistikler", "kurallar", "yardım", "hakkında", "dil", "görünüm", "koyu tema", "geçmiş", "الإعدادات", "القائمة", "الإحصائيات", "المساعدة", "حول", "اللغة", "المظهر", "السجل", "بحث",
     )
 
-    private fun isDoor(s: Step): Boolean = s.kind == StepKind.PRESS && LastPress.namesOf(s).let { all ->
-        all.isNotEmpty() && all.all { n -> Clean.words(n).let { it.isNotEmpty() && doors.lengthAt(it, 0) == it.size } }
-    }
+    private fun isDoor(s: Step): Boolean = s.kind == StepKind.PRESS && isDoor(LastPress.namesOf(s))
+
+    /** "Settings", "Menu", "Help", said alone. */
+    fun isDoor(names: List<String>): Boolean =
+        names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && doors.lengthAt(it, 0) == it.size } }
 
     private val views = WordList(
         "while using the app", "only this time", "don't allow", "при использовании приложения", "только в этот раз", "בזמן השימוש באפליקציה", "רק הפעם",

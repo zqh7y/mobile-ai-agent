@@ -38,6 +38,9 @@ sealed interface RunNote {
     /** Was already on, already online. */
     data class Already(val step: Step) : RunNote
 
+    /** It was pressed and nothing on the page changed, perhaps because it was chosen already. What comes after it was there, so it went on. */
+    data class NoChange(val step: Step) : RunNote
+
     /** This person wasn't in the list. */
     data class Skipped(val name: String) : RunNote
 

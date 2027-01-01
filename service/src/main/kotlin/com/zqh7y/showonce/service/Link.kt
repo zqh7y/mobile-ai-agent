@@ -49,6 +49,10 @@ object Link {
     @Volatile
     var host: Host? = null
 
+    /** Hears everything that is seen and done. Null in the finished app: nobody listens there. */
+    @Volatile
+    var hears: ((Any) -> Unit)? = null
+
     private val connected = MutableStateFlow<ShowOnceService?>(null)
 
     /** Null while the user hasn't switched it on, or the phone switched it off. */

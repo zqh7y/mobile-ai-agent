@@ -131,6 +131,7 @@ internal class Days9(private val job: Job9) {
         is RunNote.NotSent -> n.name
         is RunNote.Waiting -> n.name
         is RunNote.Already -> ""
+        is RunNote.NoChange -> ""
     }
 
     private fun tried(day: Int, twist: Twist9, task: Task) = try {

@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.watch
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 
@@ -83,6 +84,41 @@ internal object OwnAnswer {
         val new = alike(now.screen).singleOrNull() ?: return null
         return if (now.screen.nodes[new].checked != switch.checked) i else null
     }
+
+    /**
+     * The app told that something was pressed, and not what, and now there is another page. It is about one row of the page before, and
+     * about no other: then that row was pressed. A row with a button of its own could mean two things.
+     * @param place where the finger was, if anybody knows. Then only what was there can be meant.
+     */
+    fun opened(before: Look, now: Look, told: Sign.Clicked, place: RawTouch?): Int? {
+        val a = before.screen
+        val b = now.screen
+        if (told.other != null || a.cut || a.packageName != b.packageName) return null
+        val old = a.nodes.indices.flatMap { k -> words(a.nodes[k]).distinct() }.groupingBy { it }.eachCount()
+        // What stands where it stood says nothing about the press.
+        val stays = a.nodes.flatMap { n -> words(n).map { it to n.box } }.toSet()
+        val new = b.nodes.indices.filter(now::visible).flatMap { k -> words(b.nodes[k]).map { it to b.nodes[k].box } }.filter { it !in stays }
+        val there = new.map { it.first }.toSet()
+        val about = a.nodes.indices.filter { i ->
+            a.nodes[i].clickable && !a.nodes[i].editable && before.visible(i) && before.pressable(i) == i &&
+                ownWords(a, i).any { it in there && old[it] == 1 && it.count(Char::isLetter) >= ENOUGH }
+        }
+        // A row lies in nothing else that can be pressed, except the whole page.
+        val i = about.singleOrNull { k -> about.none { it != k && a.isAbove(k, it) } } ?: return null
+        if (place != null) return i.takeIf { before.pressedAt(place.x, place.y) == it }
+        if (before.rowOf(i)?.second != i || a.below(i).any { a.nodes[it].clickable }) return null
+        val title = new.filter { (w, _) -> w in ownWords(a, i) && old[w] == 1 }.minOf { it.second.top }
+        val isSaid = told.said.isNotEmpty() || told.description != null
+        val fits = if (isSaid) a.nodes[i].description == told.description && Spoken.says(a, i, told.said) else ownWords(a, i).count { it in there } >= 2
+        return i.takeIf { fits && title < b.height / 3 }
+    }
+
+    private fun words(n: Node): List<String> =
+        if (n.password || n.editable) emptyList() else listOfNotNull(n.text, n.description).map(String::trim).filter(String::isNotEmpty)
+
+    private fun ownWords(s: Screen, i: Int): Set<String> = (listOf(i) + s.below(i)).flatMap { words(s.nodes[it]) }.toSet()
+
+    private const val ENOUGH = 4
 
     /** The first words next to it, in the smallest thing that has some. */
     private fun nameOf(s: Screen, i: Int): String? {

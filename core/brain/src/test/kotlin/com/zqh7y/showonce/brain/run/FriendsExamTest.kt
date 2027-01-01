@@ -224,6 +224,7 @@ internal class ExamDays(private val job: ExamJob) {
                 is RunNote.NotSent -> it.name
                 is RunNote.Waiting -> it.name
                 is RunNote.Already -> "?"
+                is RunNote.NoChange -> "?"
             }
     }
 

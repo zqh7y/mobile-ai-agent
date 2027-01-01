@@ -73,6 +73,58 @@ internal class EyeInRunTest {
         }
     }
 
+    private fun speed(day: Int, chosen: String, change: Boolean = true) = Made(Day(day)) {
+        this["speed"] = chosen
+        page("home", "Timer") {
+            text("How?", id = "title", box = Box(60, 200, 900, 280))
+            listOf("Short round", "Long round").forEachIndexed { k, t -> button(t, id = "chip$k", box = Box(60 + k * 500, 400, 500 + k * 500, 540)) }
+            text("Now: " + (if (change) this@Made["speed"] else chosen), id = "now", box = Box(60, 600, 900, 680))
+            button("Statistics", id = "numbers", box = Box(60, 1500, 1000, 1640))
+        }
+        page("numbers", "Numbers") { text("All rounds", id = "all", box = Box(60, 200, 900, 280)) }
+        press { what, _ ->
+            got += what
+            if (what == "Short round") this["speed"] = "Short round"
+            if (what == "Statistics") go("numbers")
+        }
+    }
+
+    @Test
+    fun `what is chosen already changes nothing, and that is said at the end instead of asked`() {
+        val task = shown(speed(0, "Long round")) {
+            touch("first", false) { l, i -> l.face(i).name == "Short round" }
+            touch("second", false) { l, i -> l.face(i).name == "Statistics" }
+        }
+        val app = speed(1, "Short round")
+        val phone = FakePhone(app, RunMachine())
+        val r = phone.run(task)
+        assertThat(app.got).containsExactly("Short round", "Statistics").inOrder()
+        assertThat((r as RunResult.Done).notes.filterIsInstance<RunNote.NoChange>()).hasSize(1)
+    }
+
+    @Test
+    fun `the last press that shows nothing, in the show and today, is told and not asked`() {
+        val quiet = { day: Int ->
+            Made(Day(day)) {
+                page("home", "Timer") {
+                    text("How?", id = "title", box = Box(60, 200, 900, 280))
+                    field("Minutes", id = "many", text = typed["many"], box = Box(60, 300, 1000, 390))
+                    button("Apply", id = "keep", box = Box(60, 400, 1000, 540))
+                }
+                press { what, _ -> got += what }
+            }
+        }
+        val task = shown(quiet(0)) {
+            type("35.6", id = "many")
+            touch("only", false) { l, i -> l.face(i).name == "Apply" }
+        }
+        val app = quiet(1)
+        // The made up app is a messenger. Here nobody gets anything.
+        val r = FakePhone(app, RunMachine()).run(task.copy(steps = task.steps.map { it.copy(person = null) }))
+        assertThat(app.got).containsExactly("Apply")
+        assertThat((r as RunResult.Done).notes.filterIsInstance<RunNote.NoChange>()).hasSize(1)
+    }
+
     @Test
     fun `what costs money, sends or deletes is never pressed on the word of the net`() {
         for (name in listOf("Buy now", "Pay 4.99", "Delete account", "Subscribe", "Uninstall")) {

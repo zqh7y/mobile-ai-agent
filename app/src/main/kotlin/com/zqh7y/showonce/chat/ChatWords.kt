@@ -301,6 +301,8 @@ private val Text.id: Int get() = when (this) {
     Text.ALREADY_OFF -> R.string.already_off
     Text.ALREADY -> R.string.already
     Text.ALREADY_STEP -> R.string.already_step
+    Text.NO_CHANGE -> R.string.no_change
+    Text.NO_CHANGE_STEP -> R.string.no_change_step
     Text.SKIPPED -> R.string.skipped
     Text.SKIPPED_MANY -> R.string.skipped_many
     Text.WRONG_CHAT -> R.string.wrong_chat
