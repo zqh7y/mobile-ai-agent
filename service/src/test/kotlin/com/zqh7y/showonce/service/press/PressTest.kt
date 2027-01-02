@@ -109,6 +109,36 @@ class PressTest {
         assertThat(done).isEmpty()
     }
 
+    /** A new message came, and the list put Bob into the row that was Anna's. The row itself has no name of its own, and "Call" says the same. */
+    @Test
+    fun `nothing is pressed when the row belongs to somebody else now`() {
+        var row = 0
+        var name = 0
+        var last = 0
+        var call = 0
+        fun page() = Page {
+            list(id = "chats") {
+                for (who in listOf("Dora", "Carl", "Anna")) {
+                    row = row(id = "row") {
+                        name = text(who, id = "name")
+                        last = text("See you, $who", id = "last")
+                        call = icon("Call", id = "call")
+                    }
+                }
+            }
+        }
+        for (which in listOf({ row }, { call })) {
+            val p = page()
+            // What she wrote last is no part of who she is.
+            p.live[last].text = "Are you there?"
+            assertThat(p.press(which())).isEqualTo(Outcome.DONE)
+            p.live[name].text = "Bob"
+            assertThat(p.press(which())).isEqualTo(Outcome.CHANGED)
+            assertThat(press.why).isEqualTo("its name")
+        }
+        assertThat(done).hasSize(2)
+    }
+
     @Test
     fun `nothing is pressed when the button moved, went away or can't be pressed any more`() {
         shift.live[go].setBoundsInScreen(Rect(0, 900, 300, 1_000))

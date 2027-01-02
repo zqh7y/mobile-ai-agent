@@ -471,6 +471,23 @@ class Look(private val raw: Screen) {
         return Card(name, near(i).indexOfFirst { Compare.names(it, name) }.coerceAtLeast(0))
     }
 
+    /**
+     * Where it is written which one this is, when it doesn't say so itself: the name inside of a row, and "Anna" beside her "Call". Somebody
+     * who wants to press it has to ask these as well, because a list puts other people into the same rows.
+     */
+    fun namedBy(i: Int): List<Int> {
+        val own = nodes[i]
+        if (own.editable) return emptyList()
+        val isSilent = own.text.usable() == null && own.description.usable() == null
+        fun says(k: Int, name: String) = Clean.text(nodes[k].text) == name || Clean.text(nodes[k].description) == name
+        fun nearest(name: String?): Int? = Clean.text(name).ifEmpty { null }?.let { wanted ->
+            nodes.indices.filter { k -> k != i && nodes[k].window == own.window && visible(k) && !nodes[k].editable && !nodes[k].password && says(k, wanted) }
+                .minByOrNull { k -> abs(nodes[k].box.centerY - own.box.centerY) + abs(nodes[k].box.centerX - own.box.centerX) }
+        }
+        val inside = if (isSilent) nearest(face(i).title) ?: screen.below(i).firstOrNull { visible(it) && nodes[it].text.usable() != null } else null
+        return listOfNotNull(inside, nearest(owner(i)?.name)).distinct()
+    }
+
     /** Is this a button of the same card or row? One more line may stand between by now. */
     fun isOwnedBy(i: Int, owner: Card): Boolean {
         fun isName(text: String) = Compare.names(text, owner.name)

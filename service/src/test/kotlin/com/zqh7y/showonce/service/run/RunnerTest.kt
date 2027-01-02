@@ -412,6 +412,17 @@ class RunnerTest {
         assertThat(stops).isAtLeast(5)
     }
 
+    /** The run begins when its sensor is there, which takes a slow phone seconds. Without an end everything after that would be refused. */
+    @Test
+    fun `Stop before the run has begun is its end, and it never begins`() {
+        val app = Taxi("Open", BACK, "Save")
+        val w = Work(app, beforeStart = { it.stop() })
+        w.pass(5_000) { false }
+        assertThat((w.result as RunResult.Stopped).reason).isEqualTo(StopReason.USER)
+        assertThat(app.pressed).isEmpty()
+        assertThat(w.overlays.count).isEqualTo(0)
+    }
+
     @Test
     fun `nothing is pressed after Stop, also between two looks`() {
         for (speed in Speed.entries) {

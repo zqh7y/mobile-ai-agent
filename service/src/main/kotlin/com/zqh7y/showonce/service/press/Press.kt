@@ -186,13 +186,21 @@ class Press(
         val live = at.live(node) ?: return null.also { why = "gone" }
         val old = look.screen.nodes[node]
         val still = try {
-            if (live.refresh()) isSame(live, old, exactly) else false.also { why = "gone" }
+            if (live.refresh()) isSame(live, old, exactly) && isStillCalledSo(at, look, node) else false.also { why = "gone" }
         } catch (_: RuntimeException) {
             false
         }
         if (!still) return null
         return if (reason == Reason.RUN && !mayPress()) null else live
     }
+
+    /** A list puts other people into its rows while we look. The row itself stays the same then, and so does every "Call" in it. */
+    private fun isStillCalledSo(at: Snapshot, look: Look, node: Int): Boolean = look.namedBy(node).all { k ->
+        val live = at.live(k)
+        val old = look.screen.nodes[k]
+        live != null && live.refresh() && Ticks.isSame(live.text?.toString(), old.text) &&
+            Ticks.isSame(live.contentDescription?.toString(), old.description)
+    }.also { if (!it) why = "its name" }
 
     private fun isSame(live: AccessibilityNodeInfo, old: Node, exactly: Boolean): Boolean {
         why = difference(live, old, exactly)
@@ -222,6 +230,8 @@ class Press(
     // ---- Pressing ---------------------------------------------------------------------------------------------------
 
     private fun thing(t: Target.Thing, reason: Reason): Outcome {
+        // Our own things take a moment to leave the place. So they go first, and only then comes the last look.
+        if (t.byFinger && reason == Reason.RUN) free(t.look, t.node, t.spot)?.let(::leave)
         val live = allowed(t.at, t.look, t.node, reason, exactly = t.spot != null) ?: return Outcome.CHANGED
         if (t.byFinger) {
             val (x, y) = free(t.look, t.node, t.spot) ?: return Outcome.REFUSED
@@ -437,7 +447,7 @@ class Press(
     private fun fingers(tracks: List<Track>, reason: Reason): Outcome {
         if (reason == Reason.RUN && explores()) return Outcome.HIS
         if (reason == Reason.RUN) {
-            tracks.forEach { t -> t.points.first().let { (x, y) -> makeRoom(Box(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1)) } }
+            tracks.forEach { leave(it.points.first()) }
         }
         val strokes = tracks.map { Stroke.of(it) }
         val gesture = GestureDescription.Builder().apply {
@@ -473,6 +483,8 @@ class Press(
         touch.until = clock.running() + AFTER_TOUCH
         return result
     }
+
+    private fun leave(place: Pair<Float, Float>) = place.let { (x, y) -> makeRoom(Box(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1)) }
 
     /** A finger that comes down after the one before went up is a touch of its own. Two at once are one. */
     private fun touches(strokes: List<Stroke>): Int {

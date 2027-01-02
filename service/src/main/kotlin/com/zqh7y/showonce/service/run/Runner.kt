@@ -109,6 +109,8 @@ internal class Runner(
 
     /** Comes on the main thread. */
     fun start() {
+        // Stopped before the sensor was ready.
+        if (!going) return
         body.overlays.hand = object : Hand {
             override fun down() {
                 held = true
@@ -136,7 +138,10 @@ internal class Runner(
         going = false
         body.overlays.clear()
         body.worker.forgetAll()
-        body.worker.now { give(RunEvent.Stop(now(), why)) }
+        body.worker.now {
+            // The machine hasn't heard of this run yet, so it has nothing to stop. Without an end the app would think for ever that it works.
+            if (isBegun) give(RunEvent.Stop(now(), why)) else finish(RunResult.Stopped(why, request.from, 0, emptyList(), 0, request.sent))
+        }
     }
 
     /**
