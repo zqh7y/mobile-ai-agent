@@ -494,6 +494,17 @@ class PressTest {
         assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
     }
 
+    /** The second one stopped the run, as if the user had touched the page. */
+    @Test
+    fun `two quick presses are two touches of ours`() {
+        for ((twice, touches) in listOf(true to 2, false to 1)) {
+            press.press(Target.Thing(shift.snapshot, shift.look, go, byFinger = true, twice = twice), Reason.RUN)
+            repeat(touches) { assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isTrue() }
+            assertThat(press.isOwnTouch(clock.now, finger = false, by = this)).isFalse()
+            clock.now += 10_000
+        }
+    }
+
     /** Then the echo waits in the queue of the main thread, too. */
     @Test
     fun `on a busy phone the echo comes late and is still ours`() {
