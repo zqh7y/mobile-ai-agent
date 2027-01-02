@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import androidx.core.view.WindowInsetsControllerCompat
 import com.zqh7y.showonce.gym.stage.GymLog
+import kotlin.math.abs
 
 /**
  * A film with a comment below it, and a button that makes it as big as the screen. Unlike the screens of [GymActivity] it turns
@@ -35,6 +36,7 @@ class VideoActivity : Activity() {
     private lateinit var below: View
     private lateinit var page: LinearLayout
     private var isBig = false
+    private var isPulled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,7 +105,7 @@ class VideoActivity : Activity() {
         if (isBig) big(false) else super.onBackPressed()
     }
 
-    /** Two quick presses give a heart, as everywhere with short films. Each of them is a press as well. */
+    /** Two quick presses give a heart, as everywhere with short films. Each of them is a press as well. A finger that pulls winds the film. */
     @SuppressLint("ClickableViewAccessibility")
     private fun View.likes() {
         val listener = object : GestureDetector.SimpleOnGestureListener() {
@@ -111,11 +113,26 @@ class VideoActivity : Activity() {
                 GymLog.tell("press", "id" to "video.heart")
                 return true
             }
+
+            override fun onDown(e: MotionEvent): Boolean {
+                isPulled = false
+                return false
+            }
+
+            /** A finger that moves sideways over the film winds it, once per finger. */
+            override fun onScroll(from: MotionEvent?, e: MotionEvent, dx: Float, dy: Float): Boolean {
+                val way = e.x - (from ?: return false).x
+                if (isPulled || abs(way) < width / WIND) return false
+                isPulled = true
+                GymLog.tell("press", "id" to if (way > 0) "video.on" else "video.back")
+                return true
+            }
         }
         val fingers = GestureDetector(context, listener)
         setOnTouchListener { _, e ->
             fingers.onTouchEvent(e)
-            false
+            // A pull is no press when the finger leaves the film.
+            isPulled && e.actionMasked == MotionEvent.ACTION_UP
         }
     }
 
@@ -134,6 +151,9 @@ class VideoActivity : Activity() {
         const val FILM = "Film"
         const val WHOLE = "Full screen"
         const val COMMENT = "Write a comment"
+
+        /** This part of the film the finger has to go. */
+        const val WIND = 5
     }
 }
 
