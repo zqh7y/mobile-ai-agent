@@ -316,7 +316,17 @@ class Press(
         val right = b.left + b.width * 0.8f
         val left = b.left + b.width * 0.2f
         val side = listOf(right to b.centerY.toFloat(), left to b.centerY.toFloat()).let { if (t.forward != t.look.screen.rtl) it else it.reversed() }
-        val ways = if (isStrip) listOf(side) else columns.map { b.left + b.width * it }.map { x -> if (t.forward) listOf(x to low, x to high) else listOf(x to high, x to low) }
+        val ways = if (isStrip) {
+            listOf(side)
+        } else {
+            columns.map { b.left + b.width * it }.map { x ->
+                if (t.forward) {
+                    listOf(x to low, x to high)
+                } else {
+                    listOf(x to high, x to low)
+                }
+            }
+        }
         val way =
             ways.firstOrNull { reason != Reason.RUN || Guard.finger(t.look, it, list = t.node) == null && !meetsNotice(t.look, it) } ?: return Outcome.CHANGED
         return fingers(listOf(Track(way, 0, SCROLL_MILLIS)), reason)

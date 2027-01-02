@@ -1274,9 +1274,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.HideKeyboard -> aside(Action.HideKeyboard, look)
 
-        is Move.Back -> onItsPage(i, step, look, now) ?: aside(Action.Back, look)
+        is Move.Back -> withoutWelcome(i, step, look, now) ?: onItsPage(i, step, look, now) ?: aside(Action.Back, look)
 
-        is Move.Reopen -> onItsPage(i, step, look, now) ?: aside(Action.Open(m.packageName, atStart = true), look)
+        is Move.Reopen -> withoutWelcome(i, step, look, now) ?: onItsPage(i, step, look, now)
+            ?: aside(Action.Open(m.packageName, atStart = true), look)
 
         is Move.ClosePopup -> when {
             isClosing(now) -> listOf(RunEffect.LookIn(patience.fast))
@@ -2978,6 +2979,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return false
     }
 
+    /** Nobody has to go back and look for a page that only came on the first day. */
+    private fun withoutWelcome(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        if (!cameOnlyOnce(i, look)) return null
+        notes += RunNote.Already(step)
+        return next(now)
+    }
+
     /** The button that leads on from the page of the first time on which step [i] is done. Null when it is no such page. */
     private fun doorOf(i: Int): Int? {
         var typed = false
@@ -2986,7 +2994,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         for (k in i until minOf(steps.size, i + WELCOMES)) {
             val s = steps[k].step
             val role = s.mark?.role ?: return null
-            if (steps[k].member != null || s.once || s.person != null) return null
+            // The headline of such a page ("Configuration") can look like a name. Its "Continue" still goes to nobody.
+            if (steps[k].member != null || s.once || s.person != null && !(k == i && Welcome.isWayOn(s.mark?.name))) return null
             if (s.doer == Doer.USER) {
                 if (s.values.yourTurn != YourTurnReason.PASSWORD && s.values.yourTurn != YourTurnReason.CODE) return null
                 secret = true
@@ -3252,14 +3261,46 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val n = look.screen.nodes[it.node]
         if (!n.enabled || n.editable || Guard.press(look, it.node) != null || Guard.perhaps(look, it.node).isNotEmpty()) return null
         if (Danger.isOnce(look, it.node) || otherNameOnTop(i, step, look) != null) return null
+        // Two things are called the same today. Which one he meant can't be seen from how they look.
+        if (hasTwin(look, it.node) || !finder.mayBe(look, step, it.node, hash)) return null
+        // It had no name in the show. With one today, or in a web page that often tells its names late, it may be something else.
+        if (step.mark?.name == null && (ownName(look, it.node) != null || look.screen.isInWeb(it.node) || !stayed(step, look, it.node))) {
+            return null
+        }
+        // Nobody knows whether it is on already, so a press may turn it off.
+        if (step.kind == StepKind.SET_SWITCH && look.stateHolder(it.node) == null) return null
         // "The newest or this one?" is about what he means, not about what it looks like.
         if (step.first != null || look.rowOf(it.node)?.let { (list, row) -> isOlder(look, list, row, step) } == true) return null
         recognised += steps[i].key
         val c = Chosen(look, it.node)
+        // The step begins anew, and that forgets every choice. So the choice comes after it.
+        val go = goTo(i, now)
         chosen = c
         advice = i to c
-        return goTo(i, now)
+        return go
     }
+
+    /** A sign without a name that lies somewhere else today could be any other sign. */
+    private fun stayed(step: Step, look: Look, node: Int): Boolean {
+        val m = step.mark ?: return false
+        val n = look.screen.nodes[node]
+        if (m.viewId != null && m.idIsUnique && m.viewId == n.viewId) return true
+        val w = look.screen.width.toFloat()
+        val h = look.screen.height.toFloat()
+        return abs(n.box.centerX / w - (m.place.left + m.place.right) / 2) < STAYED && abs(n.box.centerY / h - (m.place.top + m.place.bottom) / 2) < STAYED
+    }
+
+    private fun hasTwin(look: Look, node: Int): Boolean {
+        val name = ownName(look, node) ?: return false
+        val s = look.screen
+        return s.nodes.indices.any { i ->
+            look.visible(i) && look.pressable(i) == i && ownName(look, i) == name &&
+                s.nodes[i].box != s.nodes[node].box && !s.isAbove(i, node) && !s.isAbove(node, i)
+        }
+    }
+
+    /** Not what happens to stand beside it: that is the same for every sign in a line. */
+    private fun ownName(look: Look, i: Int): String? = look.face(i).let { it.text ?: it.description }?.let(Clean::text)?.takeIf { it.isNotEmpty() }
 
     private fun isOlder(look: Look, list: Int, row: Int, step: Step): Boolean =
         look.rows(list).firstOrNull { it.node == row }?.let { FirstRows.newerThan(look, list, it, step, hash) } != null
@@ -4058,6 +4099,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So sure the net has to be. Below that the user is asked. */
         private const val SURE = 0.9f
+
+        /** As a part of the screen. */
+        private const val STAYED = 0.05f
 
         /** A page with fewer lines says too little to be known by them. */
         private const val ENOUGH_LINES = 3

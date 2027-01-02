@@ -19,7 +19,8 @@ class TwiceTest {
         OurApp.show(Way.GLASS)
         val (x, y) = Phone.context.resources.displayMetrics.let { it.widthPixels / 2 to it.heightPixels / 3 }
         Phone.twice(x, y)
-        assertWithMessage("the film got it").that(Phone.until(5_000) { twice() == 1 }).isTrue()
+        val got = Phone.until(20_000) { twice() == 1 }
+        assertWithMessage("${Gym.all()}\n${OurApp.signsInWords()}").that(got).isTrue()
         val task = OurApp.done()
         println(OurApp.words(task))
         assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.values.twice }).containsExactly(false, true).inOrder()

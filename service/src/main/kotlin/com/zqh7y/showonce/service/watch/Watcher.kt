@@ -499,7 +499,9 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             val n = s.nodes[i]
             n.visible && (n.clickable || n.checkable || n.editable) && n.box.contains(x.toInt(), y.toInt())
         }
-        return small.none { s.nodes[it].let { n -> n.editable || n.checkable || n.box.height * BIG < s.height || n.role == Role.SLIDER || n.role == Role.PICKER } }
+        return small.none {
+            s.nodes[it].let { n -> n.editable || n.checkable || n.box.height * BIG < s.height || n.role == Role.SLIDER || n.role == Role.PICKER }
+        }
     }
 
     private fun isOurs(t: Touch): Boolean {

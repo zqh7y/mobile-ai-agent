@@ -6,6 +6,8 @@ import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.eye.Eye
 import com.zqh7y.showonce.brain.eye.Likeness
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Node
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Task
 import org.junit.Test
 
@@ -87,6 +89,39 @@ internal class EyeInRunTest {
             if (what == "Short round") this["speed"] = "Short round"
             if (what == "Statistics") go("numbers")
         }
+    }
+
+    /** Drawn signs without one word, as in many small apps. The day tells other things, and one more sign came with an update. */
+    private fun signs(day: Int) = Made(Day(day)) {
+        page("home", "Meals") {
+            text("Meals", id = "title", box = Box(60, 200, 900, 280))
+            listOf(14, 300, 940).take(if (day == 0) 2 else 3).forEachIndexed { k, x ->
+                node(Node(role = Role.GROUP, clickable = true, box = Box(x, 320 + k, x + 100, 420 + k)))
+            }
+            text(listOf("Soup, 320", "Bread, 210", "Rice, 480")[day], box = Box(60, 700, 900, 780))
+            text(listOf("Monday", "Tuesday", "Friday")[day], box = Box(60, 900, 900, 980))
+        }
+        page("item", "Week") { text("Week", id = "state", box = Box(60, 200, 900, 280)) }
+        press { _, _ -> go("item") }
+    }
+
+    /** Where the sign lay that was pressed. Nothing else tells one from the other. */
+    private fun pressed(phone: FakePhone): List<Int> =
+        phone.effects.filterIsInstance<RunEffect.Act>().mapNotNull { e -> (e.action as? Action.Press)?.let { checkNotNull(e.look).screen.nodes[it.node].box.left } }
+
+    @Test
+    fun `where the rules only ask, the net presses the right one`() {
+        val task = shown(signs(0)) { touch("sign", false) { l, i -> l.screen.nodes[i].clickable } }
+        val without = signs(1)
+        val asks = FakePhone(without, RunMachine(eye = null)).apply { onAsk = { _, p -> listOf(RunEvent.Stop(p.now)) } }
+        asks.run(task)
+        assertThat(asks.questions.single()).isInstanceOf(Question.Which::class.java)
+        assertThat(pressed(asks)).isEmpty()
+        val with = signs(1)
+        val phone = FakePhone(with, RunMachine())
+        phone.run(task)
+        assertThat(phone.questions).isEmpty()
+        assertThat(pressed(phone)).containsExactly(14)
     }
 
     @Test

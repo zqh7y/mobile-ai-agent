@@ -629,7 +629,8 @@ class Seeker(
             val isArrived = backs == 0 && !reopened && (scrolling != null || sameAs(arrived, look) >= KNOWN_SCREEN)
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
-            val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike || isArrived)
+            val mayScroll =
+                !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike || isArrived)
             val ripe = scrolling != null || (if (rows) quiet >= patience.quietToScroll else isCalm && passed >= patience.quietToGoBack)
             if (mayScroll && ripe) {
                 if (rows && rowsAtFirst < 0) rowsAtFirst = ours.size

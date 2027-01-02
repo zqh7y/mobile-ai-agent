@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -58,6 +60,7 @@ internal class Glass(
     /** A short press that may still become two. */
     private var first: Touch? = null
     private val near = ViewConfiguration.get(context).scaledDoubleTapSlop
+    private val main = Handler(Looper.getMainLooper())
     private val alone = Runnable { tellFirst() }
 
     init {
@@ -90,7 +93,7 @@ internal class Glass(
         val now = clock.ofEvent(e.eventTime)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                removeCallbacks(alone)
+                main.removeCallbacks(alone)
                 fingers.clear()
                 began = now
                 finger = whose(e)
@@ -138,14 +141,15 @@ internal class Glass(
         tellFirst()
         if (t.kind == TouchKind.TAP && t.finger != false && mayBeTwo(t.x, t.y)) {
             first = t
-            postDelayed(alone, ViewConfiguration.getDoubleTapTimeout().toLong())
+            // Not by the view: one that is just going away wouldn't do it any more, and the press would be lost.
+            main.postDelayed(alone, ViewConfiguration.getDoubleTapTimeout().toLong())
         } else {
             touched(t)
         }
     }
 
     private fun tellFirst() {
-        removeCallbacks(alone)
+        main.removeCallbacks(alone)
         val f = first ?: return
         first = null
         touched(f)
@@ -153,7 +157,7 @@ internal class Glass(
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(alone)
+        main.removeCallbacks(alone)
         super.onDetachedFromWindow()
     }
 

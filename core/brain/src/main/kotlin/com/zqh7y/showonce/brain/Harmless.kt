@@ -475,7 +475,27 @@ internal object Harmless {
 
     /** "Settings", "Menu", "Help", said alone. */
     fun isDoor(names: List<String>): Boolean =
-        names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && doors.lengthAt(it, 0) == it.size } }
+        names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && (doors.lengthAt(it, 0) == it.size || isFold(it)) } }
+
+    /**
+     * "Hide manual setup", "Show more": opens or closes a part of the page. "Hide ads" and "Expand storage" are sold, and "Read on" may be the
+     * start of a trial, so only what gets smaller may say what it is.
+     */
+    private fun isFold(words: List<String>): Boolean =
+        folds.lengthAt(words, 0) == words.size || (hides.lengthAt(words, 0) > 0 && words.indices.none { sold.lengthAt(words, it) > 0 })
+
+    private val sold = WordList(
+        "ad", "ads", "advert", "adverts", "advertising", "advertisement", "advertisements", "banner", "banners", "sponsored", "promoted",
+        "рекламу", "реклама", "рекламные", "פרסומת", "פרסומות", "werbung", "anzeige", "anzeigen", "anuncio", "anuncios", "publicidad", "pub", "publicité", "publicités",
+    )
+
+    private val hides = WordList("hide", "collapse", "скрыть", "свернуть", "הסתר", "כווץ", "ausblenden", "einklappen", "ocultar", "masquer")
+
+    private val folds = WordList(
+        "hide", "collapse", "expand", "show more", "show less", "see more", "see less", "view more", "view less",
+        "скрыть", "свернуть", "развернуть", "показать еще", "показать ещё", "показать больше", "הסתר", "כווץ", "הרחב", "הצג עוד", "הצג פחות",
+        "ausblenden", "einklappen", "ausklappen", "mehr anzeigen", "weniger anzeigen", "ocultar", "ver más", "ver menos", "masquer", "voir plus", "voir moins",
+    )
 
     private val views = WordList(
         "while using the app", "only this time", "don't allow", "при использовании приложения", "только в этот раз", "בזמן השימוש באפליקציה", "רק הפעם",

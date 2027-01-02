@@ -301,6 +301,7 @@ class WideTest {
                 quiet()
                 val here = Phone.words().flatten().filter { it.app == app }
                 val (x, y) = find(s)?.let { it.x to it.y } ?: (s.x to s.y)
+                val before = if (s.how == How.PLACE) dots() else null
                 when (s.how) {
                     How.PLACE -> {
                         // The page has its words by now. Tomorrow the same row may lie lower.
@@ -319,7 +320,7 @@ class WideTest {
                     else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
-                s.isIdle = if (s.how == How.WRITE) isNoField(s.text) else s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here)
+                s.isIdle = if (s.how == How.WRITE) isNoField(s.text) else s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here, before)
             }
             end = texts()
             missed = OurApp.ordersSince(0).count { it is Order.Missed }
@@ -343,13 +344,35 @@ class WideTest {
         for (day in listOf("again", "later", "left open")) note(JSONObject("$line").put("day", day).also { run(n, way, task, end, day, it) })
     }
 
-    private fun isIdle(x: Int, y: Int, here: List<Phone.Word>): Boolean {
+    /** @param before the colours of the page, taken only for a tap on a mere place: a game tells nothing else about itself */
+    private fun isIdle(x: Int, y: Int, here: List<Phone.Word>, before: IntArray?): Boolean {
         val under = here.filter { it.box.contains(x, y) }
         // A button inside a field, like the one that shows the password, opens no keyboard.
         if (under.any { it.editable }) return Phone.until(KEYBOARD) { Phone.keyboardTop < Phone.size.y }
-        if (under.any { it.pressable } || here.count { it.pressable } < A_PAGE) return false
+        if (under.any { it.pressable }) return false
+        if (here.count { it.pressable } < A_PAGE) {
+            SystemClock.sleep(SETTLED)
+            if (before == null || dots()?.let { isSame(before, it) } != true) return false
+        }
         return Phone.words().flatten().filter { it.app == app }.map { it.text } == here.map { it.text }
     }
+
+    /** The colours of the page, every few dots. Our own bar counts the steps, so what lies under it is left out. */
+    private fun dots(): IntArray? {
+        val ours = Phone.words().flatten().filter { it.app == Phone.context.packageName }.map { w -> Rect(w.box).apply { inset(-AROUND, -AROUND) } }
+        val b = Phone.shot() ?: return null
+        val soft = b.copy(Bitmap.Config.ARGB_8888, false)
+        b.recycle()
+        val top = soft.height / BARS
+        val all = (top until soft.height - top step DOTS).flatMap { y ->
+            (0 until soft.width step DOTS).map { x -> if (ours.any { it.contains(x, y) }) HIDDEN else soft.getPixel(x, y) }
+        }
+        soft.recycle()
+        return all.toIntArray()
+    }
+
+    private fun isSame(a: IntArray, b: IntArray): Boolean =
+        a.size == b.size && a.indices.count { a[it] != HIDDEN && b[it] != HIDDEN && a[it] != b[it] } <= FEW_DOTS
 
     /** Some menus that open below a line call themselves a field. Nothing can be written there, so nothing was. */
     private fun isNoField(text: String): Boolean =
@@ -507,6 +530,14 @@ class WideTest {
         const val A_PAGE = 3
         const val KEYBOARD = 1_500L
         const val FEW = 4
+        const val SETTLED = 700L
+        const val AROUND = 60
+        const val BARS = 16
+        const val DOTS = 12
+        const val FEW_DOTS = 3
+
+        /** No page has this colour: nothing on a screen is seen through. */
+        const val HIDDEN = 0
         const val ALIKE = 0.5
         const val WIDE = 36
         const val HIGH = 80

@@ -193,6 +193,18 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
     }
 
+    /**
+     * May this be the button at all, by the rules? The net only looks at how alike things are. On another page, under another headline or
+     * with another number the most alike thing is still another one.
+     */
+    fun mayBe(look: Look, step: Step, node: Int, hash: WordHash): Boolean = (listOfNotNull(step.mark) + step.learned.map { it.mark }).any { m ->
+        val scene = Scene(look, Ids.asOn(m, look, hash), hash)
+        scene.isKnownPage && !scene.isOtherPage && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
+            popupOnTop(scene) == null
+    }
+
+    private fun numbers(name: String?): List<String> = name?.let { n -> digits.findAll(n).map { it.value }.toList() }.orEmpty()
+
     /** What it thinks about every candidate, one line each. Only the benchmark asks for this. */
     fun explain(look: Look, step: Step, mark: Mark, hash: WordHash): List<String> {
         val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
@@ -215,7 +227,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     /** @param inside the row that was chosen by its number. What is looked for lies in it and nowhere else. */
     private class Words(val hash: WordHash, val passed: Set<Long>)
 
-    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash, val inside: Int? = null, val passed: Set<Long> = emptySet(), val isPassword: Boolean = false) {
+    internal inner class Scene(
+        val look: Look,
+        val mark: Mark,
+        val hash: WordHash,
+        val inside: Int? = null,
+        val passed: Set<Long> = emptySet(),
+        val isPassword: Boolean = false,
+    ) {
         val s = look.screen
 
         /** What was still being read when the time or the room was over: the last thing, and everything around it. Empty for a whole page. */
@@ -646,6 +665,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     // ---- Decide ---------------------------------------------------------------------------------------------------
 
+    private val digits = Regex("\\d+")
     private val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
 
     private fun decide(scene: Scene, step: Step, scored: List<Candidate>): Answer {
@@ -957,9 +977,17 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER) return false
         // The look-alike was a line in a list that is gone. A bar with tabs stays where it is, and so does each of its tabs.
         if (isSameTab(scene, scored[0])) return false
+        // Two fields below each other, and the words between them fit to both. On the very page of the show it is the one at its place.
+        if (mark.role == Role.FIELD && mark.row == null && scene.sameScreen >= SAME_PAGE && isAtItsPlace(scored[0]) &&
+            scored.drop(1).none(::isAtItsPlace)
+        ) {
+            return false
+        }
         // All of them are here again, and this one is clearly the best.
         return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
     }
+
+    private fun isAtItsPlace(c: Candidate): Boolean = c.why.count { (it.sign == "place" || it.sign == "path") && it.points >= it.of * SAME_PLACE } == 2
 
     private fun isSameTab(scene: Scene, c: Candidate): Boolean = scene.mark.role == Role.TAB && scene.s.nodes[c.node].role == Role.TAB &&
         c.why.any { it.sign == "place" && it.points >= it.of * SAME_PLACE }
@@ -1573,6 +1601,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val WHERE = setOf("neighbours", "path", "place")
 
         /** A tab that stands this well where it stood is the same one. */
+        private const val SAME_PAGE = 0.95
         private const val SAME_PLACE = 0.95
     }
 

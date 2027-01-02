@@ -51,12 +51,16 @@ class MovedByHandTest {
             note(a::class.simpleName.orEmpty())
             when (a) {
                 is Action.Open -> page = "home"
+
                 is Action.Back -> page = if (page == "settings") "home" else ""
+
                 is Action.Scroll -> moved = (moved + if (a.forward) 1_500 else -1_500).coerceIn(0, 3_000)
+
                 is Action.Press -> on.nodes[checkNotNull(node)].text?.let {
                     got += it
                     if (it == "Settings") page = "settings"
                 }
+
                 else -> Unit
             }
         }

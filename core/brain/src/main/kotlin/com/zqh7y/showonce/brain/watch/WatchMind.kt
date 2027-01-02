@@ -426,6 +426,8 @@ open class WatchMind(
         return out
     }
 
+    private fun onlyPressed(k: TouchKind): TouchKind = if (k == TouchKind.TWICE) k else TouchKind.TAP
+
     private fun tellWaiting() {
         while (true) {
             val f = waiting.firstOrNull() as? Waiting.Fact ?: return
@@ -635,7 +637,9 @@ open class WatchMind(
             onlyOne -> if (s.node != null && isHis(touch, s)) out += Order.Pressed(l, l.pressable(s.node) ?: s.node)
 
             // The app only confirmed it. Where the finger was says more than the middle of the thing.
-            s.node != null && touch?.place != null -> make(touch.place.copy(at = touch.at, kind = if (s.hold) TouchKind.HOLD else touch.place.kind.takeIf { it == TouchKind.TWICE } ?: TouchKind.TAP))
+            s.node != null && touch?.place != null -> make(
+                touch.place.copy(at = touch.at, kind = if (s.hold) TouchKind.HOLD else onlyPressed(touch.place.kind)),
+            )
 
             s.node != null && late == null -> make(RawClick(s.at, s.packageName, s.node, s.hold))
 

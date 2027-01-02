@@ -488,7 +488,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     /** A field that fills its row of the page, like a search above the things to find, is still a field. */
-    private fun pressOrPick(s: Step): Step = if (s.mark?.role != Role.FIELD && s.mark?.row?.let { it.whole && it.name != null } == true) s.copy(kind = StepKind.PICK_IN_LIST) else s
+    private fun pressOrPick(s: Step): Step = if (s.mark?.role != Role.FIELD &&
+        s.mark?.row?.let { it.whole && it.name != null } == true
+    ) {
+        s.copy(kind = StepKind.PICK_IN_LIST)
+    } else {
+        s
+    }
 
     /**
      * An alarm: the switch in its row turns it on, and the row itself opens its page. The switch never moved, so it wasn't meant.
@@ -560,7 +566,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             pushed = l
             pushedAt = e.at
         }
-        if (isPages) pendingSwipes += swipe to e else if (container == null && Place.isDrawing(l, node)) pulled(swipe, l, e, node)
+        if (isPages) {
+            pendingSwipes += swipe to e
+        } else if (container == null && Place.isDrawing(l, node)) {
+            pulled(swipe, l, e, node)
+        }
     }
 
     /** On a drawing nothing scrolls. The finger pulled something from here to there, or the game wants to know which way it went. */
@@ -877,13 +887,19 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      * Outside of a chat, most texts are for the app itself. That is sure when it can't go online and can't send anything,
      * and when only a number was written, like "72.5".
      */
-    private fun isForSomebody(before: Look, texts: List<SentText.Typed>): Boolean = Persons.isChat(before) ||
-        !context.isFree(before.screen.packageName.orEmpty()) && texts.any { t -> t.text.none(Char::isDigit) || t.text.any(Char::isLetter) }
+    private fun isForSomebody(before: Look, texts: List<SentText.Typed>): Boolean {
+        // "62" under "Ratio:" and the name of the player are for the app, wherever on the page their fields are.
+        if (texts.isNotEmpty() && texts.all { FormField.isFilled(before, it) }) return false
+        return Persons.isChat(before) ||
+            !context.isFree(before.screen.packageName.orEmpty()) && texts.any { t -> t.text.none(Char::isDigit) || t.text.any(Char::isLetter) }
+    }
 
     private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
 
     /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
     private fun forPerson(step: Step, before: Look, texts: List<SentText.Typed>): Step {
+        // "Host" on a page called "Ping" is no message to somebody called Ping.
+        if (step.kind == StepKind.TYPE && !step.once && FormField.isOne(step.mark?.hint)) return step
         val hasText = texts.isNotEmpty()
         val picked = whose(before)
         (picked ?: openedByName(before))?.let { if (isUnnamed(step, before, it, hasText)) return step }

@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Role
 
@@ -75,12 +76,16 @@ object Roles {
             if (n.parent < 0 || isParent[i] || n.clickable || n.text != null || n.description != null) continue
             val whole = nodes[n.parent]
             val tells = whole.role == Role.GROUP && (n.role == Role.TAB || n.role == Role.BUTTON) || whole.role == Role.CHECKBOX && n.role == Role.RADIO
-            if (!tells || !whole.clickable || whole.box != n.box) continue
+            if (!tells || !whole.clickable || !isAsBig(whole.box, n.box)) continue
             val all = out ?: ArrayList(nodes).also { out = it }
             all[n.parent] = all[n.parent].copy(role = n.role)
         }
         return out ?: nodes
     }
+
+    /** What is too flat for a finger gets a margin above and below, so the two parts may differ by a little. */
+    private fun isAsBig(whole: Box, part: Box): Boolean = whole == part ||
+        whole.contains(part) && part.width * 10 >= whole.width * 9 && part.height * 4 >= whole.height * 3
 
     /** What a tab is called by the toolkits (Material, Compose, React Native), in the languages of the phones this app is made for. */
     private val tabs = listOf("tab", "вкладк", "כרטיסי", "לשונית")
