@@ -140,10 +140,12 @@ internal class SocialDaysTest {
         page("home", "Search") {
             node(Node(role = Role.FIELD, viewId = "com.chat:id/query", text = typed["query"], hint = "Search", editable = true, clickable = true, box = Box(60, 100, 1000, 220)))
             if (typed["query"] != null) {
-                hits.forEachIndexed { k, name -> part(Box(0, 260 + k * 160, 1080, 410 + k * 160), "hit") {
-                    text(name, id = "name", box = Box(180, 280 + k * 160, 700, 340 + k * 160))
-                    text("Friend", id = "about", box = Box(180, 345 + k * 160, 700, 400 + k * 160))
-                } }
+                hits.forEachIndexed { k, name ->
+                    part(Box(0, 260 + k * 160, 1080, 410 + k * 160), "hit") {
+                        text(name, id = "name", box = Box(180, 280 + k * 160, 700, 340 + k * 160))
+                        text("Friend", id = "about", box = Box(180, 345 + k * 160, 700, 400 + k * 160))
+                    }
+                }
             }
         }
         page("item", "Profile") { text("Profile", id = "top", box = Box(60, 120, 500, 200)) }
@@ -179,7 +181,11 @@ internal class SocialDaysTest {
             if (text != null && more) node(Node(role = Role.BUTTON, viewId = id(5)?.let { "com.chat:id/$it" }, clickable = true, box = Box(865, 2240, 895, 2360)))
         }
         press { what, _ ->
-            if (what == "Ben") go("chat") else if (what.isEmpty() && at == "chat" && typed.remove(at0) != null) got += "sent to $who"
+            if (what == "Ben") {
+                go("chat")
+            } else if (what.isEmpty() && at == "chat" && typed.remove(at0) != null) {
+                got += "sent to $who"
+            }
         }
     }
 

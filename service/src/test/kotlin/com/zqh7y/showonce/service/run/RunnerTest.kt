@@ -132,6 +132,9 @@ class RunnerTest {
         /** On this page there are two buttons with the right name today, and both have a new id. */
         var doubled: Int? = null
 
+        /** Is the app too busy to answer in time, just now? */
+        var isBusy: () -> Boolean = { false }
+
         /** Happens while the worker is reading the page for the how-manieth time. */
         var whenRead: (Int) -> Unit = {}
         private val old = ArrayList<AccessibilityNodeInfo>()
@@ -186,7 +189,7 @@ class RunnerTest {
             val live = s.nodes.map(::live)
             whenRead(++reads)
             val at = SystemClock.uptimeMillis()
-            return Snapshot(s, live, at, at, hides = false, late = false, split = false)
+            return Snapshot(s, live, at, at, hides = false, late = isBusy(), split = false)
         }
 
         @Suppress("DEPRECATION")
@@ -304,6 +307,19 @@ class RunnerTest {
         assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
         assertThat(w.result?.steps).isEqualTo(5)
         assertThat(w.overlays.count).isEqualTo(0)
+    }
+
+    /** Big apps stumble for a moment again and again. That says nothing about the button, and he isn't asked about it. */
+    @Test
+    fun `an app that is busy right before every press is asked once more`() {
+        val app = Taxi("Open", BACK, "Next", BACK, "Save")
+        val w = Work(app)
+        var acts = 0
+        app.isBusy = { w.heard { it is RunEffect.Act }.let { n -> (n > acts).also { acts = n } } }
+        w.pass(60_000)
+        assertThat(app.pressed).containsExactly("Open", BACK, "Next", BACK, "Save").inOrder()
+        assertThat(w.result).isInstanceOf(RunResult.Done::class.java)
+        assertThat(w.heard { it is RunEvent.Acted && it.how == com.zqh7y.showonce.brain.run.Outcome.CHANGED }).isEqualTo(0)
     }
 
     @Test

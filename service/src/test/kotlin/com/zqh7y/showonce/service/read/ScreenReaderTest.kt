@@ -74,6 +74,52 @@ class ScreenReaderTest {
         assertThat(reader.read().hides).isFalse()
     }
 
+    private fun withIds(ids: List<String>) = node(null, Rect(0, 0, 720, 1_280)).also { root ->
+        ids.forEachIndexed { i, id -> shadowOf(root).addChild(node("Row $i", Rect(0, i * 10, 720, i * 10 + 10)).apply { viewIdResourceName = id }) }
+    }
+
+    /** Many big apps are packed like this, and no small one is. */
+    @Test
+    fun `an id that all things share is none`() {
+        for (packed in listOf("$APP:id/0_resource_name_obfuscated", "$APP:id/(name removed)")) {
+            show(withIds(listOf(packed, packed, packed)))
+            val s = reader.read()
+            assertThat(s.screen.nodes.mapNotNull { it.viewId }).isEmpty()
+            // They are still the phone's own buttons, and those tell when they are pressed.
+            assertThat(s.hides).isFalse()
+        }
+        val ids = listOf("$APP:id/save", "$APP:id/a", "1-row (new)")
+        show(withIds(ids))
+        assertThat(reader.read().screen.nodes.mapNotNull { it.viewId }).isEqualTo(ids)
+    }
+
+    /** One button with an id, and a part of the page with one more inside. */
+    private fun mixed(kind: String, around: String = "android.widget.FrameLayout", data: List<String> = emptyList()): AccessibilityNodeInfo {
+        val button = node("Follow", Rect(0, 400, 300, 500)).apply { availableExtraData = data }
+        val part = node(null, Rect(0, 300, 720, 600)).apply { className = kind }
+        val frame = node(null, Rect(0, 300, 720, 600)).apply { className = around }
+        shadowOf(part).addChild(button)
+        shadowOf(frame).addChild(part)
+        return node(null, Rect(0, 0, 720, 1_280)).also { root ->
+            shadowOf(root).addChild(node("Menu", Rect(0, 0, 100, 100)).apply { viewIdResourceName = "$APP:id/menu" })
+            shadowOf(root).addChild(frame)
+        }
+    }
+
+    /** In a finished app nothing is called Compose any more, and around the new page there is still the old one with its ids. */
+    @Test
+    fun `a part of the page that is drawn hides its presses, whatever it is called`() {
+        show(mixed("android.view.View"))
+        assertThat(reader.read().hides).isTrue()
+        show(mixed("android.view.ViewGroup"))
+        assertThat(reader.read().hides).isFalse()
+        // A small web page is an ad, and it is made of such things, too.
+        show(mixed("android.view.View", around = "android.webkit.WebView"))
+        assertThat(reader.read().hides).isFalse()
+        show(mixed("android.view.ViewGroup", data = listOf("androidx.compose.ui.semantics.id")))
+        assertThat(reader.read().hides).isTrue()
+    }
+
     /** Of an old menu Android tells nothing but the menu. The bar at the top must not look like a question that fills the screen. */
     @Test
     fun `a small menu alone doesn't make the screen small`() {
@@ -154,6 +200,28 @@ class ScreenReaderTest {
         assertThat(s.late).isTrue()
         assertThat(s.screen.cut).isTrue()
         assertThat(s.screen.nodes).isEmpty()
+    }
+
+    /** A shop on the web: everything down to the last line, and the button at the bottom of the screen comes last of all. */
+    @Test
+    fun `a long page gives all that can be seen before its time is over`() {
+        val root = node(null, Rect(0, 0, 720, 1_280))
+        repeat(60) { k ->
+            val top = k * 200
+            val card = node(null, Rect(0, top, 720, top + 200)).apply { isVisibleToUser = top < 1_280 }
+            repeat(30) { i -> shadowOf(card).addChild(node("Line $k $i", Rect(0, top + i, 720, top + i + 1)).apply { isVisibleToUser = top < 1_280 }) }
+            shadowOf(root).addChild(card)
+        }
+        shadowOf(root).addChild(node("Order list", Rect(0, 1_180, 720, 1_280)))
+        show(root)
+        slow = 1
+        val s = reader.read()
+        assertThat(s.late).isFalse()
+        assertThat(s.screen.cut).isFalse()
+        assertThat(s.screen.nodes.last().text).isEqualTo("Order list")
+        assertThat(s.screen.nodes.count { it.visible && it.text.orEmpty().startsWith("Line") }).isEqualTo(7 * 30)
+        // Something was left out, so words alone say nothing.
+        assertThat(s.find(node("Line 2 3", Rect(0, 600, 720, 700)))).isNull()
     }
 
     @Suppress("DEPRECATION")

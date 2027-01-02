@@ -8,6 +8,8 @@ import com.zqh7y.showonce.model.Box
  * a busy app doesn't answer in time. Only when it stays like that, the screen really hides from us.
  */
 internal class Eyes(private val read: () -> Snapshot, private val clock: () -> Long) {
+    /** Hears when reading goes differently from before. Nobody listens in the finished app. */
+    var note: (String) -> Unit = {}
     private var strangeSince = NEVER
 
     /** The empty frame of a web page, and since when it is empty. */
@@ -18,10 +20,45 @@ internal class Eyes(private val read: () -> Snapshot, private val clock: () -> L
     var last: Snapshot? = null
         private set
 
+    /** What is strange about the page, and how often in a row it was so. */
+    private var strange = ""
+    private var times = 0
+    private var slowest = 0L
+
     /** Null means: look again in a moment. */
     fun look(): Snapshot? {
         val s = read()
         last = s
+        return judged(s).also { tell(s, counts = it != null) }
+    }
+
+    private fun tell(s: Snapshot, counts: Boolean) {
+        val n = s.screen.nodes.size
+        val now = listOfNotNull(
+            s.screen.packageName,
+            "no page at all".takeIf { s.screen.hidden },
+            "nearly empty".takeIf { !s.screen.hidden && n < FEW },
+            "answers too slowly".takeIf { s.late },
+            "too long to read all of it".takeIf { s.screen.cut && !s.late },
+            "an empty web page".takeIf { gap != null },
+            "doesn't tell its presses".takeIf { s.hides },
+            "two apps at once".takeIf { s.split },
+            "waiting for it".takeIf { !counts },
+        ).joinToString(", ")
+        val millis = s.until - s.at
+        // Once for every kind of trouble, and again when it got much slower. The pages themselves are written down anyway.
+        if (now == strange && millis < slowest * 2 + SLOW) {
+            times++
+            return
+        }
+        val before = if (times > 0) " (the one before $times times more)" else ""
+        strange = now
+        slowest = millis
+        times = 0
+        note("reads $now: $n things in $millis ms$before")
+    }
+
+    private fun judged(s: Snapshot): Snapshot? {
         val empty = s.screen.webGap()
         if (empty != gap) {
             gap = empty
@@ -50,5 +87,6 @@ internal class Eyes(private val read: () -> Snapshot, private val clock: () -> L
 
         /** Every page has more than this. */
         const val FEW = 3
+        const val SLOW = 100L
     }
 }

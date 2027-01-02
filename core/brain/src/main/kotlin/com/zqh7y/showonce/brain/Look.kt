@@ -723,6 +723,8 @@ class Look(private val raw: Screen) {
     private fun isRow(child: Int, list: Int): Boolean {
         val box = nodes[child].box
         if (box.width * 10 >= nodes[list].box.width * 6) return true
+        // Lists keep things without any size, and some apps tell boxes that end before they begin. Nobody sees a row there.
+        if (box.isEmpty) return false
         val all = screen.children(list).filter { nodes[it].visible && !nodes[it].box.isEmpty }
         fun sameLine(a: Box, b: Box) = abs(a.centerY - b.centerY) * 2 < max(a.height, b.height)
         // Chips, stories and pages that go sideways: everything stands on one line.

@@ -177,13 +177,16 @@ class Press(
         return Guard.screen(look.screen, noTouch()) != null
     }
 
-    /** Android's own thing for this node, if it is still the one we looked at and no rule forbids it. */
-    private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason, enter: Boolean = false): AccessibilityNodeInfo? {
+    /**
+     * Android's own thing for this node, if it is still the one we looked at and no rule forbids it.
+     * @param exactly a button that breathes is still the same one. But where a place inside it counts, nothing may have moved at all
+     */
+    private fun allowed(at: Snapshot, look: Look, node: Int, reason: Reason, enter: Boolean = false, exactly: Boolean = false): AccessibilityNodeInfo? {
         if (reason == Reason.RUN && Guard.press(look, node, enter) != null) return null.also { why = "rule" }
         val live = at.live(node) ?: return null.also { why = "gone" }
         val old = look.screen.nodes[node]
         val still = try {
-            if (live.refresh()) isSame(live, old) else false.also { why = "gone" }
+            if (live.refresh()) isSame(live, old, exactly) else false.also { why = "gone" }
         } catch (_: RuntimeException) {
             false
         }
@@ -191,16 +194,16 @@ class Press(
         return if (reason == Reason.RUN && !mayPress()) null else live
     }
 
-    private fun isSame(live: AccessibilityNodeInfo, old: Node): Boolean {
-        why = difference(live, old)
+    private fun isSame(live: AccessibilityNodeInfo, old: Node, exactly: Boolean): Boolean {
+        why = difference(live, old, exactly)
         return why == null
     }
 
-    private fun difference(live: AccessibilityNodeInfo, old: Node): String? {
+    private fun difference(live: AccessibilityNodeInfo, old: Node, exactly: Boolean): String? {
         val r = Rect().also(live::getBoundsInScreen)
         val moved = listOf(r.left - old.box.left, r.top - old.box.top, r.right - old.box.right, r.bottom - old.box.bottom)
         when {
-            moved.any { it != 0 } -> return "moved $moved"
+            !Box(r.left, r.top, r.right, r.bottom).let { if (exactly) it == old.box else it.isAt(old.box) } -> return "moved $moved"
             !live.isVisibleToUser -> return "hidden"
             live.isEnabled != old.enabled -> return "enabled"
             idOf(live) != old.viewId -> return "id"
@@ -219,7 +222,7 @@ class Press(
     // ---- Pressing ---------------------------------------------------------------------------------------------------
 
     private fun thing(t: Target.Thing, reason: Reason): Outcome {
-        val live = allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        val live = allowed(t.at, t.look, t.node, reason, exactly = t.spot != null) ?: return Outcome.CHANGED
         if (t.byFinger) {
             val (x, y) = free(t.look, t.node, t.spot) ?: return Outcome.REFUSED
             // "Slide to pay" pays at its end.
@@ -315,15 +318,41 @@ class Press(
     /** Is the text really there? */
     private fun arrived(live: AccessibilityNodeInfo, text: String): Boolean {
         repeat(TEXT_LOOKS) {
-            if (live.refresh() && live.text?.toString().orEmpty().filterNot(Char::isWhitespace) == text.filterNot(Char::isWhitespace)) return true
+            if (live.refresh() && isWritten(text, live.text?.toString().orEmpty())) return true
             pause(TEXT_PAUSE)
         }
+        why = if (live.text.isNullOrEmpty()) "the field stays empty" else "other text in the field"
         return false
+    }
+
+    /**
+     * A field for a number often writes it in its own way: "+1 (555) 010-99". So signs in between are no other text, but every sign that
+     * was wanted has to be there. A dot or a comma isn't one of them, for it makes another amount.
+     */
+    private fun isWritten(wanted: String, there: String): Boolean {
+        fun String.seen() = filterNot { it.isWhitespace() || it.category == CharCategory.FORMAT }
+        val text = wanted.seen()
+        var next = 0
+        for (c in there.seen()) {
+            if (next < text.length && c == text[next]) {
+                next++
+            } else if (text.none(Char::isDigit) || c !in beforeDigits && (next == 0 || c !in betweenDigits)) {
+                return false
+            }
+        }
+        return next == text.length
     }
 
     private fun enter(t: Target.EnterKey, reason: Reason): Outcome {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return Outcome.REFUSED
-        val live = allowed(t.at, t.look, t.node, reason, enter = true) ?: return Outcome.CHANGED
+        var live = allowed(t.at, t.look, t.node, reason, enter = true) ?: return Outcome.CHANGED
+        // A text can be written into a field that was never pressed. Such a field says "done" to this key and does nothing.
+        if (!live.isFocused) {
+            val how = act(live, AccessibilityNodeInfo.ACTION_FOCUS, null, reason)
+            if (how == Outcome.REFUSED) act(live, AccessibilityNodeInfo.ACTION_CLICK, null, reason)
+            pause(AFTER_FOCUS)
+            live = allowed(t.at, t.look, t.node, reason, enter = true) ?: return Outcome.CHANGED
+        }
         return act(live, AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id, null, reason)
     }
 
@@ -382,8 +411,8 @@ class Press(
 
     /** Both have to be the ones that were seen, and nothing else may lie where the finger comes down. */
     private fun carry(t: Target.Carry, reason: Reason): Outcome {
-        allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
-        if (t.onto != null) allowed(t.at, t.look, t.onto, reason) ?: return Outcome.CHANGED
+        allowed(t.at, t.look, t.node, reason, exactly = true) ?: return Outcome.CHANGED
+        if (t.onto != null) allowed(t.at, t.look, t.onto, reason, exactly = true) ?: return Outcome.CHANGED
         val s = t.look.screen
         val (x, y) = t.way.first().let { (x, y) -> x.toInt() to y.toInt() }
         val hit = t.look.at(x, y)
@@ -495,6 +524,10 @@ class Press(
         private const val ECHO_BEHIND = 300L
         private const val AFTER_FOCUS = 250L
         private const val TEXT_LOOKS = 6
+
+        /** What a field puts between the digits of a number or a date. */
+        private const val beforeDigits = "(+"
+        private const val betweenDigits = ")-/:\u2010\u2011\u2013"
         private const val TEXT_PAUSE = 60L
 
         /** Where a finger goes through a list, best first. */

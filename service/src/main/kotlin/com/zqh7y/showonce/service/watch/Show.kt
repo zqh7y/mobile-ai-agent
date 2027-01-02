@@ -17,6 +17,7 @@ import com.zqh7y.showonce.service.Body
 import com.zqh7y.showonce.service.Events
 import com.zqh7y.showonce.service.Link
 import com.zqh7y.showonce.service.R
+import com.zqh7y.showonce.service.ShowOver
 import com.zqh7y.showonce.service.over.Answer
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
@@ -313,6 +314,7 @@ internal class Show(
                 shown = Shown(steps, if (why == ShowEnd.DONE && mind.isEndLost) ShowEnd.END_LOST else why)
             }
         } finally {
+            body.listener?.invoke(ShowOver(shown.end.name, shown.steps))
             body.worker.forgetAll()
             body.main.post {
                 body.main.removeCallbacks(unnote)

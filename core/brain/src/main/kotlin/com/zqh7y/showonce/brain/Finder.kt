@@ -336,6 +336,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (mark.tab != null && tab != null && tab != mark.tab) return@lazy true
             was.size >= 2 && was.count { it in print.ids || isOnPage(it) } < was.size * config.otherScreen
         }
+
         /** Surely the page from the show. After an update that renamed all ids, only the texts can tell. */
         val isKnownPage: Boolean by lazy(LazyThreadSafetyMode.NONE) {
             sameScreen >= config.knownScreen || idTrust < 0.3 && mark.screen.texts.isNotEmpty() && sameTexts >= config.knownScreen
@@ -576,7 +577,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                 Numbers.withoutCount(a.clean).let { it.any(Char::isLetter) && it == Numbers.withoutCount(b.clean) } -> TextMatch.COUNTER
 
             m == TextMatch.OTHER && Compare.longerForm(a, b) -> TextMatch.ALMOST
+
             m == TextMatch.NUMBER && !scene.mark.numberIsName && !scene.look.isNumbered(b) && Compare.mayCount(a, b) -> TextMatch.COUNTER
+
             else -> m
         }
     }

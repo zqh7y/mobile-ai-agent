@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.model
 
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,6 +25,18 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
             .takeUnless { it.isEmpty }
 
     fun moved(dx: Int, dy: Int): Box = Box(left + dx, top + dy, right + dx, bottom + dy)
+
+    /**
+     * Is it still at this place? Some buttons breathe or tremble without end, so that somebody presses them. They never stand still, but a
+     * finger that wants the one box always meets the other.
+     */
+    fun isAt(other: Box): Boolean {
+        if (this == other) return true
+        if (isEmpty || other.isEmpty) return false
+        val shift = min(min(other.width, other.height) / 8, 12)
+        return abs(centerX - other.centerX) <= shift && abs(centerY - other.centerY) <= shift &&
+            abs(width - other.width) * 10 <= other.width && abs(height - other.height) * 10 <= other.height
+    }
 }
 
 /** What a thing on the screen is, no matter how the app was built. */

@@ -10,18 +10,19 @@ import java.util.zip.GZIPOutputStream
 class Kept(context: Context) {
     private val runs = File(context.filesDir, "runs")
 
-    fun keep(name: String, text: String) = quietly {
+    fun keep(name: String, lines: Sequence<String>) = quietly {
         runs.mkdirs()
-        GZIPOutputStream(File(runs, name + ENDING).outputStream()).use { it.write(text.encodeToByteArray()) }
+        GZIPOutputStream(File(runs, name + ENDING).outputStream()).bufferedWriter().use { to -> lines.forEach { to.appendLine(it) } }
         all().drop(MOST).forEach { it.delete() }
     }
 
     fun all(): List<File> = runs.listFiles().orEmpty().sortedByDescending { it.lastModified() }
 
-    fun read(f: File): String = try {
-        GZIPInputStream(f.inputStream()).use { it.readBytes() }.decodeToString()
+    /** In words, for the one who looks at it. */
+    fun read(f: File): List<String> = try {
+        GZIPInputStream(f.inputStream()).bufferedReader().useLines(Readable::of)
     } catch (_: IOException) {
-        ""
+        emptyList()
     }
 
     fun forget() {

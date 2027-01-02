@@ -372,8 +372,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             }
 
             TouchKind.TWICE -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false, twice = true)
+
             TouchKind.HOLD -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = true)
+
             TouchKind.MOVE -> moved(l, e)
+
             TouchKind.PINCH, TouchKind.OUTSIDE -> Unit
         }
     }

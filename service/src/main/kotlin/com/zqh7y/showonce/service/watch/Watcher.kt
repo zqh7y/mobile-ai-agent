@@ -17,6 +17,7 @@ import com.zqh7y.showonce.model.Dot
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.TouchKind
 import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.service.Body
@@ -101,6 +102,20 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     /** What was pressed by name the last time, and when. */
     private var lastNamed: Box? = null
     private var namedAt = Long.MIN_VALUE / 2
+
+    /** The page on which that was, and since when an app changed something the last time. */
+    private var namedOn: Screen? = null
+
+    @Volatile
+    private var lastChange = Long.MIN_VALUE / 2
+
+    /** Apps that say "done" to a press by name and do nothing. There a finger has to do it. */
+    private val deaf = HashSet<String>()
+
+    /** Only for the one who looks for a mistake: what was passed on or told, and whether something came of it. */
+    private var clickAt = NEVER
+    private var isLost = false
+    private var never = 0
 
     @Volatile
     private var passing = false
@@ -188,6 +203,18 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
             is Order.Again -> plan(o.millis)
 
+            Order.Missed -> {
+                body.note(
+                    when {
+                        ordered -> "missed: the page under the glass wasn't known"
+                        clickAt == NEVER || downAt != NEVER && clickAt < downAt -> "missed: the app never said what was pressed"
+                        isLost -> "missed: the app said what was pressed, but it isn't on the page we know"
+                        else -> "missed: the page we know is too old, or cut off"
+                    },
+                )
+                tell(o)
+            }
+
             else -> tell(o)
         }
     }
@@ -234,6 +261,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         val copy = AccessibilityEvent.obtain(e)
         val at = clock.ofEvent(e.eventTime)
         val ours = passing && !untold
+        val from = e.packageName
+        if (e.eventType in changes && from != null && from != body.words.context.packageName && from != SYSTEM_UI) lastChange = clock.running()
         body.worker.now {
             late(at)
             if (!ended) hear(copy, at, ours)
@@ -267,7 +296,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
                 // A list also calls it scrolling when it only has new rows.
                 val moved = Build.VERSION.SDK_INT < Build.VERSION_CODES.P || e.scrollDeltaX != 0 || e.scrollDeltaY != 0
                 tellInOrder(at) { give(Sign.Scrolled(at, moved)) }
-                changed(at)
+                changed(at, if (moved) AFTER_SCROLL else QUIET)
             }
 
             else -> {
@@ -288,6 +317,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             // What the press itself changed comes later than any finger can be.
             val changed = changedAt != NEVER && changedAt < downAt + STILL_DOWN
             val node = snapshot?.pressed(e, source, changed)
+            clickAt = at
+            isLost = node == null
             val hold = e.eventType == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED
             // An app does its own work first. Then "Send" says "Sent" before we hear of the press, and the next look has to tell.
             val same = source?.let { snapshot?.same(it) }?.takeIf { it != node }
@@ -315,12 +346,16 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
     // ---- Looking ----------------------------------------------------------------------------------------------------
 
-    private fun changed(at: Long) {
+    private fun changed(at: Long, quiet: Long = QUIET) {
         dirty = true
         if (changedAt == NEVER && at > (snapshot?.at ?: 0)) changedAt = at
         if (firstChange == 0L) firstChange = at
         // As soon as the page is quiet, but not later than this.
-        val wait = minOf(QUIET, (firstChange + MOST - at).coerceAtLeast(0))
+        // A big page that never stands still would otherwise be read all the time, and a finger would wait for the end of it.
+        // Just after a press everything that comes is news.
+        val isCalm = at > maxOf(lastTouch, openedAt) + CALM
+        val most = if (isCalm) maxOf(MOST, reading * REST).coerceAtMost(LONGEST_REST) else MOST
+        val wait = minOf(quiet, (firstChange + most - at).coerceAtLeast(0))
         plan(maxOf(wait, holdUntil - clock.running()))
     }
 
@@ -328,6 +363,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
     private fun look() {
         if (ended) return
+        never = if (firstChange != 0L && clock.running() - firstChange >= MOST) never + 1 else 0
+        if (never == NEVER_QUIET) body.note("the page is never quiet")
         firstChange = 0
         dirty = false
         val s = body.eyes.look()
@@ -442,10 +479,12 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             if (ended) return@now
             returned = 0
             // What was bare a second ago may be full by now, and he pressed something he sees.
-            val known = !dirty && snapshot?.let(::isBare) != true || lookNow()
+            val known = !dirty && snapshot?.let(::isBare) != true || lookNow(if (t.kind.isPress) UNTIL_READ else UNTIL_SCROLL)
             tellAll()
             val touch = RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis, t.stood, between(t))
             when {
+                known && isRepeated(t) && helpedNow(t, touch) -> Unit
+
                 known || stillKnows(t) -> {
                     give(Sign.OnGlass(t.downAt, touch))
                     passOn(t)
@@ -480,8 +519,8 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
      * Reads the page a finger on the glass is on. The app hasn't got the touch yet, so it may take a moment. False when
      * the app doesn't answer: then nobody knows what the finger is on, and the page before it would be a wrong guess.
      */
-    private fun lookNow(): Boolean {
-        val end = clock.running() + UNTIL_READ
+    private fun lookNow(most: Long): Boolean {
+        val end = clock.running() + most
         while (true) {
             look()
             if (!dirty) return true
@@ -531,7 +570,46 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
     }
 
     private fun passOn(t: Touch) {
+        val from = clock.running()
         if (t.kind != TouchKind.TAP || !byName(t)) byFinger(t)
+        tellAnswer(from, t.downAt)
+    }
+
+    /** Whether the app did anything at all after that. */
+    private fun tellAnswer(at: Long, downAt: Long) {
+        if (body.listener == null) return
+        body.worker.later(UNTIL_ANSWERED, ANSWER) {
+            val how = if (lastChange >= at) "the app answered" else "nothing changed after it"
+            body.note("passed on ${at - downAt} ms after the finger, $how")
+        }
+    }
+
+    /** The same button once more on the very same page, and the app said nothing since: the first press by name never arrived. */
+    private fun isRepeated(t: Touch): Boolean {
+        val s = snapshot?.screen ?: return false
+        if (t.kind != TouchKind.TAP || t.downAt - namedAt !in TWO_PRESSES..SOON || lastChange > namedAt || s != namedOn) return false
+        val i = mind.page?.takeIf { it.isOf(s) }?.pressedAt(t.x.toInt(), t.y.toInt()) ?: return false
+        return s.nodes[i].box == lastNamed
+    }
+
+    /**
+     * Presses it with a finger and looks whether that did it. Then both presses are one, and the first of them was told already. An app
+     * whose buttons simply show nothing got two presses.
+     */
+    private fun helpedNow(t: Touch, touch: RawTouch): Boolean {
+        val s = snapshot ?: return false
+        val from = clock.running()
+        byFinger(t, isSecret = true)
+        var waited = 0L
+        while (lastChange < from && waited < UNTIL_HELPED) {
+            pause(UNTIL_CLEAR)
+            waited += UNTIL_CLEAR
+        }
+        val isDeaf = lastChange >= from || body.eyes.look()?.let { it.screen != s.screen } == true
+        body.note("pressed again by finger: " + if (isDeaf) "the app doesn't hear presses by name" else "still nothing")
+        lastNamed = null
+        if (isDeaf) deaf += s.screen.packageName else give(Sign.OnGlass(t.downAt, touch))
+        return true
     }
 
     /**
@@ -543,24 +621,29 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         val l = mind.page?.takeIf { it.isOf(s.screen) } ?: return false
         val i = l.pressedAt(t.x.toInt(), t.y.toInt()) ?: return false
         val n = s.screen.nodes[i]
-        if (!n.clickable || !n.enabled || n.editable || n.role in needFinger) return false
+        if (!n.clickable || !n.enabled || n.editable || n.role in needFinger || s.screen.packageName in deaf) return false
         // Pressed again so soon? Then it didn't help the first time.
         val again = lastNamed == n.box && clock.running() - namedAt < SOON
         lastNamed = if (again) null else n.box
         namedAt = clock.running()
+        namedOn = s.screen
         if (again) return false
         passing = true
         val how = body.press.press(Target.Thing(s, l, i), Reason.PASSED_ON)
         passing = false
+        if (how != Outcome.DONE) body.note("pressed by name: $how ${body.press.why.orEmpty()}")
         // Without an answer in time the app may still do it. The finger mustn't press it a second time.
         return how == Outcome.DONE || how == Outcome.UNSURE
     }
 
-    /** Takes the glass away for a moment and repeats the touch at the same place. */
-    private fun byFinger(t: Touch) {
+    /**
+     * Takes the glass away for a moment and repeats the touch at the same place.
+     * @param isSecret nobody is told, because it isn't clear yet what this press was
+     */
+    private fun byFinger(t: Touch, isSecret: Boolean = false) {
         passing = true
         val from = clock.running()
-        tellInOrder(from) { give(Sign.Covered(from, on = false)) }
+        if (!isSecret) tellInOrder(from) { give(Sign.Covered(from, on = false)) }
         body.worker.onMain { touchable(false) }
         var tries = 0
         do {
@@ -568,15 +651,17 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             // Android needs a few frames until it knows that the glass takes no touches.
             pause(if (tries == 0) UNTIL_CLEAR else UNTIL_CLEAR * 2)
             val own = OwnFinger(t.x, t.y, clock.running()).also { ownFinger = it }
-            body.press.press(Target.Fingers(t.tracks), Reason.PASSED_ON)
+            val how = body.press.press(Target.Fingers(t.tracks), Reason.PASSED_ON)
+            if (how != Outcome.DONE) body.note("passed on by finger: $how")
             own.until = clock.running()
             // After this the main thread has seen whatever landed on the glass.
             body.worker.onMain {}
+            if (cameBack) body.note("the finger came back from the glass")
         } while (cameBack && ++tries < MOST_TRIES)
         body.worker.onMain { touchable(true) }
         passing = false
         val until = clock.running()
-        tellInOrder(until) { give(Sign.Covered(until)) }
+        if (!isSecret) tellInOrder(until) { give(Sign.Covered(until)) }
     }
 
     private fun pause(millis: Long) {
@@ -664,8 +749,20 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
         const val FITTED = "fitted"
         const val TELL = "tell"
         const val DOT = "dot"
+        const val ANSWER = "answer"
         const val QUIET = 120L
+
+        /** For 200 ms after a page was scrolled, Android hands out every single thing on it on its own, and that takes many times as long. */
+        const val AFTER_SCROLL = 220L
         const val MOST = 600L
+
+        /** After reading it rests so many times as long, but never longer than this. */
+        const val REST = 3
+        const val LONGEST_REST = 2_000L
+        const val CALM = 2_000L
+
+        /** So often in a row it had to be read while it still changed. */
+        const val NEVER_QUIET = 5
         const val HOLD = 400L
         const val STILL_DOWN = 60L
         const val AFTER_CLICK = 180L
@@ -680,6 +777,16 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
         /** So long a finger on the glass waits for a page that isn't there yet. */
         const val UNTIL_READ = 2_500L
+
+        /** Whoever scrolls wants to see it move. What is under his finger matters less. */
+        const val UNTIL_SCROLL = 600L
+
+        /** An app shows that it was pressed within this time. */
+        const val UNTIL_HELPED = 600L
+        const val UNTIL_ANSWERED = 1_500L
+
+        /** Faster than this nobody can know yet that the first press did nothing. */
+        const val TWO_PRESSES = 500L
         const val NEVER = Long.MAX_VALUE
         const val SHORTEST_WAIT = 20L
         const val LONGEST_LAG = 1_500L
@@ -689,6 +796,14 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
 
         /** A post with its picture is at least such a part of the page, and a button never is. */
         const val BIG = 6
+
+        /** What an app says when something on its page became different. */
+        val changes = setOf(
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            AccessibilityEvent.TYPE_VIEW_SCROLLED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED,
+        )
 
         /** Where exactly the finger lands matters here. */
         val needFinger = setOf(Role.SLIDER, Role.PICKER, Role.WEB, Role.PAGER, Role.LIST, Role.GRID)

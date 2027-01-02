@@ -380,8 +380,8 @@ internal class Runner(
         val old = seen ?: return Outcome.CHANGED
         // Only what we saw last can be pressed.
         if (e.look != null && e.look !== old.second) return Outcome.CHANGED
-        val (snapshot, last) = if (e.action.isAimed) lookAgain() ?: return Outcome.CHANGED else old
-        val a = if (e.action.isAimed) machine.again(e, last) ?: return Outcome.CHANGED else e.action
+        val (snapshot, last) = if (e.action.isAimed) lookAgain() ?: return changed("the page didn't come once more") else old
+        val a = if (e.action.isAimed) machine.again(e, last) ?: return changed("the button is gone, or another one now") else e.action
         val s = last.screen
         return when (a) {
             is Action.Open -> if (body.phone.open(a.packageName, a.atStart)) Outcome.DONE else Outcome.REFUSED
@@ -412,14 +412,36 @@ internal class Runner(
         }
     }
 
+    private fun changed(why: String): Outcome {
+        if (mayPress) body.note("not pressed: $why")
+        return Outcome.CHANGED
+    }
+
     private fun track(a: Action.SwipeOver, way: List<Pair<Float, Float>>): Track = a.stood.let { stood ->
         val millis = a.millis ?: SWIPE_MILLIS
         val turns = a.via.isNotEmpty()
         if (stood == null) Track(way, 0, millis, turns = turns) else Track(way, 0, millis, stood + Press.HOLD_MORE, Press.REST_MILLIS, turns)
     }
 
-    /** The ring was on the screen, and perhaps something was written down. Meanwhile the page can be another one. */
-    private fun lookAgain(): Pair<Snapshot, Look>? = body.eyes.look()?.let { it to Look(it.screen) }?.also { seen = it }
+    /**
+     * The ring was on the screen, and perhaps something was written down. Meanwhile the page can be another one. A big app that is busy
+     * for a moment doesn't answer at once, and that alone says nothing about the button.
+     */
+    private fun lookAgain(): Pair<Snapshot, Look>? {
+        val end = now() + UNTIL_ANSWER
+        repeat(MOST_LOOKS) {
+            if (!mayPress) return null
+            body.eyes.look()?.let { s -> return (s to Look(s.screen)).also { seen = it } }
+            if (now() > end) return null
+            try {
+                Thread.sleep(UNTIL_ANSWER / MOST_LOOKS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return null
+            }
+        }
+        return null
+    }
 
     private fun press(t: Target): Outcome = body.press.press(t, Reason.RUN)
 
@@ -641,6 +663,10 @@ internal class Runner(
         const val AGAIN = 250L
         const val SECOND = 1_000L
         const val SWIPE_MILLIS = 180L
+
+        /** So long an app that is busy may take to show its page once more, right before a press. */
+        const val UNTIL_ANSWER = 1_500L
+        const val MOST_LOOKS = 10
         const val OUR_CALL = 15_000L
 
         /** So long a message waits for its note at most. */

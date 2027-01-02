@@ -17,7 +17,10 @@ internal object SameThing {
         if (old.screen.packageName != now.screen.packageName) return null
         val title = Compare.texts(old.screen.title, now.screen.title)
         if (old.screen.title != now.screen.title && title != TextMatch.SAME && title != TextMatch.COUNTER) return null
-        val alike = now.screen.nodes.indices.filter { now.visible(it) && looksAlike(old, node, now, it) }
+        val near = now.screen.nodes.indices.filter { now.visible(it) && looksAlike(old, node, now, it) }
+        // A button that breathes is never in the very same box again.
+        val box = old.screen.nodes[node].box
+        val alike = near.filter { now.screen.nodes[it].box == box }.ifEmpty { near }
         // A tile of a web page can lie in a box of the same size that is pressed and called the same.
         val isInner = old.screen.upwards(node).any { old.screen.nodes[it].box == old.screen.nodes[node].box && old.screen.nodes[it].clickable }
         return (alike.firstOrNull { it == node } ?: if (isInner) alike.lastOrNull() else alike.firstOrNull())?.takeIf { isSameOwner(old, node, now, it) }
@@ -26,7 +29,7 @@ internal object SameThing {
     private fun looksAlike(old: Look, a: Int, now: Look, b: Int): Boolean {
         val x = old.screen.nodes[a]
         val y = now.screen.nodes[b]
-        if (x.box != y.box || x.role != y.role || x.viewId != y.viewId || x.clickable != y.clickable) return false
+        if (!y.box.isAt(x.box) || x.role != y.role || x.viewId != y.viewId || x.clickable != y.clickable) return false
         if (x.enabled != y.enabled || x.password != y.password || x.editable != y.editable) return false
         // A text somebody began to write belongs to him.
         if (x.editable) return x.text == y.text

@@ -338,11 +338,23 @@ class ShownAndDoneTest {
         }
 
         override fun pressed(name: String?) {
-            if (name == "Main menu") isMenu = true else if (name == "Unread" && !isList) isList = true else isList = false
+            if (name == "Main menu") {
+                isMenu = true
+            } else if (name == "Unread" && !isList) {
+                isList = true
+            } else {
+                isList = false
+            }
         }
 
         override fun back() {
-            if (isList) isList = false else if (isMenu) isMenu = false else isOpen = false
+            if (isList) {
+                isList = false
+            } else if (isMenu) {
+                isMenu = false
+            } else {
+                isOpen = false
+            }
         }
     }
 

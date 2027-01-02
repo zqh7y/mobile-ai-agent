@@ -104,7 +104,7 @@ class ScreenReader(
             emptyList()
         }
         val metrics = service.resources.displayMetrics
-        val out = Reading(at, metrics.widthPixels.toLong() * metrics.heightPixels)
+        val out = Reading(at, metrics.widthPixels, metrics.heightPixels)
         val active = all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }
             ?: all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused }
             ?: all.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -167,7 +167,8 @@ class ScreenReader(
         return if (right > 0 && bottom > 0) Box(0, 0, right, bottom) else null
     }
 
-    private inner class Reading(private val at: Long, private val screen: Long) {
+    private inner class Reading(private val at: Long, private val width: Int, private val height: Int) {
+        private val screen = width.toLong() * height
         private val nodes = ArrayList<Node>()
         private val live = ArrayList<AccessibilityNodeInfo>()
         private val windows = ArrayList<WindowInfo>()
@@ -182,6 +183,15 @@ class ScreenReader(
         private var seen = 0
         private var hides = false
         private var late = false
+
+        /** Some parts out of sight were left closed, because the page already took too long. */
+        private var isShort = false
+
+        /** Some button has an id from the app's own resources, whether or not it still says anything. */
+        private var isNamed = false
+
+        /** How every one of [nodes] came to be on the page: one of [REAL], [DRAWN], [WEB]. */
+        private val made = ArrayList<Int>()
         private val rect = Rect()
 
         fun window(w: AccessibilityWindowInfo, kind: WindowKind, packageName: String?, active: Boolean = false): Int {
@@ -233,9 +243,10 @@ class ScreenReader(
             val todo = ArrayDeque<Todo>()
             todo.addLast(Todo(root, -1, 0))
             while (todo.isNotEmpty()) {
-                late = late || clock() - at > MOST_MILLIS
+                val spent = clock() - at
+                late = late || spent > MOST_MILLIS
                 // The app isn't slow, its page is long. So this never takes as long as waiting for an app that hardly answers.
-                val isEnough = thinned && !late && (seen >= Screen.MAX_NODES * MOST_ROUNDS || clock() - at > MOST_MILLIS / 2)
+                val isEnough = thinned && !late && (seen >= Screen.MAX_NODES * MOST_ROUNDS || spent > MOST_MILLIS / 2)
                 if (late || isEnough) {
                     cut = true
                     return
@@ -253,6 +264,10 @@ class ScreenReader(
                 nodes += node(t.info, t.parent, t.child, window)
                 live += t.info
                 val me = nodes.lastIndex
+                if (spent > HURRY_MILLIS && isOutside(nodes[me])) {
+                    isShort = isShort || t.info.childCount > 0
+                    continue
+                }
                 for (i in t.info.childCount - 1 downTo 0) {
                     val c = try {
                         t.info.getChild(i)
@@ -262,6 +277,13 @@ class ScreenReader(
                     if (c != null) todo.addLast(Todo(c, me, i))
                 }
             }
+        }
+
+        /** Nobody sees it, and nothing in it reaches the screen. An empty box says nothing about what is inside. */
+        private fun isOutside(n: Node): Boolean {
+            val b = n.box
+            if (n.visible || b.width <= 0 || b.height <= 0) return false
+            return b.bottom <= 0 || b.right <= 0 || b.top >= height || b.left >= width
         }
 
         /**
@@ -281,10 +303,12 @@ class ScreenReader(
                 val n = nodes[i]
                 nodes[next] = if (n.parent < 0) n else n.copy(parent = moved[n.parent])
                 live[next] = live[i]
+                made[next] = made[i]
                 moved[i] = next++
             }
             nodes.subList(next, nodes.size).clear()
             live.subList(next, live.size).clear()
+            made.subList(next, made.size).clear()
             thinned = true
             return moved
         }
@@ -298,6 +322,11 @@ class ScreenReader(
             // A big thing that says nothing about itself is a drawing: a game, a map, a chart. Nobody tells where it is pressed.
             val silent = className == PLAIN && n.childCount == 0 && !n.isClickable && n.text == null && n.contentDescription == null
             if (silent && n.isVisibleToUser && rect.width() * rect.height() * 5L > screen) hides = true
+            val isButton = n.isClickable && n.isVisibleToUser && windows.getOrNull(window)?.kind == WindowKind.APP
+            if (isButton && n.viewIdResourceName?.contains(RESOURCE) == true) isNamed = true
+            val how = made(n, className, if (parent < 0) REAL else made[parent])
+            made += how
+            if (isButton && how == DRAWN) hides = true
             val rows = n.collectionInfo
             val row = n.collectionItemInfo
             val password = n.isPassword
@@ -340,6 +369,18 @@ class ScreenReader(
             )
         }
 
+        /**
+         * Compose draws its buttons itself and doesn't say when a finger presses one. In a finished app its own name is mostly gone.
+         * But only a thing that is drawn calls itself a plain view and still has something inside, and only Compose numbers its parts.
+         */
+        private fun made(n: AccessibilityNodeInfo, className: String?, around: Int): Int = when {
+            className != null && "WebView" in className -> WEB
+            around != REAL -> around
+            className == PLAIN && n.childCount > 0 -> DRAWN
+            n.availableExtraData.orEmpty().any { it.startsWith(DRAWN_DATA) } -> DRAWN
+            else -> REAL
+        }
+
         fun done(whole: Box, split: Boolean, rtl: Boolean): Snapshot {
             val screen = Screen(
                 packageName = front ?: windows.filter { it.kind == WindowKind.SYSTEM }.maxByOrNull { it.box.area }?.packageName.orEmpty(),
@@ -353,7 +394,7 @@ class ScreenReader(
                 hidden = hidden,
                 cut = cut,
             )
-            return Snapshot(screen, live, at, clock(), hides || isUnnamed(), late, split, whole = !cut && !thinned)
+            return Snapshot(screen, live, at, clock(), hides || isUnnamed(), late, split, whole = !cut && !thinned && !isShort)
         }
 
         /**
@@ -362,7 +403,7 @@ class ScreenReader(
          */
         private fun isUnnamed(): Boolean {
             val buttons = nodes.filter { it.clickable && it.visible && windows.getOrNull(it.window)?.kind == WindowKind.APP }
-            return buttons.size >= FEW_BUTTONS && buttons.none { it.viewId != null }
+            return buttons.size >= FEW_BUTTONS && !isNamed && buttons.none { it.viewId != null }
         }
     }
 
@@ -378,16 +419,36 @@ class ScreenReader(
         /** An app that is stuck must not take us with it. */
         const val MOST_MILLIS = 1_500L
 
+        /** From here on, what is out of sight isn't opened any more. So a long page still gives all that can be seen. */
+        const val HURRY_MILLIS = 600L
+
         /** A page that is many times too long isn't read any further, even when nearly nothing of it is in sight. */
         const val MOST_ROUNDS = 5
 
         /** Throwing out less than this isn't worth it. */
         const val ROOM = 100
 
-        /** Compose draws its buttons itself and doesn't say when a finger presses one. */
+        const val REAL = 0
+        const val DRAWN = 1
+        const val WEB = 2
+        const val DRAWN_DATA = "androidx.compose.ui.semantics"
+
+        /** Toolkits that draw their buttons themselves and don't say when a finger presses one. */
         val hidingViews = listOf("ComposeView", "FlutterView", "ReactRootView", "UnityPlayer", "GLSurfaceView", "SurfaceView")
     }
 }
 
-/** Some toolkits, like Flutter, give everything an empty id. That is none at all, or all their buttons would look alike. */
-internal fun idOf(n: AccessibilityNodeInfo): String? = n.viewIdResourceName?.ifEmpty { null }
+/**
+ * Some toolkits, like Flutter, give everything an empty id. And many big apps are packed so that all their ids have one and the same
+ * name, which no real name could be ("0_resource_name_obfuscated", "(name removed)"). That is none at all, or all their buttons
+ * would look alike.
+ */
+internal fun idOf(n: AccessibilityNodeInfo): String? {
+    val id = n.viewIdResourceName?.ifEmpty { null } ?: return null
+    // What a web page or Compose calls its parts is no name of a resource and can be anything.
+    val name = id.substringAfter(RESOURCE, missingDelimiterValue = "").ifEmpty { return id }
+    return id.takeIf { RESOURCE_NAME.matches(name) }
+}
+
+private const val RESOURCE = ":id/"
+private val RESOURCE_NAME = Regex("[A-Za-z_][A-Za-z0-9_.$-]*")

@@ -60,6 +60,9 @@ sealed interface Move {
 /** How long the seeker is patient, in milliseconds. */
 data class Patience(
     val still: Long = 90,
+
+    /** A button that breathes never stands still. If it stays at its place for so long, it isn't on its way anywhere. */
+    val stays: Long = 450,
     val fast: Long = 100,
     val slow: Long = 250,
     val fastFor: Long = 2_000,
@@ -145,6 +148,10 @@ class Seeker(
 
     private var foundBox: Box? = null
     private var foundAt = 0L
+
+    /** Since then it hasn't left its place, even when it never stood still there. */
+    private var placeBox: Box? = null
+    private var placeAt = 0L
 
     /** The same for the button that closes a known pop-up. */
     private var closeBox: Box? = null
@@ -239,7 +246,10 @@ class Seeker(
 
         val said = finder.find(look, step, hash, turner?.today, title, passed)
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
-        if (answer !is Answer.Found) foundBox = null
+        if (answer !is Answer.Found) {
+            foundBox = null
+            placeBox = null
+        }
         if (answer != Answer.AlreadyDone) doneSince = -1
         if (answer !is Answer.Unsure && !(answer is Answer.Found && isSecond(look))) unsureSince = -1
         if (answer !is Answer.InTheWay) {
@@ -303,14 +313,22 @@ class Seeker(
         }
         toTop(look, a.node, now)?.let { return it }
         val n = look.screen.nodes[a.node]
-        if (n.box != foundBox) {
+        if (placeBox?.let(n.box::isAt) != true) {
+            placeBox = n.box
+            placeAt = now
+        }
+        val isStill = n.box == foundBox
+        if (!isStill) {
             foundBox = n.box
             foundAt = now
+        }
+        val stays = now - placeAt >= patience.stays
+        if (!isStill && !stays) {
             // On a long page the way to it takes its time.
             val since = maxOf(started, scrolling?.at ?: started)
             return if (now - since > limit) Move.AskShow else Move.Wait(patience.fast, isSlow(now))
         }
-        if (now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
+        if (!stays && now - foundAt < patience.still) return Move.Wait(patience.still - (now - foundAt), isSlow(now))
         return if (isInUse(look, a.node, step, mayReplace, ownTexts)) Move.FieldInUse(a.node) else Move.Press(a.node, a.learned)
     }
 
