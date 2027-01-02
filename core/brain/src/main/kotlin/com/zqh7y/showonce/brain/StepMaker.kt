@@ -154,7 +154,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** Steps that send such an answer. */
     private val answers = HashSet<String>()
-    private var pendingSwipes = ArrayList<Pair<Swipe, RawTouch>>()
+    private var pendingSwipes = ArrayList<Swiped>()
+
+    /** @property on the page before it. */
+    private class Swiped(val swipe: Swipe, val touch: RawTouch, val on: Look)
 
     /** The finger rested on it and then moved. Nobody knows yet whether it came along. */
     private var held: Held? = null
@@ -414,6 +417,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (isForbiddenApp(l, node?.let { l.screen.nodes[it].window } ?: l.windowAt(x, y))) return
         val pkg = l.screen.packageName
         val s = l.screen
+        // Nothing says tomorrow that the pages have to be turned first, and the same button on the first one would be pressed.
+        val on = pendingSwipes.firstOrNull()?.on
+        if (on != null && node != null && l.openTab(hash) == null && Pagers.turned(on, l) && Pagers.hadSame(on, l, node)) flushSwipes()
         pendingSwipes.clear()
 
         val rule = node?.let { Guard.press(l, it) }
@@ -588,7 +594,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             pushedAt = e.at
         }
         if (isPages) {
-            pendingSwipes += swipe to e
+            pendingSwipes += Swiped(swipe, e, l)
         } else if (container == null && Place.isDrawing(l, node)) {
             held = null
             pulled(swipe, l, e, node)
@@ -697,13 +703,14 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     private fun flushSwipes() {
-        for ((swipe, touch) in pendingSwipes.toList()) {
+        for (p in pendingSwipes.toList()) {
+            val touch = p.touch
             val s = look?.screen ?: break
             start(
                 Step(
                     nextId(),
                     StepKind.SWIPE,
-                    values = StepValues(swipe = swipe, x = touch.x.toFloat() / s.width, y = touch.y.toFloat() / s.height, appPackage = s.packageName),
+                    values = StepValues(swipe = p.swipe, x = touch.x.toFloat() / s.width, y = touch.y.toFloat() / s.height, appPackage = s.packageName),
                     wait = waited(touch.at),
                 ),
                 touch.at,

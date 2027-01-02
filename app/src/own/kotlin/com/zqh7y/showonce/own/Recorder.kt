@@ -34,6 +34,13 @@ class Recorder(private val kept: Kept) {
 
             is RunEvent.Acted -> note("acted ${what.how} ${what.why.orEmpty()}")
 
+            // Why a run stands still or ended is only clear with what he did meanwhile.
+            is RunEvent.Touched -> note("a finger of yours" + if (what.onPage) "" else " on our bar")
+
+            is RunEvent.UserPressed -> note("you pressed ${what.node}")
+
+            is RunEffect.Paused -> note("waits for you")
+
             is RunEffect.Act -> note("does ${what.action}")
 
             is RunEffect.Ask -> {
@@ -86,7 +93,7 @@ class Recorder(private val kept: Kept) {
 
     private fun ran(r: RunResult) {
         note(
-            "ends " + r.javaClass.simpleName + when (r) {
+            Readable.END + r.javaClass.simpleName + when (r) {
                 is RunResult.Failed -> " ${r.reason} ${r.problem ?: ""} at ${r.at}"
                 is RunResult.Stopped -> " ${r.reason} at ${r.at}"
                 is RunResult.Done -> ""

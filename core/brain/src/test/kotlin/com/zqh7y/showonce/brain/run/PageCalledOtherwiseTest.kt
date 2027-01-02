@@ -57,7 +57,13 @@ class PageCalledOtherwiseTest {
         }
     }
 
-    private fun run(rows: List<String>, row: String, shown: Map<String, String>, today: Map<String, String>): Pair<RunResult, List<String>> {
+    private fun run(
+        rows: List<String>,
+        row: String,
+        shown: Map<String, String>,
+        today: Map<String, String>,
+        wasLoading: Boolean = false,
+    ): Pair<RunResult, List<String>> {
         val show = Rows(rows, shown)
         val list = show.list()
         val page = show.behind(row)
@@ -69,7 +75,7 @@ class PageCalledOtherwiseTest {
             listOf(
                 Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.tools", appName = "Tools")),
                 Step("s2", StepKind.PICK_IN_LIST, MarkMaker.mark(list, n, hash, after = page), expected = Expected(newScreen = true, anyChange = true, screen = print)),
-                Step("s3", StepKind.PRESS, marks.of(page, "Begin now")),
+                Step("s3", StepKind.PRESS, marks.of(page, "Begin now").let { if (wasLoading) it.copy(heading = null) else it }),
             ),
             salt = "m",
             hasRun = true,
@@ -95,5 +101,13 @@ class PageCalledOtherwiseTest {
         val (r, log) = run(rows, "Mia Berg", shown, shown + ("Mia Berg" to "Mia"))
         assertThat(log).doesNotContain("press Begin now")
         assertThat(r).isNotInstanceOf(RunResult.Done::class.java)
+    }
+
+    @Test
+    fun `a page that got its title late in the show is no stranger`() {
+        val rows = listOf("Ping", "Active risk detected", "Security", "Lookup")
+        val titles = mapOf("Active risk detected" to "Security", "Security" to "Security", "Ping" to "Ping", "Lookup" to "Lookup")
+        val (_, log) = run(rows, "Active risk detected", titles, titles, wasLoading = true)
+        assertThat(log).containsExactly("press Active risk detected", "press Begin now").inOrder()
     }
 }

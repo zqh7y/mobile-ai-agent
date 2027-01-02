@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.brain.watch
 
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.Pagers
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.model.Node
@@ -60,11 +61,11 @@ internal object Swipes {
 
     private fun windows(l: Look) = l.screen.windows.filter { it.kind == WindowKind.APP }.map { it.title to it.box }
 
-    /** Another tab of the same page is open. */
+    /** Another tab of the same page is open, or another page of a big pager. */
     fun turned(before: Look, now: Look, hash: WordHash): Boolean {
         val a = before.openTab(hash)
         val b = now.openTab(hash)
-        return a != null && b != null && a != b
+        return a != null && b != null && a != b || Pagers.turned(before, now)
     }
 
     private fun name(l: Look, row: Int): String? = l.rowName(row)?.let { l.screen.nodes[it].text ?: l.screen.nodes[it].description }

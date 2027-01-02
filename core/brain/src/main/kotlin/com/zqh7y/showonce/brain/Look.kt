@@ -886,6 +886,12 @@ class Look(private val raw: Screen) {
         if (first != null && nodes[row].box.width * 10 < area.width * 6 && isTinyNumber(first, texts)) {
             return texts.filter { nodes[it].text.orEmpty().any(Char::isLetter) }.maxBy { nodes[it].box.height }
         }
+        // One letter in front of the name is the picture of somebody who has none, or a sample of a font or a card.
+        if (first != null &&
+            isOneLetter(first)
+        ) {
+            texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) }.minByOrNull { nodes[it].box.top }?.let { return it }
+        }
         if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
@@ -906,6 +912,8 @@ class Look(private val raw: Screen) {
         // "Collapsed" around "Calendar, 0 items" says how the row stands, and not what it is.
         return said.firstOrNull { Clean.text(nodes[it].description) !in openOrClosed } ?: said.firstOrNull()
     }
+
+    private fun isOneLetter(i: Int): Boolean = nodes[i].text.orEmpty().trim().let { it.length == 1 && it[0].isLetter() }
 
     /** "Dec 26, 2026", "44 MB", "46:07": such words stand in many rows. */
     private fun saysNoName(i: Int): Boolean = Clean.text(nodes[i].text).let { s ->

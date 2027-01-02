@@ -1059,13 +1059,19 @@ class Seeker(
         /** So many digits at most stand in a field from the start, like minutes or beats. */
         private const val PRESET = 4
 
+        private fun isShortNumber(text: String): Boolean = text.length in 1..PRESET && text.all(Char::isDigit)
+
         /** Somebody has begun to write something else in this field, and it would be gone. */
         fun isInUse(look: Look, node: Int, step: Step, mayReplace: Boolean, ownTexts: Set<String>): Boolean {
             val n = look.screen.nodes[node]
             if (step.kind != StepKind.TYPE || n.password || SentText.isSearch(look, node)) return false
             if (!step.values.intoEmpty && (step.person == null || mayReplace || !Persons.isChat(look))) return false
             val there = n.text?.takeIf { it.isNotBlank() && it != n.hint } ?: return false
-            return Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)
+            // A wheel with seconds or a goal always has a number in it, and a number comes in its place.
+            if (step.person == null && isShortNumber(there) && isShortNumber(step.values.text?.trim().orEmpty()) && !Persons.isChat(look)) return false
+            // All of it is still there afterwards.
+            if (step.person == null && Clean.text(step.values.text).startsWith(Clean.text(there))) return false
+            return Clean.text(there) !in ownTexts
         }
 
         private const val KNOWN_SCREEN = 0.5

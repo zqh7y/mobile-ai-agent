@@ -10,7 +10,13 @@ import com.zqh7y.showonce.model.Screen
 /** What an app says about a press: the words inside of the thing in their order. */
 object Spoken {
     /** Does all of this stand on the node, and nothing else? Of a picture or a switch an app may or may not tell the description and the state. */
-    fun says(screen: Screen, node: Int, said: List<String>): Boolean {
+    fun says(screen: Screen, node: Int, said: List<String>): Boolean = saysInOrder(screen, node, said) || saysMixed(screen, node, said)
+
+    /** An app tells the words as it put them there, and the page tells them from the top to the bottom. */
+    private fun saysMixed(screen: Screen, node: Int, said: List<String>): Boolean =
+        said.size > 1 && inside(screen, node).mapNotNull { i -> screen.nodes[i].text?.takeIf { it.isNotBlank() } }.sorted() == said.sorted()
+
+    private fun saysInOrder(screen: Screen, node: Int, said: List<String>): Boolean {
         var next = 0
         for (i in inside(screen, node)) {
             val n = screen.nodes[i]

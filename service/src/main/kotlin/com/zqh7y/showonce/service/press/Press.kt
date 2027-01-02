@@ -110,30 +110,37 @@ class Press(
         private set
 
     /** One press of ours, and everybody who has heard its touch already. The run and an open question both listen. */
-    private class Own(@Volatile var until: Long) {
-        val heard: MutableSet<Any> = ConcurrentHashMap.newKeySet()
+    private class Own(@Volatile var until: Long, private val touches: Int) {
+        private val heard = ConcurrentHashMap<Any, Int>()
+
+        /** False when [by] has heard all of it before. Two quick presses are two touches. */
+        fun isNews(by: Any): Boolean = (heard.merge(by, 1, Int::plus) ?: 1) <= touches
+
+        fun isOver(by: Any) {
+            heard[by] = touches
+        }
     }
 
     /** The presses whose touch may still be on its way, oldest first. */
     private val own = CopyOnWriteArrayList<Own>()
 
     /**
-     * Was this touch ours, and not the user's? Comes on the main thread. Everybody hears each press once. What the same one hears after
+     * Was this touch ours, and not the user's? Comes on the main thread. Everybody hears each touch once. What the same one hears after
      * that was the user.
      * @param finger true when it surely was a finger.
      * @param by who heard it.
      */
-    fun isOwnTouch(at: Long, finger: Boolean, by: Any): Boolean = !finger && own.any { at <= it.until && it.heard.add(by) }
+    fun isOwnTouch(at: Long, finger: Boolean, by: Any): Boolean = !finger && own.any { at <= it.until && it.isNews(by) }
 
     /** From now on [by] listens for touches. Android tells nobody about a press from before that. */
-    fun listens(by: Any) = own.forEach { it.heard.add(by) }
+    fun listens(by: Any) = own.forEach { it.isOver(by) }
 
-    /** From now on one more touch is ours. */
-    private fun expect(until: Long): Own {
+    /** From now on so many more [touches] are ours. */
+    private fun expect(until: Long, touches: Int = 1): Own {
         val now = clock.running()
         // Before Android 12 a finger looks like a touch of ours. There only the last press counts, so that no finger gets lost.
         own.removeAll { it.until < now || !knowsFingers }
-        return Own(until).also(own::add)
+        return Own(until, touches).also(own::add)
     }
 
     /** Waits until it is done. Never call it on the main thread. */
@@ -422,7 +429,7 @@ class Press(
             }
         }
         if (reason == Reason.RUN && !mayPress()) return Outcome.CHANGED
-        val touch = expect(Long.MAX_VALUE)
+        val touch = expect(Long.MAX_VALUE, touches(strokes))
         count++
         if (!service.dispatchGesture(gesture, callback, main)) {
             own.remove(touch)
@@ -436,6 +443,17 @@ class Press(
         }
         touch.until = clock.running() + AFTER_TOUCH
         return result
+    }
+
+    /** A finger that comes down after the one before went up is a touch of its own. Two at once are one. */
+    private fun touches(strokes: List<Stroke>): Int {
+        var end = -1L
+        var n = 0
+        for (s in strokes.sortedBy { it.startsAfter }) {
+            if (s.startsAfter > end) n++
+            end = maxOf(end, s.startsAfter + s.millis)
+        }
+        return n
     }
 
     private fun pause(millis: Long) {

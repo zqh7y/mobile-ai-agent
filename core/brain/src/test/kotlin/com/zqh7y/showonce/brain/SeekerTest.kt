@@ -8,6 +8,7 @@ import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
+import com.zqh7y.showonce.model.StepValues
 import com.zqh7y.showonce.model.WaitProfile
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
@@ -164,6 +165,24 @@ class SeekerTest {
             val p = slowly(oneOfMany = false, none, bare, people.take(3) + "Zoe")
             assertWithMessage("$none ms without a list, $bare ms without a row").that(p.play()).isInstanceOf(Move.Press::class.java)
         }
+    }
+
+    @Test
+    fun `a number on a wheel makes room for a number, and words stay`() {
+        fun isInUse(there: String, text: String): Boolean {
+            val s = screen("com.clock", title = "Interval") {
+                text("Seconds", id = "head")
+                field("Seconds", id = "wheel", text = there)
+            }
+            val i = s.nodes.indices.first { s.nodes[it].editable }
+            return Seeker.isInUse(Look(s), i, Step("s1", StepKind.TYPE, MarkMaker.mark(s, i, hash), values = StepValues(text = text, intoEmpty = true)), false, emptySet())
+        }
+        assertThat(isInUse("30", "50")).isFalse()
+        assertThat(isInUse("Milk and", "50")).isTrue()
+        assertThat(isInUse("30", "See you")).isTrue()
+        assertThat(isInUse("0541234", "50")).isTrue()
+        // Written behind what was there, so nothing of it is lost.
+        assertThat(isInUse("Trips", "Trips of May")).isFalse()
     }
 
     /** Nothing stands outside of its list, so nothing tells this page from others. */

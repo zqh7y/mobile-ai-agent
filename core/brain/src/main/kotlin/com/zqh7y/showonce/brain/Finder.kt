@@ -722,7 +722,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             return Answer.Unsure(scored.filter { best.score - it.score < config.lead * 1.5 && it.score >= config.unsure }.take(3))
         }
         if (isWeak(scene, best) && !weakButSure(scene, best)) return Answer.Unsure(scored.take(3))
-        if (mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) || isOnlyTheWord(scene, best)) return Answer.Unsure(scored.take(3))
+        if (
+            mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) ||
+            isOnlyTheWord(scene, best) && !(hasLongName(scene, step) && isOnlyOneWithName(scene, step, scored))
+        ) {
+            return Answer.Unsure(scored.take(3))
+        }
         // The right place and the right id, but words we can't read. It could say the opposite by now.
         if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
         if (isAlmostAnotherName(scene, step, best.node) || isMaybeOtherRow(scene, best.node)) return Answer.Unsure(listOf(best))
@@ -981,7 +986,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** The page from the show, and only one thing on it is called like this. Then it may have moved further. */
     private fun isOnlyOneWithName(scene: Scene, step: Step, scored: List<Candidate>): Boolean {
-        if (!scene.isKnownPage || scene.mark.line != null || scene.mark.textVaries || step.values.dateLabel != null) return false
+        if (!scene.isKnownPage && !hasLongName(scene, step) || scene.mark.line != null || scene.mark.textVaries || step.values.dateLabel != null) return false
         fun named(i: Int): Boolean {
             val face = scene.look.face(i)
             val isField = scene.mark.role == Role.FIELD
@@ -989,10 +994,19 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                 it.isEmpty
             }.ifEmpty { if (isField) listOf(scene.hint, scene.label).filterNot { it.isEmpty } else emptyList() }
             val theirs = listOf(face.textLabel, face.descriptionLabel) + if (isField) listOf(face.hintLabel, face.labelLabel) else emptyList()
-            return mine.any { a -> theirs.any { b -> !b.isEmpty && relation(scene, a, b).let { it == TextMatch.SAME || it == TextMatch.COUNTER } } }
+            return mine.any { a ->
+                theirs.any { b ->
+                    !b.isEmpty &&
+                        relation(scene, a, b).let { it == TextMatch.SAME || scene.isKnownPage && it == TextMatch.COUNTER }
+                }
+            }
         }
         return named(scored.first().node) && scored.drop(1).none { !sameSpot(scene, it.node, scored.first().node) && named(it.node) }
     }
+
+    /** So many words in a row say what it is on any page. What sends needs more than that. */
+    private fun hasLongName(scene: Scene, step: Step): Boolean = !step.once &&
+        listOf(scene.text, scene.description).any { Clean.words(it.clean).count { w -> w.any(Char::isLetter) } >= LONG_NAME }
 
     /** This thing has an id that something else had during the show, and the old id is still on the page. */
     private fun idWandered(scene: Scene, i: Int): Boolean {
@@ -1659,6 +1673,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** More than this share of what stood around the button has to be there again. */
         const val HALF = 0.5
+
+        /** Words with letters in them. */
+        private const val LONG_NAME = 4
 
         /** If so many lines were around a button and hardly any of them is left, the phone speaks another language now. */
         const val WORDS = 2

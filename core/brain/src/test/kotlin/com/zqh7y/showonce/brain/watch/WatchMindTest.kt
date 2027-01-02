@@ -2441,4 +2441,153 @@ class WatchMindTest {
         m.see(options.copy(windows = listOf(WindowInfo(WindowKind.APP, APP, null, Box(28, 128, 1_052, 2_337), layer = 1))))
         assertThat(glass).isTrue()
     }
+
+    private var cancel = 0
+
+    /** As wide as the screen, and the keyboard is open. */
+    private fun wideDialog(typed: String, keys: Boolean = true): Screen {
+        val s = screen(APP, title = "New feed") {
+            text("New feed", box = Box(84, 611, 241, 662))
+            field = field(hint = "Address", id = "url", text = typed, box = Box(84, 760, 996, 907))
+            cancel = button("Cancel", id = "no", box = Box(524, 949, 765, 1075))
+            button("Add", id = "yes", box = Box(786, 949, 1017, 1075))
+            if (keys) keyboard(top = 1517)
+        }
+        return s.copy(windows = s.windows.map { if (it.kind == WindowKind.APP) it.copy(box = Box(0, 527, 1080, 1117)) else it })
+    }
+
+    @Test
+    fun `a dialog as wide as the screen gets the glass and keeps it`() {
+        val m = mind()
+        m.see(home)
+        m.silent(list)
+        m.click(newNote, wideDialog("milk", keys = false))
+        assertThat(glass).isTrue()
+        m.see(wideDialog("milk"))
+        assertThat(glass).isTrue()
+    }
+
+    @Test
+    fun `a dialog with a text that closes before the app can tell was Cancel, Add or Enter, and never just Enter`() {
+        for (answer in listOf("Cancel", null)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.silent(list)
+            m.click(newNote, wideDialog("", keys = false))
+            m.see(wideDialog(""))
+            m.tell(Sign.Typed(++now, APP, field, "milk"))
+            m.see(wideDialog("milk"))
+            // The glass isn't there yet.
+            m.silent(list)
+            m.see(list, 1_200)
+            assertThat(orders.filterIsInstance<Order.Which>().single().names).containsExactly("Cancel", "Add").inOrder()
+            orders += m.answer(cancel.takeIf { answer != null })
+            m.see(list)
+            assertThat(orders).doesNotContain(Order.Missed)
+            val last = m.finish().last()
+            assertThat(last.mark?.name.takeIf { last.kind == StepKind.PRESS } ?: last.kind).isEqualTo(answer ?: StepKind.ENTER)
+        }
+    }
+
+    @Test
+    fun `a quick press on a page that slid in over nothing is said to be missed`() {
+        val m = mind(hiding = setOf(APP))
+        m.see(home)
+        m.silent(list, hides = true)
+        m.tap(list, settings)
+        val bars = screen("com.android.systemui") {}
+        m.see(bars, 200)
+        m.tell(Sign.Opened(now + 50, APP))
+        m.see(bars, 300)
+        m.silent(options, hides = true)
+        m.see(options, 1_200, hides = true)
+        assertThat(missed()).isEqualTo(1)
+    }
+
+    @Test
+    fun `an app that tells the words in another order means the same thing`() {
+        var code = 0
+        val page = screen(APP, title = "Settings") {
+            code = group(clickable = true, box = Box(32, 338, 1048, 498)) {
+                text("unset", box = Box(40, 340, 900, 400))
+                text("Event code", box = Box(40, 410, 900, 490))
+            }
+            button("Save")
+        }
+        val m = mind()
+        m.see(home)
+        m.silent(page)
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Clicked(now + 80, APP, null, other = code, said = listOf("Event code", "unset")))
+        m.see(editor)
+        assertThat(orders).doesNotContain(Order.Missed)
+        assertThat(m.finish()).hasSize(2)
+        assertThat(Spoken.says(page, code, listOf("Event code", "unset", "unset"))).isFalse()
+    }
+
+    @Test
+    fun `a pager that was turned without a word is said to be missed, and then the glass comes`() {
+        fun game(mode: String, height: Int = 1300) = screen(APP, title = "Game") {
+            group(role = Role.PAGER, id = "modes", box = Box(34, 300, 1046, height)) { text(mode, box = Box(300, 310, 700, 360)) }
+            icon(null, id = if (mode == "One player") "right" else "left", box = Box(880, 1310, 1010, 1440))
+            button("Play", id = "play")
+        }
+        for ((height, count) in listOf(1300 to 1, 700 to 0)) {
+            orders.clear()
+            val m = mind()
+            m.see(home)
+            m.silent(game("One player", height))
+            val before = glass
+            now += 700
+            m.tell(Sign.Down(now))
+            m.tell(Sign.Scrolled(now + 100))
+            m.see(game("Two players", height), 700)
+            assertThat(missed()).isEqualTo(count)
+            if (count == 1) assertThat(before to glass).isEqualTo(false to true)
+        }
+    }
+
+    @Test
+    fun `a drop-down list behind the empty part of a side menu is known by the list that opens at it`() {
+        val menu = screen(APP, title = "Track") {
+            listOf("Coffee", "Help", "About").forEachIndexed { k, t -> button(t, box = Box(0, 800 + k * 200, 900, 1000 + k * 200)) }
+        }
+        val m = mind()
+        m.see(home)
+        m.silent(views("Simple view"))
+        m.click(views("Simple view").nodes.indexOfFirst { it.viewId == "drawer" || it.text == "Open drawer" }, menu)
+        val lines = choices("Simple view", "Big view", "Log view")
+        m.silent(lines)
+        m.see(lines, 1_200)
+        assertThat(orders.none { it is Order.Which || it == Order.Missed }).isTrue()
+        assertThat(m.steps.last().mark?.name).isEqualTo("Simple view")
+    }
+
+    /** Without the swipe a run would start the game for one player. */
+    @Test
+    fun `the pages that were turned before the same button belong to the task`() {
+        var play = 0
+        fun game(mode: String) = screen(APP, title = "Game") {
+            group(role = Role.PAGER, id = "modes", box = Box(34, 300, 1046, 1300)) { text(mode, box = Box(300, 310, 700, 360)) }
+            play = button("Play", id = "play")
+            if (mode == "Two players") button("Names", id = "names")
+        }
+        for ((to, press, kinds) in listOf(
+            Triple("Two players", "Play", listOf(StepKind.OPEN_APP, StepKind.SWIPE, StepKind.PRESS)),
+            Triple("Two players", "Names", listOf(StepKind.OPEN_APP, StepKind.PRESS)),
+            Triple("One player", "Play", listOf(StepKind.OPEN_APP, StepKind.PRESS)),
+        )) {
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.silent(game("One player"), hides = true)
+            now += 700
+            m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.MOVE, 900, 700, 200, 700, 300)))
+            val then = game(to)
+            m.see(then, 700, hides = true)
+            m.tap(then, if (press == "Play") play else play + 1, editor)
+            assertWithMessage("$to $press").that(m.kinds()).isEqualTo(kinds)
+        }
+    }
 }
