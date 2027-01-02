@@ -487,6 +487,25 @@ class SeekerTest {
         assertThat(Play(Seeker(step, hash)) { login(isCut = true) }.play()).isInstanceOf(Move.AskWhich::class.java)
     }
 
+    @Test
+    fun `the bar of the page itself is no window to close, and what lies under it is brought into view`() {
+        fun settings(y: Int) = screen("com.notes", title = "Settings") {
+            text("Settings", id = "headline")
+            list(id = "all", role = Role.GROUP, box = Box(0, 275, 1_080, 2_337)) {
+                text("Storage", box = Box(53, y - 400, 600, y - 340))
+                button("Archive", box = Box(53, y, 1_028, y + 205))
+            }
+            listOf("Home", "Tags", "You").forEachIndexed { k, t -> button(t, box = Box(66 + k * 320, 2_106, 380 + k * 320, 2_253)) }
+        }
+        val s = settings(1_200)
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(s, s.nodes.indices.first { s.nodes[it].text == "Archive" }, hash))
+        val p = Play(Seeker(step, hash)) { settings(if (it.at == 0) 2_080 else 1_300) }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.moves.first()).isInstanceOf(Move.Scroll::class.java)
+        val stays = Play(Seeker(step, hash)) { settings(2_080) }
+        assertThat(stays.play()).isNotInstanceOf(Move.Press::class.java)
+    }
+
     /** Books, every one with its own "Keep" below it. [hidden] have their button below the edge. */
     private fun shelf(vararg books: String, hidden: Set<String> = emptySet()): Screen = screen("com.books", title = "Books") {
         text("Books", id = "headline")

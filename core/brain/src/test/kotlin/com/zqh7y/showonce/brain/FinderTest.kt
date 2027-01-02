@@ -72,6 +72,30 @@ class FinderTest {
         assertThat(finder.find(other, step(s, go), hash)).isEqualTo(Answer.NotHereYet(NotHere.OTHER_APP))
     }
 
+    @Test
+    fun `a switch that is called like all others in the list is known by its row`() {
+        var camping = -1
+        fun page(says: String = "play or pause") = screen("com.noise", title = "Noise") {
+            text("Presets")
+            list(id = "list") {
+                for (n in listOf("Beach by @sam", "Camping by @kim", "Storm by @lee")) {
+                    row(id = "preset", clickable = false) {
+                        val i = node(Node(role = Role.CHECKBOX, viewId = "com.noise:id/play", description = says, checkable = true, clickable = true, box = box(n)))
+                        if (n.startsWith("Camping")) camping = i
+                        text(n, id = "title")
+                    }
+                }
+            }
+        }
+        val s = page()
+        val st = step(s, camping, StepKind.SET_SWITCH, values = StepValues(switchOn = true))
+        assertThat((finder.find(page(), st, hash) as Answer.Found).node).isEqualTo(camping)
+        // Today the app says something else on it, and nobody has read that.
+        assertThat(finder.find(page("remove for good"), st, hash)).isNotInstanceOf(Answer.Found::class.java)
+    }
+
+    private fun box(n: String): Box = mapOf("B" to 300, "C" to 500, "S" to 700).getValue(n.take(1)).let { Box(40, it, 160, it + 120) }
+
     private fun chat(last: String): Pair<Screen, Int> {
         var field = -1
         val s = screen("com.web", title = "Chat") {

@@ -37,6 +37,20 @@ internal object Welcome {
             Meaning.read(words).let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all(ways::contains) }
     }
 
+    /** "Get started", "Let's go": it only ever leads in, and twice is like once. */
+    fun isWayIn(name: String?): Boolean = Clean.words(Clean.text(name ?: return false)).joinToString(" ") in phrases
+
+    /** "Try again" on a page that only came because something wasn't ready yet. */
+    fun isOnceMore(name: String?): Boolean =
+        Meaning.read(Clean.words(Clean.text(name ?: return false))).let { it.rest.isEmpty() && it.meanings == setOf(Meaning.RETRY) }
+
+    /** "Me": the page about himself. It often has another headline, like "You", and there is only one of it. */
+    fun isOwnPage(name: String?): Boolean = Clean.words(Clean.text(name ?: return false)).joinToString(" ") in own
+
+    // Not the Turkish word for it, which is a name as well, nor the Polish one, which is a "yes".
+    private val own = setOf("me", "you", "my page", "я", "моя страница", "אני", "ich", "yo", "moi")
+        .mapTo(HashSet()) { Clean.words(Clean.text(it)).joinToString(" ") }
+
     /** "Allow" below a question of the app itself. A dialog of the phone is never answered. */
     fun isYes(name: String?): Boolean = isWayOn(name) ||
         Meaning.read(Clean.words(Clean.text(name ?: return false))).let { it.rest.isEmpty() && it.meanings == setOf(Meaning.ALLOW) }

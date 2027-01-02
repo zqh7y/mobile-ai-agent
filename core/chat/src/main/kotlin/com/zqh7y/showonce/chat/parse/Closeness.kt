@@ -7,10 +7,14 @@ import kotlin.math.abs
  * because "now" is no typo of "new".
  */
 internal class Closeness(private val isKnown: (String) -> Boolean) {
-    /** What it costs to take [typed] for [known], or null when it is another word. */
-    fun of(typed: String, known: String): Int? = when {
-        typed == known -> SAME
+    /** The same few words are compared with thousands of phrases again and again. */
+    private val seen = HashMap<String, HashMap<String, Int>>()
 
+    /** What it costs to take [typed] for [known], or null when it is another word. */
+    fun of(typed: String, known: String): Int? =
+        if (typed == known) SAME else seen.getOrPut(typed) { HashMap() }.getOrPut(known) { compare(typed, known) ?: NEVER }.takeIf { it != NEVER }
+
+    private fun compare(typed: String, known: String): Int? = when {
         isSameForm(typed, known) -> FORM
 
         // "Safe" is a word of its own and no typo of "save".
@@ -47,6 +51,7 @@ internal class Closeness(private val isKnown: (String) -> Boolean) {
         const val SAME = 0
         const val FORM = 1
         const val TYPO = 10
+        private const val NEVER = -1
         private const val SHORTEST = 4
         private const val SURE = 6
         private const val LONG = 8

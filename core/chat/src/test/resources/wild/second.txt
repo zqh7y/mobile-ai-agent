@@ -1,0 +1,175 @@
+# en
+good evening | greeting
+yo | greeting
+whats this for | help
+so what am i supposed to do here | help
+explain it to me please | help
+im lost | help
+i have something new to show you | new
+i want to show you how to order a taxi | new
+can i teach you my evening routine | new
+record me | new
+add a new button | new | add -
+could you do the morning task for me | run Morning
+morning now | run Morning
+run my moring routine | run Morning | run Morning?
+start strekes | run Streaks | run Streaks?
+do streaks for me will ya | run Streaks | run Streaks?
+get me online on wolt | run Wolt: go online | run Wolt: go online?
+switch the hotspot on | run Hotspot on | run Hotspot on?
+message mom | run Write to Mom | run Write to Mom?
+i need you to run alarm | run Alarm
+do the gym check in | run Gym check-in
+repeat that | again
+do that once more please | again
+streaks tomorrow at 7:15 | time Streaks once 2026-12-26 7:15
+set streaks for 8 every day | time Streaks daily 8:00
+i need morning to happen at 6:30 on weekdays | time Morning 1,2,3,4,5 6:30
+streaks every tuesday and thursday at 18:00 | time Streaks 2,4 18:00
+run alarm every day at quarter to seven | time Alarm daily 6:45
+start morning in 45 minutes | time Morning once 2026-12-25 10:45
+do streaks in two hours | time Streaks once 2026-12-25 12:00
+streaks saturday at 10 | time Streaks once or weekly 6 10:00 | time Streaks once 2026-12-26 10:00
+morning every day at 7 but not on weekends | time Morning 1,2,3,4,5 7:00
+all days except monday at 8 run streaks | time Streaks 2,3,4,5,6,7 8:00
+streaks each night at 11 | time Streaks daily 23:00
+streaks every three days | can't Streaks every_other_day
+run streaks every hour | can't Streaks several_a_day
+morning at 7 and 19 | can't Morning several_a_day 7:00 | can't Morning several_a_day
+sorry i meant 8:30 | time - 8:30
+8 not 9 | time - 8:00
+no wait make it 10 | time - 10:00
+can we move streaks to 21:00 | time Streaks 21:00
+put it on every day | time - daily
+leave streaks out tomorrow | can't Streaks one_day
+please dont run morning today | can't Morning one_day
+stop running streaks automatically | no time Streaks
+i dont want streaks to run daily anymore | no time Streaks
+whats on for today | planned 2026-12-25
+which tasks run tomorrow | planned 2026-12-26
+when will you do streaks | planned all | more Streaks | when Streaks
+please delete the morning task | delete Morning
+i want to delete streaks | delete Streaks
+can you remove the gym check-in | delete Gym check-in
+dont delete anything | no | cancel
+give it back | undo
+restore the task i deleted | undo
+rename morning into early start | rename Morning > early start
+change name to office | rename - > office
+streaks should be called fire | rename Streaks > fire
+put anna in streaks too | add Streaks
+streaks needs one more friend | add Streaks
+what are the steps in morning | steps Morning
+what is streaks doing exactly | steps Streaks
+which tasks do you know | tasks
+show everything you have | tasks
+why has it stopped | why -
+why nothing happened | why - | report
+what was the problem | why -
+morning didnt run today why | why Morning
+you pressed the wrong thing | broken - | report
+it clicked somewhere else | broken - | report | ?
+alarm isnt working | broken Alarm
+has it been sent | did -
+did everyone get it | did -
+when did streaks run last | did Streaks
+are you still on | on
+hello are you there | greeting | on
+please stop | cancel | pause all
+turn off for now | pause all
+dont do anything today | pause all | can't - one_day
+start working again | turn on
+who can see my messages | privacy
+do you read my chats | privacy
+are you a bot | ai
+do i need to pay for this | plans
+how do i cancel plus | plans
+im out of tokens | tokens
+can you talk english | language english
+dark theme please | look dark
+its too bright | look dark
+thanks a million | greeting
+you suck | report | broken - | ?
+whatever | cancel
+no stop | cancel | no | pause all
+not now later | cancel | no
+yes do that | yes
+call my dad | ? | new
+play some music | ? | new
+what time is it | ?
+do streaks then the alarm | run Streaks + run Alarm | run Streaks or Alarm
+delete streaks and alarm | delete Streaks + delete Alarm | delete Streaks or Alarm
+call it work and start it at 8 every day | rename - > work + time - daily 8:00
+back up everything | open save
+# ru
+доброго времени | greeting
+ку | greeting
+чё это за прога | help
+куда тут нажимать | help
+как тут всё работает объясните | help
+хочу новую задачу сделать | new
+смотри что я делаю | new
+сейчас покажу как это делается | new
+запишем новую | new
+сделай утро пожалуйста | run Утро
+утро давай | run Утро | run Утро?
+запусти сериии быстро | run Серии | run Серии?
+chto ty umeesh | help
+udali serii | delete Серии
+ehlj | ? | run Утро?
+ehj | run Утро | run Утро? | ?
+pfgecnb ehj | run Утро
+включи-ка вайфай | run Вайфай | run Вайфай?
+маме напиши | run Написать маме | run Написать маме?
+открывай смену | run Смена | run Смена?
+опять то же | again
+ещё разок | again
+серии завтра в 7:15 | time Серии once 2026-12-26 7:15
+поставь серии на 8 каждый день | time Серии daily 8:00
+нужно чтобы утро включалось в 6:30 по будням | time Утро 1,2,3,4,5 6:30
+серии по вторникам и четвергам в 18 | time Серии 2,4 18:00
+будильник каждый день без четверти семь | time Будильник daily 6:45
+запусти серии через два часа | time Серии once 2026-12-25 12:00
+серии каждый вечер в 9 | time Серии daily 21:00
+утро каждый день в 7 кроме выходных | time Утро 1,2,3,4,5 7:00
+серии каждые три дня | can't Серии every_other_day
+запускай серии каждый час | can't Серии several_a_day
+не в 8 а в 9 | time - 9:00
+ой нет в 8:30 | time - 8:30
+давай в 10 | time - 10:00
+сдвинь серии на 21:00 | time Серии 21:00
+сегодня утро не надо | can't Утро one_day
+завтра без серий | can't Серии one_day
+хочу чтобы серии больше не запускались сами | no time Серии
+чё сегодня по плану | planned 2026-12-25
+какие задачи завтра | planned 2026-12-26
+удали пожалуйста задачу серии | delete Серии
+хочу удалить утро | delete Утро
+ничего не удаляй | no | cancel
+восстанови что я удалил | undo
+серии теперь называются огонь | rename Серии > огонь | rename Серии > огонек
+в серии ещё добавь аню | add Серии
+какие шаги в утре | steps Утро
+что ты запомнил | tasks
+из-за чего остановилось | why -
+почему ничего не происходит | why - | report
+утро не запустилось почему | why Утро
+не ту кнопку нажал | broken -
+будильник не работает | broken Будильник
+всем отправилось? | did -
+когда последний раз были серии | did Серии
+ты живой? | on | ai
+хватит пожалуйста | cancel | pause all
+поспи пока | pause all
+читаешь мою переписку? | privacy
+ты человек? | ai
+надо ли платить | plans
+токены закончились | tokens
+перейди на английский | language english
+хочу тёмный экран | look dark
+благодарю | greeting
+бесишь | report | broken - | ?
+ладно забудь | cancel
+не сейчас | cancel | no | can't - one_day
+серии а потом будильник | run Серии + run Будильник | run Серии or Будильник
+назови работа и запускай в 8 каждый день | rename - > работа + time - daily 8:00

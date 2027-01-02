@@ -741,7 +741,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return Answer.InTheWay(popup)
     }
 
-    private fun weigh(scene: Scene, step: Step, scored: List<Candidate>): Answer {
+    private fun weigh(scene: Scene, step: Step, all: List<Candidate>): Answer {
+        val scored = withoutSiblings(scene, all)
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
         val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) && !isClearlyOther(scene, best, it) }
@@ -928,18 +929,45 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /** "The alarm is on" stands there today, and "The alarm is off" stood there before the press. */
-    private fun isTurnedLine(scene: Scene, line: String): Boolean {
+    private fun isTurnedLine(scene: Scene, line: String): Boolean = otherWay(scene.hash, line).any { it in scene.mark.screen.texts }
+
+    /** "The alarm is off" for "The alarm is on", with every word for it. */
+    private fun otherWay(hash: WordHash, line: String): List<Long> {
         val words = Clean.text(line).split(' ')
-        if (words.size !in 2..LONG_LINE) return false
-        return words.indices.any { k ->
+        if (words.size !in 2..LONG_LINE) return emptyList()
+        return words.indices.flatMap { k ->
             val others = when (words[k]) {
                 in on -> off
                 in off -> on
-                else -> return@any false
+                else -> return@flatMap emptyList()
             }
-            others.any { o -> hashOf(scene, words.toMutableList().also { it[k] = o }.joinToString(" ")).let { it != null && it in scene.mark.screen.texts } }
+            others.mapNotNull { o -> hash.line(words.toMutableList().also { it[k] = o }.joinToString(" ")) }
         }
     }
+
+    /**
+     * Is this a thing that is one way or the other, so that a second press takes back the first? A switch, a heart, "Follow", or a button with "It is
+     * off" somewhere on its page. A tab, one of several choices and what opens a page can be pressed twice.
+     * @param node null when everything seems to be done already
+     */
+    fun isTurned(look: Look, step: Step, node: Int?, hash: WordHash): Boolean {
+        if (step.kind == StepKind.SET_SWITCH) return true
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.PICK_IN_LIST || step.expected.newScreen) return false
+        val marks = listOfNotNull(step.mark) + step.learned.map { it.mark }
+        if (marks.any { it.role == Role.TAB || it.role == Role.RADIO }) return false
+        if (node?.let(look::stateHolder)?.let { look.screen.nodes[it].role } in boxes) return true
+        val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.NUMBER)
+        fun isOther(now: String?, was: String?): Boolean = now != null && was != null && Compare.texts(Label(now), Label(was)) !in alike
+        val turns = marks.any { m ->
+            val a = m.after ?: return@any false
+            a.checked != null || a.tells || !a.state.isNullOrBlank() || isOther(a.text, m.text) || isOther(a.description, m.description)
+        }
+        val shows = step.expected.shows
+        if (turns || shows.isEmpty()) return turns
+        return (on + off).any { hash.line(it) in shows } || look.fixedTexts().any { (_, t) -> otherWay(hash, t).any { it in shows } }
+    }
+
+    private val boxes = setOf(Role.SWITCH, Role.CHECKBOX)
 
     /** As a line of its own. On a button most of these words could mean anything. */
     private val on = Meaning.ON.words.toList() +
@@ -1067,8 +1095,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         fun fits(words: List<String?>): Boolean = words.any { Compare.names(told, it) || relation(scene, Label(told), Label(it)) in alike }
         if (fits(own)) return false
         val isOwn = told == mark.title || told == mark.text || told == mark.description
+        if (isOwn) return true
+        // All switches of the list say "play or pause", as in the show. He knows this one by the name of its row.
+        val isSwitch = step.kind == StepKind.SET_SWITCH && scene.s.nodes[i].role.hasState && mark.role.hasState
+        if (isSwitch && told == mark.row?.name && saysTheSame(scene, i) && inRowNamed(scene, i, told)) return false
         // What stands next to it only counts for a button that says nothing itself.
-        if (isOwn || face.hasName) return true
+        if (face.hasName) return true
         // "200 m" next to a picture is another number every day.
         val isNews = Numbers.isAmount(Label(told).clean) && Numbers.isAmount(face.labelLabel.clean)
         return !isNews && !fits(listOf(face.label)) && !(told == mark.row?.name && inRowNamed(scene, i, told))
@@ -1136,6 +1168,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             else -> StepKind.PRESS
         }
         val doubles = doubles(scene, candidates(scene, kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }, node)
+            .filterNot { isOtherSibling(scene, node, it.node) }
         return mark.copy(doubles = apart(scene, doubles), doublesFit = doubles.maxOfOrNull(::likeness)?.toFloat() ?: 0f)
     }
 
@@ -1180,7 +1213,34 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             return false
         }
         // All of them are here again, and this one is clearly the best.
-        return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
+        return !hasAsMany(scene, scored)
+    }
+
+    private fun hasAsMany(scene: Scene, scored: List<Candidate>): Boolean = doubles(scene, scored, scored[0].node).let { all ->
+        apart(scene, all) == scene.mark.doubles || apart(scene, all.filterNot { isOtherSibling(scene, scored[0].node, it.node) }) == scene.mark.doubles
+    }
+
+    /**
+     * "general" and "general-2", "Team" and "Team 2": built alike and side by side. The one alone could be "Team" with two new messages. With the
+     * very name from the show beside it, it is another one, wherever the two stand today.
+     */
+    private fun withoutSiblings(scene: Scene, all: List<Candidate>): List<Candidate> {
+        if (scene.mark.textVaries || scene.s.cut) return all
+        val own = all.filter { hasVeryName(scene, it.node) }.singleOrNull() ?: return all
+        return all.filterNot { isOtherSibling(scene, own.node, it.node) }
+    }
+
+    private fun isOtherSibling(scene: Scene, own: Int, other: Int): Boolean {
+        val a = scene.s.nodes[own]
+        val b = scene.s.nodes[other]
+        return own != other && a.parent == b.parent && a.role == b.role && a.viewId == b.viewId && a.clickable == b.clickable && a.window == b.window &&
+            abs(a.box.width - b.box.width) * 10 <= a.box.width && abs(a.box.height - b.box.height) * 10 <= a.box.height &&
+            hasVeryName(scene, own) && !hasVeryName(scene, other) && scene.look.face(other).hasName
+    }
+
+    private fun hasVeryName(scene: Scene, i: Int): Boolean {
+        val was = Label(scene.mark.title ?: scene.mark.text ?: scene.mark.description).clean
+        return was.any(Char::isLetter) && scene.look.face(i).let { Label(it.title ?: it.text ?: it.description).clean } == was
     }
 
     private fun isAtItsPlace(c: Candidate): Boolean = c.why.count { (it.sign == "place" || it.sign == "path") && it.points >= it.of * SAME_PLACE } == 2
@@ -1193,7 +1253,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
      * place says which one.
      */
     private fun isExactlyThere(scene: Scene, scored: List<Candidate>): Boolean =
-        scene.sameScreen >= SAME && scored[0].score >= SAME && apart(scene, doubles(scene, scored, scored[0].node)) == scene.mark.doubles &&
+        scene.sameScreen >= SAME && scored[0].score >= SAME && hasAsMany(scene, scored) &&
             // "Details" next to "10 December" is another one than "Details" next to "17 December".
             scene.mark.beside.let { it == null || it == MarkMaker.beside(scene.look, scored[0].node, scene.hash) }
 
@@ -1351,8 +1411,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val n = scene.s.nodes[best.node]
         when (val cover = look.coveredBy(best.node)) {
             Look.Cover.Keyboard -> return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
+
             is Look.Cover.Window -> return Answer.InTheWay(popup(look, cover.index, null, scene.hash))
-            is Look.Cover.Thing -> if (!wasThere(scene, step, cover.node)) return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
+
+            is Look.Cover.Thing -> if (!wasThere(scene, step, cover.node)) {
+                val thing = popup(look, null, cover.node, scene.hash)
+                return if (isOfThePage(scene, best.node, cover.node, thing)) Answer.Unsure(listOf(best)) else Answer.InTheWay(thing)
+            }
+
             is Look.Cover.Notice, null -> Unit
         }
         // A dialog that wasn't there during the show blocks the page, also where it doesn't cover the button.
@@ -1367,6 +1433,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             elsewhere(scene, step, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
+    }
+
+    /** The bar with "Home" and "Tags" floats over the end of the list, as in the show. That is nothing to close: the list only has to move. */
+    private fun isOfThePage(scene: Scene, i: Int, cover: Int, thing: PopupInfo): Boolean {
+        val s = scene.s
+        val isMoving = s.upwards(i).any { it != i && s.nodes[it].scrollable && !s.isAbove(it, cover) }
+        return isMoving && thing.print.texts.isNotEmpty() && thing.print.texts.all { it in scene.mark.screen.texts }
     }
 
     /** The empty frame for a picture lay over these words in the show as well, and the press reached them all the same. */

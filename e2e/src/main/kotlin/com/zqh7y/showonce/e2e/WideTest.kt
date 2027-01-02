@@ -55,6 +55,9 @@ class WideTest {
         /** The words on the same line, for a thing without a name on a page that was moved, like a round button before "Feet". */
         var beside: Set<String> = emptySet()
 
+        /** What the finger really pressed in the show. Of several things without a name it may be another one than on the first way. */
+        var shown: Phone.Word? = null
+
         /** He pressed beside everything that can be pressed, and nothing changed, or into a field without writing. There is nothing to learn from that. */
         var isIdle = false
 
@@ -205,8 +208,7 @@ class WideTest {
             }
             val before = print(page) to pixels()
             val line = spot.word?.box ?: Rect(0, spot.y, Phone.size.x, spot.y + 1)
-            spot.beside = page.filter { it.text.isNotBlank() && it.box.top < line.bottom && it.box.bottom > line.top }
-                .map { it.text.lowercase(Locale.ROOT).trim() }.toSet()
+            spot.beside = wordsBeside(line, page)
             goes(spot)
             page = quiet()
             trace("$spot of ${all.size}")
@@ -235,6 +237,9 @@ class WideTest {
 
     private fun wordsIn(w: Phone.Word, page: List<Phone.Word>) =
         page.filter { it.text.isNotBlank() && w.box.contains(it.box) }.map { it.text.lowercase(Locale.ROOT).trim() }.toSet()
+
+    private fun wordsBeside(line: Rect, page: List<Phone.Word>) =
+        page.filter { it.text.isNotBlank() && it.box.top < line.bottom && it.box.bottom > line.top }.map { it.text.lowercase(Locale.ROOT).trim() }.toSet()
 
     /** As it was after the first start, closed, and opened from the home screen. */
     private fun begins() {
@@ -300,6 +305,10 @@ class WideTest {
                 quiet()
                 val here = Phone.words().flatten().filter { it.app == app }
                 val (x, y) = find(s)?.let { it.x to it.y } ?: (s.x to s.y)
+                find(s)?.takeIf { it.text.isBlank() }?.let { w ->
+                    s.inside = wordsIn(w, here)
+                    s.beside = wordsBeside(w.box, here)
+                }
                 val before = if (s.how == How.PLACE) dots() else null
                 when (s.how) {
                     How.PLACE -> {
@@ -316,7 +325,7 @@ class WideTest {
 
                     How.BACK -> Phone.backByFinger().also { SystemClock.sleep(BACK_MILLIS) }
 
-                    else -> finger.press(s.name, s.how == How.HOLD) { find(s) }
+                    else -> finger.press(s.name, s.how == How.HOLD) { find(s)?.also { s.shown = it } }
                 }
                 if (s.how == How.WRITE) finger.write(s.text)
                 s.isIdle = if (s.how == How.WRITE) isNoField(s.text) else s.how in listOf(How.PRESS, How.HOLD, How.PLACE) && isIdle(x, y, here, before)
@@ -448,7 +457,7 @@ class WideTest {
                 val beside = l.screen.nodes.filter { n -> n.box.top < b.bottom && n.box.bottom > b.top && maxOf(b.height, n.box.height) < Phone.size.y / 8 }
                     .flatMap { listOfNotNull(it.text, it.description) }.map { it.lowercase(Locale.ROOT).trim() }
                 val fits = way.any { s ->
-                    val w = s.word
+                    val w = s.shown ?: s.word
                     if (w?.text.isNullOrBlank() && s.beside.isNotEmpty() && s.beside.all { it in beside }) return@any true
                     when {
                         // Android takes a swipe to the side for a press on the row, as long as the finger never leaves it.

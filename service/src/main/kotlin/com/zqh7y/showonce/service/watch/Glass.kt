@@ -57,6 +57,9 @@ internal class Glass(
         /** When it began to move, and from which point on. */
         var leftAt = -1L
         var left = 0
+
+        /** It is gone. Another finger may get its number. */
+        var isUp = false
     }
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -112,11 +115,14 @@ internal class Glass(
 
             MotionEvent.ACTION_MOVE -> for (i in 0 until e.pointerCount) go(e, i, now)
 
-            MotionEvent.ACTION_POINTER_UP -> go(e, e.actionIndex, now)
+            MotionEvent.ACTION_POINTER_UP -> {
+                go(e, e.actionIndex, now)
+                fingers.firstOrNull { !it.isUp && it.id == e.getPointerId(e.actionIndex) }?.isUp = true
+            }
 
             MotionEvent.ACTION_UP -> {
                 go(e, 0, now)
-                whole(now)?.let(::tell)
+                (typed() ?: listOfNotNull(whole(now))).forEach(::tell)
                 fingers.clear()
             }
 
@@ -165,6 +171,9 @@ internal class Glass(
         if (fingers.isEmpty()) letGo()
     }
 
+    /** No second press will come any more. */
+    fun hurry() = tellFirst()
+
     override fun onDetachedFromWindow() {
         main.removeCallbacks(alone)
         super.onDetachedFromWindow()
@@ -176,7 +185,7 @@ internal class Glass(
     }
 
     private fun go(e: MotionEvent, i: Int, now: Long) {
-        val f = fingers.firstOrNull { it.id == e.getPointerId(i) } ?: return
+        val f = fingers.firstOrNull { !it.isUp && it.id == e.getPointerId(i) } ?: return
         val dx = e.rawX - e.x
         val dy = e.rawY - e.y
         val p = e.getX(i) + dx to e.getY(i) + dy
@@ -192,11 +201,27 @@ internal class Glass(
         f.last = now
     }
 
+    private fun isMoved(f: Finger): Boolean = f.points.any { hypot(it.first - f.points[0].first, it.second - f.points[0].second) > slop }
+
+    /**
+     * Two thumbs on a number pad are so quick that one comes down before the other is up. These are presses, one after the other. Two
+     * fingers that mean one thing come down together, or go up in another order.
+     */
+    private fun typed(): List<Touch>? {
+        val isTyped = fingers.size > 1 && fingers.none { isMoved(it) || it.last - it.began >= ViewConfiguration.getLongPressTimeout() } &&
+            fingers.zipWithNext().all { (a, b) -> b.began - a.began >= TOGETHER && b.last > a.last }
+        if (!isTyped) return null
+        return fingers.map { f ->
+            val (x, y) = f.points[0]
+            Touch(TouchKind.TAP, x, y, x, y, f.began, f.last - f.began, listOf(Track(listOf(x to y), 0, Press.TAP_MILLIS)), finger)
+        }
+    }
+
     private fun whole(now: Long): Touch? {
         val first = fingers.firstOrNull() ?: return null
         val a = first.points.first()
         val b = first.points.last()
-        val moved = first.points.any { hypot(it.first - a.first, it.second - a.second) > slop }
+        val moved = isMoved(first)
         val millis = now - began
         val kind = when {
             fingers.size > 1 -> TouchKind.PINCH
@@ -250,6 +275,9 @@ internal class Glass(
         const val LONGEST_HOLD = 3_000L
         const val MOST_BETWEEN = 320L
         const val LATE = 150L
+
+        /** Fingers of one hand come down within this time when they mean one thing. */
+        const val TOGETHER = 70L
     }
 }
 

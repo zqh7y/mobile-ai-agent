@@ -126,6 +126,9 @@ internal class Show(
                 if (told.add(R.string.slow_app)) note(R.string.slow_app, LONG)
             }
 
+            // Once is enough: he may only have looked what came in.
+            Order.Panel -> main(m) { if (told.add(R.string.panel_unseen)) note(R.string.panel_unseen, LONG) }
+
             is Order.Stop -> end(
                 when (o.why) {
                     WatchStop.OFF_LIMITS -> ShowEnd.OFF_LIMITS
@@ -255,6 +258,7 @@ internal class Show(
         body.overlays.paused(count, ::goOn, ::done)
         // Not only the colour has to say it.
         note(R.string.paused_watching, LONG)
+        watcher?.hurry()
         body.worker.now {
             body.listen(Events.NONE)
             watcher?.end()
@@ -296,6 +300,7 @@ internal class Show(
     /** Comes on the main thread. From now on nothing is watched. */
     fun finish(why: ShowEnd) {
         body.main.removeCallbacks(unnote)
+        watcher?.hurry()
         body.overlays.clear()
         body.worker.now { end(why) }
     }

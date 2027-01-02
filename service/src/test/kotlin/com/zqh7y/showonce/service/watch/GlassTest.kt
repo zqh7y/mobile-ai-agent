@@ -143,6 +143,34 @@ class GlassTest {
         assertThat(touches).hasSize(4)
     }
 
+    private fun second(action: Int) = action or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+
+    @Test
+    fun `two thumbs that type are presses one after the other, and two fingers at once stay one thing`() {
+        for ((gap, kinds) in listOf(110L to listOf(TouchKind.TAP, TouchKind.TAP), 20L to listOf(TouchKind.PINCH))) {
+            touches.clear()
+            event(MotionEvent.ACTION_DOWN, 1_000, 100f to 200f)
+            event(second(MotionEvent.ACTION_POINTER_DOWN), 1_000 + gap, 100f to 200f, 400f to 300f)
+            // The first one goes up first.
+            event(MotionEvent.ACTION_POINTER_UP, 1_150, 100f to 200f, 400f to 300f)
+            val who = arrayOf(PointerProperties().apply { id = 1 })
+            val where = arrayOf(PointerCoords().apply { x = 400f }.apply { y = 300f })
+            glass.onTouchEvent(MotionEvent.obtain(1_000, 1_230, MotionEvent.ACTION_UP, 1, who, where, 0, 0, 1f, 1f, 3, 0, InputDevice.SOURCE_TOUCHSCREEN, 0))
+            assertThat(touches.map { it.kind }).isEqualTo(kinds)
+            if (kinds.size == 2) assertThat(touches.map { it.x to it.downAt }).containsExactly(100f to 1_000L, 400f to 1_110L).inOrder()
+        }
+    }
+
+    @Test
+    fun `whoever is done doesn't wait for a second press any more`() {
+        tap(1_000, 300f, 1_100f)
+        assertThat(touches).isEmpty()
+        glass.hurry()
+        assertThat(touches.single().kind).isEqualTo(TouchKind.TAP)
+        pass(600)
+        assertThat(touches).hasSize(1)
+    }
+
     @Test
     fun `the glass doesn't go away under a finger`() {
         var gone = 0

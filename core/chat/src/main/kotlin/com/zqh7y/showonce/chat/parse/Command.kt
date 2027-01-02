@@ -70,6 +70,9 @@ sealed interface Command {
     data object Privacy : Command
     data object PauseAll : Command
     data object TurnOn : Command
+
+    /** "Continue", behind a run that stopped. */
+    data object GoOn : Command
     data object Report : Command
 
     /** "Morning doesn't work". */
@@ -77,6 +80,18 @@ sealed interface Command {
 
     /** "Why did it stop?" */
     data class Why(val task: Which) : Command
+
+    /** "Did you send it?" */
+    data class Did(val task: Which) : Command
+
+    /** "Is it on?" */
+    data object IsOn : Command
+
+    /** A task was named, but nobody knows what should be done with it. */
+    data class About(val task: Which) : Command
+
+    /** "Call it work and do it every day at 8". */
+    data class Both(val all: List<Command>) : Command
 
     /** Brings back what was deleted a moment ago. */
     data object Undo : Command

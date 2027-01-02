@@ -255,9 +255,30 @@ class Look(private val raw: Screen) {
         val lines = inside.filter { nodes[it].text.usable() != null }
         // "Anna, call me, 12:30" as a whole, and the same three lines once more inside.
         val isReadAloud = own != null && nodes[i].text.usable() == null && lines.count { nodes[it].text.usable().orEmpty() in own } > 1
-        if (own != null && !isReadAloud) return firstLine(own).takeIf { it != own }
+        if (own != null && !isReadAloud) return firstLine(own).takeIf { it != own } ?: withoutBadge(i, own, lines)
         if (lines.size < 2) return null
         return rowName(i)?.let { firstLine(nodes[it].text ?: nodes[it].description) }
+    }
+
+    /**
+     * "general" with a little "3" beside it, read aloud as "general, unread": the number only counts, because what is read aloud knows nothing of it.
+     * "Gamers, 3 mentions" is "Gamers" as well. Null when nothing like that stands there.
+     */
+    private fun withoutBadge(i: Int, own: String, lines: List<Int>): String? {
+        if (nodes[i].text.usable() != null) return null
+        if (lines.isEmpty()) return Waiting.without(own)
+        val (counts, names) = lines.partition { Numbers.isCount(Clean.text(nodes[it].text)) }
+        val name = names.singleOrNull() ?: return null
+        val said = Clean.words(Clean.text(own))
+        val called = Clean.words(Clean.text(nodes[name].text))
+        if (counts.isEmpty() || called.isEmpty() || said.windowed(called.size).none { it == called }) return null
+        val isBeside = counts.all { c ->
+            nodes[c].box.height <= nodes[name].box.height && Clean.text(nodes[c].text) !in said &&
+                if (screen.rtl) nodes[c].box.right <= nodes[name].box.left else nodes[c].box.left >= nodes[name].box.right
+        }
+        // "Water 250" and "Water 500": there the number says which one.
+        val isAlone = nodes.indices.none { it != name && visible(it) && nodes[it].text == nodes[name].text && pressable(it).let { p -> p != null && p != i } }
+        return nodes[name].text.takeIf { isBeside && isAlone }
     }
 
     /**
@@ -564,7 +585,21 @@ class Look(private val raw: Screen) {
     /** From top to bottom, then in the direction people read. */
     private val reading: Comparator<Int> = compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left })
 
-    private fun line(i: Int): String? = firstLine(words(i))
+    private fun line(i: Int): String? = cardNames[i] ?: firstLine(words(i))
+
+    /**
+     * A whole card is read aloud as "Lunch, 320 kcal". Tomorrow it is another amount, and the same card. But "Water, 250 ml" beside "Water, 500 ml"
+     * is told apart by nothing else.
+     */
+    private val cardNames: Map<Int, String> by lazy(LazyThreadSafetyMode.NONE) {
+        val cards = nodes.indices.filter {
+            nodes[it].text.usable() == null && nodes[it].description?.contains(", ") == true && visible(it) && screen.children(it).isNotEmpty()
+        }
+        val names = cards.associateWith { firstLine(nodes[it].description).orEmpty().split(", ") }
+            .mapValues { (_, parts) -> parts.filterIndexed { k, p -> k == 0 || !amountSaid.matches(Clean.text(p)) }.joinToString(", ") }
+        val many = names.values.groupingBy { it }.eachCount()
+        names.filterValues { it.isNotEmpty() && many[it] == 1 }
+    }
 
     private fun isOnlyRow(at: Pair<Int, Int>): Boolean {
         val all = rows(at.first)
@@ -610,7 +645,7 @@ class Look(private val raw: Screen) {
         }
         val card = frame(i, twins)
         val inside = card?.let { c -> texts.filter { screen.isAbove(c, it) } }.orEmpty().takeIf { twins.isNotEmpty() }.orEmpty()
-        val mine = inside.ifEmpty {
+        val mine = inside.ifEmpty { listOfNotNull(saidAround(i, twins)) }.ifEmpty {
             texts.filter { t ->
                 val x = nodes[t].box
                 twins.none { w ->
@@ -623,6 +658,13 @@ class Look(private val raw: Screen) {
         }
         return mine.sortedWith(compareBy({ if (onLine(i, it)) 0 else b.top - nodes[it].box.bottom }, { abs(nodes[it].box.centerX - b.centerX) }))
     }
+
+    /** Nothing is written in this card, and the card itself says it all: "Breakfast, 320 kcal", with "Add" in it. */
+    private fun saidAround(i: Int, twins: List<Int>): Int? = screen.upwards(i).drop(1)
+        .takeWhile { up ->
+            !nodes[up].role.holdsRows && !nodes[up].scrollable && nodes[up].box.height * 3 < screen.height && twins.none { screen.isAbove(up, it) }
+        }
+        .firstOrNull { up -> visible(up) && nodes[up].box.area > nodes[i].box.area * 3 && words(up)?.any { it.isLetterOrDigit() } == true }
 
     /** A frame that holds this button and none of its twins is its card. */
     private fun frame(i: Int, twins: List<Int>): Int? = screen.upwards(i).drop(1).takeWhile { up -> twins.none { screen.isAbove(up, it) } }
@@ -1186,7 +1228,10 @@ class Look(private val raw: Screen) {
             if (!visible(i) || window != null && nodes[i].window != window) continue
             nodes[i].viewId?.let { ids += hash.of(it) }
             if (nodes[i].editable || nodes[i].password || rowOf(i) != null) continue
-            hash.line(nodes[i].text ?: nodes[i].description)?.let { texts += it }
+            val says = nodes[i].text ?: nodes[i].description
+            hash.line(says)?.let { texts += it }
+            // "Gamers, 3 mentions" is "Gamers, unread" tomorrow, and it is the same page.
+            says?.let(Waiting::without)?.let(hash::line)?.let { texts += it }
         }
         return ScreenPrint(ids, texts)
     }
@@ -1253,6 +1298,12 @@ class Look(private val raw: Screen) {
         }
         things < 2
     }
+
+    /** A little circle turns, and there is hardly anything else on the page yet. */
+    val turnsRound: Boolean
+        get() = !saysMuch && nodes.indices.any { i ->
+            visible(i) && nodes[i].role == Role.PROGRESS && nodes[i].box.let { b -> b.height * 5 < screen.height && b.width < b.height * 2 }
+        }
 
     /** So many texts are only on a page that is there already, whatever still turns on it. */
     val saysMuch: Boolean
@@ -1333,13 +1384,14 @@ class Look(private val raw: Screen) {
     /**
      * What is chosen on the page around a button that ends it: "PM", "Also on my story", "View once". Left out are the open tab, the bar at
      * the bottom, the days of a calendar and the rows of long lists. All of those are other ones every day.
+     * @param withDays also the one that is open in a line of days
      */
-    fun chosenAround(i: Int, hash: WordHash, isOurs: (String) -> Boolean = { false }): Set<Long> {
+    fun chosenAround(i: Int, hash: WordHash, withDays: Boolean = true, isOurs: (String) -> Boolean = { false }): Set<Long> {
         val days = CalendarPage.days(this).mapTo(HashSet()) { it.node }
         val out = nodes.indices.filter { c ->
             val n = nodes[c]
             visible(c) && n.window == nodes[i].window && c != i && !screen.isAbove(c, i) && !screen.isAbove(i, c) && n.role != Role.TAB && !n.editable &&
-                (if (n.checkable) n.checked else n.selected && !isInBar(c)) && c !in days && !isInLongList(c)
+                (if (n.checkable) n.checked else n.selected && !isInBar(c)) && c !in days && !isInLongList(c) && (withDays || !isInLineOfDays(c))
         }.mapNotNullTo(HashSet()) { c ->
             choice(c)?.takeUnless { !nodes[c].checkable && isDaily(it) || isOurs(it) }?.let { MarkMaker.choiceHash(steadyChoice(it), hash) }
         }
@@ -1349,12 +1401,12 @@ class Look(private val raw: Screen) {
     }
 
     /** The names of everything that could be chosen there and isn't. */
-    fun notChosenAround(i: Int, hash: WordHash): Set<Long> = nodes.indices
+    fun notChosenAround(i: Int, hash: WordHash, withDays: Boolean = true): Set<Long> = nodes.indices
         .filter { c ->
             visible(c) && nodes[c].window == nodes[i].window && (nodes[c].clickable || nodes[c].checkable) && !nodes[c].selected &&
                 nodes[c].checked != true
         }
-        .filter { c -> stateHolder(c).let { it == null || nodes[it].checked != true } }
+        .filter { c -> stateHolder(c).let { it == null || nodes[it].checked != true } && (withDays || !isInLineOfDays(c)) }
         .mapNotNullTo(HashSet()) { c -> choice(c)?.let { MarkMaker.choiceHash(steadyChoice(it), hash) } }
 
     /** "Car, 24 min" is "Car", unless something else on the page is called the same but for its number. */
@@ -1378,6 +1430,21 @@ class Look(private val raw: Screen) {
     private fun isDaily(name: String): Boolean = Clean.text(name).let {
         Numbers.hasDay(it) || Numbers.isWeekday(it) ||
             it.none(Char::isDigit) && Numbers.isNews(it)
+    }
+
+    /** "Fr 26", "Sa 27", "Su 28": one day beside the other, each with its weekday or the first letter of it. */
+    private fun isInLineOfDays(c: Int): Boolean {
+        fun day(k: Int): Int? {
+            val words = Clean.words(Clean.text(face(k).text ?: face(k).description)).map { it.trim('.', ',') }.filter { it.isNotEmpty() }
+            val number = words.filter { it.all(Char::isDigit) }.singleOrNull()?.toIntOrNull()?.takeIf { it in 1..LAST_DAY } ?: return null
+            val rest = words.filterNot { it.all(Char::isDigit) }.singleOrNull() ?: return null
+            return number.takeIf { rest.length == 1 && rest[0].isLetter() || Numbers.isWeekday(rest) }
+        }
+        val me = pressable(c) ?: return false
+        day(me) ?: return false
+        val line = (alike(me) + me).filter { abs(nodes[it].box.centerY - nodes[me].box.centerY) * 5 <= nodes[me].box.height }.sortedBy { nodes[it].box.left }
+        val all = line.map { day(it) ?: return false }.let { if (screen.rtl) it.reversed() else it }
+        return all.size >= FEWEST_DAYS && all.zipWithNext().all { (a, b) -> b == a + 1 || b == 1 && a >= SHORTEST_MONTH }
     }
 
     private fun isSentLater(c: Int): Boolean {
@@ -1636,6 +1703,10 @@ class Look(private val raw: Screen) {
             )
         private const val EDGE = 0.04f
         private const val MUCH = 6
+        private val amountSaid = Regex("\\d[\\d.,]*(?: ?/ ?\\d[\\d.,]*)?\\s?(?:\\p{L}+|%|°\\p{L}?)(?: \\p{L}+)?")
+        private const val LAST_DAY = 31
+        private const val SHORTEST_MONTH = 28
+        private const val FEWEST_DAYS = 5
 
         /** So much of the screen the bars at its edges take at most, in percent. */
         private const val BAR = 7

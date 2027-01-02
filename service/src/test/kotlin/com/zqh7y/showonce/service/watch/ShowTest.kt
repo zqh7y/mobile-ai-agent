@@ -22,10 +22,12 @@ import com.zqh7y.showonce.brain.watch.ShowRequest
 import com.zqh7y.showonce.brain.watch.Shown
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.WatchMind
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.TouchKind
+import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.screen
 import com.zqh7y.showonce.pen.Ink
 import com.zqh7y.showonce.service.Body
@@ -90,6 +92,10 @@ class ShowTest {
     @Volatile
     private var keys: Int? = null
 
+    /** The quick settings are pulled down. */
+    @Volatile
+    private var panel = false
+
     /** What the button says at the moment. */
     @Volatile
     private var send = "Send"
@@ -116,6 +122,7 @@ class ShowTest {
         val s = screen("com.chat", title = "Chats", width = 720, height = 1280) {
             button(send, id = "send")
             keys?.let { keyboard(top = it) }
+            if (panel) window(WindowKind.SYSTEM, "com.android.systemui", box = Box(0, 0, 720, 1280))
         }
         val live = s.nodes.map { n -> AccessibilityNodeInfo.obtain().apply { setBoundsInScreen(Rect(n.box.left, n.box.top, n.box.right, n.box.bottom)) } }
         val at = clock.running()
@@ -202,6 +209,31 @@ class ShowTest {
         assertThat(bubble().button("Pause")).isNotNull()
         assertThat(bubble().button("Done")).isNotNull()
         assertThat(bubble().seen().mapNotNull { it.contentDescription?.toString() }).contains("1 step")
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `over the quick settings he hears once that nothing is seen there`() {
+        val show = started()
+        fun isSaid() = onScreen().any { it.text.startsWith("I can’t see what you press in this panel") }
+        fun look() {
+            checkNotNull(show.watcher).event(
+                AccessibilityEvent.obtain(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED).apply {
+                    packageName = "com.android.systemui"
+                    eventTime = clock.running()
+                },
+            )
+            pass(800)
+        }
+        assertThat(isSaid()).isFalse()
+        for (isNew in listOf(true, false)) {
+            panel = true
+            look()
+            assertThat(isSaid()).isEqualTo(isNew)
+            pass(5_000)
+            panel = false
+            look()
+        }
     }
 
     @Test

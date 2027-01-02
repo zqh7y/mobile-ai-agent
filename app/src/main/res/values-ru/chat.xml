@@ -72,6 +72,10 @@
     <string name="help">Покажите что-нибудь один раз, и я повторю это, когда захотите.</string>
     <string name="help_examples">Можно написать «запусти %1$s», «%1$s каждый день в 8», «удали %1$s», «токены» или «настройки».</string>
     <string name="help_word">Помощь</string>
+    <string name="is_on">Да, всё включено и готово.</string>
+    <string name="gladly">Всегда пожалуйста.</string>
+    <string name="sorry">Извините, это неприятно. Что поможет?</string>
+    <string name="one_by_one">По одному делу за раз. Сначала это, потом напишите остальное ещё раз.</string>
     <string name="not_ai">Я ничего не придумываю. Я повторяю то, что вы показали, а маленький ИИ внутри помогает найти нужную кнопку. Он работает без интернета.</string>
     <string name="privacy">Я смотрю, только пока вы показываете задачу или пока я её выполняю, и на мгновение, когда пора запускать задачу по времени. Всё остаётся на этом телефоне, доступа в интернет у меня нет.</string>
     <string name="read_all">Прочитать всё</string>
@@ -93,6 +97,7 @@
     <string name="which_task">Какую задачу?</string>
     <string name="did_you_mean">Вы имеете в виду «%1$s»?</string>
     <string name="no_such_task">Задачи «%1$s» у меня нет.</string>
+    <string name="what_with">«%1$s»: что с ней сделать?</string>
     <string name="once_each">За один раз я делаю это один раз. Запустить?</string>
     <string name="gone">Этой задачи больше нет.</string>
     <string name="outdated">Это уже неактуально: с тех пор кое-что изменилось.</string>
@@ -280,6 +285,10 @@
     <string name="deleted_nameless">Удалено.</string>
     <string name="brought_back">«%1$s» снова здесь.</string>
     <string name="nothing_back">Вернуть можно только сразу после удаления.</string>
+    <string name="last_done">«%1$s»: в последний раз всё прошло до конца, %2$s.</string>
+    <string name="last_not_done">«%1$s»: в последний раз не до конца, %2$s.</string>
+    <string name="not_done_yet">«%1$s» ещё не запускалась.</string>
+    <string name="nothing_done">Пока ещё ничего не запускалось.</string>
 
     <!-- Time -->
     <string name="when_q">Когда?</string>
@@ -307,6 +316,7 @@
     <string name="remove_time_q">Убрать время у «%1$s»?</string>
     <string name="skip_day">Один день пропустить не получится. Убрать время у «%1$s»?</string>
     <string name="every_other_day">Могу каждый день или каждую неделю в одни и те же дни. Выбрать дни?</string>
+    <string name="once_a_day">Могу один раз в день, в одно время.</string>
     <string name="missed_time">«%1$s»: было назначено на %2$s, но телефон был заблокирован или выключен.</string>
     <string name="missed_day">«%1$s»: было назначено на %2$s, %3$s, но телефон был заблокирован или выключен.</string>
     <string name="missed">«%1$s»: в назначенное время запуска не было.</string>

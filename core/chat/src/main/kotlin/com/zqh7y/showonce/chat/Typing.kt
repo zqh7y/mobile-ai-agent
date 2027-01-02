@@ -5,8 +5,10 @@ import com.zqh7y.showonce.chat.parse.Closeness
 import com.zqh7y.showonce.chat.parse.Command
 import com.zqh7y.showonce.chat.parse.Opposites
 import com.zqh7y.showonce.chat.parse.Parser
+import com.zqh7y.showonce.chat.parse.Phrases
 import com.zqh7y.showonce.chat.parse.Token
 import com.zqh7y.showonce.chat.parse.Which
+import com.zqh7y.showonce.chat.parse.acts
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.tokens.Tier
 import com.zqh7y.showonce.tokens.Tokens
@@ -107,9 +109,15 @@ internal fun List<Message>.bottom(): Message? = lastOrNull { it.who == Who.APP &
 
 private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
     if (picks(question, c)) return
+    if (question?.text == Text.OK_Q && c?.acts != true) judged(c)?.let { ok -> if (presses(question, setOf(if (ok) Text.YES else Text.NO))) return }
     if (c !is Command.Yes && c !is Command.No && c !is Command.Cancel && c !is Command.Number && c != null) stopWaiting()
     when (c) {
-        null -> unknown(question)
+        // "Let's call it “Taxi”." Whatever isn't a command is another name for it.
+        null -> when {
+            question?.text == Text.NAME_IT || question?.text == Text.RENAME_Q -> otherName(question)
+            question == null || question.text !in questions -> parser.tooOften(line)?.let(::onceADay) ?: unknown(question)
+            else -> unknown(question)
+        }
 
         Command.New -> startShow()
 
@@ -146,7 +154,10 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
 
         is Command.Cant -> forTask(c.task) { Act.Cant(it, c.what, c.minute) }
 
-        is Command.AskWhen -> forTask(c.task) { Act.AskWhen(it) }
+        is Command.AskWhen -> {
+            tellsWhen(c.task)
+            forTask(c.task) { Act.AskWhen(it) }
+        }
 
         is Command.Planned -> planned(c.inDays)
 
@@ -177,14 +188,26 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
 
         Command.TurnOn -> turnOn()
 
+        Command.GoOn -> continues()
+
         Command.Report -> report()
 
-        // Nobody says "that was wrong" about a task that didn't do anything.
-        is Command.Broken -> forTask(c.task.takeIf { it != Which.Unsaid || unsaid() != null } ?: lastRun()?.let { Which.One(it) } ?: Which.Unsaid) {
-            Act.AskStep(it)
+        // Nobody says "that was wrong" about a task that didn't do anything, unless he has just shown it.
+        is Command.Broken -> {
+            val isHere = c.task != Which.Unsaid || runs.any { it.taskId == here } || memory.setup?.taskId == here
+            val which = if (isHere) c.task else lastRun()?.let { Which.One(it) }
+            if (which == null) sorry() else forTask(which) { Act.AskStep(it) }
         }
 
-        is Command.Why -> why(c.task, question)
+        is Command.Why -> if (!why(c.task)) unknown(question)
+
+        is Command.Did -> did(c.task)
+
+        Command.IsOn -> isItOn()
+
+        is Command.About -> task((c.task as? Which.One)?.id)?.let(::about) ?: gone()
+
+        is Command.Both -> allOf(c) { obey(it, null, parser) }
 
         Command.Undo -> undo(question)
 
@@ -197,12 +220,17 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
 
         Command.ClearChat -> askClear()
 
-        Command.Greeting -> home()
+        Command.Greeting -> greeted()
 
         // "OK" behind something that was only said means that he read it. Nothing starts because of that.
         Command.Yes -> {
             val isAsked = question?.text in questions
-            if (!presses(question, yes, mayAct = isAsked)) if (isAsked) unknown(question) else thanks()
+            val isEnough = !parser.isMild(line) || question?.choices.orEmpty().none(::isGrave)
+            if (isAsked && !isEnough) {
+                unknown(question)
+            } else if (!presses(question, yes, mayAct = isAsked)) {
+                if (isAsked) unknown(question) else thanks()
+            }
         }
 
         Command.No, Command.Cancel -> {
@@ -212,6 +240,31 @@ private fun Talk.obey(c: Command?, question: Message?, parser: Parser) {
         }
 
         is Command.Number -> number(c.n, question)
+    }
+}
+
+private fun Talk.otherName(question: Message?) {
+    val t = question?.choices?.firstNotNullOfOrNull { task(it.act.task) }
+    val words = Token.read(line).dropWhile { it.word in naming }
+    // A sentence is no name.
+    if (t == null || words.size !in 1..LONGEST_NAME || words.any { it.word in Phrases.noNames }) return unknown(question)
+    close { it.id == question.id }
+    askRename(t, line.substring(words.first().start))
+}
+
+/** "Did that do what you wanted?" "Yes it worked", «нет, не туда нажал». Null when it says neither. */
+private fun Talk.judged(c: Command?): Boolean? {
+    val words = Token.read(line).map { it.word }
+    val isNo = words.any { it in nots }
+    return when {
+        c is Command.Broken || c is Command.Why || c == Command.Report || words.firstOrNull() in clearNo -> false
+
+        // "Did you send it" is a question, and no answer.
+        isNo || '?' in line || words.any { it in asking } -> null
+
+        c is Command.Did || c == Command.Greeting || words.firstOrNull() in clearYes -> true
+
+        else -> null
     }
 }
 
@@ -231,18 +284,6 @@ private fun Talk.undo(question: Message?) {
         memory.deleted != null -> effect(Effect.TakeBack)
         else -> say(Text.NOTHING_BACK)
     }
-}
-
-/** "Why did it stop?" That was said already, so it is said once more, with whatever can still be pressed. */
-private fun Talk.why(which: Which, question: Message?) {
-    val id = (which as? Which.One)?.id ?: task(here)?.id ?: lastRun()
-    val all = messages.filter { it.chat == id }
-    val from = all.indexOfLast { it.text in results }
-    if (id == null || from < 0) return unknown(question)
-    val same = all.drop(from).takeWhile { it.who == Who.APP && it.at == all[from].at }
-    go(id)
-    close { it in same }
-    for (m in same) (m.body as? Body.Said)?.let { say(it.words, if (m.isOpen) m.choices else emptyList()) }
 }
 
 /** "Remove Anna", and there is "Chat: Anna, Ben". Only she goes, not the whole task. */
@@ -391,6 +432,9 @@ private fun Talk.renameCommand(c: Command.Rename) {
 
 // ---- Yes, no and numbers --------------------------------------------------------------------------------------------
 
+/** Something is gone then, or somebody gets a message. */
+private fun Talk.isGrave(c: Choice): Boolean = c.word.text in grave || c.acts && task(c.act.task)?.warnBeforeRun != false
+
 private fun Talk.presses(question: Message?, words: Set<Text>, mayAct: Boolean = true): Boolean {
     val more = when (question?.text) {
         // "Show me the first real one?"
@@ -433,6 +477,9 @@ private fun Talk.unknown(question: Message?) {
     val words = (question?.body as? Body.Said)?.words
     if (question == null || words == null || words.text !in questions) {
         val all = choice(Text.ALL_TASKS, Act.Open(Page.TASKS)).takeIf { tasks.isNotEmpty() }
+        val last = all(here).dropLast(1).lastOrNull()?.takeIf { it.text == Text.UNKNOWN }
+        // Saying it twice helps nobody.
+        if (last != null) return help()
         return say(Text.UNKNOWN, choices = listOfNotNull(choice(Text.SHOW_NEW, Act.Show), all, choice(Text.HELP_WORD, Act.Help)))
     }
     say(Text.UNKNOWN)
@@ -508,6 +555,7 @@ private val yes = setOf(
     Text.YES, Text.OK, Text.RUN, Text.GO_ON, Text.TRY_AGAIN, Text.TRY_IT, Text.TURN_ON, Text.SAME_TEXT, Text.DELETE, Text.REMOVE, Text.CLEAR, Text.TURN_OFF,
     Text.RENAME, Text.COSTS,
 )
+private val grave = setOf(Text.DELETE, Text.REMOVE, Text.CLEAR, Text.TURN_OFF, Text.REMOVE_TIME)
 private val no = setOf(Text.NO, Text.CANCEL, Text.LATER, Text.WAIT, Text.ASK_ME)
 
 private val clearNo = setOf("no", "nope", "нет", "неа")
@@ -524,12 +572,19 @@ internal val questions = setOf(
     Text.ONCE_OR_WEEKLY, Text.TIME_OVER, Text.REMOVE_TIME_Q, Text.SKIP_DAY, Text.EVERY_OTHER_DAY, Text.ONCE_EACH,
 )
 
-/** How a run ended. */
-private val results = Text.entries.filter { it in Text.STOPPED..Text.CUT_SHORT }.toSet() + Text.FINISHED + Text.FINISHED_MINUTES
-
 /** "Later" and "back" don't bring anything back. */
 private val undoing = setOf("cancel", "отмена", "отмени", "отменить")
 private val soon = Regex("\\bin\\b(?=\\s+(?:\\d|an?\\b|half\\b|one\\b|two\\b|three\\b|five\\b|ten\\b|fifteen\\b|twenty\\b|thirty\\b))", RegexOption.IGNORE_CASE)
 
+private val clearYes = setOf("yes", "yep", "yeah", "yup", "да", "ага", "угу")
+private val asking = setOf("did", "have", "has", "is", "was", "are", "ты", "вы", "ли")
+private val nots = setOf("not", "no", "dont", "didnt", "doesnt", "isnt", "wasnt", "but", "almost", "не", "нет", "но", "почти", "ни")
+
+/** "Call it …", «пусть будет …» */
+private val naming = setOf(
+    "call", "name", "it", "no", "rather", "better", "maybe", "lets", "should", "be", "called", "rename", "to", "назови", "назвать", "пусть", "будет", "лучше",
+    "нет", "давай", "называется", "ее", "его", "это", "просто",
+)
 private const val MOST_NAMES = 6
+private const val LONGEST_NAME = 5
 private const val MOST_STRIPES = 10

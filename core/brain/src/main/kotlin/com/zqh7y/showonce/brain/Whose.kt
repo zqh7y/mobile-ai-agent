@@ -73,6 +73,59 @@ internal object Kinds {
             .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }
     }
 
+    /**
+     * "Boris: see you" stands in the row of Anna, and Boris is somebody else in this list. So others write there, and it is a group that is called
+     * like her. The same goes for "~ Boris: see you" and for "Boris created this group". What she wrote herself may have a colon as well, so the
+     * name has to be one from the list.
+     */
+    fun hasOthers(look: Look, node: Int): Boolean {
+        val (list, row) = look.rowOf(node) ?: return false
+        val title = look.rowName(row) ?: return false
+        val own = Clean.words(Clean.text(look.screen.nodes[title].text))
+        val lines = linesBelow(look, row, title)
+        if (lines.any { founded.matches(Clean.text(it)) }) return true
+        val (sure, perhaps) = lines.mapNotNull(says::find).filterNot { isBy(it, own) }.partition { it.groupValues[1].isNotEmpty() }
+        if (sure.isNotEmpty()) return true
+        if (perhaps.isEmpty()) return false
+        val rows = look.rows(list).filter { it.node != row }
+        val names = rows.map { Clean.words(Clean.text(it.name)) }
+        return perhaps.any { w -> names.any { isBy(w, it) } } && !tellsWriters(look, rows.map { it.node })
+    }
+
+    /**
+     * Some apps write in front of every message whose it is, also where only two talk: "Boris: see you" in the row of Boris himself. There it says
+     * nothing about groups.
+     */
+    private fun tellsWriters(look: Look, rows: List<Int>): Boolean {
+        val writers = rows.mapNotNull { row ->
+            val title = look.rowName(row) ?: return@mapNotNull null
+            val found = linesBelow(look, row, title).mapNotNull(says::find)
+            found.any { isBy(it, Clean.words(Clean.text(look.screen.nodes[title].text))) } to found.isNotEmpty()
+        }
+        return writers.any { it.first } || writers.size >= MANY_ROWS && writers.all { it.second }
+    }
+
+    private fun linesBelow(look: Look, row: Int, title: Int): List<String> = look.screen.nodes.let { nodes ->
+        look.screen.below(row).filter { it != title && look.visible(it) && nodes[it].box.top >= nodes[title].box.bottom }.mapNotNull { nodes[it].text }.toList()
+    }
+
+    /** "Anna: see you" is by Anna Levi. */
+    private fun isBy(line: MatchResult, name: List<String>): Boolean =
+        Clean.words(Clean.text(line.groupValues[2])).let { it.isNotEmpty() && it == name.take(it.size) }
+
+    /** What is kept when he says that others may write there. */
+    fun signOfOthers(name: String?): String = "others write: " + Clean.text(name)
+
+    private val says = Regex("^(~\\s?)?([^\\n:]{1,30}):\\s\\S")
+    private val founded = WordList(
+        "you were added", "added you", "created this group", "created the group", "created group", "вас добавил*", "добавил вас", "добавила вас",
+        "создал группу", "создала группу", "создал* эту группу", "הוסיף אותך", "הוסיפה אותך", "צורפת לקבוצה", "יצר את הקבוצה", "יצרה את הקבוצה",
+        "вас додано", "створив групу", "створила групу", "hat dich hinzugefügt", "hat die gruppe erstellt", "hat diese gruppe erstellt",
+        "te añadió", "creó el grupo", "creó este grupo", "vous a ajouté", "a créé le groupe", "a créé ce groupe", "ti ha aggiunto", "ha creato il gruppo",
+        "adicionou você", "criou o grupo", "criou este grupo", "seni ekledi", "grubu oluşturdu", "utworzył grupę", "utworzyła grupę",
+        "تمت إضافتك", "أنشأ المجموعة", "أنشأ هذه المجموعة", "أنشأت المجموعة",
+    )
+
     /** Who is in the row or the card around this? */
     fun ofRow(look: Look, node: Int): Whose? = linesOf(look, node).firstNotNullOfOrNull(::read)
 
@@ -167,6 +220,10 @@ internal object Kinds {
     }
 
     private val address = Regex("\\s*[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+\\s*")
+
+    /** With fewer chats than this, all of them may be groups. */
+    private const val MANY_ROWS = 3
+
     private const val TOP = 0.2f
     private const val FEW = 5
 }

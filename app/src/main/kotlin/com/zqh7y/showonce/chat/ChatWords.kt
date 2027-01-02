@@ -206,6 +206,10 @@ private val Text.id: Int get() = when (this) {
     Text.HELP -> R.string.help
     Text.HELP_EXAMPLES -> R.string.help_examples
     Text.HELP_WORD -> R.string.help_word
+    Text.IS_ON -> R.string.is_on
+    Text.GLADLY -> R.string.gladly
+    Text.SORRY -> R.string.sorry
+    Text.ONE_BY_ONE -> R.string.one_by_one
     Text.NOT_AI -> R.string.not_ai
     Text.PRIVACY -> R.string.privacy
     Text.READ_ALL -> R.string.read_all
@@ -232,7 +236,12 @@ private val Text.id: Int get() = when (this) {
     Text.WRITE_IT -> R.string.write_it
     Text.BROUGHT_BACK -> R.string.brought_back
     Text.NOTHING_BACK -> R.string.nothing_back
+    Text.LAST_DONE -> R.string.last_done
+    Text.LAST_NOT_DONE -> R.string.last_not_done
+    Text.NOT_DONE_YET -> R.string.not_done_yet
+    Text.NOTHING_DONE -> R.string.nothing_done
     Text.NO_SUCH_TASK -> R.string.no_such_task
+    Text.WHAT_WITH -> R.string.what_with
     Text.GONE -> R.string.gone
     Text.OUTDATED -> R.string.outdated
     Text.NOTHING_SEEN -> R.string.nothing_seen
@@ -407,6 +416,7 @@ private val Text.id: Int get() = when (this) {
     Text.REMOVE_TIME_Q -> R.string.remove_time_q
     Text.SKIP_DAY -> R.string.skip_day
     Text.EVERY_OTHER_DAY -> R.string.every_other_day
+    Text.ONCE_A_DAY -> R.string.once_a_day
     Text.MISSED_TIME -> R.string.missed_time
     Text.MISSED_DAY -> R.string.missed_day
     Text.MISSED -> R.string.missed
