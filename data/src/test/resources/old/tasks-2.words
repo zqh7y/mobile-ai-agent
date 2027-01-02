@@ -111,6 +111,7 @@ Sight.order: Int
 Sight.things: Int
 Sight.twins: Int
 Sight.can: Int
+Sight.signs: [Int]?
 Mark.after: AfterPress?
 AfterPress.text: String?
 AfterPress.description: String?
@@ -189,6 +190,7 @@ Expected.silent: Boolean
 Expected.screen: ScreenPrint?
 Expected.title: Long?
 Expected.shows: [Long]
+Expected.hides: [Long]?
 Step.doer: Doer
 Doer.APP
 Doer.USER

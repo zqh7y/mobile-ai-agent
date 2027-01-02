@@ -50,7 +50,7 @@ object Gym {
     fun all(): List<Truth> = synchronized(lines) { lines.toList() }
 
     /** Everything that was pressed, typed or sent. */
-    fun truth(): List<Truth> = all().filter { it.kind !in setOf("open", "layout") }
+    fun truth(): List<Truth> = all().filter { it.kind !in setOf("open", "layout", "places") }
 
     /** @param alone our own app has to work by itself, without the tests listening to its service. */
     fun open(screen: String, kit: String = "views", changes: String = "", seed: Int = 1, lang: String = "en", delay: Long? = null, alone: Boolean = false) {
@@ -81,6 +81,16 @@ object Gym {
         val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.VideoActivity"))
         Phone.context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         check(Phone.until(60_000) { all().any { it.kind == "open" } }) { "the gym didn't open the film" }
+        SystemClock.sleep(1_000)
+    }
+
+    /** A list whose entries can be carried to another place, and a sheet to draw on. */
+    fun openBoard(entries: String) {
+        listen()
+        forget()
+        val i = Intent().setComponent(ComponentName(PACKAGE, "$PACKAGE.BoardActivity")).putExtra("entries", entries)
+        Phone.context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        check(Phone.until(60_000) { all().any { it.kind == "places" } }) { "the gym didn't open the board" }
         SystemClock.sleep(1_000)
     }
 

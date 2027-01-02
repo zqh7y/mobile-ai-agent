@@ -41,7 +41,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -175,7 +176,8 @@
                             "order": 1,
                             "things": 5,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": true,
@@ -241,7 +243,8 @@
                             ]
                         },
                         "title": 572030947098057823,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -349,7 +352,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -402,7 +406,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -530,7 +535,8 @@
                             "order": 1,
                             "things": 4,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -593,7 +599,8 @@
                             ]
                         },
                         "title": -7357898604525865948,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -688,7 +695,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -749,7 +757,8 @@
                             ]
                         },
                         "title": 2328731200116532306,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -862,7 +871,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -915,7 +925,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1050,7 +1061,8 @@
                             "order": 1,
                             "things": 8,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1103,7 +1115,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1250,7 +1263,8 @@
                             "order": 1,
                             "things": 8,
                             "twins": 3,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1308,7 +1322,8 @@
                             ]
                         },
                         "title": 7264181317964172297,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1412,7 +1427,8 @@
                             "order": 20,
                             "things": 31,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1479,7 +1495,8 @@
                             ]
                         },
                         "title": 2185511004337243510,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1623,7 +1640,8 @@
                             "order": 0,
                             "things": 5,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -1676,7 +1694,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1820,7 +1839,8 @@
                             "order": 0,
                             "things": 5,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -1876,7 +1896,8 @@
                             "texts": []
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1927,7 +1948,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1978,7 +2000,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2029,7 +2052,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2144,7 +2168,8 @@
                             "order": 1,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2205,7 +2230,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -2314,7 +2340,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -2376,7 +2403,8 @@
                             "texts": []
                         },
                         "title": -6719572097637998078,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -2501,7 +2529,8 @@
                             "order": 0,
                             "things": 7,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2564,7 +2593,8 @@
                             ]
                         },
                         "title": -5691091444998037695,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2681,7 +2711,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -2734,7 +2765,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2844,7 +2876,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2901,7 +2934,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": []
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2952,7 +2986,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3105,7 +3140,8 @@
                             "order": 6,
                             "things": 7,
                             "twins": 5,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -3167,7 +3203,8 @@
                             "texts": []
                         },
                         "title": -6719572097637998078,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -3293,7 +3330,8 @@
                             "order": 2,
                             "things": 6,
                             "twins": 1,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -3357,7 +3395,8 @@
                             ]
                         },
                         "title": 5395429561040936369,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3473,7 +3512,13 @@
                             "order": 2,
                             "things": 5,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": [
+                                92,
+                                -56,
+                                92,
+                                56
+                            ]
                         },
                         "after": null,
                         "rtl": false,
@@ -3533,7 +3578,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3663,7 +3709,8 @@
                                         "order": 0,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -3808,7 +3855,8 @@
                                         "order": 1,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -3959,7 +4007,8 @@
                                         "order": 2,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -4040,7 +4089,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4152,7 +4202,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -4205,7 +4256,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4317,7 +4369,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -4379,7 +4432,8 @@
                             ]
                         },
                         "title": -1259291396452953633,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4443,7 +4497,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4593,7 +4648,8 @@
                             "order": 0,
                             "things": 3,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -4657,7 +4713,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,

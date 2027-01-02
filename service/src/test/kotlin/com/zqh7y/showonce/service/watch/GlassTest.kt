@@ -121,7 +121,7 @@ class GlassTest {
         assertThat(t.millis).isEqualTo(240)
         tap(3_000, 300f, 1_100f)
         assertThat(touches).hasSize(1)
-        pass(400)
+        pass(500)
         assertThat(touches.last().kind).isEqualTo(TouchKind.TAP)
         assertThat(touches).hasSize(2)
     }
@@ -134,7 +134,7 @@ class GlassTest {
         assertThat(gone).isEqualTo(0)
         tap(1_180, 300f, 1_500f)
         assertThat(touches.map { it.y }).containsExactly(1_100f)
-        pass(400)
+        pass(500)
         assertThat(touches.map { it.y }).containsExactly(1_100f, 1_500f).inOrder()
         assertThat(touches.all { it.kind == TouchKind.TAP }).isTrue()
         assertThat(gone).isEqualTo(1)

@@ -91,6 +91,26 @@ object Phone {
         move((0..n).map { i -> fromX + (toX - fromX) * i.toFloat() / n to fromY + (toY - fromY) * i.toFloat() / n }, millis)
     }
 
+    /** Rests on something until it comes along, carries it away and lets it go there. */
+    fun carry(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+        val rests = (RESTS / FRAME).toInt()
+        val n = (CARRIES / FRAME).toInt()
+        val a = fromX.toFloat() to fromY.toFloat()
+        val b = toX.toFloat() to toY.toFloat()
+        val between = (0..n).map { i -> a.first + (b.first - a.first) * i / n to a.second + (b.second - a.second) * i / n }
+        val all = List(rests) { a } + between + List(rests / 2) { b }
+        move(all, all.size * FRAME)
+    }
+
+    /** A line through these places, at the same speed all the way. */
+    fun draw(places: List<Pair<Int, Int>>, millis: Long) {
+        val n = (millis / FRAME / (places.size - 1)).toInt().coerceAtLeast(2)
+        val all = places.zipWithNext().flatMap { (a, b) ->
+            (0 until n).map { i -> a.first + (b.first - a.first) * i.toFloat() / n to a.second + (b.second - a.second) * i.toFloat() / n }
+        }
+        move(all + places.last().let { it.first.toFloat() to it.second.toFloat() }, millis)
+    }
+
     private fun move(points: List<Pair<Float, Float>>, millis: Long, settles: Boolean = true): Long {
         if (settles) settled()
         var down = SystemClock.uptimeMillis()
@@ -393,6 +413,10 @@ object Phone {
     }
 
     private const val FRAME = 16L
+
+    /** So long a finger rests on something before it comes along, and so long it carries it. */
+    private const val RESTS = 800L
+    private const val CARRIES = 700L
     private const val REFUSED = 5
 
     /** `WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE` */

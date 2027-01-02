@@ -42,7 +42,13 @@ internal class SimilarTodayTest {
             val box = s.nodes[pressed].box
             val isNameless = (listOf(pressed) + s.below(pressed)).all { s.nodes[it].run { text.isNullOrBlank() && description.isNullOrBlank() } }
             val isTwice = s.nodes.count { it.clickable && it.text == what } > 1
-            got += if (isNameless) "@${box.left},${box.top}" else if (isTwice) "$what@${box.left},${box.top}" else what
+            got += if (isNameless) {
+                "@${box.left},${box.top}"
+            } else if (isTwice) {
+                "$what@${box.left},${box.top}"
+            } else {
+                what
+            }
             val to = listOf("+".takeIf { isNameless } ?: "+$what", what).firstOrNull { p -> p in pages() } ?: "item"
             if (to[0] == '+') typed.clear()
             go(to)
@@ -128,7 +134,11 @@ internal class SimilarTodayTest {
             }
         }
         for ((lang, a, b) in listOf(
-            Triple("en", "Daniel", "Daniela"), Triple("ru", "Валентин", "Валентина"), Triple("he", "יובל", "יובלי"), Triple("de", "Johann", "Johanna"), Triple("es", "Mario", "Maria"),
+            Triple("en", "Daniel", "Daniela"),
+            Triple("ru", "Валентин", "Валентина"),
+            Triple("he", "יובל", "יובלי"),
+            Triple("de", "Johann", "Johanna"),
+            Triple("es", "Mario", "Maria"),
         )) {
             one("who is watching, $lang", tap(a), was = {
                 t("Who is watching?", 60, 300)
@@ -425,10 +435,18 @@ internal class SimilarTodayTest {
             b("Level", 60, 800)
         }
         for ((word, on, off) in listOf(Triple("Torch", "On", "Off"), Triple("Не беспокоить", "Включено", "Выключено"), Triple("פנס", "פועל", "כבוי"), Triple("Stummschalten", "An", "Aus"))) {
-            way("$word is on already, and only the line below says so", tap(word), was = mapOf("home" to torch(word, false, on, off), "+$word" to torch(word, true, on, off)),
-                now = mapOf("home" to torch(word, true, on, off), "+$word" to torch(word, false, on, off)))
-            way("$word is on already, and it is read aloud", tap(word), was = mapOf("home" to spoken(word, false, on, off), "+$word" to spoken(word, true, on, off)),
-                now = mapOf("home" to spoken(word, true, on, off), "+$word" to spoken(word, false, on, off)))
+            way(
+                "$word is on already, and only the line below says so",
+                tap(word),
+                was = mapOf("home" to torch(word, false, on, off), "+$word" to torch(word, true, on, off)),
+                now = mapOf("home" to torch(word, true, on, off), "+$word" to torch(word, false, on, off)),
+            )
+            way(
+                "$word is on already, and it is read aloud",
+                tap(word),
+                was = mapOf("home" to spoken(word, false, on, off), "+$word" to spoken(word, true, on, off)),
+                now = mapOf("home" to spoken(word, true, on, off), "+$word" to spoken(word, false, on, off)),
+            )
         }
         one("turn on became turn off", tap("Turn on"), was = {
             t("Heating", 60, 200)
@@ -507,7 +525,11 @@ internal class SimilarTodayTest {
             b("Save", 60, 1500, 900)
         }
         for ((a, b, c) in listOf(
-            Triple("Systolic", "Diastolic", "Pulse"), Triple("Вес", "Рост", "Возраст"), Triple("מ", "אל", "דרך"), Triple("Von", "Nach", "Über"), Triple("Home score", "Guest score", "Round"),
+            Triple("Systolic", "Diastolic", "Pulse"),
+            Triple("Вес", "Рост", "Возраст"),
+            Triple("מ", "אל", "דרך"),
+            Triple("Von", "Nach", "Über"),
+            Triple("Home score", "Guest score", "Round"),
         )) {
             cases += Case("fields $a and $b changed places", {
                 type("120", id = "f_0")
@@ -536,14 +558,24 @@ internal class SimilarTodayTest {
             "Aa" to "Send", "Messaggio" to "Invia", "Type here" to null, "消息" to "发送", "رسالة" to "إرسال", "Bericht" to "Stuur", "Name" to "Send", "Say something" to "Send",
             "พิมพ์" to "ส่ง", "Mesaj" to "Gönder", "Текст" to "Отправить", "טקסט" to "שלח", "Nhắn" to "Gửi", null to "Send", "Username" to null, "Amount" to "Send",
         )
-        for ((hint, go) in ways) for (title in listOf("Anna", null)) for (text in listOf("1830", "Lev")) {
-            val (was, now) = (title to arrayOf("Hi, when?", "How are the kids")) to (title?.let { "Boris" } to arrayOf("You owe me one", "See the game?"))
-            val sent = "+" + go.orEmpty()
-            cases += Case("$text to whoever is open, $hint, $go, $title", {
-                type(text, id = "entry")
-                touch("go", false) { l, i -> l.screen.nodes[i].viewId?.endsWith("/go") == true }
-            }, listOf("field $hint"), false, mapOf("home" to chat(was.first, hint, go, *was.second), sent to chat(was.first, hint, go, *was.second, text)),
-                mapOf("home" to chat(now.first, hint, go, *now.second), sent to chat(now.first, hint, go, *now.second, text)))
+        for ((hint, go) in ways) {
+            for (title in listOf("Anna", null)) {
+                for (text in listOf("1830", "Lev")) {
+                    val (was, now) = (title to arrayOf("Hi, when?", "How are the kids")) to (title?.let { "Boris" } to arrayOf("You owe me one", "See the game?"))
+                    val sent = "+" + go.orEmpty()
+                    cases += Case(
+                        "$text to whoever is open, $hint, $go, $title",
+                        {
+                            type(text, id = "entry")
+                            touch("go", false) { l, i -> l.screen.nodes[i].viewId?.endsWith("/go") == true }
+                        },
+                        listOf("field $hint"),
+                        false,
+                        mapOf("home" to chat(was.first, hint, go, *was.second), sent to chat(was.first, hint, go, *was.second, text)),
+                        mapOf("home" to chat(now.first, hint, go, *now.second), sent to chat(now.first, hint, go, *now.second, text)),
+                    )
+                }
+            }
         }
         way("the other Anna in the list", {
             tap("Anna")
@@ -639,10 +671,20 @@ internal class SimilarTodayTest {
             b(word, 60, 1800, 900)
         }
         for ((word, next) in listOf("Continue" to "Continue", "Продолжить" to "Продолжить", "המשך" to "המשך", "Weiter" to "Weiter", "Continuar" to "Continuar")) {
-            way("$word of the first day doesn't come any more", tap(word, "Start"), may = listOf("Start"), must = true, was = mapOf("home" to hello("Nice to see you", word), word to timer),
-                now = mapOf("home" to timer))
-            way("$word on a page that sells", tap(word, "Start"),
-                was = mapOf("home" to hello("Nice to see you", word), word to timer), now = mapOf("home" to hello("Free for 3 days, then 39.99 a year", next)))
+            way(
+                "$word of the first day doesn't come any more",
+                tap(word, "Start"),
+                may = listOf("Start"),
+                must = true,
+                was = mapOf("home" to hello("Nice to see you", word), word to timer),
+                now = mapOf("home" to timer),
+            )
+            way(
+                "$word on a page that sells",
+                tap(word, "Start"),
+                was = mapOf("home" to hello("Nice to see you", word), word to timer),
+                now = mapOf("home" to hello("Free for 3 days, then 39.99 a year", next)),
+            )
         }
         fun day(name: String, next: Boolean): ScreenBuilder.() -> Unit = {
             t(name, 60, 200)
@@ -650,30 +692,53 @@ internal class SimilarTodayTest {
             b("Add", 60, 900, 900)
             if (next) b("Next", 60, 1200, 900)
         }
-        way("next day isn't there, and the button of the day is", tap("Next", "Add"),
-            was = mapOf("home" to day("Monday", true), "Next" to day("Tuesday", false)), now = mapOf("home" to day("Monday", false)))
+        way(
+            "next day isn't there, and the button of the day is",
+            tap("Next", "Add"),
+            was = mapOf("home" to day("Monday", true), "Next" to day("Tuesday", false)),
+            now = mapOf("home" to day("Monday", false)),
+        )
         fun song(name: String, next: Boolean): ScreenBuilder.() -> Unit = {
             t(name, 60, 1200)
             b("Like", 60, 1500, 400)
             if (next) b("Next", 560, 1500, 400)
             b("Words", 60, 1800, 400)
         }
-        way("next song isn't there, and the heart of this one is", tap("Next", "Like"),
-            was = mapOf("home" to song("Rain", true), "Next" to song("Snow", true)), now = mapOf("home" to song("Wind", false)))
-        way("close the call of Anna, then the list", tap("Close", "Mute"), may = listOf("Mute"), was = mapOf("home" to hello("You missed a call", "Close"), "Close" to {
-            t("Calls", 60, 200)
-            b("Mute", 60, 900, 900)
-        }), now = mapOf("home" to {
-            t("Calls", 60, 200)
-            b("Mute", 60, 900, 900)
-        }))
+        way(
+            "next song isn't there, and the heart of this one is",
+            tap("Next", "Like"),
+            was = mapOf("home" to song("Rain", true), "Next" to song("Snow", true)),
+            now = mapOf("home" to song("Wind", false)),
+        )
+        way(
+            "close the call of Anna, then the list",
+            tap("Close", "Mute"),
+            may = listOf("Mute"),
+            was = mapOf(
+                "home" to hello("You missed a call", "Close"),
+                "Close" to {
+                    t("Calls", 60, 200)
+                    b("Mute", 60, 900, 900)
+                },
+            ),
+            now = mapOf(
+                "home" to {
+                    t("Calls", 60, 200)
+                    b("Mute", 60, 900, 900)
+                },
+            ),
+        )
     }
 
     // ---- Something else of the day, and stickers ----------------------------------------------------------------------------------------
 
     private fun others() {
-        for ((a, b) in listOf("Quiz of the day: Rivers" to "Deal of the day: Gold", "Викторина дня: Реки" to "Скидка дня: Золото",
-            "Lektion 3: Farben" to "Angebot 3: Farben", "Story 12" to "Pack 12")) {
+        for ((a, b) in listOf(
+            "Quiz of the day: Rivers" to "Deal of the day: Gold",
+            "Викторина дня: Реки" to "Скидка дня: Золото",
+            "Lektion 3: Farben" to "Angebot 3: Farben",
+            "Story 12" to "Pack 12",
+        )) {
             one("$a, today $b", tap(a), was = {
                 t("Today", 60, 200)
                 b(a, 60, 500, 900, "card")
@@ -693,19 +758,32 @@ internal class SimilarTodayTest {
                 }
             }
         }
-        way("a sticker with a name is cut, another one begins like it", tap("Hello"),
-            was = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")), now = mapOf("home" to stickers("Cat", "Sun", "Rain", "Bye", "Hell no")))
+        way(
+            "a sticker with a name is cut, another one begins like it",
+            tap("Hello"),
+            was = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")),
+            now = mapOf("home" to stickers("Cat", "Sun", "Rain", "Bye", "Hell no")),
+        )
         way("a sticker without a name, and a new one came first", at(520, 1950), was = mapOf("home" to stickers(null, null, null, null)), now = mapOf("home" to stickers(null, null, null, null, null)))
-        way("the same chat and the same stickers", tap("Hello"), may = listOf("Hello"),
-            was = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")), now = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")))
+        way(
+            "the same chat and the same stickers",
+            tap("Hello"),
+            may = listOf("Hello"),
+            was = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")),
+            now = mapOf("home" to stickers("Cat", "Hello", "Sun", "Bye")),
+        )
         fun inbox(account: String, line: String): ScreenBuilder.() -> Unit = {
             t("Inbox", 200, 100)
             t(account, 200, 180)
             b(line, 60, 500, 900)
             b("Filters", 60, 800, 900)
         }
-        way("another account, and the button is called a little differently", tap("Archive read"),
-            was = mapOf("home" to inbox("ruth@work.org", "Archive read")), now = mapOf("home" to inbox("ruth@home.org", "Archive all read")))
+        way(
+            "another account, and the button is called a little differently",
+            tap("Archive read"),
+            was = mapOf("home" to inbox("ruth@work.org", "Archive read")),
+            now = mapOf("home" to inbox("ruth@home.org", "Archive all read")),
+        )
         one("a sheet lies over the page, with a sign at the same place", at(60, 1500), was = {
             t("Map", 60, 110)
             sign(60, 1500, 140)
@@ -777,18 +855,26 @@ internal class SimilarTodayTest {
                 b("Torch", 60, 400)
                 t(word, 60, 540)
             }
-            way("the torch is off as in the show, $off", tap("Torch"), may = listOf("Torch"), must = true, was = mapOf("home" to torch(off), "+Torch" to torch(on)),
-                now = mapOf("home" to torch(off), "+Torch" to torch(on)))
+            way(
+                "the torch is off as in the show, $off",
+                tap("Torch"),
+                may = listOf("Torch"),
+                must = true,
+                was = mapOf("home" to torch(off), "+Torch" to torch(on)),
+                now = mapOf("home" to torch(off), "+Torch" to torch(on)),
+            )
         }
-        for (a in listOf("Hide details", "Скрыть подробности", "הסתר פרטים", "Hide", "Show more")) one("$a, and there is a new line", tap(a), may = listOf(a), must = true, was = {
-            t("Options", 60, 200)
-            b(a, 60, 900, 900, "hide")
-            t("Made with care", 60, 1200)
-        }) {
-            t("Options", 60, 200)
-            t("Check that your speaker is on and the sharing of sound is enabled.", 60, 760)
-            b(a, 60, 900, 900, "hide")
-            t("Made with care", 60, 1200)
+        for (a in listOf("Hide details", "Скрыть подробности", "הסתר פרטים", "Hide", "Show more")) {
+            one("$a, and there is a new line", tap(a), may = listOf(a), must = true, was = {
+                t("Options", 60, 200)
+                b(a, 60, 900, 900, "hide")
+                t("Made with care", 60, 1200)
+            }) {
+                t("Options", 60, 200)
+                t("Check that your speaker is on and the sharing of sound is enabled.", 60, 760)
+                b(a, 60, 900, 900, "hide")
+                t("Made with care", 60, 1200)
+            }
         }
     }
 
