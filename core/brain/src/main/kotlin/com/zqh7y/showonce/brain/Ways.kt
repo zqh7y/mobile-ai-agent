@@ -4,9 +4,14 @@ import com.zqh7y.showonce.brain.run.Place
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.Spot
+import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.StepValues
 import kotlin.math.hypot
 import kotlin.math.min
+
+/** Nothing but a place is known of it: a press or a pull on a drawing, a game, a map. */
+internal val Step.isByPlace: Boolean get() = kind == StepKind.PRESS_PLACE || kind == StepKind.SWIPE && values.toX != null
 
 /**
  * The way of a finger over a drawing: a letter, a line around something, the words in a puzzle. Nobody needs every point of it, only
@@ -43,6 +48,9 @@ object Ways {
         l.at(x, y)?.let { i -> l.moverAt(x, y) == null && Place.isDrawing(l, i) } ==
             true
     }
+
+    /** The same, and it is no page that only hasn't told its buttons. */
+    fun isOnSurface(l: Look, x: Int, y: Int): Boolean = isOnDrawing(l.screen, x, y) && l.at(x, y)?.let { Place.isSurface(l, it) } == true
 
     fun length(way: List<Pair<Float, Float>>): Float = way.zipWithNext(::far).sum()
 

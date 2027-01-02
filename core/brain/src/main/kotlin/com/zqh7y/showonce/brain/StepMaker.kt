@@ -345,6 +345,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (steps.isNotEmpty() && lastPackage == new && steps.last().kind != StepKind.HOME) return
         val byUser = old == null || old in context.launchers || between != null && finger >= between
         if (!byUser) {
+            if (o?.step?.kind == StepKind.BACK && isNoWayBackTo(new, old)) {
+                open = null
+                start(openStep(at, new), at, null, null)
+                return
+            }
             // On a slow phone it takes long until the other app is there. But then no finger did anything in between.
             val led = o != null && o.step.kind in leading && at - o.at < if (finger <= o.at) SLOW_APP_MILLIS else APP_OPENS_MILLIS
             // A call comes in. Only if he does something there, the app has to be opened first.
@@ -356,11 +361,23 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         start(openStep(at, new), at, null, null)
     }
 
+    /**
+     * A quick swipe along the edge from one app to another looks like "back". But "back" leads out of an app to the one that opened it, and
+     * this one was opened by hand: from there it would lead to the home screen. So the other app was fetched.
+     */
+    private fun isNoWayBackTo(new: String, old: String): Boolean {
+        fun app(s: Step) = s.mark?.packageName ?: s.values.appPackage
+        val k = done.indexOfLast { it.kind == StepKind.OPEN_APP }
+        if (k < 0 || app(done[k]) != old || done.drop(k).any { s -> app(s).let { it != null && it != old } }) return false
+        return done.zipWithNext().none { (a, b) -> app(a) == new && app(b) == old && b.kind != StepKind.OPEN_APP }
+    }
+
     /** A place has no button that could be missing on another page. So at least it is kept which page the app opened with. */
     private fun firstPage(l: Look) {
         val s = done.lastOrNull()?.takeIf { it.kind == StepKind.OPEN_APP && it.values.appPackage == l.screen.packageName && it.expected.screen == null }
         val page = l.print(hash)
-        if (s != null && !page.isEmpty) done[done.lastIndex] = s.copy(expected = s.expected.copy(screen = page))
+        // A game that tells nothing is known by just that: whatever has words there tomorrow is something else.
+        if (s != null) done[done.lastIndex] = s.copy(expected = s.expected.copy(screen = page))
     }
 
     private fun openStep(at: Long, app: String): Step =
@@ -478,17 +495,30 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         flushSwipes()
         sheet = null
 
+        if (!hold && !twice && isSecondTap(at, l, x, y)) return
         val rule = node?.let { Guard.press(l, it) }
         if (node == null || rule == null && (isEmptyFrame(l, node) || twice && Place.isFilm(l, node))) {
+            val isOnSurface = Ways.isOnSurface(l, x, y)
             val step =
                 Step(
                     nextId(),
                     StepKind.PRESS_PLACE,
-                    values = StepValues(x = x.toFloat() / s.width, y = y.toFloat() / s.height, isWide = s.width > s.height, appPackage = pkg, twice = twice),
-                    wait = waited(at),
-                    // In a web page only the names are missing, and a long press would be played as a short one.
+                    values = StepValues(
+                        x = x.toFloat() / s.width,
+                        y = y.toFloat() / s.height,
+                        isWide = s.width > s.height,
+                        appPackage = pkg,
+                        twice = twice,
+                        stood = if (hold && isOnSurface) lastTouch?.millis?.coerceIn(SHORT_HOLD, SLOW_DRAWING) else null,
+                    ),
+                    wait = waited(at, isBlind = true),
+                    // In a web page only the names are missing, and nobody knows what opens when something without a name is held.
                     // A game that is one big picture has no names to miss.
-                    doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { Place.isPicture(l, it) } != true) Doer.USER else Doer.APP,
+                    doer = if (hold && !isOnSurface || l.at(x, y)?.let(s::isInWeb) == true && node?.let { Place.isPicture(l, it) } != true) {
+                        Doer.USER
+                    } else {
+                        Doer.APP
+                    },
                 )
             start(step, at, l, null)
             firstPage(l)
@@ -502,6 +532,20 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         } else {
             start(pressStep(at, l, node, MarkMaker.mark(l, node, hash, context.signer(pkg)), hold, twice).copy(doubt = doubt(l, node)), at, l, node)
         }
+    }
+
+    /**
+     * In a game the glass doesn't wait for a second tap, so two quick ones come as two presses. Pressed one after the other with a look at the
+     * page in between they would be no double tap any more.
+     */
+    private fun isSecondTap(at: Long, l: Look, x: Int, y: Int): Boolean {
+        val o = open?.takeIf { it.step.kind == StepKind.PRESS_PLACE && it.step.doer == Doer.APP && it.node == null } ?: return false
+        val v = o.step.values
+        if (v.twice || v.stood != null || at - o.at !in 1..SECOND_TAP || !Ways.isOnSurface(l, x, y)) return false
+        val near = l.screen.width.coerceAtMost(l.screen.height) * NEAR
+        if (abs((v.x ?: return false) * l.screen.width - x) > near || abs((v.y ?: return false) * l.screen.height - y) > near) return false
+        open = Open(o.step.copy(values = v.copy(twice = true)), o.at, o.before, null)
+        return true
     }
 
     /** Nothing forbids it, but the page speaks of money or of an end. He is asked about it after the show. */
@@ -757,7 +801,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         lastPressAt = e.at
         // The line between the dots opens something. It isn't kept, just like a password.
         if (LockPattern.isAsked(l, node)) return forbidden(Rule.PASSWORD, e.at, l, node)
-        start(Step(nextId(), StepKind.SWIPE, values = placed(swipe, l, e), wait = waited(e.at)), e.at, l, null)
+        start(Step(nextId(), StepKind.SWIPE, values = placed(swipe, l, e), wait = waited(e.at, isBlind = true)), e.at, l, null)
+        firstPage(l)
     }
 
     /** "Slide to pay" is done like a press: the page answers, and in a run it is the user's turn. */
@@ -1481,6 +1526,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (s.kind == StepKind.PRESS && !s.expected.newScreen && wasOff(o)) return
         if (s.kind == StepKind.PRESS_PLACE && o.before != null && isBetweenEntries(o.before, s)) return
         val led = s.kind == StepKind.OPEN_APP || s.expected.newScreen
+        val slip = slipped(s, o)
+        if (slip == Slip.SECOND) return
+        if (slip == Slip.FIRST) done.removeAt(done.lastIndex)
+        closed = o
         if (s.kind == StepKind.OPEN_APP) {
             asLeft = !context.inMiddle
         } else if (led && !s.onlyLeaves) {
@@ -1492,7 +1541,22 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             isAnswering = false
         }
         // Whoever holds a message gets a bar in place of the name, and no other chat.
-        done += if (s.person != null && !s.isCareful && s.kind != StepKind.HOLD && leadsToAnother(s.person)) s.copy(person = null) else s
+        done += (if (s.person != null && !s.isCareful && s.kind != StepKind.HOLD && leadsToAnother(s.person)) s.copy(person = null) else drawn(s))
+            .let { if (it.values.twice && it.isOneEnough) it.copy(values = it.values.copy(twice = false)) else it }
+    }
+
+    /** What was closed last, and when it was pressed. */
+    private var closed: Open? = null
+
+    private fun slipped(s: Step, o: Open): Slip? {
+        val old = closed?.takeIf { o.at - it.at in 0..Slip.MILLIS } ?: return null
+        return done.lastOrNull()?.takeIf { it.id == old.step.id }?.let { Slip.of(it, s) }
+    }
+
+    /** What the page told before the next finger came. It is how tomorrow's page is known, also when it told nothing at all. */
+    private fun drawn(s: Step): Step {
+        val l = look?.takeIf { s.isByPlace && it.screen.packageName == s.values.appPackage } ?: return s
+        return s.copy(expected = s.expected.copy(screen = l.print(hash)))
     }
 
     /** The list stands next to the chat, and somebody else was picked there. */
@@ -1514,8 +1578,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     private fun nextId(): String = "s${++ids}"
 
-    /** Until the page was there. How long he thought about it after that says nothing about the app. */
-    private fun waited(at: Long): WaitProfile = WaitProfile(if (lastStepAt == 0L) 0 else (minOf(at, cameAt) - lastStepAt).coerceIn(0, 60_000))
+    /**
+     * Until the page was there. How long he thought about it after that says nothing about the app. But a drawing never tells when it is
+     * ready, neither before a finger on it nor after one. There the whole pause is the only thing that is known.
+     */
+    private fun waited(at: Long, isBlind: Boolean = false): WaitProfile {
+        val isDark = look?.let { Place.surface(it) != null || Place.isUntold(it) } == true
+        val until = if (isDark && (isBlind || (open?.step ?: done.lastOrNull())?.isByPlace == true)) at else minOf(at, cameAt)
+        return WaitProfile(if (lastStepAt == 0L) 0 else (until - lastStepAt).coerceIn(0, 60_000))
+    }
 
     private fun fieldKey(l: Look, node: Int): String = l.screen.nodes[node].let { n -> n.viewId ?: "${l.face(node).hint}@${n.box.left},${n.box.width}" }
 
@@ -1558,6 +1629,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         /** A whole letter takes longer than a pull. */
         private const val SLOW_DRAWING = 8_000L
         private const val LONG_HOLD = 3_000L
+
+        /** Whatever is shorter would be taken for a press. */
+        private const val SHORT_HOLD = 750L
+
+        /** Two taps at the same place, so soon one after the other, are a double tap. As a part of the shorter side. */
+        private const val SECOND_TAP = 320L
+        private const val NEAR = 0.06f
         const val SAME_PRESS_MILLIS = 120L
 
         /** From the word about a long press to the end of the finger. A slow phone needs about half a second. */

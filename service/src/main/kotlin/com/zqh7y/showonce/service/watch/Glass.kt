@@ -234,7 +234,8 @@ internal class Glass(
         val tracks = when (kind) {
             TouchKind.TAP -> listOf(Track(listOf(a), 0, Press.TAP_MILLIS))
 
-            TouchKind.HOLD -> listOf(Track(listOf(a), 0, millis.coerceIn(Press.HOLD_MILLIS, 3_000)))
+            // In a game something fills up as long as the finger stays there.
+            TouchKind.HOLD -> listOf(Track(listOf(a), 0, millis.coerceIn(Press.HOLD_MILLIS, if (draws(a.first, a.second)) DRAWING else LONGEST_HOLD)))
 
             else -> if (stood > 0) {
                 listOf(carried(first, stood))

@@ -90,7 +90,7 @@ object Films {
 
         fun did(m: Move, now: Long) {
             if (m is Move.Back) if (at(now) === popup) isClosed = true else isAway = true
-            if (m is Move.Reopen) {
+            if (m is Move.Reopen || m is Move.Return) {
                 isBack = true
                 isAway = false
                 began = now
@@ -239,7 +239,7 @@ object Films {
 
                 Move.Skip -> return Verdict.Skip to shot
 
-                is Move.Scroll, Move.HideKeyboard, Move.Back, is Move.Reopen -> {
+                is Move.Scroll, Move.HideKeyboard, Move.Back, is Move.Reopen, is Move.Return -> {
                     scene.did(m, now)
                     now += 300
                 }

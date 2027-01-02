@@ -31,6 +31,37 @@ internal fun Step.onlyOpens(hash: WordHash): Boolean {
     return isTitle || line in expected.screen?.texts.orEmpty() && line !in m.screen.texts
 }
 
+/**
+ * It opened a page, or it sent something: then one press did it, also when the finger was there twice. "+" counts twice, and with "Next"
+ * somebody may be in a hurry to get over two pages.
+ */
+internal val Step.isOneEnough: Boolean get() =
+    (kind == StepKind.PRESS || kind == StepKind.PICK_IN_LIST) && (once || expected.newScreen) && Meaning.NEXT !in Label(mark?.name).reading.meanings
+
+/**
+ * A finger that slips presses a button twice, and the page can't answer in between. In a run the second press would hit the next page, or
+ * look for a button that is gone. This tells which of the two was none.
+ */
+internal enum class Slip {
+    FIRST,
+    SECOND,
+    ;
+
+    companion object {
+        /** Nobody presses the same button on purpose again so soon. */
+        const val MILLIS = 400L
+
+        fun of(first: Step, second: Step): Slip? {
+            val a = first.mark ?: return null
+            val b = second.mark ?: return null
+            if (first.kind != StepKind.PRESS && first.kind != StepKind.PICK_IN_LIST || first.doer != second.doer || first.expected.newScreen) return null
+            if (a.packageName != b.packageName || a.viewId != b.viewId || a.name != b.name || a.row?.name != b.row?.name || a.place != b.place) return null
+            if (!second.isOneEnough) return null
+            return if (first.expected.anyChange) SECOND.takeIf { first.once } else FIRST
+        }
+    }
+}
+
 /** By its name, in any language the app knows. An arrow without a name is one when it is in the corner where pages are left. */
 private val Mark.isWayBack: Boolean get() {
     if (row != null || place.centerY > TOP) return false

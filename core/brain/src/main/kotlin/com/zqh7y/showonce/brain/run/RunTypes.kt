@@ -205,7 +205,9 @@ sealed interface Action {
     data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean, val at: Pair<Float, Float>? = null, val twice: Boolean = false) : Action
     data class Write(val node: Int, val text: String) : Action
     data class Enter(val node: Int) : Action
-    data class PressPlace(val x: Float, val y: Float, val twice: Boolean = false) : Action {
+
+    /** @property stood so long the finger stays there. Null for a short press. */
+    data class PressPlace(val x: Float, val y: Float, val twice: Boolean = false, val stood: Long? = null) : Action {
         fun way(width: Int, height: Int): List<Pair<Float, Float>> = listOf(x * width to y * height)
     }
 

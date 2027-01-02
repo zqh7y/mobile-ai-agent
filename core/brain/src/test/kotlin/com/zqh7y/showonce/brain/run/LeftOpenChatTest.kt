@@ -145,8 +145,9 @@ class LeftOpenChatTest {
         assertWithMessage("same chat").that(Left(open = "Anna").also { run(task, it) }.got).containsExactly("Anna" to "good night")
         val w = Left(open = "Boris")
         run(task, w)
-        assertWithMessage("Anna's message at somebody else").that(w.got).isEmpty()
-        assertWithMessage("typed at somebody else").that(w.log).isEmpty()
+        // Out of his chat, and into hers through the list. Nobody else gets anything, and she gets it once.
+        assertWithMessage("Anna's message at somebody else").that(w.got).containsExactly("Anna" to "good night")
+        assertWithMessage("typed at somebody else").that(w.log.filter { it.contains("Boris") }).isEmpty()
     }
 
     /** Both people of a chat can pin a message in many apps. So Boris decides what stands there, right below his own name. */

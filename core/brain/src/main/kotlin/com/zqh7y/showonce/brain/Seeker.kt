@@ -32,6 +32,9 @@ sealed interface Move {
     /** Open the app again at its start. */
     data class Reopen(val packageName: String) : Move
 
+    /** Fetch the app again as it is. Nothing in it is lost. */
+    data class Return(val packageName: String) : Move
+
     /** Something known popped up: press the learned button. */
     data class ClosePopup(val step: Step, val node: Int) : Move
 
@@ -115,6 +118,8 @@ class Seeker(
     private val isLeaving: Boolean = false,
     /** So far only pages were opened in the app. Otherwise a new start would lose what was chosen, and nobody would notice. */
     private val mayReopen: Boolean = true,
+    /** The step before was done in the app of this one, so that is where it goes on. */
+    private val wasThere: Boolean = false,
     /** He is on his way to the button himself. Then nobody goes back or opens the app anew under his finger. */
     private val isLed: Boolean = false,
     /** Only for the days of a calendar. */
@@ -178,6 +183,13 @@ class Seeker(
     private var keyboardHidden = 0
     private var nudged = 0
     private var backs = 0
+
+    /** The page on which "back" was pressed last. */
+    private var leftBehind: Long? = null
+
+    /** One of them closed a page. */
+    private var listens = false
+    private var returned = false
     private var reopened = false
 
     /** The page that was there when the app was opened anew. */
@@ -551,7 +563,7 @@ class Seeker(
     /** A button that was learned for a thing that pops up sometimes. It has to stand still like every other button. */
     private fun knownPopup(look: Look, now: Long): Move? {
         for (s in sometimes) {
-            val a = finder.find(look, s, hash) as? Answer.Found ?: continue
+            val a = (finder.find(look, s, hash) as? Answer.Found)?.takeIf { isOfPopup(look, it.node, s) } ?: continue
             val box = look.screen.nodes[a.node].box
             if (closeBox != box) {
                 closeBox = box
@@ -570,6 +582,13 @@ class Seeker(
         return null
     }
 
+    /** "Later" below "Do you like this app?" was learned, and the app has a tab with just that name. That one closes nothing. */
+    private fun isOfPopup(look: Look, node: Int, s: Step): Boolean {
+        val m = s.mark ?: return false
+        if (m.role != Role.TAB && look.screen.nodes[node].role == Role.TAB) return false
+        return abs(look.place(node).centerY - m.place.centerY) < NEAR_ENOUGH
+    }
+
     // ---- Not here (yet) ---------------------------------------------------------------------------------------------
 
     private fun recover(look: Look, reason: NotHere, now: Long): Move {
@@ -582,9 +601,7 @@ class Seeker(
         }
         // A browser comes back with the very page it was left on, like the chat of somebody else. From there "Back" leads to the list.
         if (move == Move.AskShow && justOpened && isElsewhere && !isLed && isStillThere(look) && backs < patience.maxBacks && !hasDraft(look)) {
-            backs++
-            again(now)
-            return Move.Back
+            return back(look, now)
         }
         if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
         // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
@@ -682,17 +699,25 @@ class Seeker(
         val app = step.mark?.packageName ?: step.values.appPackage
         // Going back led out of the app, so there is nothing to wait for out here.
         // But somebody may have been writing there. Then the user is asked, like everywhere else.
-        if (reason == NotHere.OTHER_APP && backs > 0 && mayReopen && !reopened && app != null && quiet >= patience.quietToScroll &&
-            !isWritten(look)
-        ) {
-            return reopen(app, now)
+        if (reason == NotHere.OTHER_APP && backs > 0 && !reopened && app != null && quiet >= patience.quietToScroll && !isWritten(look)) {
+            if (mayReopen) return reopen(app, now)
+            // Something was done in there already. So it isn't started anew, only fetched as it is.
+            if (wasThere && !returned) return fetch(app, now)
         }
         // The front page is there, but it says not one word: a web view that lost its words while the app was away. They only come
         // back with a new one, and "Back" would lead out of the app. So it is opened anew, once, and then gets all the time again.
         if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && look.isSilent && quiet >= patience.silentFor) return reopen(app, now)
         // A game that only paints says no word either. "Back" was tried and it stayed as it is, so it isn't tried again and again.
         if (backs > 0 && !reopened && app != null && look.isSilent && quiet >= patience.silentFor) return if (mayReopen) reopen(app, now) else Move.AskShow
-        val early = if (justOpened && !isLeaving) patience.beforeGoingBack / 2 else patience.beforeGoingBack
+        // Nothing moved since the last "back". A slow page may still be on its way, and the next one would take the second "back". When not even
+        // the first one did anything, this page doesn't listen, and waiting longer each time only keeps him from being asked.
+        if (leftBehind != null && look.signature != leftBehind) listens = true
+        val early = when {
+            !justOpened || isLeaving -> patience.beforeGoingBack
+            backs == 0 || look.signature != leftBehind || !isWhole(look) -> patience.beforeGoingBack / 2
+            listens -> patience.beforeGoingBack
+            else -> if (backs == 1) patience.beforeGoingBack * 3 / 4 else patience.beforeGoingBack / 2
+        }
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
         // How long it took in the show may only say how long somebody read the page. One that is whole and quiet stays as it is.
@@ -706,10 +731,9 @@ class Seeker(
         if (isLed) return Move.AskShow
         // Once the app was started anew, nothing lies on top of its first page any more. "Back" would only lead out of it.
         if (app != null && !reopened && !hasDraft(look)) {
+            if (reason == NotHere.OTHER_APP && !mayReopen && wasThere && !returned) return fetch(app, now)
             if (reason == NotHere.OTHER_APP || backs >= patience.maxBacks) return if (mayReopen) reopen(app, now) else Move.AskShow
-            backs++
-            again(now)
-            return Move.Back
+            return back(look, now)
         }
         return Move.AskShow
     }
@@ -811,6 +835,28 @@ class Seeker(
 
     private fun isStillThere(look: Look): Boolean =
         reopenedOn != null && sameAs(reopenedOn, look) >= SURELY_THERE && Persons.isChat(look) && look.screen.nodes.any { it.role == Role.WEB && it.visible }
+
+    /** With only a title and some signs at the top a page is still coming, and not on its way out. Unless one of the signs leads back. */
+    private fun isWhole(look: Look): Boolean = look.screen.nodes.indices.any { i ->
+        val n = look.screen.nodes[i]
+        look.visible(i) &&
+            (n.editable || n.clickable && look.face(i).let { (it.text ?: it.title) != null || Meaning.BACK in it.descriptionLabel.reading.meanings })
+    }
+
+    private fun back(look: Look, now: Long): Move {
+        backs++
+        leftBehind = look.signature
+        again(now)
+        return Move.Back
+    }
+
+    /** "Back" has led out of the app, so it isn't tried any more after that. */
+    private fun fetch(app: String, now: Long): Move {
+        returned = true
+        backs = patience.maxBacks
+        again(now)
+        return Move.Return(app)
+    }
 
     private fun reopen(app: String, now: Long, look: Look? = null): Move {
         reopened = true
@@ -1085,6 +1131,9 @@ class Seeker(
         Move.Wait(if (now - started < patience.fastFor) patience.fast else patience.slow, isSlow(now))
 
     internal companion object {
+        /** As part of the height of the screen. A question comes up at the same place every time, give or take a line. */
+        private const val NEAR_ENOUGH = 0.25f
+
         /** So many digits at most stand in a field from the start, like minutes or beats. */
         private const val PRESET = 4
 

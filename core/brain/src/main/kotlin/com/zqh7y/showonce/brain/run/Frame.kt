@@ -12,6 +12,9 @@ internal class Frame {
     /** It was turned or moved since the first look. Before that nothing is known, and nothing has to be waited for. */
     private var hasMoved = false
 
+    /** What the game draws on. It can come later than its window, and grow once more. */
+    private var surface: Box? = null
+
     /** A part of the page is still outside of the glass. */
     private var isOut = false
 
@@ -23,6 +26,12 @@ internal class Frame {
         if (isOther || now == null) since = at
         if (isOther) hasMoved = true
         now = whole
+        val drawing = Place.surface(look)
+        if (drawing != null && surface != null && drawing != surface) {
+            since = at
+            hasMoved = true
+        }
+        if (drawing != null) surface = drawing
         isOut = page.box.right > s.width || page.box.bottom > s.height
     }
 

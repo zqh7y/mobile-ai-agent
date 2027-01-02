@@ -286,6 +286,27 @@ internal object People {
 
     private fun isPage(title: String): Boolean = Numbers.without(Clean.text(title)).trim(' ', '(', ')') in pages
 
+    /** The row that opens the chat of [name], in a list of chats. Null when there is none or more than one, and where a press on a row could call. */
+    fun chatOf(look: Look, name: String): Int? {
+        val s = look.screen
+        val wanted = Clean.text(name).ifEmpty { return null }
+        if (titles(look).any { Numbers.without(Clean.text(it)).trim(' ', '(', ')') in calls }) return null
+        val row = s.nodes.indices.filter { s.nodes[it].role.holdsRows && look.visible(it) }.flatMap { look.rows(it) }
+            .filter { it.name != null && Clean.text(it.name) == wanted }.distinctBy { it.node }.singleOrNull()?.node ?: return null
+        val button = look.pressable(row)?.takeIf { it == row && s.nodes[it].enabled && isRow(look, it) } ?: return null
+        return button.takeIf { Guard.press(look, it) == null && !Danger.isOnce(look, it) && Guard.perhaps(look, it).isEmpty() }
+    }
+
+    private fun titles(look: Look): List<String> = Persons.windowTitles(look).toList() + listOfNotNull(Persons.heading(look)) +
+        look.screen.nodes.indices.filter { look.screen.nodes[it].role == Role.TAB && look.screen.nodes[it].selected && look.visible(it) }
+            .map { look.face(it).name.orEmpty() }
+
+    /** In such a list a row may call at once. In Hebrew one word is used for calls and for chats, and then it isn't pressed either. */
+    private val calls = setOf(
+        "calls", "recents", "call history", "звонки", "שיחות", "дзвінки", "anrufe", "llamadas", "appels", "aramalar", "połączenia", "chiamate", "chamadas",
+        "ligações", "oproepen", "samtal", "المكالمات",
+    )
+
     private val parts = Regex("\\n|[,;]\\s+|\\s+[·•|]\\s+")
     private const val FEW = 5
 

@@ -397,7 +397,10 @@ internal class Runner(
 
             is Action.Enter -> press(Target.EnterKey(snapshot, last, a.node))
 
-            is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y, a.twice)) }
+            is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) ->
+                // A finger that stays at its place is a way to nowhere.
+                press(a.stood?.let { Target.Fingers(listOf(Track(listOf(x to y), 0, it)), last) } ?: Target.Place(last, x, y, a.twice))
+            }
 
             is Action.SwipeOver -> press(Target.Fingers(listOf(track(a, a.way(s.width, s.height))), last))
 

@@ -72,7 +72,7 @@ data class StepValues(
     val yourTurn: YourTurnReason? = null,
     /** OPEN_APP: the certificate of the app, so that a fake one is noticed. Null when it isn't known yet. */
     val signer: String? = null,
-    /** SWIPE and HOLD: so long the finger stood still before it moved on. Null when it moved at once. */
+    /** SWIPE and HOLD: so long the finger stood still before it moved on. Null when it moved at once. PRESS_PLACE: so long it was held there. */
     val stood: Long? = null,
     /** SWIPE: where the finger came by between the first place and the last. Empty when it went straight. */
     val way: List<Spot> = emptyList(),

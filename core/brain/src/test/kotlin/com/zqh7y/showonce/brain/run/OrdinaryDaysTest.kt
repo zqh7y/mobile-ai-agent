@@ -329,7 +329,8 @@ class OrdinaryDaysTest {
             type("Good night")
             tap("Send")
         }
-        assertWithMessage("at Boris").that(run(task, Chat("Boris", Chat.Header.DESCRIPTION, called = "Telegram")).got).isEmpty()
+        // It leaves his chat and opens hers.
+        assertWithMessage("at Boris").that(run(task, Chat("Boris", Chat.Header.DESCRIPTION, called = "Telegram")).got).containsExactly("Anna: Good night")
     }
 
     /** In the show a text stood in the field already, and only "Send" was pressed. Today half a thought stands there. */
