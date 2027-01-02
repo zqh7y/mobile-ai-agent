@@ -225,6 +225,9 @@ open class WatchMind(
     /** A finger that moved over something, and the page it was on. */
     private var swiped: Pair<RawTouch, Look>? = null
 
+    /** When he was on which page, told by its texts. The newest is the last. */
+    private val pages = ArrayDeque<Pair<Long, Set<Long>>>()
+
     /** [text] stood in a field and was gone in one jump, and nobody said why. */
     private class Vanished(val text: String, val at: Long, val before: Look?, val byFinger: Boolean)
 
@@ -768,7 +771,9 @@ open class WatchMind(
             // The row still slides away in the first look.
             val did = open == null && Swipes.didSomething(touch, on, now)
             if (did) Swipes.asPress(touch, on)?.let(::make) ?: out.add(Order.Missed)
-            if (did || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
+            val press = if (did || open != null) null else Swipes.slipped(touch, on, now, pages.filter { it.first < touch.at }.map { it.second }, hash)
+            press?.let(::make)
+            if (did || press != null || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
         }
         wasNoWayBack(s, now, out)
         val touch = open
@@ -815,6 +820,8 @@ open class WatchMind(
         }
         if (last != null && last.screen.keyboard?.box?.top != now.screen.keyboard?.box?.top) keysAt = s.until
         look = now
+        pages += s.at to now.print(hash).texts
+        if (pages.size > MOST_PAGES) pages.removeFirst()
         lookedAt = s.at
         opened = null
         makeWithText(s, now, last, out)
@@ -1305,6 +1312,9 @@ open class WatchMind(
 
         /** So long a row may take to slide away after a swipe. */
         const val SLIDES_AWAY = 2_000L
+
+        /** So many pages are remembered to know whether a finger only led back to one of them. */
+        const val MOST_PAGES = 60
         const val SAME_PAGE = 0.5
         const val KNOWN_PAGE = 0.7
         const val MAX_TRAIL = 20

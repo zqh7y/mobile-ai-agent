@@ -1786,6 +1786,42 @@ class WatchMindTest {
         assertWithMessage("slider not moved").that(over(sound("20 percent"), 850, 200, 850, sound("20 percent"))).isEqualTo(0)
     }
 
+    /** Many apps take it as a press when the finger slides a little and stays on the button. */
+    @Test
+    fun `a finger that slipped on a button pressed it, and one that led back or pushed the page aside didn't`() {
+        val lines = screen(APP, title = "Metro") {
+            text("All lines")
+            button("Line 1", box = Box(40, 400, 1_040, 560))
+            button("Line 2", box = Box(40, 600, 1_040, 760))
+        }
+        fun choice() = screen(APP, title = "") {
+            text("Which way")
+            button("To the north", box = Box(200, 1_000, 880, 1_180))
+            button("To the south", box = Box(200, 1_250, 880, 1_430))
+        }
+        fun stops(title: String = "Metro") = screen(APP, title = title) {
+            text("Stops")
+            button("Old market", box = Box(40, 400, 1_040, 560))
+            button("Harbour", box = Box(40, 600, 1_040, 760))
+        }
+        fun after(toX: Int, toY: Int, then: Screen): List<StepKind> {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.see(lines, hides = true)
+            m.see(choice(), hides = true)
+            now += 700
+            m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.MOVE, 800, 1_090, toX, toY, 200)))
+            m.see(then, 700, hides = true)
+            return m.steps.drop(1).map { it.kind }
+        }
+        assertWithMessage("slipped").that(after(300, 1_100, stops())).containsExactly(StepKind.PRESS)
+        assertWithMessage("left the button").that(after(300, 1_400, stops())).isEmpty()
+        assertWithMessage("led back").that(after(300, 1_100, lines)).isEmpty()
+        assertWithMessage("the same window").that(after(300, 1_100, stops(title = ""))).isEmpty()
+        assertWithMessage("nothing happened").that(after(300, 1_100, choice())).isEmpty()
+    }
+
     /** Half as loud is somewhere else than quite loud. */
     @Test
     fun `a slider is learned with the place in it, pressed or pulled`() {

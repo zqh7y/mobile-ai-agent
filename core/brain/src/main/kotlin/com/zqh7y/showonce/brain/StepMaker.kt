@@ -59,6 +59,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     private val done = ArrayList<Step>()
 
+    /** Presses on a place after which the page was another one. */
+    private val reacted = HashSet<String>()
+
     /** Since when a page of the phone itself is in front. */
     private var betweenSince: Long? = null
 
@@ -956,7 +959,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun isForSomebody(step: Step, before: Look, texts: List<SentText.Typed>): Boolean {
         // "62" under "Ratio:" and the name of the player are for the app, wherever on the page their fields are.
         if (texts.isNotEmpty() && texts.all { FormField.isFilled(before, it) } && isOfForm(step, before, texts)) return false
-        return Persons.isChat(before) ||
+        if (Persons.isChat(before)) return true
+        return !(step.kind != StepKind.ENTER && !Danger.goesOut(step.mark) && FormField.isOnForm(before)) &&
             !context.isFree(before.screen.packageName.orEmpty()) && texts.any { t -> t.text.none(Char::isDigit) || t.text.any(Char::isLetter) }
     }
 
@@ -1236,6 +1240,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun settle(now: Look) {
         val o = open ?: return
         val before = o.before ?: return
+        if (o.step.kind == StepKind.PRESS_PLACE && now.signature != before.signature) reacted += o.step.id
         if (o.node == null || o.step.kind == StepKind.TYPE) return
         val mark = o.step.mark ?: return
         proofs[o.step.id]?.let { p ->
@@ -1343,6 +1348,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         return mark.after?.checked == null && Persons.isChat(now) && Persons.isOpen(now, name) && !Persons.isOpen(before, name)
     }
 
+    /** The finger met the gap between two entries of a list, and the page stayed as it was. That happens to everybody and is no part of a task. */
+    private fun isBetweenEntries(l: Look, s: Step): Boolean {
+        if (s.id in reacted || l.screen.cut || l.isLoading) return false
+        val x = ((s.values.x ?: return false) * l.screen.width).toInt()
+        val y = ((s.values.y ?: return false) * l.screen.height).toInt()
+        val list = l.at(x, y)?.takeIf { i -> l.screen.nodes[i].let { it.role.holdsRows && !l.screen.isInWeb(i) } } ?: return false
+        return l.rows(list).count { it.name != null && l.visible(it.node) } >= ENTRIES
+    }
+
     private fun appWindows(l: Look): Int = l.screen.windows.count { it.kind == WindowKind.APP }
 
     private fun close() {
@@ -1355,6 +1369,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // A press on a field without typing, and nothing happened: only the keyboard opened.
         if (s.kind == StepKind.PRESS && s.mark?.role == Role.FIELD && !s.expected.newScreen) return
         if (s.kind == StepKind.PRESS && !s.expected.newScreen && wasOff(o)) return
+        if (s.kind == StepKind.PRESS_PLACE && o.before != null && isBetweenEntries(o.before, s)) return
         val led = s.kind == StepKind.OPEN_APP || s.expected.newScreen
         if (s.kind == StepKind.OPEN_APP) {
             asLeft = !context.inMiddle
@@ -1444,6 +1459,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         const val ARRIVES_MILLIS = 5_000L
         private const val MOST_OWN = 12
         private const val A_WHILE = 1_500L
+
+        /** So many entries with a name make it a list for sure. */
+        private const val ENTRIES = 3
         private val writing = setOf(StepKind.TYPE, StepKind.ENTER)
         private val opens = setOf(StepKind.OPEN_APP, StepKind.HOME)
         private val pressing =
@@ -1538,6 +1556,15 @@ object Danger {
     )
 
     private fun asks(name: String): Boolean = asking.matches(Clean.text(name))
+
+    /** What stands on it, or what its makers call it, says that others get it. */
+    internal fun goesOut(m: Mark?): Boolean {
+        if (m == null) return true
+        val said = listOfNotNull(m.title, m.text, m.description, m.label)
+        if (said.any { s -> Label(s).reading.meanings.any { it in meanings } || words.matches(Clean.text(s)) }) return true
+        val id = m.viewId?.let(Ids::words).orEmpty()
+        return sendingId.containsMatchIn(id.joinToString("_")) || id.any(perhapsId::matches)
+    }
 
     /** Does a text go out with this one? */
     internal fun sends(look: Look, node: Int): Boolean {

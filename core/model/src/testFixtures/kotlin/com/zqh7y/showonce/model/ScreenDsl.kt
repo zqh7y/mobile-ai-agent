@@ -148,8 +148,18 @@ class ScreenBuilder(private val packageName: String, private val title: String?,
         nest(Node(role = role, viewId = id(id), scrollable = true, rows = rows, box = Box(0, 0, 1, 1)), box, sideways = false, inside)
 
     /** A row of a list. [number] is the row number if the app tells it. */
-    fun row(id: String? = null, clickable: Boolean = true, number: Int? = null, description: String? = null, box: Box? = null, inside: ScreenBuilder.() -> Unit): Int =
-        nest(Node(role = Role.GROUP, viewId = id(id), clickable = clickable, row = number, description = description, box = Box(0, 0, 1, 1)), box, sideways = true, inside)
+    fun row(
+        id: String? = null,
+        clickable: Boolean = true,
+        number: Int? = null,
+        description: String? = null,
+        box: Box? = null,
+        longClickable: Boolean = false,
+        inside: ScreenBuilder.() -> Unit,
+    ): Int {
+        val row = Node(role = Role.GROUP, viewId = id(id), clickable = clickable, longClickable = longClickable, row = number, description = description, box = Box(0, 0, 1, 1))
+        return nest(row, box, sideways = true, inside)
+    }
 
     /** A dialog, a sheet or the keyboard: its own window on top. */
     fun window(kind: WindowKind = WindowKind.APP, packageName: String? = this.packageName, title: String? = null, box: Box, inside: ScreenBuilder.() -> Unit = {}) {

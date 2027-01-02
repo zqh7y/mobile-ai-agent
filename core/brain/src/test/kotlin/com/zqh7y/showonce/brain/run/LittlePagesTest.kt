@@ -79,7 +79,16 @@ internal class LittlePagesTest {
 
     @Test
     fun `a new sentence doesn't stop what only folds up a part of the page`() {
-        for ((name, goesOn) in listOf("Hide manual setup" to true, "Hide advanced options" to true, "Show more" to true, "Apply" to false, "Hide ads" to false, "Expand storage" to false)) {
+        for ((name, goesOn) in listOf(
+            "Hide manual setup" to true,
+            "Hide advanced options" to true,
+            "Show more" to true,
+            "Enter address manually" to true,
+            "Pay manually" to false,
+            "Apply" to false,
+            "Hide ads" to false,
+            "Expand storage" to false,
+        )) {
             val task = shown(finder(0, name)) { touch(name, false) { l, i -> l.face(i).name == name } }
             val app = finder(1, name)
             val phone = FakePhone(app, RunMachine()).apply {

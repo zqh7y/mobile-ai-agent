@@ -416,7 +416,7 @@ class LastMomentTest {
         val pressedOn = ArrayList<Boolean>()
         val phone = FakePhone(w)
         phone.before = { e, p ->
-            if (e is RunEffect.Act && e.action is Action.PressPlace) pressedOn += p.now >= turnsAt
+            if (e is RunEffect.Act && e.action is Action.PressPlace) pressedOn += p.now >= turnsAt + (if (turnsAt > 0) 1_500 else 0)
             emptyList()
         }
         phone.run(task(open("com.game"), tap.copy(values = tap.values.copy(isWide = shown))))

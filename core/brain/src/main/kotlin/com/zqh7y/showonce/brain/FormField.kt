@@ -22,6 +22,31 @@ internal object FormField {
         "название команды",
         "שם", "שם השחקן", "כינוי", "שם הקבוצה", "spielername", "nombre del jugador", "apodo", "nom du joueur", "pseudo", "你的名字", "昵称",
     )
+
+    /** What an entry of somebody's own consists of. */
+    private val parts = setOf(
+        "title", "name", "description", "notes", "note", "category", "categories", "tag", "tags", "keywords", "ingredient", "ingredients", "servings",
+        "language", "color", "colour", "brand", "model", "size", "author", "artist", "album", "genre", "location", "place", "address", "street", "city",
+        "phone", "birthday", "date", "time", "price", "amount", "cost", "quantity", "unit", "dose", "dosage", "weight", "height", "label", "account",
+        "название", "имя", "описание", "заметка", "заметки", "категория", "категории", "тег", "теги", "метка", "метки", "ингредиенты", "порции", "язык",
+        "цвет", "марка", "модель", "размер", "автор", "жанр", "место", "адрес", "улица", "город", "телефон", "дата", "время", "цена", "сумма",
+        "количество", "единица", "доза", "вес", "рост", "счёт", "счет",
+        "כותרת", "שם", "תיאור", "הערה", "הערות", "קטגוריה", "תגית", "תגיות", "מרכיבים", "מנות", "שפה", "צבע", "מותג", "דגם", "גודל", "מחבר", "מיקום",
+        "כתובת", "רחוב", "עיר", "טלפון", "תאריך", "שעה", "מחיר", "סכום", "כמות", "יחידה", "מינון", "משקל", "גובה",
+        "titel", "beschreibung", "notizen", "kategorie", "zutaten", "sprache", "farbe", "ort", "adresse", "datum", "preis", "betrag", "menge",
+        "título", "descripción", "notas", "categoría", "ingredientes", "idioma", "lugar", "dirección", "fecha", "precio", "importe", "cantidad",
+        "titre", "catégorie", "ingrédients", "langue", "lieu", "prix", "montant", "quantité",
+    )
+
+    /** Somebody gets it. */
+    private val getters = setOf(
+        "to", "cc", "bcc", "recipient", "recipients", "receiver", "subject", "guest", "guests", "invite", "invitees", "attendees", "participants", "people",
+        "friends", "share", "post", "caption", "body", "email", "mail", "send", "text",
+        "кому", "копия", "получатель", "получатели", "тема", "гости", "пригласить", "участники", "друзья", "пост", "подпись", "почта", "отправить", "текст",
+        "אל", "עותק", "נמען", "נמענים", "נושא", "אורחים", "הזמן", "משתתפים", "חברים", "פוסט", "כיתוב", "מייל", "דואר", "שלח", "טקסט",
+        "an", "empfänger", "betreff", "gäste", "teilnehmer", "para", "destinatario", "asunto", "invitados", "à", "destinataire", "objet", "invités",
+    )
+    private const val A_FORM = 3
     private val messages =
         WordList(
             "message*", "reply", "comment*", "chat", "write", "сообщени*", "ответ*", "комментари*", "напис*", "הודעה", "תגובה",
@@ -64,6 +89,18 @@ internal object FormField {
     }
 
     private fun nodeOf(look: Look, t: SentText.Typed): Int? = look.screen.nodes.indexOfFirst { it === t.field }.takeIf { it >= 0 }
+
+    /**
+     * A new recipe, an expense, a contact: several fields, and at least two of them say what an entry consists of. A mail has several fields too,
+     * and so has an invitation. One word about somebody who gets it, in any field, and it is no form.
+     */
+    fun isOnForm(look: Look): Boolean {
+        val said = look.screen.nodes.indices.filter { look.screen.nodes[it].editable && look.visible(it) }.map { i ->
+            look.screen.nodes[i].let { listOfNotNull(it.hint, look.face(i).label, it.description).filter(String::isNotBlank) }
+        }
+        if (said.size < A_FORM || said.any { s -> says(s) || s.any { hint -> Clean.words(Clean.text(hint)).any(getters::contains) } }) return false
+        return said.count { s -> s.any { asks(it).split(" ").any(parts::contains) } } >= 2
+    }
 
     fun isOne(hint: String?): Boolean = asks(hint ?: return false) in asked
 

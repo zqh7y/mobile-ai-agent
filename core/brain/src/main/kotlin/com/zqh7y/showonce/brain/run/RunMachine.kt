@@ -189,6 +189,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** The page the machine saw last. */
     private var last: Look? = null
 
+    /** Since when the page lies on the glass the way it does now. */
+    private val frame = Frame()
+
     /** When the button was pressed that a question is about. */
     private var pressedAt = 0L
 
@@ -810,6 +813,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
+        frame.look(look, now)
         if (steps.any { it.step.kind == StepKind.HOLD } && !Persons.isChat(look)) listed += SentText.lastOfToday(look)
         if (!Persons.isChat(look) && !look.hasDialog) {
             // Where no list says that it is one, the lines from the first friend on are what was written to him.
@@ -1198,6 +1202,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (step.values.isWide.let { it != null && it != width > height }) {
                 return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
             }
+            // While it turns, a finger lands beside the place it was meant for.
+            if (frame.isTurning(now) && now - stateSince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
             val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice) else pull(step, x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
@@ -1407,7 +1413,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                     n,
                     hold = step.kind == StepKind.HOLD,
                     byFinger =
-                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step),
+                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step) || isHeld(step),
                     at = at,
                     twice = step.values.twice,
                 )
@@ -2250,6 +2256,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun rowOf(look: Look, n: Int?): Row? =
         n?.takeIf { it in look.screen.nodes.indices }?.let(look::rowOf)?.let { (list, r) -> look.rows(list).firstOrNull { it.node == r } }
 
+    /**
+     * Many buttons say that they can be held, and do nothing when they are told to. Under a finger they do what they did in the show: open
+     * their menu, or count it as a press when it goes up.
+     */
+    private fun isHeld(step: Step): Boolean = step.kind == StepKind.HOLD && !refused
+
     /** Things that never said they can be pressed only react to a finger. */
     private fun canPress(look: Look, n: Int, step: Step): Boolean =
         look.screen.upwards(n).any { look.screen.nodes[it].let { x -> if (step.kind == StepKind.HOLD) x.longClickable else x.clickable } }
@@ -2376,6 +2388,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 step.kind == StepKind.OPEN_APP -> failed(FailReason.NOT_OPENED, i, now)
 
                 step.kind == StepKind.TYPE || step.kind == StepKind.ENTER -> yourTurn(i, YourTurnReason.KEYBOARD, node, before, now, blocks = false)
+
+                // No place for a finger on it. Then the app is asked to take it as held.
+                !byFinger && !refused && isHeld(step) -> {
+                    refused = true
+                    seeker = null
+                    state = RunState.Finding(i)
+                    listOf(RunEffect.LookIn(patience.fast))
+                }
 
                 !byFinger -> {
                     refused = true
@@ -2796,7 +2816,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             pressedOn = before
             // A web page can be on the next page already and still tell the old one. A finger would hit whatever is there now.
             val inWeb = before?.let { b -> node?.let(b.screen::isInWeb) } == true
-            if (!inWeb) byFinger = !byFinger
+            if (step.kind == StepKind.HOLD) {
+                refused = true
+            } else if (!inWeb) {
+                byFinger = !byFinger
+            }
             seeker = null
             state = RunState.Finding(i)
             return listOf(RunEffect.LookIn(0))

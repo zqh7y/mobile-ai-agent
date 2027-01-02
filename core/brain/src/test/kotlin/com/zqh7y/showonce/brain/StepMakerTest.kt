@@ -1139,4 +1139,71 @@ class StepMakerTest {
         assertThat(last("see you at 5", isFree = true).doer).isEqualTo(Doer.APP)
         assertThat(last("72.5", isFree = false).doer).isEqualTo(Doer.APP)
     }
+
+    @Test
+    fun `a recipe is saved without anybody who gets it, a mail and an invitation aren't`() {
+        fun last(hints: List<String>, button: String?, id: String = "fab"): Step {
+            var field = -1
+            var ok = -1
+            fun page(written: String) = screen("com.cook") {
+                hints.forEachIndexed { i, h ->
+                    val isMine = i == hints.lastIndex
+                    val f = field(hint = h, text = written.takeIf { isMine && it.isNotEmpty() }, id = "f$i", box = Box(40, 300 + i * 200, 1_000, 450 + i * 200))
+                    if (isMine) field = f
+                }
+                ok = button(button, id = id, box = Box(800, 1_900, 1_000, 2_020))
+            }
+            return Show().apply {
+                isFree = false
+                see(home)
+                see(page(""))
+                type(field, "warm soup", "com.cook")
+                see(page("warm soup"))
+                tap(page("warm soup"), ok)
+                see(page(""))
+                see(page(""), after = 2_000)
+            }.steps().last()
+        }
+        val forms = listOf(
+            listOf("Title", "Description", "Category"),
+            listOf("Название", "Описание", "Категория"),
+            listOf("שם", "תיאור", "קטגוריה"),
+            listOf("Titel", "Beschreibung", "Zutaten"),
+            listOf("Enter a name", "Your notes", "Something else"),
+        )
+        for (f in forms) for (b in listOf("Save", "Done", null)) assertWithMessage("$f $b").that(last(f, b).doer).isEqualTo(Doer.APP)
+        val others = listOf(
+            listOf("To", "Subject", "Notes"),
+            listOf("Title", "Location", "Guests"),
+            listOf("Название", "Место", "Кому"),
+            listOf("Title", "Category", "Message"),
+            listOf("Title", "Description"),
+            listOf("件名", "宛先", "本文"),
+        )
+        for (f in others) assertWithMessage("$f").that(last(f, "Save").doer).isEqualTo(Doer.USER)
+        for (b in listOf("Post", "Send", "Share", "Отправить")) assertWithMessage(b).that(last(forms[0], b).doer).isEqualTo(Doer.USER)
+        assertThat(last(forms[0], null, id = "btn_send").doer).isEqualTo(Doer.USER)
+    }
+
+    @Test
+    fun `a finger between two entries is no step, unless something came of it`() {
+        fun kinds(more: Boolean, names: Int = 4): List<StepKind> {
+            fun page(opened: Boolean) = screen("com.cards") {
+                list("cards", box = Box(0, 300, 1_080, 2_200)) {
+                    for (i in 0 until names) row("card", box = Box(40, 320 + i * 260, 1_040, 560 + i * 260)) { text("Card $i") }
+                }
+                if (opened) text("Nothing is chosen any more", box = Box(40, 2_220, 1_000, 2_300))
+            }
+            return Show().apply {
+                see(home)
+                see(page(false))
+                now += 700
+                events += RawTouch(now, TouchKind.TAP, 540, 570, 540, 570)
+                see(page(more))
+            }.steps().map { it.kind }
+        }
+        assertThat(kinds(more = false)).containsExactly(StepKind.OPEN_APP)
+        assertThat(kinds(more = true)).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
+        assertThat(kinds(more = false, names = 1)).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
+    }
 }

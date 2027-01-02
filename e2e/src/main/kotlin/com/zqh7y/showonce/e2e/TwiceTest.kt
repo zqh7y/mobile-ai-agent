@@ -2,8 +2,10 @@ package com.zqh7y.showonce.e2e
 
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.run.RunResult
+import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.model.Task
+import com.zqh7y.showonce.model.TouchKind
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -23,12 +25,17 @@ class TwiceTest {
 
     @Test
     fun twoQuickPressesAreRepeatedAsSuch() {
-        Gym.openFilm()
-        OurApp.show(Way.GLASS)
         val (x, y) = Phone.context.resources.displayMetrics.let { it.widthPixels / 2 to it.heightPixels / 3 }
-        Phone.twice(x, y)
-        val got = Phone.until(20_000) { twice() == 1 }
-        assertWithMessage("${Gym.all()}\n${OurApp.signsInWords()}").that(got).isTrue()
+        // A busy virtual phone gets the second press half a second late, and then they are two. Two quick ones have to count at once.
+        val got = (1..TRIES).any {
+            if (OurApp.isBusy) OurApp.stop()
+            Gym.openFilm()
+            OurApp.show(Way.GLASS)
+            Phone.twice(x, y)
+            Phone.until(20_000) { twice() == 1 } ||
+                fingers().let { it.size == 2 && it[1] - it[0] <= QUICK }.also { wasQuick -> if (!wasQuick) println("The finger was too slow") }
+        }
+        assertWithMessage("${Gym.all()}\n${OurApp.signsInWords()}").that(got && twice() == 1).isTrue()
         val task = OurApp.done()
         println(OurApp.words(task))
         assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.values.twice }).containsExactly(false, true).inOrder()
@@ -61,7 +68,17 @@ class TwiceTest {
         return OurApp.run(task.copy(steps = task.steps.drop(1)))
     }
 
+    /** When the single presses on the glass began. Two quick ones are told as one. */
+    private fun fingers(): List<Long> = OurApp.signs.filterIsInstance<Sign.OnGlass>().filter { it.touch.kind == TouchKind.TAP }.map { it.touch.at }
+
     private fun twice() = Gym.truth().count { it.id == "video.heart" }
 
     private fun wound() = Gym.truth().map { it.id }.filter { it == "video.on" || it == "video.back" }
+
+    private companion object {
+        const val TRIES = 5
+
+        /** So long after the first one the second one may begin, and a phone still takes them for two quick ones. */
+        const val QUICK = 300L
+    }
 }
