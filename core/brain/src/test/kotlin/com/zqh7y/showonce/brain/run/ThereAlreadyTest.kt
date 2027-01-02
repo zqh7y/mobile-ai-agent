@@ -47,6 +47,11 @@ class ThereAlreadyTest {
                     if (!isDead) page = checkNotNull(name)
                 }
 
+                is Action.Back -> {
+                    note("back")
+                    page = "Movies"
+                }
+
                 else -> note("$a")
             }
         }
@@ -85,5 +90,29 @@ class ThereAlreadyTest {
             assertThat(day(w, isPage).questions).hasSize(1)
             assertThat(w.log).doesNotContain("press About")
         }
+    }
+
+    @Test
+    fun `a page he only looked at is left again when it is the one that is open`() {
+        val open = Step("s1", StepKind.OPEN_APP, values = StepValues(appPackage = "com.films", appName = "Films"))
+        val (was, came) = listOf("Movies", "About").map { Look(shown.at(it)).print(hash).texts }
+        val look = Step(
+            "s2",
+            StepKind.PRESS,
+            marks.of(shown.at("Movies"), "About"),
+            expected = Expected(anyChange = true, shows = came - was, hides = was - came),
+        )
+        val task = Task("t", "Films", listOf(open, look, Step("s3", StepKind.BACK), press("s4", "Movies", "Shows", true)), salt = "m", hasRun = true)
+        fun on(w: Films) = FakePhone(w).apply {
+            onAsk = { _, _ -> listOf(RunEvent.Stop(now, StopReason.USER)) }
+            run(task)
+        }
+        val w = Films(left = "About")
+        assertThat(on(w).questions).isEmpty()
+        assertThat(w.log).containsAtLeast("back", "press Shows").inOrder()
+        // Here the press is lost, and going back would leave another page than in the show.
+        val dead = Films(left = "Movies", isDead = true)
+        assertThat(on(dead).questions).hasSize(1)
+        assertThat(dead.log).doesNotContain("back")
     }
 }

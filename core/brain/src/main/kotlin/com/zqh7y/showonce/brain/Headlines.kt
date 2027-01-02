@@ -29,6 +29,17 @@ internal object Headlines {
         return clean.length < 2 || clean in known || greeting.matches(clean) || Numbers.isNews(Clean.text(raw)) || Numbers.hasTime(Clean.text(raw))
     }
 
+    /** "Kitchen", "Books for you". Not a whole sentence, and not "Jan 1, 2028, 4:59 AM": that says something about today and names nothing. */
+    fun namesAPart(raw: String): Boolean {
+        val clean = Clean.text(raw)
+        val words = Clean.words(clean)
+        val isSentence = words.size > MOST_WORDS || words.size > FEW_WORDS && raw.trimEnd().let { it.endsWith('.') && !it.endsWith("..") }
+        return clean.any(Char::isLetter) && !isSentence && !Numbers.hasTime(clean) && !Numbers.isAmount(clean)
+    }
+
+    private const val MOST_WORDS = 10
+    private const val FEW_WORDS = 3
+
     /** The same for a headline of which only the hash is known. */
     fun isPassing(line: Long, hash: WordHash): Boolean = sorting.any { hash.of(it) == line }
 }

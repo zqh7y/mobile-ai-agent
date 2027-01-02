@@ -876,8 +876,11 @@ class Look(private val raw: Screen) {
     /** Something can be pressed above the first headline of this list, so the rows there have none. */
     fun beginsWithout(list: Int): Boolean = rows(list).firstOrNull { !it.ad && it.name != null }?.let { !looksLikeHeader(it.node) } == true
 
-    /** The headline of a list that lies in another one: "New books" above a shelf that goes sideways. */
-    fun shelf(list: Int): String? {
+    /** The headline of a list that lies in another one: "New books" above a shelf that goes sideways. A date or a whole sentence is none. */
+    fun shelf(list: Int): String? = above(list)?.takeIf(Headlines::namesAPart)
+
+    /** What stands above a list that lies in another one, whatever it says. */
+    fun above(list: Int): String? {
         val (outer, part) = rowOf(list) ?: return null
         val above = if (part ==
             list

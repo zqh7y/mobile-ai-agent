@@ -237,6 +237,17 @@ class Seeker(
         }
     }
 
+    /** "Light" was seen below "Hall" and not below "Kitchen". When that line has scrolled out of view, it is still the one in the hall. */
+    private fun belowWhat(look: Look, answer: Answer): Answer {
+        if (answer !is Answer.Found && answer != Answer.AlreadyDone) {
+            isBelowOther = isBelowOther || finder.isBelowOther(look, step, hash)
+            return answer
+        }
+        return if (isBelowOther) finder.belowNothing(look, step, hash)?.let { Answer.Unsure(listOf(it)) } ?: answer else answer
+    }
+
+    private var isBelowOther = false
+
     private fun move(look: Look, now: Long): Move {
         if (started < 0) {
             began = now
@@ -256,7 +267,7 @@ class Seeker(
         if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
         wasLoading = look.isLoading
 
-        val said = finder.find(look, step, hash, turner?.today, title, passed)
+        val said = finder.find(look, step, hash, turner?.today, title, passed).let { belowWhat(look, it) }
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) {
             foundBox = null
