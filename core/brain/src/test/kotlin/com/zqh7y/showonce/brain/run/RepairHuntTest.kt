@@ -508,7 +508,7 @@ class RepairHuntTest {
                     text("online", id = "status", box = Box(180, 165, 700, 215))
                 }
                 list(id = "messages", box = Box(0, 320, 1080, 1600)) {
-                    row(id = "bubble", clickable = true) { text("Good night", id = "body") }
+                    row(id = "bubble", clickable = true, longClickable = true) { text("Good night", id = "body") }
                     for (m in got.filter { it.startsWith(name) }) row(id = "bubble", clickable = false) { text(m.substringAfter(": "), id = "body") }
                 }
                 icon("Stickers", id = "stickers", box = Box(130, 2180, 250, 2300))
@@ -669,6 +669,30 @@ class RepairHuntTest {
             tap("Star")
         }
         assertThat(run(task, Messenger(null)).got).containsExactly("Anna: star")
+    }
+
+    /** Many buttons say that they can be held, and nothing comes of it when they are only told to. */
+    @Test
+    fun `what was held is held by a finger again, and told to only if no finger can reach it`() {
+        val task = show(Messenger(null)) {
+            tap("Anna")
+            tap("Good night", hold = true)
+            tap("Star")
+        }
+        for (reaches in listOf(true, false)) {
+            val held = ArrayList<Boolean>()
+            val app = Messenger(null)
+            val phone = FakePhone(app).apply {
+                outcome = { a ->
+                    val isHeld = a is Action.Press && a.hold
+                    if (isHeld) held += (a as Action.Press).byFinger
+                    Outcome.REFUSED.takeIf { isHeld && !reaches && held.last() }
+                }
+            }
+            assertThat(phone.run(task)).isInstanceOf(RunResult.Done::class.java)
+            assertThat(held).isEqualTo(if (reaches) listOf(true) else listOf(true, false))
+            assertThat(app.got).containsExactly("Anna: star")
+        }
     }
 
     @Test
