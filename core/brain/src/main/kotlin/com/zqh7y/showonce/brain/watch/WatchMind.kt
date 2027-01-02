@@ -6,6 +6,7 @@ import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WatchStop
+import com.zqh7y.showonce.brain.Wheels
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.model.Key
@@ -774,7 +775,15 @@ open class WatchMind(
         if (open?.onlyScrolled == true) {
             // Another tab is open now: in a pager the finger did that, and nobody saw it.
             val from = open?.before
-            if (!onlyOne && from != null && from.screen.packageName == now.screen.packageName && Swipes.turned(from, now, hash)) {
+            val wheel = if (onlyOne || from == null) null else Wheels.turned(from, now)
+            if (wheel != null && from != null) {
+                // Which way doesn't matter, only where it stands now.
+                val b = from.screen.nodes[wheel].box
+                open?.let { t ->
+                    takeOver(from, t)
+                    make(RawTouch(t.at, TouchKind.MOVE, b.centerX, b.bottom - 1, b.centerX, b.top))
+                }
+            } else if (!onlyOne && from != null && from.screen.packageName == now.screen.packageName && Swipes.turned(from, now, hash)) {
                 out += Order.Missed
                 // The next time the finger itself has to say it.
                 unplaced += now.screen.packageName
@@ -1125,7 +1134,9 @@ open class WatchMind(
         val pkg = before.screen.packageName
         val told = pkg in tells && !(now.screen.packageName == pkg && pkg in hidden)
         val gone = Suspects.gone(before, now, scrolled = t.emptied != null || t.scrolled)
-        val which = if (told && !t.isPress) gone else (gone + Suspects.changed(before, now)).distinct()
+        val counted = if (told || t.looked) null else Suspects.counted(before, now, t.number)
+        val which = (if (told && !t.isPress) gone else (gone + Suspects.changed(before, now)).distinct())
+            .ifEmpty { counted?.first.orEmpty() }
         val sent = t.emptied?.let { SentText.wentOut(before, now, it) } == true
         if (told && t.looked && !sent) {
             // What is gone because of the press is gone at once.
@@ -1161,7 +1172,8 @@ open class WatchMind(
             t.emptied != null && which.isEmpty() -> return
 
             // Whoever is asked must find the right answer. On a page that was only read in part it may be missing.
-            !onlyOne && !before.screen.cut && !now.screen.cut && which.size in 1..MOST_SUSPECTS && names.none { it.isBlank() } &&
+            // One answer can't stand for three presses.
+            (counted?.second ?: 1) == 1 && !onlyOne && !before.screen.cut && !now.screen.cut && which.size in 1..MOST_SUSPECTS && names.none { it.isBlank() } &&
                 names.distinct().size == names.size -> {
                 takeOver(before, t)
                 val q = Order.Which(before, which)

@@ -107,6 +107,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                 isPassword = step.values.yourTurn == YourTurnReason.PASSWORD,
                 carries = step.isCarried,
             )
+        if (step.kind == StepKind.YOUR_TURN) Wheels.find(look, scene.mark)?.let { return Answer.Found(it, 1.0, emptyList()) }
         if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
@@ -209,7 +210,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
      */
     fun mayBe(look: Look, step: Step, node: Int, hash: WordHash): Boolean = (listOfNotNull(step.mark) + step.learned.map { it.mark }).any { m ->
         val scene = Scene(look, Ids.asOn(m, look, hash), hash)
-        scene.isKnownPage && !scene.isOtherPage && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
+        // The number below the heart stands below another button today, and nothing but its place would tell.
+        val isOnlyCounted = scene.onlyCounts && scene.description.isEmpty && (m.viewId == null || look.screen.nodes[node].viewId != m.viewId)
+        scene.isKnownPage && !scene.isOtherPage && !isOnlyCounted && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
             popupOnTop(scene) == null && !isPerhapsTwin(scene, node) && !isSwitchedAlready(scene, step)
     }
 
@@ -252,7 +255,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         /** What was still being read when the time or the room was over: the last thing, and everything around it. Empty for a whole page. */
         val unfinished: Set<Int> by lazy(LazyThreadSafetyMode.NONE) { if (s.cut && s.nodes.isNotEmpty()) s.upwards(s.nodes.lastIndex).toSet() else emptySet() }
 
-        val text = Label(mark.text)
+        val place: Place = if (mark.rtl != s.rtl) mirrored(mark.place) else mark.place
+
+        /**
+         * A heart with "12.3K" below it: how many pressed it is another number with every film, and never what the button is called. Its name is
+         * what it says to the ear, or else its id.
+         */
+        val onlyCounts: Boolean = !mark.exact && mark.title == null && Numbers.isCount(Label(mark.text).clean) &&
+            (Label(mark.description).bare.any(Char::isLetter) || mark.viewId != null && mark.idIsUnique && ourCount() != null || isCountedThere())
+
+        /** Nothing but its place tells it from the ones beside it, and all of them count something. */
+        private fun isCountedThere(): Boolean = s.nodes.indices.any { i ->
+            s.nodes[i].role == mark.role && look.visible(i) && look.isAmongCounts(i) &&
+                look.place(i).let { abs(it.centerX - place.centerX) <= SLACK && abs(it.centerY - place.centerY) <= SLACK }
+        }
+
+        private fun ourCount(): String? = s.nodes.indices.singleOrNull { s.nodes[it].viewId == mark.viewId && look.visible(it) }
+            ?.let { Label(look.face(it).text).clean }?.takeIf(Numbers::isCount)
+
+        val text = Label(mark.text.takeUnless { onlyCounts })
         val description = Label(mark.description)
         val label = Label(mark.label)
         val hint = Label(mark.hint)
@@ -315,7 +336,6 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (mark.tab != null && tab != null && tab != mark.tab) return@lazy true
             was.size >= 2 && was.count { it in print.ids || isOnPage(it) } < was.size * config.otherScreen
         }
-        val place: Place = if (mark.rtl != s.rtl) mirrored(mark.place) else mark.place
 
         /** Surely the page from the show. After an update that renamed all ids, only the texts can tell. */
         val isKnownPage: Boolean by lazy(LazyThreadSafetyMode.NONE) {
@@ -353,7 +373,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
                     n.clickable -> out += i
 
                     // Things the app never marked as pressable: single things with a name or an id, not whole frames.
-                    !scene.mark.pressable && !n.editable && look.pressable(i) == null && isThing(look, i) -> out += i
+                    !scene.mark.pressable && !n.editable && (look.pressable(i) == null || Inner.isOne(look, i)) && isThing(look, i) -> out += i
 
                     else -> Unit
                 }
@@ -414,6 +434,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (!sameName && mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.OPPOSITE } }) return Kill.OPPOSITE_WORDS
         }
 
+        if (isOtherWithSameCount(scene, i, face)) return Kill.OTHER_WORDS
+
         // One day of a calendar, one hour of many: with another number it is another one.
         if (mark.exact && !isExactly(mark, face)) return Kill.OTHER_NUMBER
 
@@ -451,6 +473,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val now = own ?: look.shelf(list) ?: return false
         if (scene.hash.line(now) == was) return false
         return own == null || look.stateHolder(i) != null || !Headlines.isPassing(own) && !Headlines.isPassing(was, scene.hash)
+    }
+
+    /** "12.3K" stood below the heart, and today it stands below the arrow. That is no sign at all, and what they say or their ids differ. */
+    private fun isOtherWithSameCount(scene: Scene, i: Int, face: Face): Boolean {
+        val mark = scene.mark
+        if (mark.row != null || (Numbers.sizeOf(Label(mark.text).clean) ?: 0.0) < Look.MANY) return false
+        val id = scene.s.nodes[i].viewId
+        if (mark.viewId != null && id != null && mark.idIsUnique && id != mark.viewId && scene.idTrust >= SAME_IDS) return true
+        val (was, now) = scene.description to face.descriptionLabel
+        return was.bare.any(Char::isLetter) && now.bare.any(Char::isLetter) && relation(scene, was, now) == TextMatch.OTHER
     }
 
     private fun isExactly(mark: Mark, face: Face): Boolean {
@@ -540,8 +572,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun relation(scene: Scene, a: Label, b: Label): TextMatch {
         val m = Compare.texts(a, b)
         return when {
+            // "Like, 12.3K" and "Like, 841" say the same number once more that stands below the heart.
+            scene.onlyCounts && a === scene.description && m != TextMatch.SAME && m != TextMatch.OPPOSITE &&
+                Numbers.withoutCount(a.clean).let { it.any(Char::isLetter) && it == Numbers.withoutCount(b.clean) } -> TextMatch.COUNTER
+
             m == TextMatch.OTHER && Compare.longerForm(a, b) -> TextMatch.ALMOST
+
             m == TextMatch.NUMBER && !scene.mark.numberIsName && !scene.look.isNumbered(b) && Compare.mayCount(a, b) -> TextMatch.COUNTER
+
             else -> m
         }
     }
@@ -576,7 +614,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             when {
                 n.viewId == id && (count <= 1 || (isInOne(mark) || scene.inside != null) && scene.look.hasOwnId(i)) -> why += Reason("id", weight, weight)
 
-                n.viewId == id -> why += Reason("id", min(weight, c.idMany), weight)
+                n.viewId == id -> why += Reason("id", min(weight, c.idMany), if (isOnlyOneCalledSo(scene, i, id)) min(weight, c.idMany) else weight)
 
                 n.viewId == null || count == 0 -> {
                     // Gone everywhere: an update renamed it, or it was built anew. That says little about this button.
@@ -623,6 +661,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val of = why.sumOf { it.of }
         val got = why.sumOf { min(it.points, it.of) }
         return Candidate(i, if (of <= 0) 0.0 else got / of, why)
+    }
+
+    /**
+     * In the show the search had one hit, and today it has three. Then the id says only that this is a hit, and the name says which. Two with the
+     * same name stay in doubt.
+     */
+    private fun isOnlyOneCalledSo(scene: Scene, i: Int, id: String): Boolean {
+        if (scene.mark.title == null || scene.mark.textVaries) return false
+        return scene.s.nodes.indices.filter { scene.s.nodes[it].viewId == id && scene.look.visible(it) && sameTitle(scene, scene.look.face(it)) } == listOf(i)
     }
 
     /** Things of other rows and cards are out already. */
@@ -703,8 +750,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
         sameFriend(scene, scored)?.let { return press(scene, step, it) }
         inItsBar(scene, step, scored)?.let { return press(scene, step, it) }
+        val isHis = isWeak(scene, best) && isInHisChat(scene, step, scored)
         val enough = when {
-            isOnlyOneInCard(scene, scored) -> config.unsure
+            isHis || isOnlyOneInCard(scene, scored) -> config.unsure
 
             !isOnlyOneWithName(scene, step, scored) -> config.found
 
@@ -721,7 +769,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (scene.sameScreen < config.otherScreen && best.score < enough) return Answer.NotHereYet(NotHere.OTHER_SCREEN)
             return Answer.Unsure(scored.filter { best.score - it.score < config.lead * 1.5 && it.score >= config.unsure }.take(3))
         }
-        if (isWeak(scene, best) && !weakButSure(scene, best)) return Answer.Unsure(scored.take(3))
+        if (isWeak(scene, best) && !weakButSure(scene, best) && !isHis) return Answer.Unsure(scored.take(3))
         if (
             mayBeDouble(scene, scored) || changedItsKindOfName(scene, best.node) ||
             isOnlyTheWord(scene, best) && !(hasLongName(scene, step) && isOnlyOneWithName(scene, step, scored))
@@ -974,6 +1022,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // By its place only. If it says something by now, nobody has read that yet.
         val told =
             Sentences.wordsOf(mark, step.kind) ?: return face.hasName || mark.viewId == null && mark.scopes.isEmpty() && face.label?.any(Char::isLetter) == true
+        // The number is known to be another one, and by everything else it is this button.
+        if (scene.onlyCounts && told == mark.text &&
+            (scene.description.isEmpty || relation(scene, scene.description, face.descriptionLabel) in alike)
+        ) {
+            return false
+        }
         fun fits(words: List<String?>): Boolean = words.any { Compare.names(told, it) || relation(scene, Label(told), Label(it)) in alike }
         if (fits(own)) return false
         val isOwn = told == mark.title || told == mark.text || told == mark.description
@@ -1206,13 +1260,42 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
      * The keyboard came or went, and the field of the chat moved with it. It is still the only one, it asks for the same, and it stands as far
      * from the lower edge of the page as before.
      */
-    private fun isMovedByKeyboard(scene: Scene, i: Int): Boolean {
+    private fun isMovedByKeyboard(scene: Scene, i: Int): Boolean = !scene.hint.isEmpty && isAsFarOut(scene, i) && isAboveKeys(scene, i)
+
+    /**
+     * Nothing says what the field or the arrow is, and perhaps an update gave all of it new ids. But it is the chat of the right one, it has one
+     * field, and that lies where it did. The arrow is the only thing behind the text that we wrote there, as wide and as far out as in the show.
+     */
+    private fun isInHisChat(scene: Scene, step: Step, scored: List<Candidate>): Boolean {
         val mark = scene.mark
+        val look = scene.look
+        val s = scene.s
+        val i = scored[0].node
+        val person = step.person ?: return false
+        if (s.cut || mark.doubles != 0 || mark.row != null || mark.viewId != null && scene.idTrust >= 0.3) return false
+        val field = s.nodes.indices.singleOrNull { s.nodes[it].editable && look.visible(it) } ?: return false
+        if (!Persons.isChat(look) || !Persons.isFor(look, person) || !isAsFarOut(scene, i) || !isAboveKeys(scene, field)) return false
+        val face = look.face(i)
+        if (mark.role == Role.FIELD) {
+            return i == field && scene.hint.clean == face.hintLabel.clean && scene.label.clean == face.labelLabel.clean &&
+                scene.description.clean == face.descriptionLabel.clean
+        }
+        val text = s.nodes[field].text
+        if (step.kind != StepKind.PRESS || !step.once || text.isNullOrBlank() || text == s.nodes[field].hint || face.hasName) return false
+        val line = s.nodes[field].box
+        fun isBehind(k: Int) = s.nodes[k].box.let { b -> b.centerY in line.top..line.bottom && if (s.rtl) b.right <= line.left else b.left >= line.right }
+        val behind = s.nodes.indices.filter { look.visible(it) && look.pressable(it) == it && isBehind(it) }
+        return s.nodes[i].role == mark.role && behind.isNotEmpty() && behind.all { sameSpot(scene, it, i) }
+    }
+
+    private fun isAsFarOut(scene: Scene, i: Int): Boolean {
         val now = scene.look.place(i)
-        if (scene.hint.isEmpty || abs(mark.place.left - now.left) > SLACK || abs(mark.place.right - now.right) > SLACK) return false
+        return abs(scene.place.left - now.left) <= SLACK && abs(scene.place.right - now.right) <= SLACK
+    }
+
+    private fun isAboveKeys(scene: Scene, i: Int): Boolean {
         val keys = scene.s.keyboard?.box?.top ?: scene.s.height
-        val gap = (keys - scene.s.nodes[i].box.bottom).toFloat() / scene.s.height
-        return gap in -SLACK..NEAR_KEYS
+        return (keys - scene.s.nodes[i].box.bottom).toFloat() / scene.s.height in -SLACK..NEAR_KEYS
     }
 
     /**
@@ -1374,7 +1457,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val said = Label(after.text ?: after.description)
         val before = if (after.text != null) scene.text else scene.description
         if (said.isEmpty || before.isEmpty ||
-            Compare.texts(said, before).let { it == TextMatch.SAME || it == TextMatch.COUNTER }
+            Compare.texts(said, before).let { it == TextMatch.SAME || it == TextMatch.COUNTER } || onlyCountsOn(said, before)
         ) {
             return isInState(scene, step, after)
         }
@@ -1406,6 +1489,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         return done
     }
+
+    /** "Inbox 5" became "Inbox 4" because one of them was read. Tomorrow's "Inbox 7" wasn't opened by that. "Speed 2x" is how it is set. */
+    private fun onlyCountsOn(said: Label, before: Label): Boolean = Compare.texts(said, before) == TextMatch.NUMBER && Compare.mayCount(said, before) &&
+        said.doses.isEmpty() && before.doses.isEmpty()
 
     /** "Like" is still called "Like", but its state says "Liked", as it did after the press. */
     private fun isInState(scene: Scene, step: Step, after: AfterPress): Boolean {

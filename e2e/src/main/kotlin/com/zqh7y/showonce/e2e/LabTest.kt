@@ -5,10 +5,12 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertWithMessage
+import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.run.Action
 import com.zqh7y.showonce.brain.run.RunEffect
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.Order
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Task
 import org.json.JSONArray
 import org.json.JSONObject
@@ -154,9 +156,14 @@ class LabTest {
             }
             Phone.home()
             val pressed = ArrayList<String>()
+            val back = ArrayList<String>()
             var isLast = false
             OurApp.hears = { e ->
-                if (e is RunEffect.Act) isLast = name(e)?.let { pressed += it } != null
+                if (e is RunEffect.Act) {
+                    val isOurs = isItsTab(e, known.task)
+                    if (isOurs) name(e)?.let { back += it }
+                    isLast = !isOurs && name(e)?.let { pressed += it } != null
+                }
             }
             OurApp.letGo = { if (isLast) pressed.removeAt(pressed.lastIndex) }
             val r = OurApp.run(known.task, seconds = 240, asks = false)
@@ -176,7 +183,8 @@ class LabTest {
                 r is RunResult.Done -> "not done"
                 else -> "asked"
             }
-            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("asked", OurApp.asked ?: "").put("result", "$r".take(300))
+            line.put("outcome", outcome).put("truth", "$truth").put("pressed", "$pressed").put("tabs", "$back")
+                .put("asked", OurApp.asked ?: "").put("result", "$r".take(300))
             if (outcome != "right") Phone.picture("lab-${t.name}-$day")
         } catch (e: IllegalStateException) {
             if (OurApp.isBusy) OurApp.stop()
@@ -184,6 +192,17 @@ class LabTest {
             line.put("outcome", "trouble").put("trouble", e.message)
         }
         return line
+    }
+
+    /**
+     * The app came up with another tab open than in the show, so the one from the show is opened first. Nobody pressed it while showing, because
+     * it was open then. Only a tab, and only the one that the steps belong to.
+     */
+    private fun isItsTab(e: RunEffect.Act, task: Task): Boolean {
+        val node = (e.action as? Action.Press)?.node ?: return false
+        val look = e.look ?: return false
+        if (look.screen.nodes[node].role != Role.TAB) return false
+        return WordHash(task.salt).line(look.face(node).name).let { tab -> tab != null && task.steps.any { it.mark?.tab == tab } }
     }
 
     /** What a press of the app stood on: its words and its id, as in "Save @button_save". */

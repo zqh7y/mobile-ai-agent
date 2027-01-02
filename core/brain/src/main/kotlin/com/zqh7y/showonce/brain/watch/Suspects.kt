@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.watch
 import com.zqh7y.showonce.brain.Clean
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.model.Role
+import kotlin.math.abs
 
 /**
  * Finds out what a press can have been that the app didn't tell about.
@@ -61,6 +62,27 @@ internal object Suspects {
         "again", "retry", "try", "refresh", "reload", "load", "more", "update", "sync", "show", "connect", "повтор", "ещё", "еще", "обнов", "загруз", "показ",
         "снова", "синхрон", "подключ", "שוב", "נסה", "נסו", "רענן", "רענון", "טען", "טעינה", "עוד", "עדכן", "הצג", "סנכרן", "התחבר",
     )
+
+    /**
+     * A number went up or down, and "+" and "−" stand beside it: one of the two was pressed, as often as the number moved. That can't be more
+     * often than there were [fingers]. A clock between two buttons goes on by itself, and seldom by so little.
+     * @return the buttons, and how often
+     */
+    fun counted(before: Look, now: Look, fingers: Int): Pair<List<Int>, Int>? {
+        val a = before.screen.nodes
+        val b = now.screen.nodes
+        if (a.size != b.size) return null
+        val i = a.indices.singleOrNull { a[it].text != b[it].text && a[it].box.centerY == b[it].box.centerY && before.visible(it) } ?: return null
+        val old = a[i].text?.toIntOrNull() ?: return null
+        val new = b[i].text?.toIntOrNull() ?: return null
+        if (abs(new - old) !in 1..fingers) return null
+        val box = a[i].box
+        val beside = pressables(before).filter { k ->
+            val o = a[k].box
+            o.centerY in box.top..box.bottom && maxOf(o.left - box.right, box.left - o.right) in 0..3 * o.height && o.width <= 2 * o.height
+        }
+        return if (beside.any { a[it].box.centerX < box.left } && beside.any { a[it].box.centerX > box.right }) beside to abs(new - old) else null
+    }
 
     /** Everything a finger could have pressed, without the things a press only gets to by accident. */
     private fun pressables(l: Look): List<Int> = l.screen.nodes.indices.filter { i ->

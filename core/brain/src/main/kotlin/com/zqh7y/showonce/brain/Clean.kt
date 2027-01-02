@@ -147,8 +147,20 @@ object Numbers {
         Regex("(?<!\\d)\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}(?!\\d)"),
     )
 
+    /** "12.3K", "1,1 млн": so many people did it that the app doesn't write the number out. */
+    private const val THOUSANDS = "k|к|тыс\\.?|тис\\.?|tys\\.?|tsd\\.?|bin|mil|אלף"
+    private const val MILLIONS = "m|b|м|млн\\.?|млрд\\.?|mln\\.?|mio\\.?|mn|mrd\\.?|mi|מיליון"
+
+    /** What is counted below a post or a film. Behind another word "14K" may be the gold of a ring. */
+    private const val CHEERED =
+        "likes?|comments?|views?|shares?|followers?|saves?|reposts?|plays?|repl(?:y|ies)|subscribers?|favou?rites?|people|users|" +
+            "лайк|отмет|коммент|просмотр|подпис|репост|ответ|лайків|перегляд|коментар|לייק|תגוב|צפיו|שיתופ|עוקב|" +
+            "me gusta|comentario|visualiza|j'aime|commentaire|vues|gefällt|kommentar|aufruf"
+
     private val changing = listOf(
         price,
+        Regex("(?<![\\p{L}\\d.,])\\d+(?:[.,]\\d+)?\\s?(?:$THOUSANDS|$MILLIONS)(?=\\s+(?:other |других )?(?:$CHEERED))"),
+        Regex("(?<![\\p{L}\\d.,])\\d+[.,]\\d+\\s?(?:$THOUSANDS)(?![\\p{L}\\d])"),
         // 25.12.2026 before the times, or 25.12 would be one
         Regex("(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}(?!\\d)"),
         // 8:30, 08:30 pm, 8 am
@@ -169,6 +181,26 @@ object Numbers {
         Regex("(?<=[•·:|])\\s*\\d+$"),
     )
     private val any = Regex("\\d+(?:[.,]\\d+)*")
+
+    private val count = Regex("\\d{1,3}(?:[., ']?\\d{3})*\\+?|\\d+(?:[.,]\\d+)?\\s?(?:$THOUSANDS|$MILLIONS)\\+?")
+
+    private val millions = Regex(MILLIONS)
+
+    /** "97", "1,204", "12.3K" and nothing else. */
+    fun isCount(clean: String): Boolean = count.matches(clean)
+
+    private val anyCount = Regex("(?<![\\p{L}\\d.,])(?:\\d+(?:[.,]\\d+)?\\s?(?:$THOUSANDS|$MILLIONS)|\\d{1,3}(?:[., ']?\\d{3})*)\\+?(?![\\p{L}\\d])")
+
+    /** "like, 12.3k" and "like, 841" are both "like,". */
+    fun withoutCount(clean: String): String = anyCount.replace(clean, " ").let(::tidy)
+
+    /** About how many that are, or null when it is no count. */
+    fun sizeOf(clean: String): Double? {
+        if (!isCount(clean)) return null
+        val letters = clean.dropWhile { !it.isLetter() }
+        if (letters.isEmpty()) return clean.filter(Char::isDigit).toDoubleOrNull()
+        return clean.takeWhile { !it.isLetter() }.trim().replace(',', '.').toDoubleOrNull()?.times(if (millions.matches(letters.trimEnd('+'))) 1e6 else 1e3)
+    }
 
     /** The same text is often asked about several times in a row. */
     @Volatile

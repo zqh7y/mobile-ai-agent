@@ -485,7 +485,7 @@ class Look(private val raw: Screen) {
      */
     fun isOneOfMany(i: Int): Boolean {
         val mine = own(i)
-        if (mine.clean.none(Char::isDigit)) return false
+        if (mine.clean.none(Char::isDigit) || isAmongCounts(i)) return false
         // "Today, Dec 25" stands above "Sunday, Dec 27", and tomorrow that one is called "Tomorrow".
         val isDated = Numbers.hasDay(mine.clean) && mine.reading.meanings.none { it == Meaning.TODAY || it == Meaning.TOMORROW || it == Meaning.YESTERDAY }
         val id = nodes[i].viewId?.filterNot(Char::isDigit)
@@ -497,6 +497,25 @@ class Look(private val raw: Screen) {
                         (it.bare == mine.bare && numbers(it) == numbers(mine) || isDated && Numbers.hasDay(it.clean))
                 }
         }
+    }
+
+    /**
+     * The heart, the bubble and the arrow beside a film: "12.3K", "841", "1.1M". Each says only how many there are, in no order at all. What
+     * somebody chooses from goes up: "5K", "10K", "21K".
+     */
+    fun isAmongCounts(i: Int): Boolean {
+        fun size(k: Int) = face(k).let { if (it.title == null) Numbers.sizeOf(it.textLabel.clean) else null }
+        size(i) ?: return false
+        val me = nodes[i]
+        val all = nodes.indices.filter { t ->
+            val n = nodes[t]
+            visible(t) && n.clickable && n.role == me.role && n.window == me.window && size(t) != null &&
+                (t == i || abs(n.box.centerX - me.box.centerX) * 5 <= me.box.width || abs(n.box.centerY - me.box.centerY) * 5 <= me.box.height)
+        }.sortedWith(reading)
+        val sizes = all.mapNotNull(::size)
+        if (sizes.size < 2 || sizes.max() < MANY) return false
+        val isShort = all.any { k -> face(k).textLabel.clean.any(Char::isLetter) }
+        return sizes.zipWithNext().any { (a, b) -> a > b } && (isShort || sizes.zipWithNext().any { (a, b) -> a < b })
     }
 
     /** "1/26" says how far somebody has come. It has nothing in common with a "0" that stands elsewhere on the page. */
@@ -892,6 +911,7 @@ class Look(private val raw: Screen) {
         ) {
             texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) }.minByOrNull { nodes[it].box.top }?.let { return it }
         }
+        if (first != null && nodes[row].box.width * 10 < area.width * 6) nameBelowAge(row, first, texts)?.let { return it }
         if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }
         if (first != null) return first.takeUnless { isOtherLine(it, row) }
         // Some apps read a whole row aloud: "Anna, see you later, 12:30". Where the name ends, nobody can tell. So it has none.
@@ -914,6 +934,16 @@ class Look(private val raw: Screen) {
     }
 
     private fun isOneLetter(i: Int): Boolean = nodes[i].text.orEmpty().trim().let { it.length == 1 && it[0].isLetter() }
+
+    /** "5h" above "Anna" on the picture of her story. Two that are both called "Breathe" are told apart by "5 min" and "10 min". */
+    private fun nameBelowAge(row: Int, first: Int, texts: List<Int>): Int? {
+        fun said(i: Int) = Clean.text(nodes[i].text)
+        // "28" above "Monday" is the day itself.
+        if (said(first).let { it.none(Char::isDigit) || it.none(Char::isLetter) || Numbers.isOnlyDay(it) } || !saysNoName(first)) return null
+        val name = texts.filter { it != first && !saysNoName(it) }.minWithOrNull(reading) ?: return null
+        val beside = if (nodes[row].parent < 0) emptySequence() else screen.children(nodes[row].parent).asSequence().filter { it != row && nodes[it].clickable }
+        return name.takeIf { beside.none { t -> screen.below(t).any { said(it) == said(name) } } }
+    }
 
     /** "Dec 26, 2026", "44 MB", "46:07": such words stand in many rows. */
     private fun saysNoName(i: Int): Boolean = Clean.text(nodes[i].text).let { s ->
@@ -1539,6 +1569,9 @@ class Look(private val raw: Screen) {
 
     companion object {
         const val MAX_TEXTS = 3
+
+        /** Nobody chooses a day, an hour or a key with a number like that. */
+        const val MANY = 100.0
         const val MAX_NEIGHBOURS = 4
         const val MAX_PATH = 6
 

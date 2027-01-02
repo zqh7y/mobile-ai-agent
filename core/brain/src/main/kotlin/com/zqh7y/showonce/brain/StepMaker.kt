@@ -156,6 +156,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private val answers = HashSet<String>()
     private var pendingSwipes = ArrayList<Swiped>()
 
+    /** These wheels are being turned, and the page was like this when the finger came. */
+    private val wheels = ArrayList<Swiped>()
+
+    /** A sheet that was dragged to another height. It doesn't scroll, so nobody finds what lies in it without the same swipe. */
+    private var sheet: Swiped? = null
+
+    /** When the finger met a little picture inside a big button. */
+    private var innerAt = Long.MIN_VALUE
+
     /** @property on the page before it. */
     private class Swiped(val swipe: Swipe, val touch: RawTouch, val on: Look)
 
@@ -201,11 +210,14 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             done.removeAt(done.lastIndex)
         }
         pendingSwipes.clear()
+        sheet = null
+        wheels.clear()
     }
 
     /** The show is over. */
     fun finish(): List<Step> {
         putDown()
+        letGo()
         // A feed that was only swiped: then swiping was the task.
         flushSwipes()
         takeOut()
@@ -298,6 +310,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         look = now
         lookAt = at
         held?.let { if (at >= it.endsAt || at >= it.settlesAt && it.isMoved(now)) putDown() }
+        wheels.toList().forEach { turnedWheel(it, now) }
         menus.values.forEach { it.see(now) }
         money.seen(now)
         pushed?.let { if (quotes(it, now)) isAnswering = true }
@@ -352,10 +365,18 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         touchedOn = look?.print(hash)
         val l = look ?: return
         when (e.kind) {
-            TouchKind.TAP -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false)
+            TouchKind.TAP -> {
+                val inner = l.at(e.x, e.y)?.takeIf { Inner.isOne(l, it) }
+                press(e.at, l, inner ?: l.pressedAt(e.x, e.y), e.x, e.y, hold = false)
+                if (inner != null) innerAt = e.at
+            }
+
             TouchKind.TWICE -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = false, twice = true)
+
             TouchKind.HOLD -> press(e.at, l, l.pressedAt(e.x, e.y), e.x, e.y, hold = true)
+
             TouchKind.MOVE -> moved(l, e)
+
             TouchKind.PINCH, TouchKind.OUTSIDE -> Unit
         }
     }
@@ -368,7 +389,11 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (touch?.kind == TouchKind.HOLD && !e.hold && wasShort(e, l, HOLD_AGAIN_MILLIS)) return
         if (touch == null || e.at - touch.at > FINGER_MILLIS) return
         // With the glass on, the finger already told us. The event only repeats it.
-        if (touch.kind != TouchKind.OUTSIDE) return
+        if (touch.kind != TouchKind.OUTSIDE) {
+            // The big button says that it took the finger, and not the little picture in it.
+            if (touch.at == innerAt && !e.hold) tookIt(e)
+            return
+        }
         // An app that has nothing for a long press lets the phone make a short one of it as soon as the finger is gone.
         if (!e.hold && touch.at == usedTouchAt && wasShort(e, l, HOLD_ENDS_MILLIS)) return
         // One finger, one press. A row that presses its own switch tells about both.
@@ -382,6 +407,16 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val b = l.screen.nodes[node].box
         usedTouchAt = touch.at
         press(e.at, l, if (e.hold) node else l.pressable(node) ?: node, b.centerX, b.centerY, e.hold)
+    }
+
+    private fun tookIt(e: RawClick) {
+        innerAt = Long.MIN_VALUE
+        val o = open?.takeIf { it.at == lastPressAt } ?: return
+        val before = o.before ?: return
+        val outer = before.pressable(o.node ?: return) ?: return
+        if (look !== before || e.node != outer) return
+        open = null
+        before.screen.nodes[outer].box.let { press(o.at, before, outer, it.centerX, it.centerY, hold = false) }
     }
 
     /** The long press of the same finger on the same button was none. @return whether it was put right */
@@ -405,6 +440,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     private fun press(at: Long, l: Look, node: Int?, x: Int, y: Int, hold: Boolean, twice: Boolean = false) {
+        letGo()
         lastPressAt = at
         lastPressNode = node
         typedSincePress = false
@@ -421,9 +457,12 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val on = pendingSwipes.firstOrNull()?.on
         if (on != null && node != null && l.openTab(hash) == null && Pagers.turned(on, l) && Pagers.hadSame(on, l, node)) flushSwipes()
         pendingSwipes.clear()
+        sheet?.let { if (node != null && Pagers.cameWithSheet(it.on, l, node)) pendingSwipes += it }
+        flushSwipes()
+        sheet = null
 
         val rule = node?.let { Guard.press(l, it) }
-        if (node == null || rule == null && isEmptyFrame(l, node)) {
+        if (node == null || rule == null && (isEmptyFrame(l, node) || twice && Place.isFilm(l, node))) {
             val step =
                 Step(
                     nextId(),
@@ -587,6 +626,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val dy = e.toY - e.y
         val swipe = Held.wayOf(dx, dy)
         val node = l.at(e.x, e.y) ?: return
+        if (abs(dy) > abs(dx) && Wheels.at(l, node) != null) {
+            wheels += Swiped(swipe, e, l)
+            return
+        }
         val container = l.screen.upwards(node).firstOrNull { l.screen.nodes[it].scrollable || l.screen.nodes[it].role == Role.PAGER }
         val isPages = container != null && (l.screen.nodes[container].role == Role.PAGER || bigPages(l, container))
         if (abs(dx) > abs(dy) && !isPages && l.rowOf(node) != null && Persons.isChat(l)) {
@@ -598,15 +641,48 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         } else if (container == null && Place.isDrawing(l, node)) {
             held = null
             pulled(swipe, l, e, node)
+        } else if (container == null && abs(dy) > abs(dx)) {
+            sheet = Swiped(swipe, e, l)
         }
     }
 
+    /**
+     * A wheel was turned. Without this the run would press "OK" with whatever the wheel stands at that day. A number in a field is written there,
+     * and any other wheel is his.
+     */
+    private fun turnedWheel(w: Swiped, now: Look) {
+        val old = w.on.at(w.touch.x, w.touch.y)?.let { Wheels.at(w.on, it) } ?: return
+        if (!Wheels.isTurned(w.on, old, now)) return
+        val new = Wheels.same(w.on, old, now) ?: return
+        val value = Wheels.value(now, new) ?: return
+        val at = w.touch.at
+        if (now.screen.nodes[value].editable) return typed(RawText(at, now.screen.packageName, value, now.screen.nodes[value].text))
+        wheels -= w
+        hisWheel(w, old)
+    }
+
+    /** Turned twice is still one wheel. */
+    private fun hisWheel(w: Swiped, node: Int) {
+        val last = open?.takeIf { it.step.kind == StepKind.YOUR_TURN }
+        val n = w.on.screen.nodes[node]
+        if (last?.node?.let { last.before?.screen?.nodes?.get(it) }?.let { it.viewId == n.viewId && it.box == n.box } == true) return
+        // What it stood at that day is not its name.
+        pulledKnob(node, w.on, w.touch.at) { it.copy(title = null, text = null, description = null, row = null) }
+    }
+
+    /** He goes on. Where a wheel stands that nobody has looked at since, only he knows. */
+    private fun letGo() {
+        val all = wheels.toList()
+        wheels.clear()
+        for (w in all.filter { it.touch.at > lookAt }) w.on.at(w.touch.x, w.touch.y)?.let { Wheels.at(w.on, it) }?.let { hisWheel(w, it) }
+    }
+
     /** Nothing says what this knob is for. So it stays his, and he sees that after the show. */
-    private fun pulledKnob(node: Int, l: Look, at: Long) {
+    private fun pulledKnob(node: Int, l: Look, at: Long, named: (Mark) -> Mark = { it }) {
         if (isOutside(l, node) || isForbiddenApp(l, l.screen.nodes[node].window)) return
         lastPressAt = at
         pendingSwipes.clear()
-        val mark = MarkMaker.mark(l, node, hash, context.signer(l.screen.packageName))
+        val mark = named(MarkMaker.mark(l, node, hash, context.signer(l.screen.packageName)))
         val values = StepValues(yourTurn = YourTurnReason.CHOSEN)
         start(Step(nextId(), StepKind.YOUR_TURN, mark, values = values, wait = waited(at), doer = Doer.USER), at, l, node)
     }

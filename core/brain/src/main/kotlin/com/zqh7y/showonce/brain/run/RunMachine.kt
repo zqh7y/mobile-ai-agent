@@ -24,6 +24,7 @@ import com.zqh7y.showonce.brain.Found
 import com.zqh7y.showonce.brain.Guard
 import com.zqh7y.showonce.brain.Harmless
 import com.zqh7y.showonce.brain.Hit
+import com.zqh7y.showonce.brain.Inner
 import com.zqh7y.showonce.brain.Kinds
 import com.zqh7y.showonce.brain.Label
 import com.zqh7y.showonce.brain.LastPress
@@ -1210,7 +1211,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val hit = Guard.finger(look, way(touch, look))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (step.values.toX != null) Carrying.isOdd(look, way(touch, look))?.let { return notByUs(i, it, null, look, now) }
-            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt())) {
+            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt(), step.values.twice)) {
                 val under = look.at((x * width).toInt(), (y * height).toInt())?.let(look::pressable)
                 return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
             }
@@ -1413,7 +1414,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                     n,
                     hold = step.kind == StepKind.HOLD,
                     byFinger =
-                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step) || isHeld(step),
+                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step) || isHeld(step) ||
+                        Inner.isOne(look, n),
                     at = at,
                     twice = step.values.twice,
                 )
@@ -2296,7 +2298,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 val way = way(a, now)
                 if (step?.values?.appPackage != now.screen.packageName || Guard.finger(now, way) != null) return null
                 if (a is Action.SwipeOver && a.toX != null && Carrying.isOdd(now, way) != null) return null
-                if ((a !is Action.SwipeOver || a.toX != null) && way.first().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt()) }) return null
+                val twice = a is Action.PressPlace && a.twice
+                if ((a !is Action.SwipeOver || a.toX != null) && way.first().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt(), twice) }) return null
                 null
             }
 
