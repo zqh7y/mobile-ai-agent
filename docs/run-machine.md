@@ -55,6 +55,7 @@ The service only carries out what the machine says and tells it what it sees.
 | VERIFY i, FIND i | that was the last one, and nobody of all the people was in the list | FAILED | never "Done" |
 | VERIFY i | the page says that it failed | ASK i | "Did it work?" |
 | ASK i | "Yes, it worked" | FIND i+1, or DONE | from now on nothing has to be seen after this step |
+| PRESS i, the step carries something | what is held or what it goes to isn't there, is there twice, or the way would cross something forbidden | YOUR_TURN i | "Your turn: hold … and move it to …" with "Go on". The same for every pull that would otherwise be asked for with "Show me" |
 | ASK i | "No" | YOUR_TURN i | the user does it, and from the next time on a finger does it |
 | ASK i | a number was chosen, but another chat is open by now, or that row belongs to somebody else | FIND i | a number is only good for the page it was asked about |
 | ASK i | a number was chosen | PRESS i, or YOUR_TURN i if the step belongs to the user | learns it |

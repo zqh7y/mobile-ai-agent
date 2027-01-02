@@ -163,7 +163,8 @@ object Persons {
     fun isChat(look: Look): Boolean = look.screen.let { s ->
         s.nodes.indices.any { i ->
             val n = s.nodes[i]
-            n.editable && !n.password && look.visible(i) && !SentText.isSearch(look, i) && n.box.centerY > (s.keyboard?.box?.top ?: s.height) / 2
+            n.editable && !n.password && look.visible(i) && !SentText.isSearch(look, i) && n.box.centerY > (s.keyboard?.box?.top ?: s.height) / 2 &&
+                !FormField.isPicker(look, i)
         }
     }
 

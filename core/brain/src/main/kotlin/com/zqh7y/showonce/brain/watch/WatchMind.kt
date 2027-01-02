@@ -181,6 +181,9 @@ open class WatchMind(
     private var cuts = 0
     private var glass = false
     private var hidden = hiding.toMutableSet()
+
+    /** Apps that told of a press, and nobody could say which of several alike it was. The next time the finger says it. */
+    private val unplaced = HashSet<String>()
     private var said = HashSet<String>()
 
     /** Apps that told a press during this show. What they don't tell is gone from the page (see [Suspects]). */
@@ -599,7 +602,7 @@ open class WatchMind(
             val steps = maker.steps.size
             make(s.touch)
             // "Slide to pay" is a step already. Whatever comes after a press comes from the press.
-            swiped = l?.takeIf { s.touch.kind == TouchKind.MOVE && maker.steps.size == steps }?.let { s.touch to it }
+            swiped = l?.takeIf { s.touch.kind == TouchKind.MOVE && maker.steps.size == steps && !maker.isHolding }?.let { s.touch to it }
         }
     }
 
@@ -798,6 +801,7 @@ open class WatchMind(
                 // Nobody can say what it was. Better to hear that now than when the task runs.
                 open = null
                 if (!tooQuick) missed(touch.before ?: now)
+                touch.told?.let { unplaced += it.first.packageName }
                 out += Order.Missed
             }
         }
@@ -818,6 +822,8 @@ open class WatchMind(
         if (tooQuick && Order.Missed in out) miss = Miss(null, page(now), maker.steps.size)
         forgetTheWayBack(page(now))
         remember(now, s.at)
+        // Only a page that has settled tells whether something was carried, and then nothing else may happen for a long time.
+        mayBeCarried = maker.isHolding
         putGlass(s, now, out)
     }
 
@@ -932,10 +938,23 @@ open class WatchMind(
             t.looked = true
             return
         }
-        if (cameKeyboard(before, now) && new == old && here.isPartOf(was)) {
+        if (cameKeyboard(before, now) && new == old) {
+            val door = doorOfField(before, now)
+            if (door != null) {
+                open = null
+                if (onlyOne) {
+                    out += Order.Pressed(before, door)
+                } else {
+                    takeOver(before, t)
+                    make(RawClick(t.at + 1, old, door))
+                }
+                return
+            }
             // A finger on a text field. The app only tells about the second one.
-            open = null
-            return
+            if (here.isPartOf(was)) {
+                open = null
+                return
+            }
         }
         // The back button of the phone tells its own press, and nothing else proves here that he went back.
         if (!t.inside && !t.anywhere && wentBack(t, s, here, was)) return
@@ -1165,6 +1184,14 @@ open class WatchMind(
         }
     }
 
+    /** A magnifying glass made room for the field behind it. It is hidden before Android could tell that it was pressed. */
+    private fun doorOfField(before: Look, now: Look): Int? {
+        fun fields(l: Look) = l.screen.nodes.indices.filter { l.visible(it) && l.screen.nodes[it].editable }.map { l.screen.nodes[it] }
+        val known = fields(before)
+        if (fields(now).none { f -> known.none { it.viewId == f.viewId && it.hint == f.hint || it.box == f.box } }) return null
+        return Suspects.gone(before, now, scrolled = false).singleOrNull { !before.screen.nodes[it].editable }
+    }
+
     private fun cameKeyboard(before: Look, now: Look): Boolean = before.screen.keyboard == null && now.screen.keyboard != null
 
     /** Something on the page reacted: another page, a switch that moved, a text that changed. Not just a page that scrolled. */
@@ -1228,7 +1255,11 @@ open class WatchMind(
     }
 
     /** The page may be a drawing, and nobody tells when it is time to be sure. Look again soon. */
-    val wantsLook: Boolean get() = way == Way.BOTH && !glass && drawnSince != NEVER
+    val wantsLook: Boolean get() = way == Way.BOTH && !glass && drawnSince != NEVER || mayBeCarried
+
+    /** Read from another thread than the steps are made on. */
+    @Volatile
+    private var mayBeCarried = false
 
     private fun putGlass(s: Sign.Seen, now: Look, out: MutableList<Order>) {
         val pkg = s.screen.packageName
@@ -1241,7 +1272,7 @@ open class WatchMind(
 
             // A question closes at once when it is answered, and then nobody tells which answer it was. And whoever
             // draws everything himself never tells anything.
-            Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
+            Way.BOTH -> secret || pkg in unplaced || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
         }
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
         // A page that is still being built says nothing about what it will hide. And between two pages of an app there is nothing for a

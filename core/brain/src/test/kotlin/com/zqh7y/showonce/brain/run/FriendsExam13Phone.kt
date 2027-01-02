@@ -1507,6 +1507,8 @@ internal class Phone13(val job: Job13, val day: Int, val twist: Twist13) : World
                 if (isInChat) scrollChat(a.swipe == Swipe.UP) else scroll(a.swipe == Swipe.UP)
             }
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> hasKeyboard = false
 
             Action.Back -> goesBack()

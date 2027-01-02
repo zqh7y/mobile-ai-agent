@@ -152,6 +152,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** Steps that send such an answer. */
     private val answers = HashSet<String>()
     private var pendingSwipes = ArrayList<Pair<Swipe, RawTouch>>()
+
+    /** The finger rested on it and then moved. Nobody knows yet whether it came along. */
+    private var held: Held? = null
     private var ids = 0
 
     var stop: WatchStop? = null
@@ -159,8 +162,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     val steps: List<Step> get() = done + listOfNotNull(open?.step)
 
+    /** Something may have been carried away, and only the next looks at the page tell. */
+    val isHolding: Boolean get() = held != null
+
     fun add(e: Raw) {
         if (stop != null) return
+        // Whatever he does next, he does on the page as it is now. But many apps tell about the long press while the thing is still carried.
+        if (e !is RawScreen && e !is RawClick) putDown()
         when (e) {
             is RawScreen -> seen(e.at, e.screen)
             is RawTouch -> touched(e)
@@ -178,6 +186,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     fun undo() {
         emptied = null
         carried.clear()
+        val isCarrying = held?.let { h -> look?.let(h::isMoved) } == true
+        held = null
+        if (isCarrying) return
         if (open != null) {
             open = null
         } else if (done.isNotEmpty()) {
@@ -188,6 +199,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** The show is over. */
     fun finish(): List<Step> {
+        putDown()
         // A feed that was only swiped: then swiping was the task.
         flushSwipes()
         takeOut()
@@ -279,6 +291,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (now.still != look?.still) cameAt = at
         look = now
         lookAt = at
+        held?.let { if (at >= it.endsAt || at >= it.settlesAt && it.isMoved(now)) putDown() }
         menus.values.forEach { it.see(now) }
         money.seen(now)
         pushed?.let { if (quotes(it, now)) isAnswering = true }
@@ -555,10 +568,15 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     private fun moved(l: Look, e: RawTouch) {
-        Guard.slide(l, listOf(e.x.toFloat() to e.y.toFloat(), e.toX.toFloat() to e.toY.toFloat()))?.let { return slid(it, l, e.at) }
+        val ends = listOf(e.x.toFloat() to e.y.toFloat(), e.toX.toFloat() to e.toY.toFloat())
+        Guard.slide(l, ends)?.let { return slid(it, l, e.at) }
+        if (e.stood >= Held.HOLDS) {
+            Guard.bar(l, ends)?.let { return pulledKnob(it, l, e.at) }
+            held = Held.of(l, e)
+        }
         val dx = e.toX - e.x
         val dy = e.toY - e.y
-        val swipe = if (abs(dx) > abs(dy)) (if (dx < 0) Swipe.LEFT else Swipe.RIGHT) else (if (dy < 0) Swipe.UP else Swipe.DOWN)
+        val swipe = Held.wayOf(dx, dy)
         val node = l.at(e.x, e.y) ?: return
         val container = l.screen.upwards(node).firstOrNull { l.screen.nodes[it].scrollable || l.screen.nodes[it].role == Role.PAGER }
         val isPages = container != null && (l.screen.nodes[container].role == Role.PAGER || bigPages(l, container))
@@ -569,26 +587,74 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (isPages) {
             pendingSwipes += swipe to e
         } else if (container == null && Place.isDrawing(l, node)) {
+            held = null
             pulled(swipe, l, e, node)
         }
     }
 
-    /** On a drawing nothing scrolls. The finger pulled something from here to there, or the game wants to know which way it went. */
-    private fun pulled(swipe: Swipe, l: Look, e: RawTouch, node: Int) {
+    /** Nothing says what this knob is for. So it stays his, and he sees that after the show. */
+    private fun pulledKnob(node: Int, l: Look, at: Long) {
         if (isOutside(l, node) || isForbiddenApp(l, l.screen.nodes[node].window)) return
+        lastPressAt = at
+        pendingSwipes.clear()
+        val mark = MarkMaker.mark(l, node, hash, context.signer(l.screen.packageName))
+        val values = StepValues(yourTurn = YourTurnReason.CHOSEN)
+        start(Step(nextId(), StepKind.YOUR_TURN, mark, values = values, wait = waited(at), doer = Doer.USER), at, l, node)
+    }
+
+    /** The page has settled, or he goes on. If what he held stands somewhere else now, he carried it there. Otherwise he only scrolled. */
+    private fun putDown() {
+        val h = held ?: return
+        held = null
+        val now = look ?: return
+        if (!h.isMoved(now)) return
+        val l = h.look
+        val e = h.touch
         val s = l.screen
-        lastPressAt = e.at
-        val values = StepValues(
+        if (isOutside(l, h.node) || isForbiddenApp(l, s.nodes[h.node].window)) return
+        pendingSwipes.clear()
+        for (n in listOfNotNull(h.node, h.onto)) Guard.press(l, n)?.let { return forbidden(it, e.at, l, n) }
+        val signer = context.signer(s.packageName)
+        val signs = listOfNotNull(h.node, h.onto).mapNotNull { doubt(l, it) }.flatMapTo(HashSet()) { it.open }
+        val step = Step(
+            nextId(),
+            StepKind.HOLD,
+            MarkMaker.mark(l, h.node, hash, signer),
+            values = placed(h.swipe, l, e).copy(way = emptyList()),
+            wait = waited(e.at),
+            once = Danger.isOnce(l, h.node) || h.onto?.let { Danger.isOnce(l, it) } == true,
+            doubt = if (signs.isEmpty()) null else Doubt(open = signs),
+            onto = h.onto?.let { MarkMaker.mark(l, it, hash, signer) },
+        )
+        start(step, e.at, l, h.node)
+        settle(now)
+    }
+
+    /** From where to where a finger went, and how. */
+    private fun placed(swipe: Swipe, l: Look, e: RawTouch): StepValues {
+        val s = l.screen
+        val way = Ways.between(e, s.width, s.height)
+        return StepValues(
             swipe = swipe,
             x = e.x.toFloat() / s.width,
             y = e.y.toFloat() / s.height,
             toX = (e.toX.toFloat() / s.width).coerceIn(0f, 1f),
             toY = (e.toY.toFloat() / s.height).coerceIn(0f, 1f),
-            millis = e.millis.coerceIn(QUICK_PULL, SLOW_PULL),
+            millis = (e.millis - e.stood).coerceIn(QUICK_PULL, if (way.isEmpty()) SLOW_PULL else SLOW_DRAWING),
             isWide = s.width > s.height,
             appPackage = s.packageName,
+            stood = e.stood.takeIf { it >= Held.HOLDS }?.coerceAtMost(LONG_HOLD),
+            way = way,
         )
-        start(Step(nextId(), StepKind.SWIPE, values = values, wait = waited(e.at)), e.at, l, null)
+    }
+
+    /** On a drawing nothing scrolls. The finger pulled something from here to there, or the game wants to know which way it went. */
+    private fun pulled(swipe: Swipe, l: Look, e: RawTouch, node: Int) {
+        if (isOutside(l, node) || isForbiddenApp(l, l.screen.nodes[node].window)) return
+        lastPressAt = e.at
+        // The line between the dots opens something. It isn't kept, just like a password.
+        if (LockPattern.isAsked(l, node)) return forbidden(Rule.PASSWORD, e.at, l, node)
+        start(Step(nextId(), StepKind.SWIPE, values = placed(swipe, l, e), wait = waited(e.at)), e.at, l, null)
     }
 
     /** "Slide to pay" is done like a press: the page answers, and in a run it is the user's turn. */
@@ -824,7 +890,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val picked = whose(before)
         val isUnnamed = (picked ?: openedByName(before))?.let { isUnnamed(step, before, it, hasText = true) } == true
         carriers[step.id] = if (isUnnamed) null else picked ?: leftOpen(before)
-        if (carriers[step.id] == null && !isUnnamed && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before)) {
+        if (carriers[step.id] == null && !isUnnamed && isForSomebody(step, before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before)) {
             nobodyKnows += step.id
         }
         if (!step.once) carried += Carried(step.id, at, before, texts, leadsAway, step.mark?.let { it.row?.name ?: it.title ?: it.text ?: it.description })
@@ -887,11 +953,24 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
      * Outside of a chat, most texts are for the app itself. That is sure when it can't go online and can't send anything,
      * and when only a number was written, like "72.5".
      */
-    private fun isForSomebody(before: Look, texts: List<SentText.Typed>): Boolean {
+    private fun isForSomebody(step: Step, before: Look, texts: List<SentText.Typed>): Boolean {
         // "62" under "Ratio:" and the name of the player are for the app, wherever on the page their fields are.
-        if (texts.isNotEmpty() && texts.all { FormField.isFilled(before, it) }) return false
+        if (texts.isNotEmpty() && texts.all { FormField.isFilled(before, it) } && isOfForm(step, before, texts)) return false
         return Persons.isChat(before) ||
             !context.isFree(before.screen.packageName.orEmpty()) && texts.any { t -> t.text.none(Char::isDigit) || t.text.any(Char::isLetter) }
+    }
+
+    /**
+     * "18:30" above "Send" goes to somebody, whatever the field says. Below a list of lines, or with a little arrow without a word or the Enter
+     * key, the same may happen in a language nobody here can read. Then only "Host" or "Weight" are sure.
+     */
+    private fun isOfForm(step: Step, before: Look, texts: List<SentText.Typed>): Boolean {
+        if (step.once) return false
+        val name = step.mark?.takeIf { step.kind != StepKind.ENTER }?.let { it.title ?: it.text ?: it.description }
+        return texts.all { t ->
+            val isSure = FormField.isOne(FormField.hintOf(before, t))
+            if (FormField.isBelowLines(before, t)) isSure && name != null else isSure || name != null
+        }
     }
 
     private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
@@ -920,7 +999,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 }
         val nobodyKnows =
             person == null &&
-                (isBlind && step.isCareful || step.once && hasText && isForSomebody(before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
+                (isBlind && step.isCareful || step.once && hasText && isForSomebody(step, before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
 
@@ -1190,6 +1269,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 screen = if (newScreen) now.print(hash) else null,
                 title = if (newScreen) hash.line(now.screen.title) else null,
                 shows = if (newScreen || !moves) emptySet() else (now.print(hash).texts - before.print(hash).texts).take(MOST_SHOWS).toSet(),
+                hides = if (newScreen || !moves || counts(before, now)) null else (before.print(hash).texts - now.print(hash).texts).take(MOST_SHOWS).toSet(),
             ),
         )
         // Behind "Bonds" at the bottom is a page of the app, and nobody called Bonds.
@@ -1203,6 +1283,14 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val state = after?.checked
         if (s.kind == StepKind.SET_SWITCH && state != null) s = s.copy(values = s.values.copy(switchOn = state))
         open = Open(s, o.at, o.before, o.node, o.fieldKey)
+    }
+
+    /** "3 glasses" became "4 glasses". The next day the same press makes five of them. */
+    private fun counts(before: Look, now: Look): Boolean {
+        fun lines(l: Look) = l.screen.nodes.indices.filter(l::visible).mapNotNull { l.face(it).name?.let(Clean::text) }.toSet()
+        val was = lines(before)
+        val isNow = lines(now)
+        return (was - isNow + (isNow - was)).any { it.any(Char::isDigit) }
     }
 
     /** Some switches never tell that they were moved. That counts only when the app had its time, and nothing else on the page is new. */
@@ -1339,6 +1427,10 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         /** A finger that pulls something is never quicker and never slower than this. */
         private const val QUICK_PULL = 80L
         private const val SLOW_PULL = 3_000L
+
+        /** A whole letter takes longer than a pull. */
+        private const val SLOW_DRAWING = 8_000L
+        private const val LONG_HOLD = 3_000L
         const val SAME_PRESS_MILLIS = 120L
 
         /** From the word about a long press to the end of the finger. A slow phone needs about half a second. */

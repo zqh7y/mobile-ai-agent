@@ -1552,6 +1552,8 @@ internal class Phone3(val job: Job3, val day: Int, val sit: Sit, isFamiliar: Boo
 
             is Action.SwipeOver -> scroll(a.swipe == Swipe.UP)
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> hasFocus = false
 
             Action.Back -> when {

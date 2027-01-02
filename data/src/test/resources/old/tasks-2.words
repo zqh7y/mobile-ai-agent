@@ -176,6 +176,10 @@ YourTurnReason.HEALTH
 YourTurnReason.CHOSEN
 YourTurnReason.KEYBOARD
 StepValues.signer: String?
+StepValues.stood: Long?
+StepValues.way: [Spot]
+Spot.x: Float
+Spot.y: Float
 Step.wait: WaitProfile
 WaitProfile.shownMillis: Long
 Step.expected: Expected
@@ -205,6 +209,7 @@ Step.doubt: Doubt?
 Doubt.open: [Long]
 Doubt.fine: [Long]
 Doubt.asked: Boolean
+Step.onto: Mark?
 Task.groups: [StepGroup]
 StepGroup.id: String
 StepGroup.members: [Member]

@@ -36,4 +36,8 @@ internal object Welcome {
         return words.joinToString(" ") in phrases || first in phrases || skipsTour(words) ||
             Meaning.read(words).let { it.rest.isEmpty() && it.meanings.isNotEmpty() && it.meanings.all(ways::contains) }
     }
+
+    /** "Allow" below a question of the app itself. A dialog of the phone is never answered. */
+    fun isYes(name: String?): Boolean = isWayOn(name) ||
+        Meaning.read(Clean.words(Clean.text(name ?: return false))).let { it.rest.isEmpty() && it.meanings == setOf(Meaning.ALLOW) }
 }

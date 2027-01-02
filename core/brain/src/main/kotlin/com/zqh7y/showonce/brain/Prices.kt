@@ -51,7 +51,15 @@ internal object Prices {
         return Clean.short(clean.map { if (it.isDigit()) '0' + Character.digit(it, 10) else it }.joinToString(""))
     }
 
-    fun has(clean: String): Boolean = clean.any(Char::isDigit) && digits(clean).let { Numbers.hasPrice(it) || price.containsMatchIn(it) }
+    fun has(clean: String): Boolean {
+        if (clean.none(Char::isDigit)) return false
+        latest?.let { (text, answer) -> if (text == clean) return answer }
+        return digits(clean).let { Numbers.hasPrice(it) || price.containsMatchIn(it) }.also { latest = clean to it }
+    }
+
+    /** Several rules ask about the same text one after the other, and a long one full of numbers takes its time. */
+    @Volatile
+    private var latest: Pair<String, Boolean>? = null
 
     fun perMonth(clean: String): Boolean = clean.any(Char::isDigit) && times.any(clean::contains) && perMonth.containsMatchIn(digits(clean))
 

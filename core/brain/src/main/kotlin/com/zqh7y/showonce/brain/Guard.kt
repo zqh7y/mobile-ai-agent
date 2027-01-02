@@ -6,6 +6,7 @@ import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
 import com.zqh7y.showonce.model.YourTurnReason
+import kotlin.math.abs
 
 /** Why the app must not press something, or must not be here at all. */
 enum class Rule {
@@ -184,6 +185,35 @@ object Guard {
         val f = Finger(look, way)
         return worst(look, f.pulled, isSlider = true)?.let { Hit(f.sign(it.node), it.rule, isSlider = true) }
     }
+
+    /**
+     * Something small that is held and pulled along inside of a low, wide bar, like the knob for "Pay" that has no words at all. Nobody can
+     * know what happens at its end, so that is always his. Null for everything that is only carried over the page.
+     */
+    fun bar(look: Look, way: List<Pair<Float, Float>>): Int? {
+        val (fromX, fromY) = way.first().let { (x, y) -> x.toInt() to y.toInt() }
+        val (toX, toY) = way.last().let { (x, y) -> x.toInt() to y.toInt() }
+        val across = abs(toX - fromX)
+        if (across <= abs(toY - fromY)) return null
+        val leaf = look.at(fromX, fromY) ?: return null
+        val nodes = look.screen.nodes
+        // A row is pushed aside like that.
+        if (look.rowOf(leaf) != null) return null
+        val knob = look.pressable(leaf) ?: leaf
+        for (i in look.screen.upwards(leaf)) {
+            // Chips, pictures and tabs in one line are only moved along.
+            if (nodes[i].scrollable || nodes[i].role.holdsRows || nodes[i].role == Role.PAGER) return null
+            val b = nodes[i].box
+            val isBar = i != knob && b.height * LOW <= look.area.height && b.width * 2 >= look.area.width && nodes[knob].box.width * 5 <= b.width * 2
+            if (isBar && b.contains(toX, toY)) {
+                return knob.takeIf { across * 5 >= b.width * 2 && look.screen.below(i).count { nodes[it].clickable && look.visible(it) } <= 2 }
+            }
+        }
+        return null
+    }
+
+    /** So many such bars fit on a page, one below the other. */
+    private const val LOW = 8
 
     /** Pulled and not pressed. Nobody hears of that the way they hear of a press. */
     fun isSlider(look: Look, node: Int): Boolean = Slides.isSlider(look, node)

@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.run
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.model.FlatStep
 import com.zqh7y.showonce.model.Speed
+import com.zqh7y.showonce.model.Spot
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
@@ -208,11 +209,24 @@ sealed interface Action {
         fun way(width: Int, height: Int): List<Pair<Float, Float>> = listOf(x * width to y * height)
     }
 
-    /** With [toX] and [toY] it pulls something from one place to another, as in a game. Without them it only throws the page on. */
-    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float, val toX: Float? = null, val toY: Float? = null, val millis: Long? = null) : Action {
+    /**
+     * With [toX] and [toY] it pulls something from one place to another, as in a game. Without them it only throws the page on.
+     * @property stood so long the finger rests before it goes
+     * @property via where it comes by on its way, for everything that isn't a straight line
+     */
+    data class SwipeOver(
+        val swipe: Swipe,
+        val x: Float,
+        val y: Float,
+        val toX: Float? = null,
+        val toY: Float? = null,
+        val millis: Long? = null,
+        val stood: Long? = null,
+        val via: List<Spot> = emptyList(),
+    ) : Action {
         /** Where the finger goes: far enough to throw the page, from where it started during the show. */
         fun way(width: Int, height: Int): List<Pair<Float, Float>> {
-            if (toX != null && toY != null) return listOf(x * width to y * height, toX * width to toY * height)
+            if (toX != null && toY != null) return listOf(x * width to y * height) + via.map { it.x * width to it.y * height } + (toX * width to toY * height)
             val atX = (x * width).coerceIn(width * 0.1f, width * 0.9f)
             val atY = (y * height).coerceIn(height * 0.2f, height * 0.8f)
             val from = when (swipe) {
@@ -241,6 +255,28 @@ sealed interface Action {
                 }
             }
     }
+
+    /**
+     * Holds something until it comes along and brings it somewhere else, without letting go on the way.
+     * @property onto what it is put down on. Null when only the place counts
+     * @property from where in the thing the finger holds it, from 0 to 1
+     * @property to the same in [onto], or on the page
+     */
+    data class Carry(
+        val node: Int,
+        val onto: Int?,
+        val from: Pair<Float, Float>,
+        val to: Pair<Float, Float>,
+        val stood: Long? = null,
+        val millis: Long? = null,
+    ) : Action {
+        fun way(look: Look): List<Pair<Float, Float>> {
+            val s = look.screen
+            val start = Carrying.inside(s.nodes[node].box, from)
+            val end = onto?.let { Carrying.inside(s.nodes[it].box, to) } ?: (to.first * s.width to to.second * s.height)
+            return listOf(start, end)
+        }
+    }
     data class Scroll(val node: Int, val forward: Boolean) : Action
     data object Back : Action
     data object Home : Action
@@ -252,19 +288,22 @@ val Action.node: Int? get() = when (this) {
     is Action.Press -> node
     is Action.Write -> node
     is Action.Enter -> node
+    is Action.Carry -> node
     is Action.Scroll -> node
     else -> null
 }
 
 /** Is it aimed at something on the page? Then the page is read once more right before it. */
 val Action.isAimed: Boolean
-    get() = this is Action.Press || this is Action.Write || this is Action.Enter || this is Action.PressPlace || this is Action.SwipeOver
+    get() = this is Action.Press || this is Action.Write || this is Action.Enter || this is Action.PressPlace || this is Action.SwipeOver ||
+        this is Action.Carry
 
 internal fun Action.on(n: Int?): Action = when {
     n == null -> this
     this is Action.Press -> copy(node = n)
     this is Action.Write -> copy(node = n)
     this is Action.Enter -> copy(node = n)
+    this is Action.Carry -> copy(node = n)
     else -> this
 }
 

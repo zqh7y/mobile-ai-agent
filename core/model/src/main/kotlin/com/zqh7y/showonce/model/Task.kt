@@ -30,6 +30,10 @@ enum class YourTurnReason { MONEY, PASSWORD, CODE, DELETE_ACCOUNT, SYSTEM_DIALOG
 @Serializable
 enum class Swipe { UP, DOWN, LEFT, RIGHT }
 
+/** A place on the page, 0 to 1. */
+@Serializable
+data class Spot(val x: Float, val y: Float)
+
 /** What belongs to a step besides the button. Only the fields its kind needs are filled. */
 @Serializable
 data class StepValues(
@@ -50,13 +54,16 @@ data class StepValues(
     /** PICK_DATE: how the day was written, for example "25". */
     val dateLabel: String? = null,
     val swipe: Swipe? = null,
-    /** PRESS_PLACE and SWIPE: where, 0 to 1. */
+    /** PRESS_PLACE and SWIPE: where, 0 to 1. HOLD: the same, when what was held was brought somewhere else. */
     val x: Float? = null,
     val y: Float? = null,
-    /** SWIPE: where the finger left the drawing again. Null when it only threw the page on: then any swipe that way will do. */
+    /**
+     * SWIPE: where the finger left the drawing again. Null when it only threw the page on: then any swipe that way will do.
+     * HOLD: where it let go of what it held. Null when it stayed where it was.
+     */
     val toX: Float? = null,
     val toY: Float? = null,
-    /** SWIPE: how long the finger took from there to there. */
+    /** SWIPE and HOLD: how long the finger took from there to there. */
     val millis: Long? = null,
     /** PRESS_PLACE, and a SWIPE from place to place: the page lay on its side, wider than high. A place means nothing on a page that stands. Null when nobody noted it. */
     val isWide: Boolean? = null,
@@ -65,7 +72,16 @@ data class StepValues(
     val yourTurn: YourTurnReason? = null,
     /** OPEN_APP: the certificate of the app, so that a fake one is noticed. Null when it isn't known yet. */
     val signer: String? = null,
-)
+    /** SWIPE and HOLD: so long the finger stood still before it moved on. Null when it moved at once. */
+    val stood: Long? = null,
+    /** SWIPE: where the finger came by between the first place and the last. Empty when it went straight. */
+    val way: List<Spot> = emptyList(),
+) {
+    companion object {
+        /** So many places tell any drawing well enough, the first and the last one included. */
+        const val MOST_SPOTS = 24
+    }
+}
 
 /** How long this step took during the show. The app waits three times as long before it asks. */
 @Serializable
@@ -83,6 +99,8 @@ data class Expected(
     val title: Long? = null,
     /** What came on the same page with the press, as hashes. Stands it there already, the page is the way he wants it. */
     val shows: Set<Long> = emptySet(),
+    /** What went from the same page with the press. Null when nobody knows, or when a number changed: that says nothing about the next day. */
+    val hides: Set<Long>? = null,
 )
 
 /** A mark the app learned when the user showed the right button during a run. */
@@ -154,7 +172,12 @@ data class Step(
     val first: FirstRow? = null,
     /** Null when the page never said anything that has to be asked about. */
     val doubt: Doubt? = null,
+    /** HOLD: what the thing in the finger was put down on. Null when nothing with a name lay there, and then only the place counts. */
+    val onto: Mark? = null,
 ) {
+    /** Something was held until it came along, and then it was brought somewhere else. */
+    val isCarried: Boolean get() = kind == StepKind.HOLD && values.toX != null && values.toY != null
+
     companion object {
         const val MAX_LEARNED = 3
 

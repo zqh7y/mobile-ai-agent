@@ -17,7 +17,9 @@ The app runs as an Android accessibility service. While you show a task, it reme
 was around them. When it repeats the task, it looks for the same buttons again, even if the page has changed in the
 meantime. If it isn't sure, it asks you.
 
-All of this is done by fixed rules on the phone. There is no server and no language model behind it.
+Fixed rules do most of this. Where they don't know, a small neural net helps to recognise the button. It is trained for
+this app, weighs about 17 KB, runs on the phone and has to keep to the same rules. There is no server and no language model
+behind it. How it works and how to train it: [ai](ai).
 
 Some limits are built in and can't be switched off:
 
@@ -37,12 +39,14 @@ pages, so don't read that as a promise. On pages it had never seen it pressed th
 new kinds of pages in 43 of 2,160. Both are repaired. A third set stays unseen until the end. All tables are in
 [docs/bench](docs/bench).
 
-So far it has only been tested on emulators with Android 11, 13 and 16, not on real phones. After "Stop" nothing was pressed
-any more in 150 tries.
+The tests run on emulators with Android 8 to 17. In 98 open-source apps it had never seen, with random tasks, 539 of 684
+repeats were right (79%) in the last round before the net was switched on. In most of the others it stopped and asked. In
+real everyday use it still fails more often than that. After "Stop" nothing was pressed any more in 250 tries.
 
 Known problems, being worked on:
 
-- In about a quarter of the test days on Android 13 the app stopped and asked where it could have gone on.
+- In about one of eight test days the app stopped and asked where it could have gone on.
+- Games without named buttons only work when the same thing lies at the same place.
 - If the last press of a task isn't understood, the app doesn't say so yet. Look at the steps before you save it.
 - A touch right after a task has started may not pause it.
 
@@ -71,6 +75,7 @@ Emulator tests, signing and the checksums of the libraries are described in [doc
 | `core/model`, `core/pen` | shared types, colours and hand-drawn lines |
 | `data` | encrypted storage and task files |
 | `billing` | Google Play purchases |
+| `ai` | makes the examples for the small net and trains it, not part of the app |
 | `gym` | practice app with difficult screens, used by the tests |
 | `bench`, `e2e` | benchmark for the brain, tests on an emulator |
 

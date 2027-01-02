@@ -970,6 +970,8 @@ internal class Phone4(val job: Job4, val day: Int, val trouble: Trouble) : World
 
             is Action.SwipeOver -> scroll(a.swipe == Swipe.UP)
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> hasFocus = false
 
             Action.Back -> when {

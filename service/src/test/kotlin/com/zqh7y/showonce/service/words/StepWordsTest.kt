@@ -13,6 +13,7 @@ import com.zqh7y.showonce.model.Member
 import com.zqh7y.showonce.model.Place
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.RowMark
+import com.zqh7y.showonce.model.Spot
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepGroup
 import com.zqh7y.showonce.model.StepKind
@@ -87,6 +88,15 @@ class StepWordsTest {
         check(step(StepKind.PRESS, mark("Delete", row = hers)), "Press “Delete” in the row “Anna”", "Нажать «Delete» в строке «Anna»")
         check(step(StepKind.HOLD, mark("Photo")), "Hold “Photo”", "Удерживать «Photo»")
         check(step(StepKind.HOLD, mark(null)), "Hold the button at the bottom right", "Удерживать кнопку справа внизу")
+
+        val put = StepValues(swipe = Swipe.DOWN, x = 0.5f, y = 0.2f, toX = 0.5f, toY = 0.5f, stood = 600)
+        val milk = step(StepKind.HOLD, mark("Milk", row = anna.copy(name = "Milk")), put)
+        check(milk.copy(onto = mark("Bread")), "Hold “Milk” and move it to “Bread”", "Удерживать «Milk» и перенести к «Bread»")
+        check(milk, "Hold “Milk” and put it in the middle", "Удерживать «Milk» и положить в середине")
+        check(milk.copy(doer = Doer.USER), "You move “Milk”", "Вы переносите «Milk»")
+        val line = put.copy(stood = null, way = listOf(Spot(0.2f, 0.3f)))
+        check(step(StepKind.SWIPE, values = line.copy(stood = 600, way = emptyList())), "Hold at the top and pull", "Удерживать вверху и потянуть")
+        check(step(StepKind.SWIPE, values = line), "Draw the line at the top", "Провести линию вверху")
 
         check(wifi("Wi-Fi", true), "Turn on “Wi-Fi”", "Включить «Wi-Fi»")
         check(wifi("Wi-Fi", false), "Turn off “Wi-Fi”", "Выключить «Wi-Fi»")

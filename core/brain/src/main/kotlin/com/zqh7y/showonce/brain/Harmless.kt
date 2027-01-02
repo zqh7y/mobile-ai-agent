@@ -478,15 +478,27 @@ internal object Harmless {
         names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && (doors.lengthAt(it, 0) == it.size || isFold(it)) } }
 
     /**
-     * "Hide manual setup", "Show more": opens or closes a part of the page. "Hide ads" and "Expand storage" are sold, and "Read on" may be the
-     * start of a trial, so only what gets smaller may say what it is.
+     * "Hide manual setup", "Show more": opens or closes a part of the page. "Hide ads" and "Expand storage" are sold, "Hide Anna", "Hide my
+     * profile" and "Hide chat" do something that stays, and "Read on" may be the start of a trial. So it has to say which part gets smaller.
      */
-    private fun isFold(words: List<String>): Boolean =
-        folds.lengthAt(words, 0) == words.size || (hides.lengthAt(words, 0) > 0 && words.indices.none { sold.lengthAt(words, it) > 0 })
+    private fun isFold(words: List<String>): Boolean = folds.lengthAt(words, 0) == words.size ||
+        hides.lengthAt(words, 0).let { n -> n in 1 until words.size && words.drop(n).let { all -> all.all(parts::contains) && all.last() !in sorts } }
 
-    private val sold = WordList(
-        "ad", "ads", "advert", "adverts", "advertising", "advertisement", "advertisements", "banner", "banners", "sponsored", "promoted",
-        "рекламу", "реклама", "рекламные", "פרסומת", "פרסומות", "werbung", "anzeige", "anzeigen", "anuncio", "anuncios", "publicidad", "pub", "publicité", "publicités",
+    /** What a part of a page is called, and which one of them. */
+    private val sorts = setOf(
+        "the", "all", "these", "this", "more", "other", "advanced", "manual", "additional", "extra", "technical", "full", "long", "completed", "finished",
+        "все", "всё", "эти", "ещё", "еще", "другие", "дополнительные", "расширенные", "подробные", "выполненные", "את", "כל",
+        "die", "alle", "erweiterte", "weitere", "los", "las", "el", "la", "más", "les", "le", "plus",
+    )
+    private val parts = sorts + setOf(
+        "details", "detail", "setup", "options", "settings", "setting", "section", "part", "panel", "list", "steps", "instructions", "description",
+        "explanation", "info", "information", "help", "hint", "hints", "tip", "tips", "filters", "filter", "menu", "toolbar", "sidebar", "controls",
+        "keyboard", "map", "legend", "results", "answer", "answers", "solution", "tasks", "items", "lines", "columns", "preview", "table", "chart", "graph",
+        "подробности", "детали", "параметры", "настройки", "раздел", "список", "шаги", "инструкции", "инструкцию", "описание", "справку", "подсказку",
+        "подсказки", "фильтры", "меню", "панель", "клавиатуру", "карту", "результаты", "ответ", "ответы", "решение", "задачи",
+        "פרטים", "הפרטים", "אפשרויות", "הגדרות", "רשימה", "הרשימה", "הוראות", "תיאור", "עזרה", "רמז", "רמזים", "מסננים", "תפריט", "מקלדת", "מפה", "תוצאות",
+        "einstellungen", "optionen", "liste", "beschreibung", "hilfe", "filter", "karte", "tastatur", "detalles", "opciones", "ajustes", "lista",
+        "descripción", "ayuda", "filtros", "mapa", "teclado", "détails", "liste", "aide", "filtres", "carte", "clavier",
     )
 
     private val hides = WordList("hide", "collapse", "скрыть", "свернуть", "הסתר", "כווץ", "ausblenden", "einklappen", "ocultar", "masquer")

@@ -125,7 +125,7 @@ class Phone(private val context: Context) {
     /** Every certificate that the task knows, from its first opening of an app to its last button. */
     private fun signers(t: Task): Set<Pair<String, String>> {
         val opened = t.steps.map { it.values.appPackage to it.values.signer }
-        val marks = t.steps.flatMap { s -> listOfNotNull(s.mark) + s.learned.map { it.mark } }.map { it.packageName to it.signer }
+        val marks = t.steps.flatMap { s -> listOfNotNull(s.mark, s.onto) + s.learned.map { it.mark } }.map { it.packageName to it.signer }
         return (opened + marks).mapNotNull { (app, by) -> if (app != null && by != null) app to by else null }.toSet()
     }
 

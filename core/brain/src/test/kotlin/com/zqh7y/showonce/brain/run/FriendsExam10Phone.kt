@@ -1447,6 +1447,8 @@ internal class Phone10(val job: Job10, val day: Int, val twist: Twist10) : World
 
             is Action.SwipeOver -> scroll(a.swipe == Swipe.UP)
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> hasKeyboard = false
 
             Action.Back -> goesBack()

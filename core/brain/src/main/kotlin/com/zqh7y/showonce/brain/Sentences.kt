@@ -23,6 +23,14 @@ enum class Say {
     PRESS_TWICE_AT,
     HOLD,
     HOLD_AT,
+
+    /** Held and brought to something else, or only to another place. */
+    CARRY,
+    CARRY_AT,
+
+    /** Nothing has a name there: the finger holds something and pulls it along, or it draws. */
+    PULL_HELD,
+    DRAW,
     TURN_ON,
     TURN_OFF,
     FLIP,
@@ -45,6 +53,7 @@ enum class Say {
     HOME,
     YOU_PRESS,
     YOU_PRESS_AT,
+    YOU_CARRY,
     YOU_TYPE_PASSWORD,
     YOU_TYPE_CODE,
     YOU_TYPE,
@@ -56,7 +65,16 @@ enum class Corner { TOP_LEFT, TOP, TOP_RIGHT, LEFT, MIDDLE, RIGHT, BOTTOM_LEFT, 
 
 /** One step in plain words. [x] is a name, a text or a date, [row] the row a button belongs to. */
 @Serializable
-data class StepLine(val say: Say, val x: String? = null, val row: String? = null, val corner: Corner? = null, val number: Int = 0)
+data class StepLine(
+    val say: Say,
+    val x: String? = null,
+    val row: String? = null,
+    val corner: Corner? = null,
+    val number: Int = 0,
+    /** Where something was brought, when a name lies there, or else which part of the page that is. */
+    val to: String? = null,
+    val toCorner: Corner? = null,
+)
 
 /** One line of the list the user reads: a step, or a group of steps for several people. */
 @Serializable
@@ -123,8 +141,14 @@ object Sentences {
         if (s.doer == Doer.USER || s.kind == StepKind.YOUR_TURN) {
             return when (s.values.yourTurn) {
                 YourTurnReason.PASSWORD -> StepLine(Say.YOU_TYPE_PASSWORD)
+
                 YourTurnReason.CODE -> StepLine(Say.YOU_TYPE_CODE)
-                else -> if (s.kind == StepKind.TYPE) StepLine(Say.YOU_TYPE, name) else press(m, Say.YOU_PRESS, Say.YOU_PRESS_AT)
+
+                else -> when {
+                    s.kind == StepKind.TYPE -> StepLine(Say.YOU_TYPE, name)
+                    s.isCarried && name != null -> StepLine(Say.YOU_CARRY, name)
+                    else -> press(m, Say.YOU_PRESS, Say.YOU_PRESS_AT)
+                }
             }
         }
         return when (s.kind) {
@@ -142,7 +166,7 @@ object Sentences {
                 }
             }
 
-            StepKind.HOLD -> press(m, Say.HOLD, Say.HOLD_AT)
+            StepKind.HOLD -> if (s.isCarried) carried(s, m) else press(m, Say.HOLD, Say.HOLD_AT)
 
             StepKind.SET_SWITCH -> StepLine(
                 when (s.values.switchOn) {
@@ -171,20 +195,22 @@ object Sentences {
 
             StepKind.PICK_DATE -> if (s.values.date == null) StepLine(Say.DATE_TODAY) else StepLine(Say.DATE, s.values.date)
 
-            StepKind.SWIPE -> StepLine(
-                when (s.values.swipe) {
-                    Swipe.DOWN -> Say.SWIPE_DOWN
-                    Swipe.LEFT -> Say.SWIPE_LEFT
-                    Swipe.RIGHT -> Say.SWIPE_RIGHT
-                    else -> Say.SWIPE_UP
-                },
-            )
+            StepKind.SWIPE -> when {
+                s.values.way.isNotEmpty() -> StepLine(Say.DRAW, corner = placeOf(s))
 
-            StepKind.PRESS_PLACE -> {
-                val x = s.values.x ?: 0.5f
-                val y = s.values.y ?: 0.5f
-                StepLine(if (s.values.twice) Say.PRESS_TWICE_AT else Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
+                s.values.stood != null -> StepLine(Say.PULL_HELD, corner = placeOf(s))
+
+                else -> StepLine(
+                    when (s.values.swipe) {
+                        Swipe.DOWN -> Say.SWIPE_DOWN
+                        Swipe.LEFT -> Say.SWIPE_LEFT
+                        Swipe.RIGHT -> Say.SWIPE_RIGHT
+                        else -> Say.SWIPE_UP
+                    },
+                )
             }
+
+            StepKind.PRESS_PLACE -> StepLine(if (s.values.twice) Say.PRESS_TWICE_AT else Say.PRESS_AT, corner = placeOf(s))
 
             StepKind.BACK -> StepLine(Say.BACK)
 
@@ -192,6 +218,20 @@ object Sentences {
 
             StepKind.YOUR_TURN -> StepLine(Say.YOU_PRESS_AT, corner = corner)
         }
+    }
+
+    private fun placeOf(s: Step): Corner = corner(s.values.x, s.values.y)
+
+    private fun corner(x: Float?, y: Float?): Corner = Place(x ?: 0.5f, y ?: 0.5f, x ?: 0.5f, y ?: 0.5f).let(::corner)
+
+    /** An entry is called by its name, also when he took it by the little handle beside it. */
+    private fun carried(s: Step, m: Mark?): StepLine {
+        fun called(
+            m: Mark?,
+        ): String? = m?.let { (it.row?.name ?: it.name)?.let { name -> short(name.replace(Regex("\\s+"), " ").trim(), MAX_NAME) } }?.takeIf { it.isNotEmpty() }
+        val what = called(m) ?: return StepLine(Say.PULL_HELD, corner = placeOf(s))
+        val to = called(s.onto)
+        return if (to != null) StepLine(Say.CARRY, what, to = to) else StepLine(Say.CARRY_AT, what, toCorner = corner(s.values.toX, s.values.toY))
     }
 
     private fun press(m: Mark?, named: Say, nameless: Say): StepLine {

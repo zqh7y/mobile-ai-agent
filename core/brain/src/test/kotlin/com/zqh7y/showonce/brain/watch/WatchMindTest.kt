@@ -2285,6 +2285,35 @@ class WatchMindTest {
     }
 
     @Test
+    fun `a button that is there five times is missed once, and then the finger says which one it was`() {
+        fun sounds(playing: Boolean) = screen(APP) {
+            for (i in 0 until 5) {
+                text("Sound $i", box = Box(40, 300 + i * 200, 600, 400 + i * 200))
+                button(null, description = "Play", box = Box(800, 300 + i * 200, 1000, 400 + i * 200))
+            }
+            if (playing) text("1 sound is playing", box = Box(40, 1900, 600, 2000))
+        }
+        val m = mind()
+        m.see(home)
+        m.tell(Sign.Opened(now + 400, APP))
+        m.see(sounds(false))
+        now += 700
+        m.tell(Sign.Down(now))
+        m.tell(Sign.Clicked(now + 80, APP, null, description = "Play"))
+        m.see(sounds(true), 1_500)
+        assertThat(orders).contains(Order.Missed)
+        assertThat(orders.last { it is Order.Glass }).isEqualTo(Order.Glass(true))
+        orders.clear()
+        m.tell(Sign.Covered(now))
+        now += 3_000
+        m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.TAP, 900, 750, 900, 750)))
+        m.tell(Sign.Clicked(now + 80, APP, null, description = "Play"))
+        m.see(sounds(true), 900)
+        assertThat(orders).doesNotContain(Order.Missed)
+        assertThat(m.finish().last().mark?.description).isEqualTo("Play")
+    }
+
+    @Test
     fun `a page that only mentions a row, or two of them, says nothing about the press`() {
         val pages = listOf(
             about("Summer in Rome") to null,
@@ -2337,5 +2366,43 @@ class WatchMindTest {
         val other = list.copy(nodes = list.nodes.mapIndexed { i, n -> if (i == newNote) n.copy(text = "Delete all") else n })
         assertThat(m.stillKnows(b.centerX, b.centerY, other)).isFalse()
         assertThat(m.stillKnows(b.centerX, b.centerY, home)).isFalse()
+    }
+
+    /** A magnifying glass that makes room for a field. Android never tells that it was pressed, because it is gone by then. */
+    @Test
+    fun `an icon that turns into a field was pressed`() {
+        fun recipes(opened: Boolean) = screen(APP, title = "Recipes") {
+            button("Menu", id = "menu", box = Box(20, 80, 120, 200))
+            if (opened) {
+                field(id = "query", box = Box(140, 80, 800, 200))
+                icon("Clear", id = "clear", box = Box(820, 80, 920, 200))
+                keyboard(top = 1440)
+            } else {
+                text("Recipes", id = "title")
+                icon("Search", id = "search", box = Box(820, 80, 920, 200))
+            }
+            button("More options", id = "more", box = Box(960, 80, 1060, 200))
+            text("Nothing here yet")
+            button("New recipe", id = "new")
+        }
+        val m = mind()
+        m.see(home)
+        m.silent(recipes(opened = false))
+        m.silent(recipes(opened = true))
+        val steps = m.finish()
+        assertThat(steps.map { it.kind }).containsExactly(StepKind.OPEN_APP, StepKind.PRESS).inOrder()
+        assertThat(steps[1].mark?.name).isEqualTo("Search")
+        assertThat(orders).doesNotContain(Order.Missed)
+    }
+
+    /** A question closes when it is answered, and then nobody tells which answer it was. A long one is nearly as high as the page. */
+    @Test
+    fun `a dialog with a long list gets the glass`() {
+        val m = mind()
+        m.see(home)
+        m.silent(list)
+        assertThat(glass).isFalse()
+        m.see(options.copy(windows = listOf(WindowInfo(WindowKind.APP, APP, null, Box(28, 128, 1_052, 2_337), layer = 1))))
+        assertThat(glass).isTrue()
     }
 }
