@@ -675,7 +675,7 @@ class Seeker(
         // An app was left open on another page, and a circle turns there for good, for example at a message that can't go out.
         val turnsForGood = justOpened && quiet >= patience.shortest && look.saysMuch
         // How long it took in the show may only say how long somebody read the page. One that is whole and quiet stays as it is.
-        val isSettled = !look.isLoading && look.saysMuch && quiet >= patience.shortest
+        val isSettled = !look.isLoading && (look.saysMuch && quiet >= patience.shortest || isCovered && quiet >= patience.beforeGoingBack)
         val wait = when {
             look.isLoading && !turnsForGood -> limit
             isSettled -> early
@@ -699,6 +699,12 @@ class Seeker(
      */
     private fun isFarther(look: Look): Boolean =
         left != null && arrived != null && sameAs(left, look) < ALIKE && arrived.texts.any { it !in left.texts && it in look.print(hash).texts }
+
+    /**
+     * In the show he pressed through the side menu that the step before had opened: both presses were made on one page, and now something else
+     * is there. "Back" closes the menu, and there is no reason to wait as long as he read it.
+     */
+    private val isCovered: Boolean get() = Reach.isSame(left ?: arrived, step.mark?.screen)
 
     /**
      * In the show the page was one long list from top to bottom. What stands in a list is no part of what a page is known by, so nothing
@@ -1041,7 +1047,9 @@ class Seeker(
         val top = s.windows.withIndex().filter { it.value.kind == WindowKind.APP }.maxByOrNull { it.value.layer }?.index
         val all = s.nodes.indices.filter { i ->
             val n = s.nodes[i]
-            n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6
+            n.scrollable && look.visible(i) && n.role != Role.PAGER && (top == null || n.window == top) && n.box.height > s.height / 6 &&
+                // Looking through a wheel would set it to something else.
+                !Wheels.isWheel(look, i)
         }
         val id = listId(look)
         return all.firstOrNull { id != null && s.nodes[it].viewId == id } ?: listBeside(look)?.let { l -> all.firstOrNull { s.nodes[it].box == l } }

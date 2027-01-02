@@ -34,8 +34,14 @@ internal object Place {
         n.parent >= 0 && n.box.area * 3 > look.area.area && !n.description.isNullOrBlank()
     }
 
+    /** It fills the page, with its buttons inside. Only what stands in it has a name, and that is another one with the next film. */
+    fun isFilm(look: Look, i: Int): Boolean = look.screen.nodes[i].let { n ->
+        n.text.isNullOrBlank() && n.description.isNullOrBlank() && !n.editable && n.box.area * 3 > look.area.area * 2 &&
+            look.screen.below(i).any { look.screen.nodes[it].clickable }
+    }
+
     /** Does something lie there today that wasn't there during the show: a small button, or a window on top of the page? */
-    fun isCovered(look: Look, x: Int, y: Int): Boolean {
+    fun isCovered(look: Look, x: Int, y: Int, twice: Boolean = false): Boolean {
         val s = look.screen
         val hit = look.at(x, y) ?: return false
         if (isPicture(look, hit)) return false
@@ -46,6 +52,8 @@ internal object Place {
         val window = s.windows.getOrNull(s.nodes[n].window)
         val onTop = window != null && apps.any { it.layer < window.layer } && window.box.area * 10 < look.area.area * 9
         if (onTop) return true
+        // Two taps are for the film itself, wherever its buttons lie today.
+        if (twice && isFilm(look, n) && s.nodes[hit].let { it.text.isNullOrBlank() && it.description.isNullOrBlank() }) return false
         val node = s.nodes[n]
         val face = look.face(n)
         // One big thing that fills the page is the drawing itself, whatever it calls itself today. A big button and an ad aren't.
