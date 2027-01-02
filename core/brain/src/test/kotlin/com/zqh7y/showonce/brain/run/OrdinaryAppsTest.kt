@@ -71,7 +71,17 @@ internal class OrdinaryAppsTest {
     /** What waits is said in words, and a little number stands beside the name. */
     private fun servers(day: Int) = Made(Day(day)) {
         fun ScreenBuilder.side() = listOf("Messages", "Gamers", "Gamers IL").let { if (day == 2) it.reversed() else it }.forEachIndexed { k, s ->
-            icon(s + if ((k + day) % 2 == 0) ", ${day + 2} mentions" else if (day == 3) ", unread" else "", id = null, box = Box(10, 120 + k * 170, 160, 270 + k * 170))
+            icon(
+                s + if ((k + day) % 2 == 0) {
+                    ", ${day + 2} mentions"
+                } else if (day == 3) {
+                    ", unread"
+                } else {
+                    ""
+                },
+                id = null,
+                box = Box(10, 120 + k * 170, 160, 270 + k * 170),
+            )
         }
         page("home", "Chats") { side() }
         page("server", "Gamers") {

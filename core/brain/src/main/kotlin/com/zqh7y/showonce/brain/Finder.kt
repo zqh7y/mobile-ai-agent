@@ -929,18 +929,45 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     }
 
     /** "The alarm is on" stands there today, and "The alarm is off" stood there before the press. */
-    private fun isTurnedLine(scene: Scene, line: String): Boolean {
+    private fun isTurnedLine(scene: Scene, line: String): Boolean = otherWay(scene.hash, line).any { it in scene.mark.screen.texts }
+
+    /** "The alarm is off" for "The alarm is on", with every word for it. */
+    private fun otherWay(hash: WordHash, line: String): List<Long> {
         val words = Clean.text(line).split(' ')
-        if (words.size !in 2..LONG_LINE) return false
-        return words.indices.any { k ->
+        if (words.size !in 2..LONG_LINE) return emptyList()
+        return words.indices.flatMap { k ->
             val others = when (words[k]) {
                 in on -> off
                 in off -> on
-                else -> return@any false
+                else -> return@flatMap emptyList()
             }
-            others.any { o -> hashOf(scene, words.toMutableList().also { it[k] = o }.joinToString(" ")).let { it != null && it in scene.mark.screen.texts } }
+            others.mapNotNull { o -> hash.line(words.toMutableList().also { it[k] = o }.joinToString(" ")) }
         }
     }
+
+    /**
+     * Is this a thing that is one way or the other, so that a second press takes back the first? A switch, a heart, "Follow", or a button with "It is
+     * off" somewhere on its page. A tab, one of several choices and what opens a page can be pressed twice.
+     * @param node null when everything seems to be done already
+     */
+    fun isTurned(look: Look, step: Step, node: Int?, hash: WordHash): Boolean {
+        if (step.kind == StepKind.SET_SWITCH) return true
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.PICK_IN_LIST || step.expected.newScreen) return false
+        val marks = listOfNotNull(step.mark) + step.learned.map { it.mark }
+        if (marks.any { it.role == Role.TAB || it.role == Role.RADIO }) return false
+        if (node?.let(look::stateHolder)?.let { look.screen.nodes[it].role } in boxes) return true
+        val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.NUMBER)
+        fun isOther(now: String?, was: String?): Boolean = now != null && was != null && Compare.texts(Label(now), Label(was)) !in alike
+        val turns = marks.any { m ->
+            val a = m.after ?: return@any false
+            a.checked != null || a.tells || !a.state.isNullOrBlank() || isOther(a.text, m.text) || isOther(a.description, m.description)
+        }
+        val shows = step.expected.shows
+        if (turns || shows.isEmpty()) return turns
+        return (on + off).any { hash.line(it) in shows } || look.fixedTexts().any { (_, t) -> otherWay(hash, t).any { it in shows } }
+    }
+
+    private val boxes = setOf(Role.SWITCH, Role.CHECKBOX)
 
     /** As a line of its own. On a button most of these words could mean anything. */
     private val on = Meaning.ON.words.toList() +

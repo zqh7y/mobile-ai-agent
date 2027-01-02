@@ -333,6 +333,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** He is asked whether it is the right one, and not whether it is the right place. */
     private var asksWho = false
 
+    /** How long the switches and hearts on the page have said the same. Null when nothing in this task is one. */
+    private var states: LateStates? = null
+
     /** A window came up instead of the tick for this step, so it is looked at once more. */
     private var tickAgain = -1
 
@@ -506,6 +509,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val all = t.flat
         reach = Reach.of(all.filterNot { it.step.sometimes }, hash)
         steps = withoutStates(reach.steps)
+        states = if (LateStates.isIn(steps)) LateStates() else null
         parts = IntArray(steps.size, ::partOf)
         people = People.hashes(hash)
         sometimes = all.filter { it.step.sometimes }.map { it.step }
@@ -815,6 +819,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
         frame.look(look, now)
+        states?.look(look, now)
         if (steps.any { it.step.kind == StepKind.HOLD } && !Persons.isChat(look)) listed += SentText.lastOfToday(look)
         if (!Persons.isChat(look) && !look.hasDialog) {
             // Where no list says that it is one, the lines from the first friend on are what was written to him.
@@ -1238,10 +1243,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** In the show the game had just come up, and nothing of that page is here. What is here has words, like a shop or an advert between two games. */
     private fun isOtherDrawing(i: Int, look: Look): Boolean {
         val from = (i - 1 downTo 0).firstOrNull { steps[it].step.kind != StepKind.PRESS_PLACE || steps[it].step.expected.newScreen } ?: return false
-        val was = steps[from].step.expected.takeIf { it.newScreen }?.screen ?: return false
+        val was = steps[from].step.takeIf { it.expected.newScreen || it.kind == StepKind.OPEN_APP }?.expected?.screen ?: return false
         val now = look.print(hash)
         val known = was.texts + was.ids
-        return known.isNotEmpty() && now.texts.size >= FEW_SIGNS && known.none { it in now.texts || it in now.ids }
+        // A name inside the app goes only with its page. Words may all be others on the same page, like the scores of a game.
+        val few = if (was.ids.isEmpty()) FEW_SIGNS else FEW_SIGNS - 1
+        return known.isNotEmpty() && now.texts.size >= few && known.none { it in now.texts || it in now.ids }
     }
 
     private fun pull(step: Step, x: Float, y: Float): Action =
@@ -1285,6 +1292,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             usedMark = m.learned
             if (step.doer == Doer.USER) {
                 hisTurn(i, step, m.node, look, now)
+            } else if (mayComeLate(step, look, m.node, now)) {
+                listOf(RunEffect.LookIn(patience.fast))
             } else if (isOpenAlready(i, step, look)) {
                 notes += RunNote.Already(step)
                 next(now)
@@ -1293,7 +1302,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             }
         }
 
-        is Move.Skip -> hisPress(i, step, look, now) ?: run {
+        is Move.Skip -> hisPress(i, step, look, now) ?: if (step.doer == Doer.APP && mayComeLate(step, look, null, now)) {
+            listOf(RunEffect.LookIn(patience.fast))
+        } else {
             notes += RunNote.Already(step)
             next(now)
         }
@@ -1373,6 +1384,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** A window was just told to go, by us or by the user, and its button is still there. Some need a while. */
     private fun isClosing(now: Long): Boolean = closing?.let { now - it.at < CLOSING_MILLIS } == true
 
+    /** The page is only just there, so what it says about this switch may not be how it is. */
+    private fun mayComeLate(step: Step, look: Look, n: Int?, now: Long): Boolean {
+        val s = states ?: return false
+        return finder.isTurned(look, step, n, hash) && s.left(look, n, now) > 0
+    }
+
     /** Something that isn't a step: scrolling, closing a pop-up, going back. */
     private fun aside(action: Action, look: Look, step: Step? = null): List<RunEffect> {
         acting = true
@@ -1391,7 +1408,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             otherPlace(i, step, look, now)?.let { return it }
             isOtherKind(i, step, look, n, now)?.let { return it }
             if (ofAccount(i, look, n) != null) return ask(i, Question.Show(step), now)
-            if (hasOtherAddress(i, look, n)) return ask(i, Question.Show(step), now)
+            if (hasOtherAddress(i, look, n) || hasOtherMaker(i, step, look, n)) return ask(i, Question.Show(step), now)
             isStranger(i, step, look, now)?.let { return it }
             isOtherSort(i, step, look, now)?.let { return it }
             sameBeside(i, step, look, n)?.let { return ask(i, Question.Which(step, it, look), now) }
@@ -1528,6 +1545,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         // What friends write is none of our business, but "this is her father, the phone was stolen" is.
         val alarms = Alarms.of(look, n, who, hash, known)
+        val row = picked?.takeIf { it.i == p && steps[p].key !in pointedAt }
+        val his = steps[p].step.mark?.row
+        val others = Kinds.signOfOthers(his?.name).takeIf { row != null && his?.whose != Whose.GROUP && Kinds.hasOthers(row.look, row.node) }
         val isSeen = (p + 1..i).any { k -> steps[k].step.let { s -> listOfNotNull(s.mark) + s.learned.map { it.mark } }.any { heading in it.screen.texts } }
         return (
             alarms + ChatLines.of(look, n, who, hash, known, mine) +
@@ -1537,7 +1557,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             .filterNot {
                 AppLines.isEveryday(it.line) || Clean.text(it.line) in said && it !in alarms || isOnEveryPage(it.line, look) ||
                     whenHePressed?.let { (at, was) -> at == p && it.line !in was } == true
-            }.map { it.sign }
+            }.map { it.sign }.plus(listOfNotNull(others))
             .filter { hash.of(it) !in fine && it !in letPass }.also { toldNow = i to it }
     }
 
@@ -1893,6 +1913,28 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return wrongPerson(i, name, look, now)
     }
 
+    /**
+     * "Chess" by "Big Games" was found in the show, and today's "Chess" is by somebody else. What stands below a name mostly changes all the time, like
+     * the beginning of a note. So it only counts where the line from the show still stands below another name: then it says who made it or what
+     * kind of thing it is. A chat has its own ways to tell who it is.
+     */
+    private fun hasOtherMaker(i: Int, step: Step, look: Look, n: Int): Boolean {
+        if (step.kind != StepKind.PICK_IN_LIST || step.values.byPosition || steps[i].key in pointedAt || !isAfterTyping(i)) return false
+        if (step.person != null || step.opensSomebody && reach.opener.any { it == i }) return false
+        val (list, row) = look.rowOf(n) ?: return false
+        val name = step.mark?.row?.takeIf { it.whole }?.name ?: return false
+        val names = hash.words(name).toSet()
+        val known = (listOfNotNull(step.mark) + step.learned.map { it.mark }).map { it.sight?.words.orEmpty().toSet() - names }
+        if (known.any { it.isEmpty() }) return false
+        fun below(r: Int): List<List<Long>> = look.screen.below(r).filter { it != look.rowName(r) && look.visible(it) }
+            .mapNotNull { look.screen.nodes[it].text }
+            .filter { t -> t.any(Char::isLetter) && t.none(Char::isDigit) && !States.isState(t) && !Numbers.isNews(Clean.text(t)) }
+            .map { hash.words(it) }.filter { it.isNotEmpty() }.toList()
+        val today = below(row).ifEmpty { return false }
+        return known.none { was -> today.any { l -> l.any { it in was } } } &&
+            look.rows(list).any { r -> r.node != row && !r.ad && below(r.node).any { l -> known.any { was -> was.containsAll(l) } } }
+    }
+
     /** The name is the right one, and the address or the number below it isn't. */
     private fun hasOtherAddress(i: Int, look: Look, n: Int): Boolean {
         if (!decidesWho(i) || steps[i].key in pointedAt) return false
@@ -2103,6 +2145,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val mark = step.mark ?: return false
         // "Save" takes along what is left in the other fields, too.
         if (mark.filled?.let { SentText.strange(look, ownTexts) > it } == true) return true
+        if (!step.onlyLeaves && isAfterTyping(i) && !writesOn(i) && hasOldNumber(look, mark)) return true
         if (reach.out[i] && !step.onlyLeaves && (!hasWritten(i) && isForAnother(i, look, mark.screen) || isTickedToo(i, look, mark))) return true
         return step.once &&
             (
@@ -2188,6 +2231,23 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             }.filter { hash.line(it) !in known.texts }.map { t -> t.split(", ", "\n").map(String::trim).filter { it.any(Char::isLetter) } }
             .any { all -> all.any(::isOurs) && all.any { p -> !isOurs(p) && '…' !in p } }
     }
+
+    /**
+     * "5" minutes were written in the show, and "0" stood beside it for the seconds. Today "45" from the last time stands there, and they would go along
+     * as five minutes and 45 seconds. What was nothing in the show has to be nothing again.
+     */
+    private fun hasOldNumber(look: Look, mark: Mark): Boolean {
+        if (nothings.none { look.stoodAs(it, hash) in mark.stood }) return false
+        return SentText.typed(look).map { Clean.text(it.text) }.any { t ->
+            t.length <= 3 && t.all(Char::isDigit) && t.any { it != '0' } && t !in ownTexts && look.stoodAs(t, hash) !in mark.stood
+        }
+    }
+
+    /** What stands in the next field is written over in a moment. */
+    private fun writesOn(i: Int): Boolean =
+        step(i).isTyping || !step(i).expected.newScreen && !step(i).once && steps.getOrNull(i + 1)?.step?.isTyping == true
+
+    private val nothings = listOf("0", "00", "000")
 
     /**
      * "PM" stayed from the last time, and nobody chose anything in the show. Then "OK" is right and the alarm is wrong. Only what can be
@@ -2388,6 +2448,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun acted(s: RunState, how: Outcome, now: Long): List<RunEffect> {
         if (s is RunState.Finding && acting) {
             acting = false
+            states?.begin(now)
             if (how == Outcome.CHANGED || how == Outcome.CANCELLED) closing = null
             if (how == Outcome.CHANGED || how == Outcome.REFUSED || how == Outcome.HIS) seeker?.missed(isRefused = how != Outcome.CHANGED)
             return if (how == Outcome.CANCELLED) pause(s, now) else listOf(RunEffect.LookIn(patience.fast))
@@ -2404,6 +2465,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val step = step(i)
         if (mayBeOut(how, step)) {
             isOut(i, now)
+            states?.let { if (step.kind in offPage || step.expected.newScreen || step.mark?.role == Role.TAB) it.begin(now) else it.pressedHere() }
             state = RunState.Verifying(i)
             stateSince = now
             return listOf(RunEffect.LookIn(patience.fast))

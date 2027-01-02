@@ -76,6 +76,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     /** "To: Ruth", by the step that sends there. Ruth is the one he picked or typed before. */
     private val addressed = HashMap<String, String>()
 
+    /** The groups that were opened, as far as their rows told that others write there. */
+    private val groups = LinkedHashSet<String>()
+
     /** Entries with a price in them, by the step that pressed one. */
     private val priced = HashSet<String>()
 
@@ -255,7 +258,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
             val known = (s.doubt ?: Doubt()).let { if (isOpened) Doubt(fine = it.open + it.fine) else it }
             val takes = s.id in last && money.takes(app) && !isOpened
             val asks = takes || s.id in unknown && !isOpened
-            val hidden = outOfView[s.id].orEmpty().map(hash::of) + addressed[s.id]?.let { Addressed.signs(it) }.orEmpty().map(hash::of)
+            val hidden = outOfView[s.id].orEmpty().map(hash::of) + addressed[s.id]?.let { Addressed.signs(it) }.orEmpty().map(hash::of) +
+                groups.map { hash.of(Kinds.signOfOthers(it)) }
             // He is asked about the button, so his answer is about the whole page.
             val open = known.open + (if (asks) setOf(hash.of(if (takes) MoneyApps.TAKES else MoneyApps.UNKNOWN)) else emptySet())
             s.copy(
@@ -347,6 +351,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // Back or home that led to the home screen only served to get to the next app.
         while (steps.lastOrNull()?.kind == StepKind.HOME) undo()
         start(openStep(at, new), at, null, null)
+    }
+
+    /** A place has no button that could be missing on another page. So at least it is kept which page the app opened with. */
+    private fun firstPage(l: Look) {
+        val s = done.lastOrNull()?.takeIf { it.kind == StepKind.OPEN_APP && it.values.appPackage == l.screen.packageName && it.expected.screen == null }
+        val page = l.print(hash)
+        if (s != null && !page.isEmpty) done[done.lastIndex] = s.copy(expected = s.expected.copy(screen = page))
     }
 
     private fun openStep(at: Long, app: String): Step =
@@ -474,6 +485,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                     doer = if (hold || l.at(x, y)?.let(s::isInWeb) == true && node?.let { Place.isPicture(l, it) } != true) Doer.USER else Doer.APP,
                 )
             start(step, at, l, null)
+            firstPage(l)
             return
         }
         if ((rule == Rule.PASSWORD || rule == Rule.CODE) && isTypedAlready(l, node, fieldKey(l, node))) return
@@ -1204,6 +1216,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         val field = key ?: node?.takeIf { before != null && before.screen.nodes[it].editable }?.let { fieldKey(before ?: return@let null, it) }
         open = Open(checked, at, before, node, field)
         if (before != null) knowsChat(before)
+        if (before != null && node != null && checked.kind == StepKind.PICK_IN_LIST && Kinds.hasOthers(before, node)) {
+            checked.mark?.row?.name?.let { groups += it }
+        }
         if (before != null && node != null) {
             proofs[checked.id] = LastPress.proof(before, node)
             if (checked.doer == Doer.APP && Guard.isPricedEntry(before, node)) priced += checked.id
@@ -1517,7 +1532,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     companion object {
-        private val clock = Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?!\\d)")
+        private val clock = Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?!\\d)")
 
         /** What can bring another app to the front. */
         private val rowKinds = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST)

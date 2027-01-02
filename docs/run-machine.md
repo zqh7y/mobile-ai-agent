@@ -32,6 +32,7 @@ The service only carries out what the machine says and tells it what it sees.
 | FIND i | the right month, but not this day | ASK i | "press December 26 yourself" |
 | FIND i | the page doesn't say which month it shows, or a free day is taken by now | ASK i | numbers, with that day |
 | FIND i | the pop-up is just closing after our press | FIND i | waits up to 2.5 seconds. It isn't pressed twice |
+| FIND i | a switch, a heart, "Follow" or anything else that is on or off, and its page has said the same for less than 1.6 seconds | FIND i | waits until it has, 4 seconds at most on a page that never rests. Apps often ask only afterwards what is on, and a press before that would turn it off |
 | FIND i | a step back, and the keyboard is open | FIND i | closes it, at most twice, and then goes back all the same. If only the keyboard went, once more |
 | FIND i | unknown pop-up | ASK i | "press what you'd normally press" |
 | FIND i | money, password, code, lock, installing an app, system dialog | YOUR_TURN i | ring, waits up to two minutes |

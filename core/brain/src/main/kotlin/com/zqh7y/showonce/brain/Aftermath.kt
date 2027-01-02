@@ -117,7 +117,10 @@ class Aftermath(private val hash: WordHash, private val patience: Long = 2_500) 
                 after.selected != null && now.screen.nodes[twin].selected == after.selected ||
                 after.came.isNotEmpty() && now.signs(twin, hash).let { s -> s.containsAll(after.came) && after.went.none { it in s } } ||
                 after.checked != null && now.stateHolder(twin)?.let { now.screen.nodes[it].checked } == after.checked
-            return saysNew || changed && since >= SHORT * 2
+            // A switch that is as it was didn't hear the press, or it was the other way round all the time. Something else on the page is no proof.
+            val stays = after.checked != null && before.stateHolder(target.at)?.let { before.screen.nodes[it].checked }
+                .let { it != null && it != after.checked && it == now.stateHolder(twin)?.let { k -> now.screen.nodes[k].checked } }
+            return saysNew || changed && !stays && since >= SHORT * 2
         }
         // Nothing visible happened during the show, so nothing has to happen now.
         if (!e.anyChange) return since >= SHORT

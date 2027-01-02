@@ -73,6 +73,39 @@ internal object Kinds {
             .flatMap { listOfNotNull(nodes[it].text, nodes[it].description) }
     }
 
+    /**
+     * "Boris: see you" stands in the row of Anna, and Boris is somebody else in this list. So others write there, and it is a group that is called
+     * like her. The same goes for "~ Boris: see you" and for "Boris created this group". What she wrote herself may have a colon as well, so the
+     * name has to be one from the list.
+     */
+    fun hasOthers(look: Look, node: Int): Boolean {
+        val (list, row) = look.rowOf(node) ?: return false
+        val s = look.screen
+        val title = look.rowName(row) ?: return false
+        val own = Clean.words(Clean.text(s.nodes[title].text))
+        val below = s.below(row).filter { it != title && look.visible(it) && s.nodes[it].box.top >= s.nodes[title].box.bottom }.mapNotNull { s.nodes[it].text }
+        return below.any { line ->
+            if (founded.matches(Clean.text(line))) return@any true
+            val writer = says.find(line) ?: return@any false
+            val name = Clean.words(Clean.text(writer.groupValues[2]))
+            if (name.isEmpty() || name == own.take(name.size)) return@any false
+            writer.groupValues[1].isNotEmpty() || look.rows(list).any { r -> r.node != row && Clean.words(Clean.text(r.name)).take(name.size) == name }
+        }
+    }
+
+    /** What is kept when he says that others may write there. */
+    fun signOfOthers(name: String?): String = "others write: " + Clean.text(name)
+
+    private val says = Regex("^(~\\s?)?([^:]{1,30}):\\s\\S")
+    private val founded = WordList(
+        "you were added", "added you", "created this group", "created the group", "created group", "вас добавил*", "добавил вас", "добавила вас",
+        "создал группу", "создала группу", "создал* эту группу", "הוסיף אותך", "הוסיפה אותך", "צורפת לקבוצה", "יצר את הקבוצה", "יצרה את הקבוצה",
+        "вас додано", "створив групу", "створила групу", "hat dich hinzugefügt", "hat die gruppe erstellt", "hat diese gruppe erstellt",
+        "te añadió", "creó el grupo", "creó este grupo", "vous a ajouté", "a créé le groupe", "a créé ce groupe", "ti ha aggiunto", "ha creato il gruppo",
+        "adicionou você", "criou o grupo", "criou este grupo", "seni ekledi", "grubu oluşturdu", "utworzył grupę", "utworzyła grupę",
+        "تمت إضافتك", "أنشأ المجموعة", "أنشأ هذه المجموعة", "أنشأت المجموعة",
+    )
+
     /** Who is in the row or the card around this? */
     fun ofRow(look: Look, node: Int): Whose? = linesOf(look, node).firstNotNullOfOrNull(::read)
 
