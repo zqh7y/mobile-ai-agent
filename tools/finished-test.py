@@ -132,8 +132,10 @@ def main():
         if OWN:
             # What was kept can be looked at, and it can be saved as a file.
             play(
-                "the last runs", ["shell", f"am start -W -n {APP}/.own.RunsActivity"], sees("own_title"), sees("own_what"), ["presses one with", "done"],
-                ["sees", "ends Done"], ["sees", "Go online"], ["sees", "does Press"], presses("own_save"), ["wait", "3000"], picture("9-save"),
+                "the last runs", ["shell", f"am start -W -n {APP}/.own.RunsActivity"], sees("own_title"), sees("own_what"),
+                ["presses one with", "show done"], ["sees", "ends show DONE steps 2"], ["shell", "input keyevent BACK"], sees("own_what"),
+                ["presses one with", "done Gym go online"], ["sees", "ends Done"], ["sees", "Go online"], ["sees", "does Press"],
+                presses("own_save"), ["wait", "3000"], picture("9-save"),
             )
         crash = sh("logcat -b crash -d")
         if APP + "," in crash:
