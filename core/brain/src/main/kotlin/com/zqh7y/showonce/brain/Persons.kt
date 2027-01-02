@@ -327,10 +327,21 @@ object Persons {
     private fun written(look: Look): List<Int> = look.screen.nodes.let { nodes ->
         nodes.indices.filter { i ->
             look.visible(i) && !nodes[i].editable && nodes[i].box.top < look.screen.height * TITLE_PART && look.rowOf(i) == null && text(look, i) != null &&
-                !isBigPicture(look, i) && look.screen.upwards(i).none { nodes[it].editable || look.isStrip(it) } && !isIconAtEnd(look, i)
+                !isBigPicture(look, i) && look.screen.upwards(i).none { nodes[it].editable || look.isStrip(it) } && !isIconAtEnd(look, i) &&
+                !isOfSearch(look, i)
         }.let { all -> beside(look)?.let { list -> all.filter { nodes[it].box.centerX !in list.left..list.right }.ifEmpty { null } } ?: all }
             .let { all -> all.filterNot { isStripAbove(look, it, all) } }
             .sortedBy { nodes[it].box.top / 40 }
+    }
+
+    /** "GO" in the line of the address, or beside the field where something is looked for. It belongs to the field. */
+    private fun isOfSearch(look: Look, i: Int): Boolean {
+        val nodes = look.screen.nodes
+        if (nodes[i].role != Role.BUTTON || !nodes[i].clickable) return false
+        return nodes.indices.any { f ->
+            nodes[f].editable && look.visible(f) && nodes[f].window == nodes[i].window && nodes[i].box.centerY in nodes[f].box.top..nodes[f].box.bottom &&
+                SentText.isSearch(look, f)
+        }
     }
 
     /**

@@ -174,6 +174,18 @@ class LeftElsewhereTest {
         assertThat(w.log).containsExactly("open", "press Forest").inOrder()
     }
 
+    @Test
+    fun `a finger that stayed long on a welcome page leads on as well, and a real long press doesn't`() {
+        fun held(can: Int) = begin.copy(kind = StepKind.HOLD, mark = begin.mark?.let { m -> m.copy(sight = m.sight?.copy(can = can)) })
+        for ((can, isLeftOut) in listOf(17 to true, 19 to false)) {
+            val w = Walks(start = "home")
+            val phone = FakePhone(w).apply { onAsk = { _, _ -> listOf(RunEvent.Stop(now, StopReason.USER)) } }
+            phone.run(task(open, held(can), forest))
+            assertWithMessage("$can").that(phone.questions.isEmpty()).isEqualTo(isLeftOut)
+            assertWithMessage("$can").that("press Forest" in w.log).isEqualTo(isLeftOut)
+        }
+    }
+
     private val map = Step("s5", StepKind.PRESS, marks.of(shown.at("forest"), "Show the map"), expected = Expected(anyChange = true))
 
     @Test

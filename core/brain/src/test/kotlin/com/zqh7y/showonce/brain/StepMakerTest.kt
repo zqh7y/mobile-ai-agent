@@ -127,6 +127,33 @@ class StepMakerTest {
         assertThat(steps("Night riders 2")).contains("type(Night riders 2)")
     }
 
+    /** The keyboard moved the page, and the frame of a list lies over the field. The finger goes through it, and the app says what got it. */
+    @Test
+    fun `what the app says wins over a frame that nobody can press`() {
+        var field = -1
+        var frame = -1
+        var other = -1
+        val page = screen(CHAT, title = "New folder") {
+            field = field(hint = "Name", box = Box(100, 600, 900, 760))
+            other = button("Create", box = Box(100, 1_200, 900, 1_330))
+            frame = group(id = "kinds", box = Box(100, 580, 920, 820)) {
+                switch(true, "Folder", role = Role.RADIO, box = Box(100, 590, 400, 690))
+                switch(false, "File", role = Role.RADIO, box = Box(100, 710, 400, 810))
+            }
+        }
+        fun steps(told: Int) = Show().apply {
+            see(home)
+            see(page)
+            tap(page, frame)
+            events += RawClick(now + 60, CHAT, told)
+            type(field, "Trip")
+            see(page)
+        }.steps().line()
+        assertThat(steps(field)).isEqualTo("open($CHAT) type(Trip)")
+        // A button somewhere else on the page didn't get this finger.
+        assertThat(steps(other)).doesNotContain("Create")
+    }
+
     private class Chats(vararg names: String) {
         val rows = ArrayList<Int>()
         val screen = screen(CHAT, title = "Chats") {
@@ -410,6 +437,33 @@ class StepMakerTest {
         assertThat(steps.toString()).doesNotContain("secret1")
         assertThat(steps.toString()).doesNotContain("1234")
         assertThat(steps[1].doer).isEqualTo(Doer.USER)
+    }
+
+    @Test
+    fun `a password is one step, and a finger that only looked behind its field is none`() {
+        var name = -1
+        var pass = -1
+        var ok = -1
+        val login = screen("com.app", title = "Login") {
+            name = field(hint = "Server", id = "server", box = Box(40, 300, 1_040, 420))
+            pass = field(hint = "Password", id = "pw", password = true, box = Box(40, 500, 1_040, 620))
+            ok = button("Log in", id = "ok", box = Box(40, 800, 1_040, 920))
+        }
+        fun shown(typed: Boolean, pressed: Boolean) = Show().apply {
+            see(home)
+            see(login)
+            type(name, "milk", "com.app")
+            tap(login, pass)
+            tap(login, pass)
+            if (typed) events += RawText(now + 100, "com.app", pass, "secret1", password = true)
+            now += 500
+            if (pressed) tap(login, ok, after = 1_500)
+        }.steps().line()
+        assertThat(shown(typed = false, pressed = false)).isEqualTo("open(com.app) type(milk)")
+        assertThat(shown(typed = true, pressed = false)).isEqualTo("open(com.app) type(milk) you(PASSWORD)")
+        // Who presses "Log in" afterwards may have typed in a field that tells nobody.
+        assertThat(shown(typed = false, pressed = true)).isEqualTo("open(com.app) type(milk) you(PASSWORD) press(Log in)")
+        assertThat(shown(typed = true, pressed = true)).isEqualTo("open(com.app) type(milk) you(PASSWORD) press(Log in)")
     }
 
     @Test
@@ -1205,5 +1259,48 @@ class StepMakerTest {
         assertThat(kinds(more = false)).containsExactly(StepKind.OPEN_APP)
         assertThat(kinds(more = true)).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
         assertThat(kinds(more = false, names = 1)).containsExactly(StepKind.OPEN_APP, StepKind.PRESS_PLACE).inOrder()
+    }
+
+    /** The engine was chosen in a list, and above its page stands the bar with the address and "GO". That is nobody's name. */
+    @Test
+    fun `what is looked for in a browser goes to nobody`() {
+        for (go in listOf("GO", "Los", "Перейти")) {
+            for (hint in listOf("No Tracking. Just Search...", "Search the web", "Поиск")) {
+                var field = -1
+                var button = -1
+                val engines = screen("com.web", title = "Web") {
+                    text("Choose your search engine", box = Box(105, 233, 975, 300))
+                    list("engines", box = Box(0, 320, 1_080, 900)) {
+                        for (n in 0..3) row("engine", box = Box(40, 340 + n * 130, 1_040, 450 + n * 130)) { text("Engine $n") }
+                    }
+                }
+                fun page(written: String?) = screen("com.web", title = "Web") {
+                    field(text = "https://www.engine.com/", id = "address", box = Box(168, 149, 786, 275))
+                    button = button(go, id = "go_button", box = Box(807, 149, 933, 275))
+                    button("⋮", id = "more", box = Box(933, 149, 1_059, 275))
+                    group(role = Role.WEB, box = Box(0, 296, 1_080, 2_337)) {
+                        text("Engine 2", box = Box(76, 345, 517, 500))
+                        field = field(hint = hint, text = written, box = Box(131, 847, 766, 950))
+                        text("Another way to look for things", box = Box(105, 1_220, 895, 1_300))
+                    }
+                }
+                val empty = page(null)
+                val steps = Show().apply {
+                    see(home)
+                    see(engines)
+                    tap(engines, engines.nodes.indices.last { engines.nodes[it].clickable } - 2)
+                    see(empty)
+                    see(empty, after = 1_000)
+                    tap(empty, field)
+                    see(empty)
+                    type(field, "milk 69", "com.web")
+                    see(page("milk 69"))
+                    tap(page("milk 69"), button)
+                    see(page(null), after = 900)
+                }.steps()
+                assertWithMessage("$go $hint ${steps.line()}").that(steps.filter { it.kind == StepKind.TYPE }).hasSize(1)
+                assertWithMessage("$go $hint ${steps.line()}").that(steps.mapNotNull { it.person }).isEmpty()
+            }
+        }
     }
 }

@@ -145,6 +145,57 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return press(scene, step, best).takeIf { it is Answer.Found }
     }
 
+    /**
+     * Before he has to show a step again: is there one single thing on this page that could be it, and only its place speaks against it? It
+     * has the very name, but it stands below another headline by now. Or the whole app speaks another language, and the same list has as many
+     * rows as before. That is never pressed without him, and "This one?" is asked more quickly than "Show me".
+     */
+    fun perhaps(look: Look, step: Step, hash: WordHash): Int? {
+        if (step.doer != Doer.APP || step.once || step.person != null || step.kind !in movable || step.values.byPosition) return null
+        if (look.isLoading || Persons.isChat(look)) return null
+        return (step.learned.map { it.mark }.reversed() + listOfNotNull(step.mark)).firstNotNullOfOrNull { m ->
+            val scene = Scene(look, Ids.asOn(m, look, hash), hash)
+            if (m.packageName != look.screen.packageName || scene.isOtherPage || popupOnTop(scene) != null) return@firstNotNullOfOrNull null
+            (movedTo(scene, step) ?: translatedTo(scene, step))?.takeIf { look.screen.nodes[it].enabled && look.coveredBy(it) == null }
+        }
+    }
+
+    /** What is looked for stands here, but below another headline than in the show. */
+    fun isBelowOther(look: Look, step: Step, hash: WordHash): Boolean {
+        val scene = step.mark?.takeIf { it.row?.headline != null }?.let { Scene(look, Ids.asOn(it, look, hash), hash) } ?: return false
+        return !scene.isOtherPage && candidates(scene, step.kind).any { hasVeryName(scene, it) && isBelowOtherHeadline(scene, it) }
+    }
+
+    /** What is looked for stands here, and the headline above it is out of view. */
+    fun belowNothing(look: Look, step: Step, hash: WordHash): Candidate? {
+        val scene = step.mark?.takeIf { it.row?.headline != null }?.let { Scene(look, Ids.asOn(it, look, hash), hash) } ?: return null
+        val same = candidates(scene, step.kind).filter { hasVeryName(scene, it) }
+        return same.singleOrNull()?.takeIf { i -> look.rowOf(i)?.let { (list, row) -> (look.headline(list, row) ?: look.above(list)) == null } == true }
+            ?.let { score(scene, it) }
+    }
+
+    private fun movedTo(scene: Scene, step: Step): Int? {
+        val was = scene.mark.row?.headline
+        if (scene.mark.row == null || scene.mark.textVaries || scene.sameScreen < SAME_IDS) return null
+        // It moved away from its headline, and that one is still here. If it is gone, everything below it may belong to something else.
+        if (was != null && scene.s.nodes.indices.none { scene.look.visible(it) && scene.s.nodes[it].text?.let(scene.hash::line) == was }) return null
+        val same = candidates(scene, step.kind).filter { hasVeryName(scene, it) && !scene.look.inAd(it) }
+        return same.singleOrNull()?.takeIf { killedBy(scene, it, null) == Kill.OTHER_ROW }
+    }
+
+    private fun translatedTo(scene: Scene, step: Step): Int? {
+        val row = scene.mark.row ?: return null
+        val look = scene.look
+        if (!scene.isTranslated || scene.idTrust < SAME_IDS || row.listId == null || row.position < 0) return null
+        val list = scene.s.nodes.indices.singleOrNull { scene.s.nodes[it].viewId == row.listId && look.visible(it) } ?: return null
+        val rows = look.rows(list)
+        if ((scene.s.nodes[list].rows ?: rows.count { it.real }) != row.count) return null
+        val there = rows.singleOrNull { it.real && it.position == row.position }?.node ?: return null
+        return candidates(scene, step.kind).singleOrNull { i ->
+            (i == there || scene.s.isAbove(there, i)) && scene.s.nodes[i].viewId == scene.mark.viewId && scene.s.nodes[i].role == scene.mark.role
+        }
+    }
+
     private fun isCalledTheSame(a: Mark, b: Mark): Boolean = a.text == b.text && a.description == b.description && a.hint == b.hint && a.title == b.title &&
         a.label == b.label && a.line == b.line && a.row == b.row
 
@@ -488,7 +539,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val was = mark.headline
         // Anna was one of the people at the top, and today she only stands below "People you may know". A headline out of view says nothing.
         if (was == null) return mark.name != null && look.section(list, row) != null && look.beginsWithout(list) && !look.isBehindSection(list, row)
-        val now = own ?: look.shelf(list) ?: return false
+        val now = own ?: look.above(list) ?: return false
         if (scene.hash.line(now) == was) return false
         return own == null || look.stateHolder(i) != null || !Headlines.isPassing(own) && !Headlines.isPassing(was, scene.hash)
     }
@@ -577,9 +628,27 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         look.rowOf(i)?.let { (list, row) ->
             // A row without any words can't be told apart from the others.
             val now = look.rows(list).firstOrNull { it.node == row } ?: return false
-            return (Compare.rows(now.name, name) || CalledToday.isSameButStreak(now.name, name)) && sameLead(scene, now)
+            return (Compare.rows(now.name, name) || CalledToday.isSameButStreak(now.name, name)) && sameLead(scene, now) || isInCutCard(scene, i, row, name)
         }
         return Compare.rows(look.face(i).name, name) || look.belongsTo(i, scene.mark.away) { Compare.rows(it, name) }
+    }
+
+    /**
+     * A card with several settings, one below the other, is one row of its list. In the show the edge hid its headline, and so it was called
+     * like the first setting that could be seen. Today the headline is there, and below it that setting, and below that the one from the show.
+     */
+    private fun isInCutCard(scene: Scene, i: Int, row: Int, name: String): Boolean {
+        if (scene.mark.row?.whole != false || !hasVeryName(scene, i)) return false
+        val look = scene.look
+        val nodes = scene.s.nodes
+        val own = nodes[i]
+        fun isAnswering(k: Int) = k != i && look.visible(k) && (nodes[k].clickable || nodes[k].checkable) && !scene.s.isAbove(i, k) && !scene.s.isAbove(k, i)
+        if (nodes.indices.any { isAnswering(it) && hasVeryName(scene, it) }) return false
+        return scene.s.below(row).any { k ->
+            val b = nodes[k].box
+            isAnswering(k) && nodes[k].role == own.role && b.left == own.box.left && b.right == own.box.right && b.bottom <= own.box.top &&
+                look.face(k).let { Compare.rows(it.title ?: it.name, name) }
+        }
     }
 
     private fun sameLead(scene: Scene, now: Row): Boolean {
@@ -660,7 +729,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.labelWords.isNotEmpty() && scene.text.isEmpty && scene.description.isEmpty && !isInOne(mark)) {
             why += name(scene, "label", c.label, scene.label, face.labelLabel, face.textLabel)
         }
-        if (scene.text.isEmpty && scene.description.isEmpty && !scene.hint.isEmpty) {
+        // A text from yesterday stands where the hint was, and the label beside the field is still the same. Then the hint says nothing.
+        val isFilled = n.editable && !n.text.isNullOrBlank() && face.hintLabel.isEmpty && why.any { it.sign == "label" && it.of > 0 && it.points >= it.of }
+        if (scene.text.isEmpty && scene.description.isEmpty && !scene.hint.isEmpty && !isFilled) {
             why += name(scene, "hint", c.description, scene.hint, face.hintLabel, face.labelLabel)
         }
         if (mark.neighbours.isNotEmpty() && mark.row?.whole != true) {
@@ -1894,6 +1965,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** With fewer words than this many pages look the same. */
         private const val WHOLE_PAGE = 5
+
+        private val movable = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.SET_SWITCH, StepKind.PICK_IN_LIST)
 
         /** With fewer ids than this a page can't be told from another one. */
         private const val FEW_IDS = 4

@@ -89,6 +89,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private class Typed(val step: String, val look: Look, val node: Int, val key: String)
 
     private var typedSecret: Typed? = null
+
+    /** The password step that so far is only a finger on the field. No letter was told. */
+    private var onlyTouched: String? = null
     private var typedText: Typed? = null
     private var open: Open? = null
     private var look: Look? = null
@@ -228,6 +231,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         flushSwipes()
         takeOut()
         close()
+        // The finger only looked what is behind the field, and nothing came of it. Nobody has to type a password for that every day.
+        if (done.size > 2) done.lastOrNull()?.takeIf { it.id == onlyTouched && !it.expected.newScreen && it.expected.shows.isEmpty() }?.let { done.remove(it) }
         done.replaceAll { s -> if (s.kind == StepKind.SET_SWITCH && menus[s.id]?.isStill == true) s.copy(kind = StepKind.PRESS, values = StepValues()) else s }
         // He was done before the page could show anything. In doubt it went out.
         carried.filter { it.at >= lookAt && !it.leadsAway }.forEach { sends(it.id) }
@@ -425,7 +430,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         // With the glass on, the finger already told us. The event only repeats it.
         if (touch.kind != TouchKind.OUTSIDE) {
             // The big button says that it took the finger, and not the little picture in it.
-            if (touch.at == innerAt && !e.hold) tookIt(e)
+            if (!e.hold) if (touch.at == innerAt) tookIt(e) else tookInstead(e, touch)
             return
         }
         // An app that has nothing for a long press lets the phone make a short one of it as soon as the finger is gone.
@@ -451,6 +456,20 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         if (look !== before || e.node != outer) return
         open = null
         before.screen.nodes[outer].box.let { press(o.at, before, outer, it.centerX, it.centerY, hold = false) }
+    }
+
+    /**
+     * The frame around a list lay over the field, or a message over a button. They can't be pressed, the finger went through them, and the app
+     * says which button at this very point got it.
+     */
+    private fun tookInstead(e: RawClick, touch: RawTouch) {
+        val o = open?.takeIf { it.at == lastPressAt && it.step.kind != StepKind.HOLD && !it.step.values.twice } ?: return
+        val before = o.before?.takeIf { it === look } ?: return
+        val node = e.node?.takeIf { it != lastPressNode && before.visible(it) && before.screen.nodes[it].clickable } ?: return
+        if (lastPressNode?.let(before::pressable) != null) return
+        if (before.screen.nodes[node].box.let { touch.x !in it.left..it.right || touch.y !in it.top..it.bottom }) return
+        open = null
+        press(o.at, before, node, touch.x, touch.y, hold = false)
     }
 
     /** The long press of the same finger on the same button was none. @return whether it was put right */
@@ -583,7 +602,13 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
             else -> {
                 val mark = MarkMaker.mark(l, node, hash, context.signer(l.screen.packageName))
-                start(Step(nextId(), StepKind.YOUR_TURN, mark, values = StepValues(yourTurn = rule.yourTurn), wait = waited(at), doer = Doer.USER), at, l, node)
+                val step = Step(nextId(), StepKind.YOUR_TURN, mark, values = StepValues(yourTurn = rule.yourTurn), wait = waited(at), doer = Doer.USER)
+                start(step, at, l, node)
+                // A second finger on this field, before or after the first letter, is the same password.
+                if (rule == Rule.PASSWORD || rule == Rule.CODE) {
+                    typedSecret = Typed(step.id, l, node, fieldKey(l, node))
+                    onlyTouched = step.id
+                }
             }
         }
     }
@@ -887,6 +912,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         typedSincePress = true
         val mark = MarkMaker.mark(l, node, hash, context.signer(s.packageName))
         val secret = secrets.reason(l, node, e.password)
+        if (secret != null) onlyTouched = null
         if (secret != null && !sameField && isTypedAlready(l, node, key)) return
         val step = if (secret != null) {
             Step(nextId(), StepKind.YOUR_TURN, mark, values = StepValues(yourTurn = secret), wait = waited(e.at), doer = Doer.USER)
@@ -1129,6 +1155,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun forPerson(step: Step, before: Look, texts: List<SentText.Typed>): Step {
         // "Host" on a page called "Ping" is no message to somebody called Ping.
         if (step.kind == StepKind.TYPE && !step.once && FormField.isOne(step.mark?.hint)) return step
+        // What is looked for on a page goes to nobody, whatever stands at the top of it.
+        if (step.kind == StepKind.TYPE && !step.once && step.mark?.let(SentText::isSearch) == true && !Persons.isChat(before)) return step
         val hasText = texts.isNotEmpty()
         val picked = whose(before)
         (picked ?: openedByName(before))?.let { if (isUnnamed(step, before, it, hasText)) return step }

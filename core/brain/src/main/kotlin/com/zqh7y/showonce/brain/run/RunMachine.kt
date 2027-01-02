@@ -1502,7 +1502,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         } else {
             intoHisChat(i, step, look, now) ?: otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: elsewhereOnTheWay(i, look, now)
                 ?: pastTheDetour(i, step, look, now)
-                ?: guess(i, step, look)?.let { ask(i, Question.Which(step, listOf(it), look), now).also { guessedAt = i } }
+                ?: (perhapsIt(i, step, look) ?: guess(i, step, look))
+                    ?.let { ask(i, Question.Which(step, listOf(it), look), now).also { guessedAt = i } }
                 ?: ask(i, Question.Show(step), now)
         }
 
@@ -3124,7 +3125,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val now = look.print(hash)
         val e = step.expected
         val at = before
-        if (isSoAlready(e, now) && Compare.begins(Clean.text(step.mark?.name.orEmpty())).not()) return isLast || nextIsHere(i, look)
+        // In the show he only looked at that page and went back. It is the one that is open.
+        val goesBack = steps.getOrNull(i + 1)?.step?.kind == StepKind.BACK
+        if (isSoAlready(e, now) && Compare.begins(Clean.text(step.mark?.name.orEmpty())).not()) return isLast || goesBack || nextIsHere(i, look)
         val button = node?.takeIf { at != null && it in at.screen.nodes.indices } ?: return false
         val names = checkNotNull(at).namesOf(button)
         val isDoor = Harmless.isDoor(names)
@@ -3132,7 +3135,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (!e.newScreen) return isLast && e.shows.isNotEmpty() && now.texts.containsAll(e.shows)
         val page = e.screen?.takeIf { it.texts.size >= ENOUGH_LINES } ?: return false
         if (!Reach.isSame(page, now) || Reach.isSame(page, step.mark?.screen) || e.title != null && e.title != hash.line(look.screen.title)) return false
-        return isLast || nextIsHere(i, look)
+        return isLast || goesBack || nextIsHere(i, look)
     }
 
     /** Everything that came on the page with this press is there, and everything that went with it isn't. And no number was among it. */
@@ -3370,6 +3373,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return (was - then - own).any { it in now.texts } || came.count { it in now.texts } * 2 < came.size
     }
 
+    /** Where nobody gets anything by it, one thing that is most likely the right one is shown to him instead of an empty question. */
+    private fun perhapsIt(i: Int, step: Step, look: Look): Int? =
+        if (reach.out[i] || steps[i].member != null || leadsToSomebody(i) || guessedAt == i) {
+            null
+        } else {
+            finder.perhaps(look, step(i), hash)?.takeIf { isHarmlessThing(i, step, look, it) }
+        }
+
     /** Nobody has to go back and look for a page that only came on the first day. */
     private fun withoutWelcome(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
         if (!cameOnlyOnce(i, look) && !isAnswered(i, step, look)) return null
@@ -3394,9 +3405,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 secret = true
             } else if (s.kind == StepKind.TYPE) {
                 typed = true
-            } else if (s.kind == StepKind.PRESS || s.kind == StepKind.ENTER) {
+            } else if (s.kind == StepKind.PRESS || s.kind == StepKind.ENTER || isSlowPress(s)) {
                 val isLogin = secret && s.expected.newScreen
-                if (isLogin || !typed && !secret && s.kind == StepKind.PRESS && leadsIn(s.mark?.name) && leadsOn(s)) return k
+                if (isLogin || !typed && !secret && s.kind != StepKind.ENTER && leadsIn(s.mark?.name) && leadsOn(s)) return k
                 if (!isOneOfSome(role) || s.expected.newScreen) return null
             } else if (s.kind != StepKind.SET_SWITCH || s.expected.newScreen) {
                 return null
@@ -3404,6 +3415,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         }
         return null
     }
+
+    /** His finger only stayed long on a button that doesn't know a long press. */
+    private fun isSlowPress(s: Step): Boolean = s.kind == StepKind.HOLD && s.mark?.sight?.can?.let { it and CAN_BE_HELD == 0 && it != 0 } == true
 
     private fun isOneOfSome(role: Role): Boolean = role == Role.RADIO || role == Role.CHECKBOX || role == Role.SWITCH
 
@@ -3672,6 +3686,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (look.screen.nodes[it.node].editable || !isHarmlessThing(i, step, look, it.node)) return null
         // Two things are called the same today. Which one he meant can't be seen from how they look.
         if (hasTwin(look, it.node) || !finder.mayBe(look, step, it.node, hash)) return null
+        // "Light" below "Hall" looks like the one below "Kitchen" as soon as that line is out of view.
+        if (finder.belowNothing(look, step, hash)?.node == it.node) return null
         // It had no name of its own in the show. With one today, or in a web page that often tells its names late, it may be something else.
         val isNameless = step.mark?.let { m -> m.title ?: m.text ?: m.description } == null
         if (isNameless && (ownName(look, it.node) != null || look.screen.isInWeb(it.node) || !stayed(step, look, it.node))) return null
@@ -3877,6 +3893,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // He has said which one it is, and this app may not press it. So he does it, and isn't asked once more.
         if (Guard.press(look, n, enter = step.kind == StepKind.ENTER) != null) return hisTurn(i, step, n, look, now)
         if (!look.screen.nodes[n].enabled) return null
+        // He said which switch it is. When it stands right already, a press would turn it the other way.
+        if (step.kind == StepKind.SET_SWITCH && look.stateHolder(n)?.let { look.screen.nodes[it].checked } == step.values.switchOn) {
+            notes += RunNote.Already(step)
+            return next(now)
+        }
         return press(i, step, n, look, now)
     }
 
@@ -4650,6 +4671,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So many pages in a row may say hello. */
         const val WELCOMES = 6
+
+        /** Where [Sight.can] says that a thing takes a long press. */
+        const val CAN_BE_HELD = 2
 
         /** So many things have to tell two pages apart. */
         const val FEW_SIGNS = 3
