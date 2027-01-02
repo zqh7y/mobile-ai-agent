@@ -13,6 +13,7 @@ import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.RowMark
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenPrint
+import com.zqh7y.showonce.model.Sight
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WindowKind
@@ -215,6 +216,22 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         scene.isKnownPage && !scene.isOtherPage && !isOnlyCounted && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
             popupOnTop(scene) == null && !isPerhapsTwin(scene, node) && !isSwitchedAlready(scene, step) && !isOnlyYes(scene) &&
             !isAlmostAnotherName(scene, step, node) && !asksForMore(scene, node)
+    }
+
+    /**
+     * Is it worth pointing at, with "Is it this one?" Not on another page, and not at what says the opposite, or what belongs to another
+     * question, number or ad. "Save" below "Reminder" isn't the "Save" below "Goal": in another row it is only worth it when the lines right
+     * beside it are still there.
+     */
+    fun mayAskFor(look: Look, step: Step, node: Int, hash: WordHash): Boolean = (listOfNotNull(step.mark) + step.learned.map { it.mark }).any { m ->
+        val scene = Scene(look, Ids.asOn(m, look, hash), hash)
+        val why = killedBy(scene, node, null)
+        !scene.isOtherPage && why !in neverMeant && (why != Kill.OTHER_ROW || hasItsLines(scene, node))
+    }
+
+    private fun hasItsLines(scene: Scene, node: Int): Boolean {
+        val was = scene.mark.sight?.near?.take(WORDS)?.takeIf { it.size == WORDS } ?: return false
+        return Sights(scene.look, scene.hash).of(node).near.containsAll(was)
     }
 
     private fun numbers(name: String?): List<String> = name?.let { n -> digits.findAll(n).map { it.value }.toList() }.orEmpty()
@@ -1011,7 +1028,18 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
         // A friend at the top of the page and in the list below it: the two have other ids, and this one has the right one.
         if (mark.viewId != null && id == mark.viewId && mark.doublesFit + CLEARLY_BETTER <= 1) return false
-        return mark.viewId != null && id != null && id != mark.viewId && scene.idTrust >= SAME_IDS || Sights(scene.look, scene.hash).twins(i) < was.twins
+        if (mark.viewId != null && id != null && id != mark.viewId && scene.idTrust >= SAME_IDS) return true
+        val sights = Sights(scene.look, scene.hash)
+        return sights.twins(i) < was.twins && !isUntouched(was, sights.of(i))
+    }
+
+    /**
+     * Where it stood, built as it was, and the lines that were nearest to it are still the nearest ones. A line may have come, but none went
+     * away from its side. So the one that is gone was the other one.
+     */
+    private fun isUntouched(was: Sight, now: Sight): Boolean {
+        val stayed = now.near.filter { it in was.near }
+        return stayed.size >= FEW && stayed == was.near.take(stayed.size) && was.path == now.path && abs(was.x - now.x) < SLACK && abs(was.y - now.y) < SLACK
     }
 
     private fun isMaybeOtherRow(scene: Scene, i: Int): Boolean {
@@ -1860,6 +1888,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private companion object {
         private val placeSigns = setOf("path", "place")
         private val placed = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.TYPE)
+
+        /** Surely another one, and nobody should be asked if he means it. */
+        private val neverMeant = setOf(Kill.OPPOSITE_WORDS, Kill.OTHER_NUMBER, Kill.OTHER_QUESTION, Kill.IN_AN_AD, Kill.NOT_THE_DATE)
 
         /** With fewer words than this many pages look the same. */
         private const val WHOLE_PAGE = 5

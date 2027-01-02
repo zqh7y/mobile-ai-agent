@@ -91,6 +91,12 @@ object Clean {
     private fun isVowelPoint(c: Char): Boolean = c in '\u0591'..'\u05C7' || c in '\u064B'..'\u0652'
 }
 
+/** A cleaned text, and the same without its numbers. To find those takes longer than anything else that is done with a text. */
+internal class Plain(raw: CharSequence?) {
+    val clean = Clean.text(raw)
+    val bare by lazy(LazyThreadSafetyMode.NONE) { Numbers.without(clean) }
+}
+
 /** Numbers, prices, times and dates inside a text. They change all the time and don't change the meaning. */
 object Numbers {
     private const val CURRENCY_SIGNS = "₪$€£₽₴₺₸¥₹₩₫฿"
@@ -157,28 +163,29 @@ object Numbers {
             "лайк|отмет|коммент|просмотр|подпис|репост|ответ|лайків|перегляд|коментар|לייק|תגוב|צפיו|שיתופ|עוקב|" +
             "me gusta|comentario|visualiza|j'aime|commentaire|vues|gefällt|kommentar|aufruf"
 
+    /** What changes by itself, and signs of which it needs at least one. Most texts have none of them, and nobody has to search there. */
     private val changing = listOf(
-        price,
-        Regex("(?<![\\p{L}\\d.,])\\d+(?:[.,]\\d+)?\\s?(?:$THOUSANDS|$MILLIONS)(?=\\s+(?:other |других )?(?:$CHEERED))"),
-        Regex("(?<![\\p{L}\\d.,])\\d+[.,]\\d+\\s?(?:$THOUSANDS)(?![\\p{L}\\d])"),
+        price to null,
+        Regex("(?<![\\p{L}\\d.,])\\d+(?:[.,]\\d+)?\\s?(?:$THOUSANDS|$MILLIONS)(?=\\s+(?:other |других )?(?:$CHEERED))") to null,
+        Regex("(?<![\\p{L}\\d.,])\\d+[.,]\\d+\\s?(?:$THOUSANDS)(?![\\p{L}\\d])") to ".,",
         // 25.12.2026 before the times, or 25.12 would be one
-        Regex("(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}(?!\\d)"),
+        Regex("(?<!\\d)\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}(?!\\d)") to ".",
         // 8:30, 08:30 pm, 8 am
-        Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?::\\d{2})?\\s*(?:$HALF_DAY)?(?![\\d\\p{L}])"),
-        Regex("(?<!\\d)\\d{1,2}\\s*[ap]\\.?m\\.?(?!\\p{L})"),
+        Regex("(?<!\\d)\\d{1,2}[.:]\\d{2}(?::\\d{2})?\\s*(?:$HALF_DAY)?(?![\\d\\p{L}])") to ".:",
+        Regex("(?<!\\d)\\d{1,2}\\s*[ap]\\.?m\\.?(?!\\p{L})") to "m",
         // 2026-12-25, 12/25
-        Regex("(?<!\\d)\\d{1,4}[./-]\\d{1,2}(?:[./-]\\d{2,4})?(?!\\d)"),
-        days[0],
-        days[1],
-        days[2],
+        Regex("(?<!\\d)\\d{1,4}[./-]\\d{1,2}(?:[./-]\\d{2,4})?(?!\\d)") to "./-",
+        days[0] to null,
+        days[1] to null,
+        days[2] to null,
         // (3), 99+, 45%
-        Regex("[(\\[]\\s*\\d[\\d.,]*\\+?\\s*[)\\]]"),
-        Regex("(?<!\\d)\\d+\\+(?!\\d)"),
-        Regex("(?<!\\d)\\d+(?:[.,]\\d+)?\\s*%"),
+        Regex("[(\\[]\\s*\\d[\\d.,]*\\+?\\s*[)\\]]") to "([",
+        Regex("(?<!\\d)\\d+\\+(?!\\d)") to "+",
+        Regex("(?<!\\d)\\d+(?:[.,]\\d+)?\\s*%") to "%",
         // 3 messages, 12 new, 1,204 followers
-        Regex("^\\d[\\d.,']*(?=\\s+\\p{L})"),
+        Regex("^\\d[\\d.,']*(?=\\s+\\p{L})") to null,
         // messages: 3
-        Regex("(?<=[•·:|])\\s*\\d+$"),
+        Regex("(?<=[•·:|])\\s*\\d+$") to "•·:|",
     )
     private val any = Regex("\\d+(?:[.,]\\d+)*")
 
@@ -211,7 +218,7 @@ object Numbers {
         if (clean.none { it.isDigit() }) return clean
         latest?.let { (text, answer) -> if (text == clean) return answer }
         var t = clean
-        for (r in changing) t = r.replace(t, " ")
+        for ((part, signs) in changing) if (signs == null || t.any { it in signs }) t = part.replace(t, " ")
         return tidy(t).also { latest = clean to it }
     }
 

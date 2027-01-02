@@ -28,15 +28,25 @@ class Eye private constructor(private val layers: List<Layer>) {
         val was = mark.sight ?: return null
         if (mark.packageName != now.screen.packageName) return null
         val like = Likeness(mark, was, now, hash)
-        val scores = like.rows().map(::score)
-        val best = scores.indices.maxByOrNull { scores[it] } ?: return null
-        if (like.hasOtherName(like.things[best])) return null
-        val top = max(scores[best], 0f)
-        val all = scores.sumOf { exp((it - top).toDouble()) } + exp(-top.toDouble())
-        return Opinion(like.things[best], (exp((scores[best] - top).toDouble()) / all).toFloat())
+        if (like.things.isEmpty()) return null
+        val sure = sure(like.rows())
+        // The frame and the word on it share what is one button.
+        val together = FloatArray(sure.size)
+        for (k in sure.indices) together[like.spots[k]] += sure[k]
+        val spot = together.indices.maxBy { together[it] }
+        val best = sure.indices.filter { like.spots[it] == spot }.maxBy { sure[it] }
+        return if (like.hasOtherName(like.things[best])) null else Opinion(like.things[best], together[spot])
     }
 
-    internal fun score(row: FloatArray): Float {
+    /** How sure it is of each of them. What is missing to 1 is "none of them". */
+    internal fun sure(rows: List<FloatArray>): FloatArray {
+        val scores = rows.map(::score)
+        val top = max(scores.max(), 0f)
+        val all = scores.sumOf { exp((it - top).toDouble()) } + exp(-top.toDouble())
+        return FloatArray(rows.size) { (exp((scores[it] - top).toDouble()) / all).toFloat() }
+    }
+
+    private fun score(row: FloatArray): Float {
         var x = row
         layers.forEachIndexed { k, l ->
             val y = l.bias.copyOf()
@@ -57,7 +67,7 @@ class Eye private constructor(private val layers: List<Layer>) {
         /** Null when this app carries none. */
         val own: Eye? by lazy { Eye::class.java.getResourceAsStream(FILE)?.use(::read) }
 
-        /** How many layers, then for each of them: from, to, the weights and the bias. */
+        /** How many layers, and for each of them: from, to, the weights and the bias. */
         fun read(from: InputStream): Eye = DataInputStream(from.buffered()).run {
             Eye(
                 List(readInt()) {
