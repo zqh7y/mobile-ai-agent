@@ -30,7 +30,7 @@ internal object FormField {
 
     /** It says itself what belongs into it, or nothing but a number stands in a field with a name or an example. Then nobody is written to. */
     fun isFilled(look: Look, t: SentText.Typed): Boolean {
-        val i = look.screen.nodes.indexOfFirst { it === t.field }.takeIf { it >= 0 } ?: return false
+        val i = nodeOf(look, t) ?: return false
         val said = listOfNotNull(t.field.hint, look.face(i).label, t.field.description).filter(String::isNotBlank)
         if (said.isEmpty() || says(said)) return false
         // Whole sentences are for somebody, whatever the field says.
@@ -50,6 +50,21 @@ internal object FormField {
         }
     }
 
+    fun hintOf(look: Look, t: SentText.Typed): String? = t.field.hint ?: nodeOf(look, t)?.let { look.face(it).label } ?: t.field.description
+
+    /** A list with something written in it lies above the field and doesn't hold it, like the messages of a chat. A form scrolls with its fields. */
+    fun isBelowLines(look: Look, t: SentText.Typed): Boolean {
+        val s = look.screen
+        val field = nodeOf(look, t) ?: return true
+        return s.nodes.indices.any { i ->
+            val n = s.nodes[i]
+            (n.scrollable || n.role.holdsRows) && look.visible(i) && !s.isAbove(i, field) && n.box.centerY < t.field.box.top &&
+                n.box.height * LIST >= s.height && s.below(i).any { !s.nodes[it].text.isNullOrBlank() }
+        }
+    }
+
+    private fun nodeOf(look: Look, t: SentText.Typed): Int? = look.screen.nodes.indexOfFirst { it === t.field }.takeIf { it >= 0 }
+
     fun isOne(hint: String?): Boolean = asks(hint ?: return false) in asked
 
     private fun says(said: List<String>): Boolean = said.any { s -> Clean.words(Clean.text(s)).let { w -> w.indices.any { messages.lengthAt(w, it) > 0 } } }
@@ -57,4 +72,7 @@ internal object FormField {
     private fun asks(hint: String): String = Clean.words(Clean.text(hint)).filterNot(little::contains).joinToString(" ")
 
     private const val A_NAME = 2
+
+    /** A list is at least this part of the page. */
+    private const val LIST = 6
 }

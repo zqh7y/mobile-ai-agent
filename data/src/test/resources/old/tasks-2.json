@@ -28,7 +28,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": "signed by com.example.chat"
+                        "signer": "signed by com.example.chat",
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -39,7 +41,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -50,7 +53,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s2",
@@ -172,7 +176,8 @@
                             "order": 1,
                             "things": 5,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": true,
@@ -212,7 +217,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3612
@@ -236,7 +243,8 @@
                             ]
                         },
                         "title": 572030947098057823,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -247,7 +255,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s3",
@@ -343,7 +352,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -383,7 +393,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -394,7 +406,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -405,7 +418,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s4",
@@ -521,7 +535,8 @@
                             "order": 1,
                             "things": 4,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -563,7 +578,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 2785
@@ -582,7 +599,8 @@
                             ]
                         },
                         "title": -7357898604525865948,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -593,7 +611,8 @@
                     "person": "Open Погода",
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s5",
@@ -676,7 +695,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -716,7 +736,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 2977
@@ -735,7 +757,8 @@
                             ]
                         },
                         "title": 2328731200116532306,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -746,7 +769,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s6",
@@ -847,7 +871,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -887,7 +912,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -898,7 +925,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -909,7 +937,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s7",
@@ -1032,7 +1061,8 @@
                             "order": 1,
                             "things": 8,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1072,7 +1102,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3801
@@ -1083,7 +1115,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1094,7 +1127,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s8",
@@ -1229,7 +1263,8 @@
                             "order": 1,
                             "things": 8,
                             "twins": 3,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1269,7 +1304,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 209
@@ -1285,7 +1322,8 @@
                             ]
                         },
                         "title": 7264181317964172297,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1296,7 +1334,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s9",
@@ -1388,7 +1427,8 @@
                             "order": 20,
                             "things": 31,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -1428,7 +1468,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3868
@@ -1453,7 +1495,8 @@
                             ]
                         },
                         "title": 2185511004337243510,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1464,7 +1507,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s10",
@@ -1596,7 +1640,8 @@
                             "order": 0,
                             "things": 5,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -1636,7 +1681,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -1647,7 +1694,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1658,7 +1706,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s11",
@@ -1790,7 +1839,8 @@
                             "order": 0,
                             "things": 5,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -1830,7 +1880,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -1844,7 +1896,8 @@
                             "texts": []
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1855,7 +1908,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s12",
@@ -1881,7 +1935,9 @@
                         "isWide": false,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3194
@@ -1892,7 +1948,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1903,7 +1960,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s13",
@@ -1929,7 +1987,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 2320
@@ -1940,7 +2000,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1951,7 +2012,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s14",
@@ -1977,7 +2039,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": "signed by com.example.weather"
+                        "signer": "signed by com.example.weather",
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3146
@@ -1988,7 +2052,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -1999,7 +2064,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s15",
@@ -2102,7 +2168,8 @@
                             "order": 1,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2142,7 +2209,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": "MONEY",
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 613
@@ -2161,7 +2230,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -2172,7 +2242,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s16",
@@ -2269,7 +2340,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -2309,7 +2381,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": "PASSWORD",
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 627
@@ -2329,7 +2403,8 @@
                             "texts": []
                         },
                         "title": -6719572097637998078,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -2340,7 +2415,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s17",
@@ -2453,7 +2529,8 @@
                             "order": 0,
                             "things": 7,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2493,7 +2570,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 2729
@@ -2514,7 +2593,8 @@
                             ]
                         },
                         "title": -5691091444998037695,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2525,7 +2605,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s18",
@@ -2630,7 +2711,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -2670,7 +2752,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -2681,7 +2765,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2692,7 +2777,8 @@
                     "person": "José 0",
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s19",
@@ -2790,7 +2876,8 @@
                             "order": 0,
                             "things": 2,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -2834,7 +2921,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 2001
@@ -2845,7 +2934,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": []
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2856,7 +2946,8 @@
                     "person": "José 0",
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s20",
@@ -2882,7 +2973,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3879
@@ -2893,7 +2986,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -2904,7 +2998,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s21",
@@ -3045,7 +3140,8 @@
                             "order": 6,
                             "things": 7,
                             "twins": 5,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -3085,7 +3181,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": "CHOSEN",
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 1252
@@ -3105,7 +3203,8 @@
                             "texts": []
                         },
                         "title": -6719572097637998078,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -3116,7 +3215,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s22",
@@ -3230,7 +3330,8 @@
                             "order": 2,
                             "things": 6,
                             "twins": 1,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -3270,7 +3371,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 629
@@ -3292,7 +3395,8 @@
                             ]
                         },
                         "title": 5395429561040936369,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3303,7 +3407,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s23",
@@ -3407,7 +3512,13 @@
                             "order": 2,
                             "things": 5,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": [
+                                92,
+                                -56,
+                                92,
+                                56
+                            ]
                         },
                         "after": null,
                         "rtl": false,
@@ -3447,7 +3558,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 229
@@ -3465,7 +3578,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3476,7 +3590,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 }
             ],
             "groups": [
@@ -3594,7 +3709,8 @@
                                         "order": 0,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -3739,7 +3855,8 @@
                                         "order": 1,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -3890,7 +4007,8 @@
                                         "order": 2,
                                         "things": 7,
                                         "twins": 0,
-                                        "can": 17
+                                        "can": 17,
+                                        "signs": null
                                     },
                                     "after": null,
                                     "rtl": false,
@@ -3958,7 +4076,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": "signed by org.example.notes"
+                        "signer": "signed by org.example.notes",
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -3969,7 +4089,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -3980,7 +4101,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s2",
@@ -4080,7 +4202,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -4120,7 +4243,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -4131,7 +4256,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4142,7 +4268,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s3",
@@ -4242,7 +4369,8 @@
                             "order": 0,
                             "things": 1,
                             "twins": 0,
-                            "can": 25
+                            "can": 25,
+                            "signs": []
                         },
                         "after": null,
                         "rtl": false,
@@ -4282,7 +4410,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -4302,7 +4432,8 @@
                             ]
                         },
                         "title": -1259291396452953633,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4313,7 +4444,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 }
             ],
             "groups": [],
@@ -4352,7 +4484,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": null,
-                        "signer": "signed by net.example.music"
+                        "signer": "signed by net.example.music",
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 0
@@ -4363,7 +4497,8 @@
                         "silent": false,
                         "screen": null,
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "APP",
                     "byFinger": false,
@@ -4374,7 +4509,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 },
                 {
                     "id": "s2",
@@ -4512,7 +4648,8 @@
                             "order": 0,
                             "things": 3,
                             "twins": 0,
-                            "can": 17
+                            "can": 17,
+                            "signs": null
                         },
                         "after": null,
                         "rtl": false,
@@ -4552,7 +4689,9 @@
                         "isWide": null,
                         "twice": false,
                         "yourTurn": "MONEY",
-                        "signer": null
+                        "signer": null,
+                        "stood": null,
+                        "way": []
                     },
                     "wait": {
                         "shownMillis": 3915
@@ -4574,7 +4713,8 @@
                             ]
                         },
                         "title": null,
-                        "shows": []
+                        "shows": [],
+                        "hides": null
                     },
                     "doer": "USER",
                     "byFinger": false,
@@ -4585,7 +4725,8 @@
                     "person": null,
                     "learnedAt": 0,
                     "first": null,
-                    "doubt": null
+                    "doubt": null,
+                    "onto": null
                 }
             ],
             "groups": [],

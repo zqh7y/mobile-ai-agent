@@ -27,6 +27,8 @@ class Touch(
     val tracks: List<Track>,
     /** Did a real finger do it? Null when Android doesn't say. It only does since version 12. */
     val finger: Boolean?,
+    /** So long one finger stood still on something before it moved on with it. 0 when it was too short to pick anything up. */
+    val stood: Long = 0,
 )
 
 /**
@@ -44,11 +46,17 @@ internal class Glass(
     private val taken: () -> Unit,
     /** May a second press belong to the one at this place? Then the first one waits for it. */
     private val mayBeTwo: (x: Float, y: Float) -> Boolean,
+    /** Is there only a drawing at this place? Then a finger that moves slowly is passed on slowly. */
+    private val draws: (x: Float, y: Float) -> Boolean = { _, _ -> false },
 ) : View(context) {
     private class Finger(val id: Int, val began: Long) {
         val points = ArrayList<Pair<Float, Float>>()
         var last = began
         var stoodSince = began
+
+        /** When it began to move, and from which point on. */
+        var leftAt = -1L
+        var left = 0
     }
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
@@ -142,7 +150,8 @@ internal class Glass(
         if (t.kind == TouchKind.TAP && t.finger != false && mayBeTwo(t.x, t.y)) {
             first = t
             // Not by the view: one that is just going away wouldn't do it any more, and the press would be lost.
-            main.postDelayed(alone, ViewConfiguration.getDoubleTapTimeout().toLong())
+            // A busy phone tells of the second press late. It is the time of the press that counts.
+            main.postDelayed(alone, ViewConfiguration.getDoubleTapTimeout() + LATE)
         } else {
             touched(t)
         }
@@ -175,6 +184,10 @@ internal class Glass(
         if (last == null || hypot(p.first - last.first, p.second - last.second) >= 2f) {
             f.points += p
             f.stoodSince = now
+            if (f.leftAt < 0 && f.points[0].let { (x, y) -> hypot(p.first - x, p.second - y) } > slop) {
+                f.leftAt = now
+                f.left = f.points.lastIndex
+            }
         }
         f.last = now
     }
@@ -191,27 +204,39 @@ internal class Glass(
             millis >= ViewConfiguration.getLongPressTimeout() -> TouchKind.HOLD
             else -> TouchKind.TAP
         }
+        val stood = if (kind == TouchKind.MOVE) (first.leftAt - began).takeIf { it >= ViewConfiguration.getLongPressTimeout() } ?: 0 else 0
+        val longest = if (kind == TouchKind.MOVE && millis > LONGEST && draws(a.first, a.second)) DRAWING else LONGEST
         val tracks = when (kind) {
             TouchKind.TAP -> listOf(Track(listOf(a), 0, Press.TAP_MILLIS))
 
             TouchKind.HOLD -> listOf(Track(listOf(a), 0, millis.coerceIn(Press.HOLD_MILLIS, 3_000)))
 
-            else -> fingers.map { f ->
-                val points = if (f.points.size >
-                    MOST_POINTS
-                ) {
-                    f.points.filterIndexed { i, _ -> i % (f.points.size / MOST_POINTS + 1) == 0 } + f.points.last()
-                } else {
-                    f.points
+            else -> if (stood > 0) {
+                listOf(carried(first, stood))
+            } else {
+                fingers.map { f ->
+                    val points = few(f.points)
+                    // A finger that stood still before it went up was dragging, not throwing. Passed on slowly it doesn't throw either.
+                    val dragged = f.last - f.stoodSince > STOOD
+                    val length = (f.last - f.began).coerceIn(SHORTEST, longest)
+                    Track(points.toList(), (f.began - began).coerceAtMost(LONGEST), if (dragged) length.coerceAtLeast(SLOW) else length)
                 }
-                // A finger that stood still before it went up was dragging, not throwing. Passed on slowly it doesn't throw either.
-                val stood = f.last - f.stoodSince > STOOD
-                val length = (f.last - f.began).coerceIn(SHORTEST, LONGEST)
-                Track(points.toList(), (f.began - began).coerceAtMost(LONGEST), if (stood) length.coerceAtLeast(SLOW) else length)
             }
         }
-        return Touch(kind, a.first, a.second, b.first, b.second, began, millis, tracks, finger)
+        return Touch(kind, a.first, a.second, b.first, b.second, began, millis, tracks, finger, stood)
     }
+
+    private fun few(all: List<Pair<Float, Float>>): List<Pair<Float, Float>> =
+        if (all.size > MOST_POINTS) all.filterIndexed { i, _ -> i % (all.size / MOST_POINTS + 1) == 0 } + all.last() else all
+
+    /** The app gets the whole rest, or it would scroll where he picked something up. */
+    private fun carried(f: Finger, stood: Long): Track = Track(
+        listOf(f.points[0]) + few(f.points.drop(f.left)),
+        0,
+        (f.last - f.leftAt).coerceIn(SLOW, DRAWING),
+        stands = (stood + Press.HOLD_MORE).coerceAtMost(LONGEST_HOLD),
+        rests = (f.last - f.stoodSince).coerceIn(0, Press.REST_MILLIS),
+    )
 
     private companion object {
         const val MOST_POINTS = 60
@@ -219,7 +244,12 @@ internal class Glass(
         const val SHORTEST = 40L
         const val SLOW = 450L
         const val LONGEST = 900L
+
+        /** A letter that is written by hand takes this long at most. */
+        const val DRAWING = 8_000L
+        const val LONGEST_HOLD = 3_000L
         const val MOST_BETWEEN = 320L
+        const val LATE = 150L
     }
 }
 

@@ -21,6 +21,9 @@ object Clean {
     private const val HALF = 400
     private const val GAP = " … "
 
+    /** So much of an endless number is kept at each end. Every sign more costs the search for prices time. */
+    private const val ENDS = 10
+
     /** Longer than any card, account or phone number that a person writes. */
     private val endless = Regex("[\\d\\s.,:;'’/()+*#=_-]{41,}")
 
@@ -31,7 +34,7 @@ object Clean {
     fun short(raw: String): String {
         if (raw.length <= 40) return raw
         val t = if (raw.length <= 2 * HALF + GAP.length) raw else raw.take(HALF) + GAP + raw.takeLast(HALF)
-        return endless.replace(t) { it.value.take(20) + it.value.takeLast(20) }
+        return endless.replace(t) { it.value.take(ENDS) + it.value.takeLast(ENDS) }
     }
 
     /** Cleaned text, or an empty string. */
@@ -167,12 +170,17 @@ object Numbers {
     )
     private val any = Regex("\\d+(?:[.,]\\d+)*")
 
+    /** The same text is often asked about several times in a row. */
+    @Volatile
+    private var latest: Pair<String, String>? = null
+
     /** The text without parts that change by themselves: counters, prices, times, dates. */
     fun withoutChanging(clean: String): String {
         if (clean.none { it.isDigit() }) return clean
+        latest?.let { (text, answer) -> if (text == clean) return answer }
         var t = clean
         for (r in changing) t = r.replace(t, " ")
-        return tidy(t)
+        return tidy(t).also { latest = clean to it }
     }
 
     private const val UNITS =

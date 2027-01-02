@@ -69,6 +69,8 @@
     <string name="your_turn_nameless">Ваш ход: нажмите следующую кнопку сами. Потом я продолжу.</string>
     <!-- Read aloud. A step like "Swipe up" -->
     <string name="your_turn_step">Ваш ход: %1$s. Пока экран читается вслух, у меня это не получается. Потом нажмите «Продолжить».</string>
+    <!-- A step like "Hold “Milk” and move it to “Bread”" -->
+    <string name="your_turn_do">Ваш ход: %1$s. Потом нажмите «Продолжить».</string>
     <!-- A sentence that stands beside the button today and not in the show -->
     <string name="your_turn_news">Новое на странице: «%1$s». Ваш ход: нажмите кнопку, если это подходит.</string>
     <string name="your_password">Ваш ход: введите пароль.</string>
@@ -101,6 +103,10 @@
     <string name="step_twice_at">Дважды нажать %1$s</string>
     <string name="step_hold">Удерживать «%1$s»</string>
     <string name="step_hold_at">Удерживать кнопку %1$s</string>
+    <string name="step_carry">Удерживать «%1$s» и перенести к «%2$s»</string>
+    <string name="step_carry_at">Удерживать «%1$s» и положить %2$s</string>
+    <string name="step_pull_held">Удерживать %1$s и потянуть</string>
+    <string name="step_draw">Провести линию %1$s</string>
     <string name="step_on">Включить «%1$s»</string>
     <string name="step_off">Выключить «%1$s»</string>
     <string name="step_flip">Переключить «%1$s»</string>
@@ -124,6 +130,7 @@
     <string name="step_home">На главный экран</string>
     <string name="step_you_press">Вы нажимаете «%1$s»</string>
     <string name="step_you_press_at">Вы нажимаете кнопку %1$s</string>
+    <string name="step_you_carry">Вы переносите «%1$s»</string>
     <string name="step_you_password">Вы вводите пароль</string>
     <string name="step_you_code">Вы вводите код</string>
     <string name="step_you_type">Вы пишете сами</string>

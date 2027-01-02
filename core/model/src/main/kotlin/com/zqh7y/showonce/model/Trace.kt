@@ -33,8 +33,23 @@ enum class TouchKind {
 
 @Serializable
 @SerialName("touch")
-data class RawTouch(override val at: Long, val kind: TouchKind, val x: Int = -1, val y: Int = -1, val toX: Int = -1, val toY: Int = -1, val millis: Long = 0) :
-    Raw
+data class RawTouch(
+    override val at: Long,
+    val kind: TouchKind,
+    val x: Int = -1,
+    val y: Int = -1,
+    val toX: Int = -1,
+    val toY: Int = -1,
+    val millis: Long = 0,
+    /** So long the finger stood still before it moved. It is a part of [millis]. */
+    val stood: Long = 0,
+    /** Where the finger came by between the first place and the last, in order. */
+    val via: List<Dot> = emptyList(),
+) : Raw
+
+/** A point on the screen of this phone. */
+@Serializable
+data class Dot(val x: Int, val y: Int)
 
 @Serializable
 @SerialName("screen")

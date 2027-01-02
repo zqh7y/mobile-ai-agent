@@ -107,6 +107,11 @@ data class Sight(
     val twins: Int = 0,
     /** Can it be pressed, held, checked, written into, used now, and is it chosen? One bit for each. */
     val can: Int = 0,
+    /**
+     * It has no name. Where the others without one lay in its line or grid, one after the other: how far from the left and how far
+     * below it, in thousandths of the page. The net doesn't see this. Null for a button with a name, and in tasks from before.
+     */
+    val signs: List<Int>? = null,
 )
 
 /** Everything the app remembers about one pressed button so that it can find it again. */

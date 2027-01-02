@@ -1212,6 +1212,8 @@ internal class MadeUpPhone(val job: DayJob, val day: Int, val twist: Twist) : Wo
 
             is Action.SwipeOver -> offset = maxOf(0, offset + if (a.swipe == Swipe.UP) maxOf(1, fit - 1) else -maxOf(1, fit - 1))
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> hasFocus = false
 
             Action.Back -> when {

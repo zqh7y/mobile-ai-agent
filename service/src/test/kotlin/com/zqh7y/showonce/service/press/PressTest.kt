@@ -200,6 +200,51 @@ class PressTest {
     }
 
     @Test
+    fun `a thing is held and carried in one go, and only when both are still the same`() {
+        var milk = 0
+        var bread = 0
+        fun page(last: String = "Bread") = Page {
+            list(box = Box(0, 200, 1_080, 2_000)) {
+                milk = row(box = Box(0, 200, 1_080, 400)) { text("Milk", box = Box(40, 240, 400, 360)) }
+                row(box = Box(0, 400, 1_080, 600)) { text("Eggs", box = Box(40, 440, 400, 560)) }
+                bread = row(box = Box(0, 600, 1_080, 800)) { text(last, box = Box(40, 640, 400, 760)) }
+            }
+        }
+        fun Page.carry(until: Float = 700f) =
+            press.press(Target.Carry(snapshot, look, milk, bread, listOf(500f to 300f, 500f to until), stands = 800, millis = 600), Reason.RUN)
+        page().carry()
+        val stroke = shadowOf(service).gesturesDispatched.single().description().also { assertThat(it.strokeCount).isEqualTo(1) }.getStroke(0)
+        val way = PathMeasure(stroke.path, false)
+        fun at(millis: Long) = FloatArray(2).also { way.getPosTan(way.length * millis / stroke.duration, it, null) }[1]
+        assertThat(stroke.duration).isEqualTo(800 + 600 + Press.REST_MILLIS)
+        for (still in listOf(0L, 400L, 790L)) assertThat(at(still)).isWithin(4f).of(300f)
+        assertThat(at(1_100)).isWithin(20f).of(500f)
+        for (still in listOf(1_410L, 1_500L, 1_600L)) assertThat(at(still)).isWithin(4f).of(700f)
+
+        // Out of the page, or something else lies there by now.
+        assertThat(page().carry(until = 5_000f)).isEqualTo(Outcome.CHANGED)
+        assertThat(page().also { it.live[bread].isVisibleToUser = false }.carry()).isEqualTo(Outcome.CHANGED)
+        assertThat(page().also { shadowOf(it.live[milk]).setRefreshReturnValue(false) }.carry()).isEqualTo(Outcome.CHANGED)
+        assertThat(page("Slide to pay").carry()).isEqualTo(Outcome.CHANGED)
+        assertThat(shadowOf(service).gesturesDispatched).hasSize(1)
+    }
+
+    /** Older phones ask only ten times a second where the finger is. */
+    @Test
+    @Config(sdk = [33])
+    fun `a drawn line keeps its corners, and a throw stays as quick as it was`() {
+        val page = Page { text("Draw a house", box = Box(0, 0, 400, 80)) }
+        val house = listOf(200f to 1_000f, 200f to 600f, 400f to 400f, 600f to 600f, 600f to 1_000f)
+        press.press(Target.Fingers(listOf(Track(house, 0, 500, turns = true)), page.look), Reason.RUN)
+        press.press(Target.Fingers(listOf(Track(house, 0, 120))), Reason.PASSED_ON)
+        val (drawn, thrown) = shadowOf(service).gesturesDispatched.map { it.description().getStroke(0) }
+        assertThat(thrown.duration).isEqualTo(120)
+        val way = PathMeasure(drawn.path, false)
+        val seen = ((0..drawn.duration step 100) + drawn.duration).map { t -> FloatArray(2).also { way.getPosTan(way.length * t / drawn.duration, it, null) }.let { it[0] to it[1] } }
+        for ((x, y) in house) assertThat(seen.any { (a, b) -> kotlin.math.hypot(a - x, b - y) < 12 }).isTrue()
+    }
+
+    @Test
     fun `our own things leave the place before the finger comes`() {
         val asked = ArrayList<Pair<Box, Int>>()
         val careful = Press(service, Handler(Looper.getMainLooper()), clock, { running }, { noTouch }, { asked += it to shadowOf(service).gesturesDispatched.size })

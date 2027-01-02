@@ -92,7 +92,16 @@ object Groups {
         return Reach.isSame(a, b)
     }
 
-    private fun isSamePull(v: StepValues, w: StepValues): Boolean = near(v.x, v.y, w.x, w.y) && near(v.toX, v.toY, w.toX, w.toY)
+    private fun isSamePull(v: StepValues, w: StepValues): Boolean = near(v.x, v.y, w.x, w.y) && near(v.toX, v.toY, w.toX, w.toY) &&
+        (v.stood == null) == (w.stood == null) && v.way.size == w.way.size && v.way.indices.all { near(v.way[it].x, v.way[it].y, w.way[it].x, w.way[it].y) }
+
+    /** Brought to the same thing, or to the same place when nothing with a name lies there. */
+    private fun isSameTarget(a: Step, b: Step): Boolean {
+        val p = a.onto
+        val q = b.onto
+        if (p == null || q == null) return p == null && q == null && near(a.values.toX, a.values.toY, b.values.toX, b.values.toY)
+        return p.viewId == q.viewId && p.row?.name == q.row?.name && p.name == q.name
+    }
 
     private fun near(x: Float?, y: Float?, otherX: Float?, otherY: Float?): Boolean =
         hypot((x ?: 0f) - (otherX ?: 0f), (y ?: 0f) - (otherY ?: 0f)) < SAME_PLACE
@@ -112,6 +121,7 @@ object Groups {
             else -> Unit
         }
         if (x == null || y == null || x.packageName != y.packageName || x.role != y.role) return false
+        if (a.isCarried != b.isCarried || a.isCarried && !isSameTarget(a, b)) return false
         if (a.kind == StepKind.PICK_IN_LIST) return x.row?.listId == y.row?.listId
         // "Add" beside Milk is not "Add" beside Rye bread. A group remembers only one of them.
         if (!Compare.names(x.row?.name.orEmpty(), y.row?.name.orEmpty()) && x.row?.name != y.row?.name) return false

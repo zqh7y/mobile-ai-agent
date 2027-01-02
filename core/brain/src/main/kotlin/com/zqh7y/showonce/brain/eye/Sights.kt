@@ -50,11 +50,14 @@ internal class Sights(private val look: Look, private val hash: WordHash) {
             place = row?.let { (list, r) -> s.children(list).indexOf(r) } ?: -1,
             order = things.count { it < i && s.nodes[it].role == n.role },
             things = things.size,
-            twins = if (name.isEmpty()) 0 else things.count { it != i && name(look.face(it)) == name },
+            twins = twins(i),
             can = listOf(n.clickable, n.longClickable, n.checkable, n.editable, n.enabled, n.selected)
                 .foldIndexed(0) { b, all, yes -> if (yes) all or (1 shl b) else all },
         )
     }
+
+    /** So many others have the same name. */
+    fun twins(i: Int): Int = name(look.face(i)).let { name -> if (name.isEmpty()) 0 else things.count { it != i && name(look.face(it)) == name } }
 
     private fun said(j: Int): String = s.nodes[j].let { it.text ?: it.description }.orEmpty()
 

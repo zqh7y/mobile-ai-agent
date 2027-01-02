@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.zqh7y.showonce.brain.Ways
 import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.brain.watch.InOrder
 import com.zqh7y.showonce.brain.watch.Order
@@ -12,6 +13,7 @@ import com.zqh7y.showonce.brain.watch.ShowEnd
 import com.zqh7y.showonce.brain.watch.Sign
 import com.zqh7y.showonce.brain.watch.WatchMind
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Dot
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
@@ -442,7 +444,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             // What was bare a second ago may be full by now, and he pressed something he sees.
             val known = !dirty && snapshot?.let(::isBare) != true || lookNow()
             tellAll()
-            val touch = RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis)
+            val touch = RawTouch(t.downAt, t.kind, t.x.toInt(), t.y.toInt(), t.toX.toInt(), t.toY.toInt(), t.millis, t.stood, between(t))
             when {
                 known || stillKnows(t) -> {
                     give(Sign.OnGlass(t.downAt, touch))
@@ -467,6 +469,12 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             plan(AFTER_CLICK)
         }
     }
+
+    /** Where a finger that moved came by. */
+    private fun between(t: Touch): List<Dot> =
+        if (t.kind != TouchKind.MOVE) emptyList() else t.tracks.single().points.drop(1).dropLast(1).map { (x, y) -> Dot(x.toInt(), y.toInt()) }
+
+    private fun draws(x: Float, y: Float): Boolean = snapshot?.screen?.let { !it.hidden && Ways.isOnDrawing(it, x.toInt(), y.toInt()) } == true
 
     /**
      * Reads the page a finger on the glass is on. The app hasn't got the touch yet, so it may take a moment. False when
@@ -589,7 +597,7 @@ internal class Watcher(private val body: Body, private val mind: WatchMind, priv
             old.whenFree { body.overlays.remove(old) }
             return
         }
-        val g = Glass(body.words.context, clock, ::onScreen, ::onGlass, ::taken, ::mayBeTwo)
+        val g = Glass(body.words.context, clock, ::onScreen, ::onGlass, ::taken, ::mayBeTwo, ::draws)
         val byHand = body.overlays.appArea() != null
         val p = body.overlays.window(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, LayoutParams.FLAG_NOT_TOUCH_MODAL, whole = byHand)
         p.gravity = Gravity.TOP or Gravity.START

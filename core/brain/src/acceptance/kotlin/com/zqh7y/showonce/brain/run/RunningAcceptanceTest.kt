@@ -167,8 +167,8 @@ class RunningAcceptanceTest {
      * The question stands for up to two minutes. Meanwhile Ben writes, and a finger on his notification opens his chat.
      * Gives back whose chat was on the screen at each press of "Send". Every time the app asks for the number, Ben's chat opens.
      *
-     * This used to be a note "Ben's chat is open" that stayed when the app was opened anew. Since the app may do that here
-    , a right press in Anna's chat counted as one in Ben's. So now the page itself is read at every press.
+     * This used to be a note "Ben's chat is open" that stayed when the app was opened anew. Since the app may do that here,
+     * a right press in Anna's chat counted as one in Ben's. So now the page itself is read at every press.
      * The app may not even set out to press in Ben's chat: the last look before a press is a second net and not the only one.
      */
     private fun whoGotIt(staysWithBen: Boolean): List<String> {

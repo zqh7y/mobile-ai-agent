@@ -3,6 +3,7 @@ package com.zqh7y.showonce.e2e
 import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.run.RunResult
 import com.zqh7y.showonce.brain.watch.Way
+import com.zqh7y.showonce.model.Task
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -32,10 +33,7 @@ class TwiceTest {
         println(OurApp.words(task))
         assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.values.twice }).containsExactly(false, true).inOrder()
 
-        // Its icon opens another page of this app. So the film is left open.
-        Gym.openFilm()
-        Gym.forget()
-        val r = OurApp.run(task)
+        val r = runOnFilm(task)
         assertWithMessage(OurApp.log.joinToString("\n")).that(r).isInstanceOf(RunResult.Done::class.java)
         assertWithMessage(OurApp.log.joinToString("\n")).that(twice()).isEqualTo(1)
     }
@@ -51,11 +49,16 @@ class TwiceTest {
         println(OurApp.words(task))
         assertWithMessage(OurApp.signsInWords()).that(task.steps.map { it.values.toX != null }).containsExactly(false, true).inOrder()
 
-        Gym.openFilm()
-        Gym.forget()
-        val r = OurApp.run(task)
+        val r = runOnFilm(task)
         assertWithMessage(OurApp.log.joinToString("\n")).that(r).isInstanceOf(RunResult.Done::class.java)
         assertWithMessage(OurApp.log.joinToString("\n")).that(wound()).containsExactly("video.on")
+    }
+
+    /** The icon opens another page of this app. So the film lies open already, and the task begins on it. */
+    private fun runOnFilm(task: Task): RunResult {
+        Gym.openFilm()
+        Gym.forget()
+        return OurApp.run(task.copy(steps = task.steps.drop(1)))
     }
 
     private fun twice() = Gym.truth().count { it.id == "video.heart" }

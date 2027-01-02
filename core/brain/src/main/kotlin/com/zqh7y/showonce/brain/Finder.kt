@@ -1,5 +1,7 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.eye.Sights
+import com.zqh7y.showonce.brain.eye.Signs
 import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Mark
@@ -96,12 +98,20 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
 
-        val scene = Scene(look, Ids.asOn(mark, look, hash), hash, passed = words.passed, isPassword = step.values.yourTurn == YourTurnReason.PASSWORD)
+        val scene =
+            Scene(
+                look,
+                Ids.asOn(mark, look, hash),
+                hash,
+                passed = words.passed,
+                isPassword = step.values.yourTurn == YourTurnReason.PASSWORD,
+                carries = step.isCarried,
+            )
         if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
         if (step.values.byPosition ||
-            step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null)
+            step.kind == StepKind.PICK_IN_LIST && !(inside && mark.row?.name != null) || step.isCarried && mark.row?.whole == true && mark.row?.name != null
         ) {
             return pickInList(scene, step, title, isCounting)
         }
@@ -200,7 +210,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     fun mayBe(look: Look, step: Step, node: Int, hash: WordHash): Boolean = (listOfNotNull(step.mark) + step.learned.map { it.mark }).any { m ->
         val scene = Scene(look, Ids.asOn(m, look, hash), hash)
         scene.isKnownPage && !scene.isOtherPage && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
-            popupOnTop(scene) == null
+            popupOnTop(scene) == null && !isPerhapsTwin(scene, node) && !isSwitchedAlready(scene, step)
     }
 
     private fun numbers(name: String?): List<String> = name?.let { n -> digits.findAll(n).map { it.value }.toList() }.orEmpty()
@@ -234,6 +244,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val inside: Int? = null,
         val passed: Set<Long> = emptySet(),
         val isPassword: Boolean = false,
+        /** It is held and brought somewhere else. Many apps don't tell that this can be done. */
+        val carries: Boolean = false,
     ) {
         val s = look.screen
 
@@ -329,7 +341,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             when (kind) {
                 StepKind.TYPE, StepKind.ENTER -> if (n.editable) out += i
 
-                StepKind.HOLD -> if (n.longClickable || n.clickable) out += i
+                StepKind.HOLD -> {
+                    val isQuiet = scene.carries && !scene.mark.pressable && !n.editable && look.pressable(i) == null && isThing(look, i)
+                    if (n.longClickable || n.clickable || isQuiet) out += i
+                }
 
                 // A row that lost its switch leads to another page now.
                 StepKind.SET_SWITCH -> if ((n.clickable || n.checkable) && look.stateHolder(i) != null) out += i
@@ -408,8 +423,10 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (best == TextMatch.OTHER) return Kill.OTHER_WORDS
         }
 
-        // A nameless icon with another id, while the app still uses the ids from the show: another icon.
-        if (mine.isEmpty() && mark.viewId != null && n.viewId != null && n.viewId != mark.viewId && scene.idTrust >= 0.6) return Kill.OTHER_ID
+        // A nameless icon with another id, while the app still uses the ids from the show: another icon. The word beside it isn't its own, and
+        // whatever moves up to its place stands beside that word as well.
+        val isNameless = mine.isEmpty() || !mark.role.hasState && mark.role != Role.FIELD && scene.text.isEmpty && scene.description.isEmpty
+        if (isNameless && mark.viewId != null && n.viewId != null && n.viewId != mark.viewId && scene.idTrust >= SAME_IDS) return Kill.OTHER_ID
 
         // The button of another row, for example the "Add" of another product or the switch of another alarm.
         val row = mark.row
@@ -709,6 +726,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // The right place and the right id, but words we can't read. It could say the opposite by now.
         if (step.values.dateLabel == null && !scene.mark.textVaries && isForeign(scene, best.node)) return Answer.Unsure(listOf(best))
         if (isAlmostAnotherName(scene, step, best.node) || isMaybeOtherRow(scene, best.node)) return Answer.Unsure(listOf(best))
+        if (isPerhapsTwin(scene, best.node) || hasMovedUp(scene, best.node) || isSwitchedAlready(scene, step)) return Answer.Unsure(listOf(best))
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
@@ -819,6 +837,64 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val all = listOf(scene.text, scene.description).filterNot { it.isEmpty }.flatMap { a -> theirs.map { b -> Triple(a, b, relation(scene, a, b)) } }
         val (a, b, how) = all.minByOrNull { it.third.ordinal } ?: return false
         return how == TextMatch.ALMOST && a.reading.meanings.isEmpty() && b.reading.meanings.isEmpty()
+    }
+
+    /**
+     * "Torch", and below it a line of its own that went from "Off" to "On" in the show. Today "On" stands there before anything was pressed, and
+     * "Off" nowhere. Once more would switch it off.
+     */
+    private fun isSwitchedAlready(scene: Scene, step: Step): Boolean {
+        val e = step.expected
+        if (step.kind != StepKind.PRESS || e.newScreen || e.shows.isEmpty()) return false
+        val now = scene.print.texts
+        fun turned(from: List<String>, to: List<String>): Boolean = to.any { hashOf(scene, it).let { h -> h != null && h in e.shows && h in now } } &&
+            from.map { hashOf(scene, it) }.let { all -> all.any { it in scene.mark.screen.texts } && all.none { it in now } }
+        return turned(off, on) || turned(on, off)
+    }
+
+    /** As a line of its own. On a button most of these words could mean anything. */
+    private val on = Meaning.ON.words.toList() +
+        listOf(
+            "an", "ein", "aktiv", "aktiviert", "encendido", "activado", "activé", "allumé", "ligado", "ativado",
+            "açık", "acceso", "attivo", "włączone", "تشغيل", "开", "开启", "オン", "켜짐",
+        )
+    private val off = Meaning.OFF.words.toList() +
+        listOf(
+            "aus", "inaktiv", "deaktiviert", "apagado", "desactivado", "désactivé", "éteint", "desligado", "desativado",
+            "kapalı", "spento", "disattivato", "wyłączone", "إيقاف", "关", "关闭", "オフ", "꺼짐",
+        )
+
+    /**
+     * A sign without a name of its own, and others like it lie in its line. One of them is gone or a new one is between them, so what lies
+     * at its place and beside its word may be the next one.
+     */
+    private fun hasMovedUp(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        val was = mark.sight?.takeIf { it.signs != null } ?: return false
+        // The headline of a bar is taken for the name of a card, and it stands beside every sign of the bar that is the first one.
+        if (mark.row?.name != null || mark.role == Role.FIELD || mark.role.hasState) return false
+        if (mark.viewId != null && mark.viewId == scene.s.nodes[i].viewId) return false
+        return !Signs.haveStayed(scene.look, i, was)
+    }
+
+    /**
+     * "Start" for the washer and "Start" for the dryer, and nothing but the id told them apart. Today one of them is gone, or this one has
+     * another id. So it may be the one that is left.
+     */
+    private fun isPerhapsTwin(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        val was = mark.sight?.takeIf { it.twins > 0 } ?: return false
+        if (isInOne(mark) || mark.textVaries || scene.text.isEmpty && scene.description.isEmpty) return false
+        // A tab stays in its bar, whatever goes from the page.
+        if (mark.role == Role.TAB && scene.s.nodes[i].role == Role.TAB) return false
+        val id = scene.s.nodes[i].viewId
+        if (mark.viewId != null && mark.idIsUnique && id == mark.viewId) {
+            // "start_0" is only the first one of the list, whatever stands there today.
+            return mark.viewId?.last()?.isDigit() == true && was.near.take(1).none { it in Sights(scene.look, scene.hash).of(i).near }
+        }
+        // A friend at the top of the page and in the list below it: the two have other ids, and this one has the right one.
+        if (mark.viewId != null && id == mark.viewId && mark.doublesFit + CLEARLY_BETTER <= 1) return false
+        return mark.viewId != null && id != null && id != mark.viewId && scene.idTrust >= SAME_IDS || Sights(scene.look, scene.hash).twins(i) < was.twins
     }
 
     private fun isMaybeOtherRow(scene: Scene, i: Int): Boolean {
@@ -1463,7 +1539,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             !isCounting &&
                 !CalledToday.isSameButNumber(now, row.name, title)
         }
-        if (exact.size == 1 && (isUnsureName(name(exact[0])) || isBelowOtherHeadline(scene, exact[0].node))) {
+        // In a list that is put in order by hand the line above a row is only another row, and it changes with every one that is carried.
+        val isSorted = scene.carries && !scene.mark.pressable
+        if (exact.size == 1 && (isUnsureName(name(exact[0])) || !isSorted && isBelowOtherHeadline(scene, exact[0].node))) {
             return Answer.Unsure(listOf(Candidate(pressableIn(look, exact[0].node), 0.6, emptyList())))
         }
         val isWhole = searched.all { isWhole(scene, it) }

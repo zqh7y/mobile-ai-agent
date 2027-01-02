@@ -150,6 +150,20 @@ class DistrustTest {
         assertThat(minOf(learned, people, popups)).isGreaterThan(50)
     }
 
+    @Test
+    fun `two quick presses stay two, but never on what sends`() {
+        var kept = 0
+        for (seed in 0 until 100) {
+            val task = MadeUpShow(seed).run { used(task()) }
+            val twice = task.copy(steps = task.steps.map { if (it.kind == StepKind.PRESS) it.copy(values = it.values.copy(twice = true)) else it })
+            for (s in check(twice)?.steps.orEmpty().filter { it.kind == StepKind.PRESS }) {
+                assertWithMessage("seed $seed").that(s.values.twice).isEqualTo(!s.once)
+                kept++
+            }
+        }
+        assertThat(kept).isGreaterThan(50)
+    }
+
     private fun renamed(lines: List<TaskLine>): List<TaskLine> {
         var group = 0
         return lines.map { if (it is TaskLine.Group) it.copy(id = "g${++group}") else it }

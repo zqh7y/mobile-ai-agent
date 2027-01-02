@@ -7,6 +7,7 @@ import com.zqh7y.showonce.brain.ShowContext
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Dot
 import com.zqh7y.showonce.model.Key
 import com.zqh7y.showonce.model.Node
 import com.zqh7y.showonce.model.Raw
@@ -17,7 +18,9 @@ import com.zqh7y.showonce.model.RawTouch
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenBuilder
+import com.zqh7y.showonce.model.Spot
 import com.zqh7y.showonce.model.Step
+import com.zqh7y.showonce.model.Swipe
 import com.zqh7y.showonce.model.Task
 import com.zqh7y.showonce.model.TouchKind
 import com.zqh7y.showonce.model.screen
@@ -85,6 +88,7 @@ internal class Made(val day: Day, private val kit: Made.() -> Unit) : World() {
     private val pages = LinkedHashMap<String, ScreenBuilder.() -> Unit>()
     private val names = HashMap<String, String>()
     private var onPress: (String, String?) -> Unit = { _, _ -> }
+    private var onWay: (Look, List<Pair<Float, Float>>, Long) -> Unit = { _, _, _ -> }
     private val later = ArrayList<Pair<Long, () -> Unit>>()
     var at = "home"
     var isFront = false
@@ -109,6 +113,11 @@ internal class Made(val day: Day, private val kit: Made.() -> Unit) : World() {
 
     fun press(what: (String, String?) -> Unit) {
         onPress = what
+    }
+
+    /** A finger that rests for a while and then goes this way. */
+    fun carry(what: (Look, List<Pair<Float, Float>>, Long) -> Unit) {
+        onWay = what
     }
 
     fun go(page: String) = after(day.turn) { at = page }
@@ -170,6 +179,10 @@ internal class Made(val day: Day, private val kit: Made.() -> Unit) : World() {
                 note("back")
                 if (at == "home") isFront = false else at = "home"
             }
+
+            is Action.Carry -> onWay(Look(on), a.way(Look(on)), a.stood ?: 0)
+
+            is Action.SwipeOver -> onWay(Look(on), a.way(on.width, on.height), a.stood ?: 0)
 
             is Action.Write -> {
                 val n = on.nodes[checkNotNull(node)]
@@ -327,6 +340,21 @@ internal class Hands(private val app: Made) {
     fun pull(x: Int, y: Int, toX: Int, toY: Int, millis: Long = 300) {
         now += 1_500
         raw += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, millis)
+        see()
+    }
+
+    /** The finger rests, goes this way, and the app does with it what it does. */
+    fun carry(way: List<Pair<Int, Int>>, stood: Long = 600, millis: Long = 400) {
+        now += 1_500
+        val (x, y) = way.first()
+        val (toX, toY) = way.last()
+        raw += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, stood + millis, stood, way.subList(1, way.lastIndex).map { (a, b) -> Dot(a, b) })
+        val s = app.screen(now)
+        val parts = way.map { (a, b) -> a.toFloat() / s.width to b.toFloat() / s.height }
+        val via = parts.subList(1, parts.lastIndex).map { (a, b) -> Spot(a, b) }
+        val (from, to) = parts.first() to parts.last()
+        app.act(Action.SwipeOver(Swipe.UP, from.first, from.second, to.first, to.second, millis, stood, via), s, null, now)
+        now += 2_000
         see()
     }
 

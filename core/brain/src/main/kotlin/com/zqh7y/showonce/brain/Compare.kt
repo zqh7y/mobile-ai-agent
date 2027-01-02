@@ -103,6 +103,9 @@ object Compare {
         r.meanings.any { it in making } && (r.rest.isNotEmpty() || r.meanings.any { it !in making }) && r.rest.all { it in things }
     }
 
+    /** "Add a glass", "New": something more comes with it, every time. */
+    internal fun adds(name: String): Boolean = Meaning.read(Clean.words(Clean.text(name))).meanings.any { it == Meaning.ADD || it == Meaning.CREATE }
+
     private val making = setOf(Meaning.ADD, Meaning.CREATE, Meaning.EDIT)
 
     /** What a form is there for, besides everything that has a page of its own in many apps. */
@@ -270,6 +273,8 @@ object Compare {
         // "Delete" and "Delete profile" are two very different buttons.
         if (meant.isEmpty() || meant.any { it in heavy }) return false
         val more = long.reading.meanings - meant
+        // "Open profile" shows one. "Open account" and "Add account" begin something new.
+        if (l.any { it in accounts } && meant.any { it in begins }) return false
         return long.reading.meanings.containsAll(meant) && more.all { it in nouns } &&
             long.reading.rest.all { it in fillers || it in plainNouns }
     }
@@ -284,6 +289,8 @@ object Compare {
         "changes", "page", "screen", "изменения", "страницу", "שינויים", "зміни", "cambios", "modifications", "änderungen",
         "alterações", "modifiche", "değişiklikleri", "zmiany",
     )
+    private val begins = setOf(Meaning.OPEN, Meaning.ADD, Meaning.CREATE, Meaning.START)
+    private val accounts = setOf("account", "аккаунт", "חשבון", "cuenta", "compte", "konto", "hesap", "conto", "conta")
     private val heavy = setOf(
         Meaning.DELETE, Meaning.REMOVE, Meaning.BLOCK, Meaning.LEAVE, Meaning.UNINSTALL, Meaning.LOGOUT, Meaning.CLOSE, Meaning.STOP,
         Meaning.END,

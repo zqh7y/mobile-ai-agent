@@ -65,6 +65,44 @@ class GlassTest {
         assertThat(touches[2].tracks).hasSize(2)
     }
 
+    @Test
+    fun `a finger that rests and then moves is passed on with its whole rest, a quick one as before`() {
+        event(MotionEvent.ACTION_DOWN, 1_000, 100f to 200f)
+        event(MotionEvent.ACTION_MOVE, 1_300, 103f to 202f)
+        event(MotionEvent.ACTION_MOVE, 1_650, 100f to 260f)
+        event(MotionEvent.ACTION_MOVE, 1_900, 100f to 500f)
+        event(MotionEvent.ACTION_UP, 2_250, 100f to 800f)
+        event(MotionEvent.ACTION_DOWN, 3_000, 100f to 900f)
+        event(MotionEvent.ACTION_MOVE, 3_150, 100f to 860f)
+        event(MotionEvent.ACTION_UP, 5_300, 100f to 300f)
+        val (held, quick) = touches
+        assertThat(held.kind).isEqualTo(TouchKind.MOVE)
+        assertThat(held.stood).isEqualTo(650)
+        assertThat(held.millis).isEqualTo(1_250)
+        val track = held.tracks.single()
+        assertThat(track.stands).isEqualTo(800)
+        assertThat(track.millis).isEqualTo(600)
+        assertThat(track.points.first()).isEqualTo(100f to 200f)
+        assertThat(track.points.last()).isEqualTo(100f to 800f)
+        assertThat(quick.stood).isEqualTo(0)
+        assertThat(quick.tracks.single().let { listOf(it.stands, it.rests, it.millis) }).containsExactly(0L, 0L, 900L).inOrder()
+    }
+
+    @Test
+    fun `a letter on a drawing takes its time`() {
+        val board = Glass(ApplicationProvider.getApplicationContext(), clock, {}, { touches += it }, { taken++ }, { _, _ -> false }, { _, y -> y < 1_000 })
+        fun draw(y: Float) {
+            fun send(action: Int, at: Long, x: Float, y: Float) = board.onTouchEvent(MotionEvent.obtain(1_000, at, action, x, y, 0))
+            send(MotionEvent.ACTION_DOWN, 1_000, 100f, y)
+            for (k in 1..200) send(MotionEvent.ACTION_MOVE, 1_000L + k * 10, 100f + k * 2, y + k % 50)
+            send(MotionEvent.ACTION_UP, 3_010, 500f, y)
+        }
+        draw(300f)
+        draw(1_100f)
+        assertThat(touches.map { it.tracks.single().millis }).containsExactly(2_010L, 900L).inOrder()
+        assertThat(touches[0].tracks.single().points.size).isIn(40..62)
+    }
+
     private fun tap(at: Long, x: Float, y: Float) {
         event(MotionEvent.ACTION_DOWN, at, x to y)
         event(MotionEvent.ACTION_UP, at + 60, x to y)
@@ -83,7 +121,7 @@ class GlassTest {
         assertThat(t.millis).isEqualTo(240)
         tap(3_000, 300f, 1_100f)
         assertThat(touches).hasSize(1)
-        pass(400)
+        pass(500)
         assertThat(touches.last().kind).isEqualTo(TouchKind.TAP)
         assertThat(touches).hasSize(2)
     }
@@ -96,7 +134,7 @@ class GlassTest {
         assertThat(gone).isEqualTo(0)
         tap(1_180, 300f, 1_500f)
         assertThat(touches.map { it.y }).containsExactly(1_100f)
-        pass(400)
+        pass(500)
         assertThat(touches.map { it.y }).containsExactly(1_100f, 1_500f).inOrder()
         assertThat(touches.all { it.kind == TouchKind.TAP }).isTrue()
         assertThat(gone).isEqualTo(1)

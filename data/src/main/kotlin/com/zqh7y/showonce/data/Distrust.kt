@@ -87,8 +87,10 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         // And what was learned from the answers of somebody else is asked for again.
         val v = if (group == null && s.first == null) s.values else s.values.copy(byPosition = false)
         val mark = s.mark?.takeIf { s.kind in onButtons || s.kind == StepKind.YOUR_TURN }?.let(::mark)
+        // What it is put down on can be a button just as well.
+        val onto = s.onto?.takeIf { s.isCarried }?.let(::mark)
         val people = if (s.kind == StepKind.PICK_IN_LIST) group?.members.orEmpty().mapNotNull { it.marks[s.id] } else emptyList()
-        val rules = mark?.let { rules(it, s.kind) }.orEmpty() + listOfNotNull(v.appPackage?.let { rule(alone(app(it), null)) })
+        val rules = listOfNotNull(mark, onto).flatMap { rules(it, s.kind) } + listOfNotNull(v.appPackage?.let { rule(alone(app(it), null)) })
         // At these the show ends. And a person whose name is a danger never gets into a group.
         insist(rules.all { it.yourTurn != null } && people.all { rules(it, s.kind).isEmpty() })
         val turn = v.yourTurn?.takeIf { y -> rules.isEmpty() || rules.any { it.yourTurn == y } }
@@ -107,7 +109,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         }
         insist(mark != null || turn != null || kind !in onButtons)
         val sends = kind == StepKind.ENTER && Danger.isSentWithEnter(mark)
-        val once = s.once || turn == null && (sends || kind in pressing && (listOfNotNull(mark) + people).any(::isOnce))
+        val once = s.once || turn == null && (sends || kind in pressing && (listOfNotNull(mark, onto) + people).any(::isOnce))
         if (s.sometimes && (kind != StepKind.PRESS || turn != null || once)) return null
         print(s.expected.screen)
         return Step(
@@ -115,7 +117,7 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             kind = kind,
             // Only a field asks for something. On a button nobody would look for it, but the user would read it.
             mark = if (kind in writing || mark?.role == Role.FIELD) mark else mark?.copy(hint = null),
-            values = values(kind, v).copy(yourTurn = turn),
+            values = values(kind, v).let { it.copy(yourTurn = turn, twice = it.twice && !once) },
             wait = WaitProfile(s.wait.shownMillis.coerceIn(0, LONGEST_WAIT)),
             expected = s.expected,
             doer = if (turn == null) Doer.APP else Doer.USER,
@@ -126,6 +128,24 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             person = s.person?.let(::text),
             // Only the user of this phone can say that a button neither pays nor deletes. So he is asked once more.
             doubt = null,
+            onto = onto?.takeIf { kind == StepKind.HOLD }?.copy(hint = null),
+        )
+    }
+
+    /** From one place to another: where the finger came down, where it went up, and everything between. */
+    private fun way(v: StepValues): StepValues {
+        insist(v.way.size <= StepValues.MOST_SPOTS)
+        return StepValues(
+            appPackage = app(v.appPackage),
+            swipe = v.swipe ?: throw Never(),
+            x = part(v.x),
+            y = part(v.y),
+            toX = part(v.toX),
+            toY = part(v.toY),
+            millis = v.millis?.coerceIn(0, LONGEST_WAY),
+            isWide = v.isWide,
+            stood = v.stood?.coerceIn(0, LONGEST_WAY),
+            way = v.way.onEach { part(it.x) + part(it.y) },
         )
     }
 
@@ -144,11 +164,20 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
 
         StepKind.PICK_DATE -> StepValues(date = v.date, dateLabel = v.dateLabel).also(::sameDay)
 
-        StepKind.SWIPE -> StepValues(appPackage = app(v.appPackage), swipe = v.swipe ?: throw Never(), x = part(v.x), y = part(v.y))
+        StepKind.SWIPE -> if (v.toX == null && v.toY == null) {
+            StepValues(appPackage = app(v.appPackage), swipe = v.swipe ?: throw Never(), x = part(v.x), y = part(v.y))
+        } else {
+            way(v)
+        }
 
-        StepKind.PRESS_PLACE -> StepValues(appPackage = app(v.appPackage), x = part(v.x), y = part(v.y), isWide = v.isWide)
+        StepKind.PRESS_PLACE -> StepValues(appPackage = app(v.appPackage), x = part(v.x), y = part(v.y), isWide = v.isWide, twice = v.twice)
 
-        StepKind.PRESS, StepKind.HOLD, StepKind.ENTER, StepKind.BACK, StepKind.HOME, StepKind.YOUR_TURN -> StepValues()
+        StepKind.HOLD -> if (v.toX == null && v.toY == null) StepValues() else way(v).copy(way = emptyList())
+
+        // Two quick presses like something on a film.
+        StepKind.PRESS -> StepValues(twice = v.twice)
+
+        StepKind.ENTER, StepKind.BACK, StepKind.HOME, StepKind.YOUR_TURN -> StepValues()
     }
 
     /** The label is what gets pressed, the date is what the user reads. */
@@ -319,6 +348,9 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
         const val LONGEST_NAME = 100
         const val LONGEST_TEXT = 20_000
         const val LONGEST_WAIT = 60_000L
+
+        /** No finger draws longer than that. */
+        const val LONGEST_WAY = 10_000L
         const val MOST_PEOPLE = 200
 
         /** Steps in one run, counted once for every person. That is more than an hour of work. */

@@ -21,6 +21,7 @@ import com.zqh7y.showonce.brain.watch.Order
 import com.zqh7y.showonce.brain.watch.WatchMind
 import com.zqh7y.showonce.brain.watch.Way
 import com.zqh7y.showonce.model.Box
+import com.zqh7y.showonce.model.Doer
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.SoFar
 import com.zqh7y.showonce.model.StepKind
@@ -32,6 +33,7 @@ import com.zqh7y.showonce.service.R
 import com.zqh7y.showonce.service.over.Answer
 import com.zqh7y.showonce.service.over.DotPlace
 import com.zqh7y.showonce.service.over.Hand
+import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.press.Reason
 import com.zqh7y.showonce.service.press.Target
 import com.zqh7y.showonce.service.press.Track
@@ -336,6 +338,8 @@ internal class Runner(
 
             is Action.Enter -> s.nodes[a.node].box
 
+            is Action.Carry -> s.nodes[a.node].box
+
             is Action.PressPlace -> {
                 val x = (a.x * s.width).toInt()
                 val y = (a.y * s.height).toInt()
@@ -390,7 +394,10 @@ internal class Runner(
 
             is Action.PressPlace -> a.way(s.width, s.height).single().let { (x, y) -> press(Target.Place(last, x, y, a.twice)) }
 
-            is Action.SwipeOver -> press(Target.Fingers(listOf(Track(a.way(s.width, s.height), 0, a.millis ?: SWIPE_MILLIS)), last))
+            is Action.SwipeOver -> press(Target.Fingers(listOf(track(a, a.way(s.width, s.height))), last))
+
+            is Action.Carry ->
+                press(Target.Carry(snapshot, last, a.node, a.onto, a.way(last), (a.stood ?: 0) + Press.HOLD_MORE, a.millis ?: SWIPE_MILLIS))
 
             is Action.Scroll -> press(Target.Scroller(snapshot, last, a.node, a.forward))
 
@@ -403,6 +410,12 @@ internal class Runner(
                 Outcome.DONE
             }
         }
+    }
+
+    private fun track(a: Action.SwipeOver, way: List<Pair<Float, Float>>): Track = a.stood.let { stood ->
+        val millis = a.millis ?: SWIPE_MILLIS
+        val turns = a.via.isNotEmpty()
+        if (stood == null) Track(way, 0, millis, turns = turns) else Track(way, 0, millis, stood + Press.HOLD_MORE, Press.REST_MILLIS, turns)
     }
 
     /** The ring was on the screen, and perhaps something was written down. Meanwhile the page can be another one. */
@@ -507,7 +520,11 @@ internal class Runner(
 
             else -> if (e.news != null) {
                 words.getString(R.string.your_turn_news, e.news.orEmpty().let { if (it.length > NEWS) it.take(NEWS).trim() + "…" else it })
-            } else if (body.aloud.isOn && (e.step.kind == StepKind.SWIPE || e.step.kind == StepKind.PRESS_PLACE)) {
+            } else if (!body.aloud.isOn && e.step.values.toX != null) {
+                // One word on a button wouldn't tell him what to do.
+                val what = body.words.of(Sentences.of(e.step.copy(doer = Doer.APP, sometimes = false))).replaceFirstChar(Char::lowercaseChar)
+                words.getString(R.string.your_turn_do, what)
+            } else if (body.aloud.isOn && (e.step.isCarried || e.step.kind == StepKind.SWIPE || e.step.kind == StepKind.PRESS_PLACE)) {
                 // A drawn finger doesn't work now, and there is no button to name.
                 words.getString(R.string.your_turn_step, body.words.of(Sentences.of(e.step)).replaceFirstChar(Char::lowercaseChar))
             } else if (name != null) {
@@ -519,7 +536,8 @@ internal class Runner(
         val typing = e.reason.isTyping
         // What the user typed can't be seen, and must not be, and a slide isn't heard like a press. So he says when it is done.
         val isSlid = e.look?.let { l -> e.node?.let { Guard.isSlider(l, it) } } == true
-        val goOn = if (typing || isSlid || box == null) Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) } else null
+        val isHeard = !typing && !isSlid && box != null && e.step.values.toX == null
+        val goOn = if (isHeard) null else Answer(words.getString(R.string.choice_go_on), acts = true) { answer(RunEvent.GoOn(now())) }
         main {
             keyboard(false)
             body.overlays.unask()

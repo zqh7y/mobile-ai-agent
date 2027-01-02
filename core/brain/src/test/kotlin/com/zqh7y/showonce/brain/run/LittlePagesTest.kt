@@ -133,4 +133,197 @@ internal class LittlePagesTest {
         assertThat(isChat("Translation", Role.BUTTON)).isTrue()
         assertThat(isChat("Message", Role.SWITCH)).isTrue()
     }
+
+    /** A cup with "1/26" above a page full of counters. */
+    private fun cups(day: Int) = Made(Day(day)) {
+        page("home", "Steps") {
+            text("Steps", id = null, box = Box(40, 120, 600, 220))
+            group(clickable = true, box = Box(780, 150, 1_040, 270)) {
+                node(Node(description = "Achievements", box = Box(800, 180, 850, 230)))
+                text("${day + 1}/26", id = null, box = Box(870, 180, 1_000, 240))
+            }
+            listOf("Today", "This week", "This month").forEachIndexed { k, name ->
+                group(clickable = true, box = Box(40, 400 + k * 300, 1_040, 660 + k * 300)) {
+                    text("${day * 7 + k}", id = null, box = Box(80, 430 + k * 300, 300, 500 + k * 300))
+                    text(name, id = null, box = Box(80, 520 + k * 300, 500, 590 + k * 300))
+                }
+            }
+        }
+        page("item", "Achievements") { text("All cups", id = null, box = Box(40, 120, 600, 220)) }
+        press { what, _ ->
+            got += what
+            go("item")
+        }
+    }
+
+    @Test
+    fun `a button that counts how far he has come is the same one tomorrow`() {
+        val task = shown(cups(0)) { touch("cup", false) { l, i -> l.screen.nodes[i].clickable && l.screen.below(i).any { l.screen.nodes[it].text == "1/26" } } }
+        for (day in 1..2) {
+            val app = cups(day)
+            val phone = FakePhone(app, RunMachine(eye = null))
+            phone.run(task)
+            assertThat(phone.questions).isEmpty()
+            assertThat(app.got).hasSize(1)
+        }
+    }
+
+    /** Asks once whether it may look something up, and then never again. */
+    private fun lookUp(day: Int, answer: String, asks: Boolean) = Made(Day(day)) {
+        page("home", "Network") {
+            text("Network", id = null, box = Box(40, 120, 600, 220))
+            listOf("Wi-Fi", "Address", "Speed").forEachIndexed { k, name -> button(name, id = null, box = Box(40, 300 + k * 200, 1_040, 460 + k * 200)) }
+        }
+        page("ask", "Look up") {
+            text("Look up", id = null, box = Box(100, 800, 900, 880))
+            text("This sends your address to a service. Do you want to proceed?", id = null, box = Box(100, 900, 980, 1_100))
+            button("Cancel", id = null, box = Box(100, 1_200, 500, 1_340))
+            button(answer, id = null, box = Box(560, 1_200, 980, 1_340))
+        }
+        page("item", "Your address") {
+            listOf("Your address", "City", "Provider", "Region").forEachIndexed { k, name -> text(name, id = null, box = Box(40, 120 + k * 120, 900, 220 + k * 120)) }
+            button("Ping", id = null, box = Box(40, 800, 1_040, 960))
+        }
+        press { what, _ ->
+            got += what
+            if (what == "Address") go(if (asks) "ask" else "item")
+            if (what == answer) go("item")
+        }
+    }
+
+    @Test
+    fun `a question between two pages that came only on the first day is left out`() {
+        for (answer in listOf("Allow", "Continue", "Разрешить")) {
+            val task = shown(lookUp(0, answer, asks = true)) {
+                tap("Address")
+                tap(answer)
+                tap("Ping")
+            }
+            val app = lookUp(1, answer, asks = false)
+            val phone = FakePhone(app, RunMachine(eye = null))
+            phone.run(task)
+            assertThat(phone.questions).isEmpty()
+            assertThat(app.got).containsExactly("Address", "Ping").inOrder()
+            val again = lookUp(2, answer, asks = true)
+            FakePhone(again, RunMachine(eye = null)).run(task)
+            assertThat(again.got).containsExactly("Address", answer, "Ping").inOrder()
+        }
+    }
+
+    private fun folded(day: Int, open: Boolean) = Made(Day(day)) {
+        this["open"] = "$open"
+        page("home", "Game") {
+            text("Game", id = null, box = Box(40, 120, 600, 220))
+            group(clickable = true, box = Box(40, 300, 1_040, 460)) { text("Pass & play", id = null, box = Box(80, 340, 600, 420)) }
+            if (this@Made["open"] == "true") {
+                listOf("Rounds", "Names", "First player").forEachIndexed { k, name -> text(name, id = null, box = Box(80, 500 + k * 80, 700, 560 + k * 80)) }
+                button("First to five", id = null, box = Box(80, 800, 1_000, 940))
+            }
+            listOf("Help", "Sound", "Colours", "Language", "Statistics", "About this game").forEachIndexed { k, name ->
+                button(name, id = null, box = Box(40, 1_200 + k * 150, 1_040, 1_330 + k * 150))
+            }
+        }
+        page("item", "Round one") { text("Go", id = null, box = Box(40, 120, 600, 220)) }
+        press { what, _ ->
+            got += what
+            if (what == "Pass & play") this["open"] = "${this["open"] != "true"}"
+            if (what == "First to five") go("item")
+        }
+    }
+
+    @Test
+    fun `what was left unfolded isn't folded up again`() {
+        val task = shown(folded(0, open = false)) {
+            touch("fold", false) { l, i -> l.face(i).name == "Pass & play" }
+            tap("First to five")
+        }
+        for (open in listOf(true, false)) {
+            val app = folded(1, open)
+            val phone = FakePhone(app, RunMachine(eye = null))
+            phone.run(task)
+            assertThat(phone.questions).isEmpty()
+            assertThat(app.got).isEqualTo(listOfNotNull("Pass & play".takeIf { !open }, "First to five"))
+        }
+    }
+
+    /** Home, "Settings", "Sound", "Louder". The app opens on [at], and [throwsOut] sends him back to its first page once. */
+    private fun deep(day: Int, at: String = "home", throwsOut: Boolean = false) = Made(Day(day)) {
+        fun lines(title: String, vararg names: String) = page(title.lowercase(), title) {
+            text(title, id = null, box = Box(40, 120, 600, 220))
+            names.forEachIndexed { k, name -> button(name, id = null, box = Box(40, 300 + k * 160, 1_040, 440 + k * 160)) }
+        }
+        page("home", "Player") {
+            text("Player", id = null, box = Box(40, 120, 600, 220))
+            listOf("Albums", "Songs", "Lists", "Settings").forEachIndexed { k, name -> button(name, id = null, box = Box(40, 300 + k * 160, 1_040, 440 + k * 160)) }
+        }
+        lines("Settings", "Display", "Sound", "Storage", "About")
+        lines("Sound", "Softer", "Louder", "Reset volume", "Test tone")
+        if (at != "home") go(at)
+        press { what, _ ->
+            got += what
+            if (what == "Sound" && throwsOut && this["thrown"] != "yes") {
+                this["thrown"] = "yes"
+                go("home")
+            } else if (what in listOf("Settings", "Sound")) {
+                go(what.lowercase())
+            }
+        }
+    }
+
+    @Test
+    fun `thrown back to the first page it walks the same way once more`() {
+        val task = shown(deep(0)) {
+            tap("Settings")
+            tap("Sound")
+            tap("Louder")
+        }
+        val app = deep(1, throwsOut = true)
+        val phone = FakePhone(app, RunMachine(eye = null))
+        phone.run(task)
+        assertThat(phone.questions).isEmpty()
+        assertThat(app.got).containsExactly("Settings", "Sound", "Settings", "Sound", "Louder").inOrder()
+    }
+
+    @Test
+    fun `left open two pages further it goes on from there`() {
+        val task = shown(deep(0)) {
+            tap("Settings")
+            tap("Sound")
+            tap("Louder")
+        }
+        val app = deep(1, at = "sound")
+        val phone = FakePhone(app, RunMachine(eye = null))
+        phone.run(task)
+        assertThat(phone.questions).isEmpty()
+        assertThat(app.got.last()).isEqualTo("Louder")
+        assertThat(app.got.count { it == "Louder" }).isEqualTo(1)
+    }
+
+    /** Three games in a row. Below them stands what the chosen one is about, and only a frame shows which one it is. */
+    private fun games(day: Int, chosen: String = "Slant") = Made(Day(day)) {
+        val about = mapOf("Slant" to "Fill every square", "Bridges" to "Join the islands", "Balance" to "Even the scales")
+        this["chosen"] = chosen
+        page("home", "Games") {
+            text("Games", id = null, box = Box(40, 120, 600, 220))
+            about.keys.forEachIndexed { k, name -> button(name, id = null, box = Box(40, 300 + k * 160, 1_040, 440 + k * 160)) }
+            text(about.getValue(this@Made["chosen"].orEmpty()), id = null, box = Box(40, 900, 1_000, 980))
+            listOf("Today", "Calendar", "Help").forEachIndexed { k, name -> text(name, id = null, box = Box(40, 1_100 + k * 120, 1_000, 1_180 + k * 120)) }
+        }
+        press { what, _ ->
+            got += what
+            if (what in about) this["chosen"] = what
+        }
+    }
+
+    @Test
+    fun `what is chosen since yesterday needs no answer`() {
+        val task = shown(games(0)) { tap("Bridges") }
+        for (chosen in listOf("Bridges", "Slant")) {
+            val app = games(1, chosen)
+            val phone = FakePhone(app, RunMachine(eye = null))
+            phone.run(task)
+            assertThat(phone.questions).isEmpty()
+            assertThat(app.got).containsExactly("Bridges")
+        }
+    }
 }

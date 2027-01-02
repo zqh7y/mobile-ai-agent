@@ -1080,6 +1080,8 @@ internal class Phone5(val job: Job5, val day: Int, val snag: Snag) : World() {
 
             is Action.SwipeOver -> scroll(a.swipe == Swipe.UP)
 
+            is Action.Carry -> Unit
+
             Action.HideKeyboard -> focus = null
 
             Action.Back -> goesBack()

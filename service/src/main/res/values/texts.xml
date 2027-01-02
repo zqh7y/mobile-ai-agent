@@ -67,6 +67,8 @@
     <string name="your_turn_nameless">Your turn: press the next button yourself. Then I’ll go on.</string>
     <!-- Read aloud. A step like "Swipe up" -->
     <string name="your_turn_step">Your turn: %1$s. I can’t do that while the screen is read aloud. Then press Go on.</string>
+    <!-- A step like "Hold “Milk” and move it to “Bread”" -->
+    <string name="your_turn_do">Your turn: %1$s. Then press Go on.</string>
     <!-- A sentence that stands beside the button today and not in the show -->
     <string name="your_turn_news">New here: “%1$s”. Your turn: press the button if that’s fine.</string>
     <string name="your_password">Your turn: type the password.</string>
@@ -100,6 +102,10 @@
     <string name="step_twice_at">Tap twice %1$s</string>
     <string name="step_hold">Hold “%1$s”</string>
     <string name="step_hold_at">Hold the button %1$s</string>
+    <string name="step_carry">Hold “%1$s” and move it to “%2$s”</string>
+    <string name="step_carry_at">Hold “%1$s” and put it %2$s</string>
+    <string name="step_pull_held">Hold %1$s and pull</string>
+    <string name="step_draw">Draw the line %1$s</string>
     <string name="step_on">Turn on “%1$s”</string>
     <string name="step_off">Turn off “%1$s”</string>
     <string name="step_flip">Flip “%1$s”</string>
@@ -123,6 +129,7 @@
     <string name="step_home">Go to the home screen</string>
     <string name="step_you_press">You press “%1$s”</string>
     <string name="step_you_press_at">You press the button %1$s</string>
+    <string name="step_you_carry">You move “%1$s”</string>
     <string name="step_you_password">You type the password</string>
     <string name="step_you_code">You type the code</string>
     <string name="step_you_type">You type it yourself</string>

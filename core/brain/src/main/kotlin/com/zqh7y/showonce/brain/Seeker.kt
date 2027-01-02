@@ -128,6 +128,8 @@ class Seeker(
     private val stood: Set<Long> = emptySet(),
     /** The page on which the step before ended. In the show he may have moved it before he pressed, and then it lay there with other words. */
     private val arrived: ScreenPrint? = null,
+    /** The page on which the step before was pressed, when that press opened a new one. */
+    private val left: ScreenPrint? = null,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -626,7 +628,7 @@ class Seeker(
             }
             // More on top can push away most of what was there in the show. Looking further down costs less than going back.
             val isAlike = known >= ALIKE && (scrolling != null || passed >= patience.beforeGoingBack / 2)
-            val isArrived = backs == 0 && !reopened && (scrolling != null || sameAs(arrived, look) >= KNOWN_SCREEN)
+            val isArrived = backs == 0 && !reopened && (scrolling != null || sameAs(arrived, look) >= KNOWN_SCREEN || isFarther(look))
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
             val mayScroll =
@@ -689,6 +691,13 @@ class Seeker(
         }
         return Move.AskShow
     }
+
+    /**
+     * The press before led to this page, and it has a word of the show. He may have been far down on it before anybody could look: then
+     * nearly all words are others. Looking further down costs nothing, and going back would lead away from it.
+     */
+    private fun isFarther(look: Look): Boolean =
+        left != null && arrived != null && sameAs(left, look) < ALIKE && arrived.texts.any { it !in left.texts && it in look.print(hash).texts }
 
     /** What stands in a list is no part of what a page is known by, so the lists behind two tabs can look like one page. */
     private fun isOtherList(reason: NotHere): Boolean = reason == NotHere.ROW_NOT_SEEN && step.person == null && !oneOfMany

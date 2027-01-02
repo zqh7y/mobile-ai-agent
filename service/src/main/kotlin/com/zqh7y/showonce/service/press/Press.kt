@@ -2,7 +2,6 @@ package com.zqh7y.showonce.service.press
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
@@ -35,8 +34,20 @@ enum class Reason {
     ASKED,
 }
 
-/** One finger on its way. A finger that stands still has one point. */
-class Track(val points: List<Pair<Float, Float>>, val startsAfter: Long, val millis: Long)
+/**
+ * One finger on its way. A finger that stands still has one point.
+ * @property stands so long it rests on the first point before it goes, and the phone takes that for a long press
+ * @property rests so long it stays on the last point before it goes up, so that nothing is thrown
+ * @property turns does every point in between count? Of a finger on the glass they are only what Android told, and a throw stays a throw
+ */
+class Track(
+    val points: List<Pair<Float, Float>>,
+    val startsAfter: Long,
+    val millis: Long,
+    val stands: Long = 0,
+    val rests: Long = 0,
+    val turns: Boolean = false,
+)
 
 /** Everything that can be pressed. */
 sealed interface Target {
@@ -60,6 +71,12 @@ sealed interface Target {
 
     /** @param look the page it is on. Only what the user did himself is passed on without one. */
     class Fingers(val tracks: List<Track>, val look: Look? = null) : Target
+
+    /**
+     * Holds something and brings it somewhere else in one go.
+     * @param onto what it is put down on, or null when only the place counts
+     */
+    class Carry(val at: Snapshot, val look: Look, val node: Int, val onto: Int?, val way: List<Pair<Float, Float>>, val stands: Long, val millis: Long) : Target
     data object Back : Target
     data object Home : Target
 }
@@ -129,6 +146,7 @@ class Press(
             is Target.EnterKey -> enter(target, reason)
             is Target.Scroller -> scroll(target, reason)
             is Target.Place -> place(target, reason)
+            is Target.Carry -> carry(target, reason)
             is Target.Fingers -> if (reason == Reason.RUN && !mayMove(target)) Outcome.CHANGED else fingers(target.tracks, reason)
             Target.Back -> global(AccessibilityService.GLOBAL_ACTION_BACK, reason)
             Target.Home -> global(AccessibilityService.GLOBAL_ACTION_HOME, reason)
@@ -145,6 +163,7 @@ class Press(
             is Target.EnterKey -> t.look
             is Target.Scroller -> t.look
             is Target.Place -> t.look
+            is Target.Carry -> t.look
             is Target.Fingers -> t.look ?: return true
             Target.Back, Target.Home -> return false
         }
@@ -354,6 +373,28 @@ class Press(
     /** A notification that slid in would get the finger, and with it whatever it opens. */
     private fun meetsNotice(look: Look, way: List<Pair<Float, Float>>): Boolean = way.any { (x, y) -> look.noticeAt(x.toInt(), y.toInt()) != null }
 
+    /** Both have to be the ones that were seen, and nothing else may lie where the finger comes down. */
+    private fun carry(t: Target.Carry, reason: Reason): Outcome {
+        allowed(t.at, t.look, t.node, reason) ?: return Outcome.CHANGED
+        if (t.onto != null) allowed(t.at, t.look, t.onto, reason) ?: return Outcome.CHANGED
+        val s = t.look.screen
+        val (x, y) = t.way.first().let { (x, y) -> x.toInt() to y.toInt() }
+        val hit = t.look.at(x, y)
+        val isIn =
+            hit != null &&
+                (
+                    takesPress(t.look, t.node, hit) ||
+                        t.look.rowOf(t.node)?.second?.let { it == hit || s.isAbove(it, hit) && t.look.pressable(hit) == null } == true
+                    )
+        if (!isIn || t.way.any { (a, b) -> !t.look.area.contains(a.toInt(), b.toInt()) || isOnKeys(t.look, a.toInt(), b.toInt()) }) return Outcome.CHANGED
+        val track = Track(t.way, 0, t.millis.coerceIn(SLOWLY, SLOWEST), t.stands.coerceIn(HOLD_MILLIS, LONG_HOLD), REST_MILLIS)
+        val fingers = Target.Fingers(listOf(track), t.look)
+        if (reason == Reason.RUN && !mayMove(fingers) || Guard.bar(t.look, t.way) != null) return Outcome.CHANGED
+        return fingers(fingers.tracks, reason)
+    }
+
+    private fun isOnKeys(look: Look, x: Int, y: Int): Boolean = look.screen.keyboard?.box?.contains(x, y) == true
+
     private fun taps(at: Pair<Float, Float>, twice: Boolean): List<Track> =
         listOfNotNull(Track(listOf(at), 0, TAP_MILLIS), Track(listOf(at), SECOND_TAP, TAP_MILLIS).takeIf { twice })
 
@@ -362,10 +403,11 @@ class Press(
         if (reason == Reason.RUN) {
             tracks.forEach { t -> t.points.first().let { (x, y) -> makeRoom(Box(x.toInt() - 1, y.toInt() - 1, x.toInt() + 1, y.toInt() + 1)) } }
         }
+        val strokes = tracks.map { Stroke.of(it) }
         val gesture = GestureDescription.Builder().apply {
-            for (t in tracks) addStroke(GestureDescription.StrokeDescription(path(t), t.startsAfter, t.millis.coerceAtLeast(1)))
+            for (s in strokes) addStroke(GestureDescription.StrokeDescription(s.path, s.startsAfter, s.millis.coerceAtLeast(1)))
         }.build()
-        val whole = tracks.maxOf { it.startsAfter + it.millis }
+        val whole = strokes.maxOf { it.startsAfter + it.millis }
         val end = CountDownLatch(1)
         var result = Outcome.REFUSED
         val callback = object : AccessibilityService.GestureResultCallback() {
@@ -396,12 +438,6 @@ class Press(
         return result
     }
 
-    private fun path(t: Track): Path = Path().apply {
-        val (x, y) = t.points.first()
-        moveTo(x.coerceAtLeast(0f), y.coerceAtLeast(0f))
-        t.points.drop(1).forEach { (a, b) -> lineTo(a.coerceAtLeast(0f), b.coerceAtLeast(0f)) }
-    }
-
     private fun pause(millis: Long) {
         try {
             Thread.sleep(millis)
@@ -416,6 +452,13 @@ class Press(
         /** Android takes two presses for one thing when the second begins 40 to 300 milliseconds after the first ended. */
         const val SECOND_TAP = 190L
         const val HOLD_MILLIS = 750L
+
+        /** A phone that is busy notices a long press a little later. */
+        const val HOLD_MORE = 150L
+        const val REST_MILLIS = 200L
+        private const val LONG_HOLD = 3_000L
+        private const val SLOWLY = 400L
+        private const val SLOWEST = 3_000L
         private const val SCROLL_MILLIS = 320L
 
         /** Android tells about a touch a little later than it happens. */

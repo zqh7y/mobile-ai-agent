@@ -492,9 +492,15 @@ class Look(private val raw: Screen) {
         return nodes.indices.any { t ->
             t != i && visible(t) && nodes[t].role == nodes[i].role && nodes[t].clickable == nodes[i].clickable && nodes[t].window == nodes[i].window &&
                 nodes[t].viewId?.filterNot(Char::isDigit) == id && !screen.isAbove(t, i) && !screen.isAbove(i, t) &&
-                own(t).let { it.clean != mine.clean && it.clean.any(Char::isDigit) && (it.bare == mine.bare || isDated && Numbers.hasDay(it.clean)) }
+                own(t).let {
+                    it.clean != mine.clean && it.clean.any(Char::isDigit) &&
+                        (it.bare == mine.bare && numbers(it) == numbers(mine) || isDated && Numbers.hasDay(it.clean))
+                }
         }
     }
+
+    /** "1/26" says how far somebody has come. It has nothing in common with a "0" that stands elsewhere on the page. */
+    private fun numbers(l: Label): Int = NUMBER.findAll(l.clean).count()
 
     /** What the thing itself is called, without what stands next to it. */
     private fun own(i: Int): Label = face(i).let { f -> f.title?.let(::Label) ?: f.textLabel.takeUnless { it.isEmpty } ?: f.descriptionLabel }
@@ -1394,7 +1400,9 @@ class Look(private val raw: Screen) {
         val top = apps.maxByOrNull { it.layer }
         top != null && apps.any { it !== top && it.packageName == top.packageName && it.box.contains(top.box) } ||
             // Below a dialog of Android itself only the dialog is told about.
-            top != null && apps.size == 1 && top.box.width * 100 <= screen.width * 96 && top.box.height * 100 <= screen.height * 90
+            top != null && apps.size == 1 && top.box.width * 100 <= screen.width * 96 &&
+            // A long one goes nearly from the top to the bottom, and only a gap on both sides is left.
+            (top.box.height * 100 <= screen.height * 90 || top.box.left > 0 && top.box.right < screen.width && screen.height > screen.width)
     }
 
     /** There is nothing on the page that could be pressed: it is still loading, or it is one big drawing like a game. */
@@ -1531,6 +1539,9 @@ class Look(private val raw: Screen) {
 
         /** About as high as one line of text. */
         private const val LINE = 60
+
+        /** "9:30" and "1,000" are one number, "1/26" are two. */
+        private val NUMBER = Regex("\\d+(?:[.,:]\\d+)*")
 
         private val dropdown = WordList(
             "dropdown", "drop down", "раскрывающееся меню", "раскрывающийся список", "выпадающее меню", "выпадающий список", "תפריט נפתח", "רשימה נפתחת",
