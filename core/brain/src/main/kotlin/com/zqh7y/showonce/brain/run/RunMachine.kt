@@ -470,6 +470,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         closing = null
         hisPress = null
         askedAt = -1
+        guessedAt = -1
         ledAt = -1
         walks.clear()
         pointedAt.clear()
@@ -1366,7 +1367,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             notes += RunNote.Already(step)
             next(now)
         } else {
-            otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: elsewhereOnTheWay(i, look, now) ?: ask(i, Question.Show(step), now)
+            otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: elsewhereOnTheWay(i, look, now)
+                ?: guess(i, step, look)?.let { ask(i, Question.Which(step, listOf(it), look), now).also { guessedAt = i } }
+                ?: ask(i, Question.Show(step), now)
         }
 
         is Move.NobodyThere -> skipPerson(i, RunNote.Skipped(personOf(i) ?: step.mark?.row?.name.orEmpty()), now)
@@ -3444,7 +3447,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             !step.isTyping && step.doer == Doer.APP && ledOn(s.i, step, on, look) -> Sign.PERHAPS
 
             // Two alike buttons don't become one because one of them is out of sight.
-            q !is Question.Show || finger || step.doer != Doer.APP || unasked >= MOST_UNASKED -> null
+            q !is Question.Show && guessedAt != s.i || finger || step.doer != Doer.APP || unasked >= MOST_UNASKED -> null
 
             answer is Answer.Found && finder.find(on, step, hash) is Answer.NotHereYet ->
                 Sign.CAME.takeIf { on.screen.packageName == look.screen.packageName || losesNothing(s.i) }
@@ -3491,9 +3494,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (step.doer != Doer.APP || step.once || reach.out[i] || step.kind !in recognisable || leadsToSomebody(i)) return null
         if (steps[i].key in recognised) return null
         val it = eye?.find(step, look, hash)?.takeIf { o -> o.sure >= SURE } ?: return null
-        val n = look.screen.nodes[it.node]
-        if (!n.enabled || n.editable || Guard.press(look, it.node) != null || Guard.perhaps(look, it.node).isNotEmpty()) return null
-        if (Danger.isOnce(look, it.node) || otherNameOnTop(i, step, look) != null) return null
+        if (look.screen.nodes[it.node].editable || !isHarmlessThing(i, step, look, it.node)) return null
         // Two things are called the same today. Which one he meant can't be seen from how they look.
         if (hasTwin(look, it.node) || !finder.mayBe(look, step, it.node, hash)) return null
         // It had no name of its own in the show. With one today, or in a web page that often tells its names late, it may be something else.
@@ -3503,6 +3504,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (step.kind == StepKind.SET_SWITCH && look.stateHolder(it.node) == null) return null
         // "The newest or this one?" is about what he means, not about what it looks like.
         if (step.first != null || look.rowOf(it.node)?.let { (list, row) -> isOlder(look, list, row, step) } == true) return null
+        if (hasNumberBeside(look, it.node)) return null
         recognised += steps[i].key
         val c = Chosen(look, it.node)
         // The step begins anew, and that forgets every choice. So the choice comes after it.
@@ -3510,6 +3512,25 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         chosen = c
         advice = i to c
         return go
+    }
+
+    private fun isHarmlessThing(i: Int, step: Step, look: Look, node: Int): Boolean = look.screen.nodes[node].enabled &&
+        Guard.press(look, node) == null && Guard.perhaps(look, node).isEmpty() && !Danger.isOnce(look, node) && otherNameOnTop(i, step, look) == null
+
+    /** At this step he wasn't left to search alone. */
+    private var guessedAt = -1
+
+    /**
+     * Before he has to look for it himself: "Is it this one?" The rules say no to pressing it, and so the app only points at it. He can
+     * still press anything else on the page, so a wrong guess takes nothing from him. Never where somebody could get something.
+     */
+    private fun guess(i: Int, step: Step, look: Look): Int? {
+        if (step.doer != Doer.APP || step.once || reach.out[i] || leadsToSomebody(i) || guessedAt == i) return null
+        if (!step.isTyping && step.kind !in recognisable) return null
+        val node = eye?.find(step, look, hash)?.takeIf { it.sure >= LIKELY }?.node ?: return null
+        if (look.screen.nodes[node].editable != step.isTyping || !isHarmlessThing(i, step, look, node)) return null
+        if (step.kind == StepKind.SET_SWITCH && look.stateHolder(node) == null) return null
+        return node.takeIf { finder.mayAskFor(look, step, it, hash) }
     }
 
     /** A sign without a name that lies somewhere else today could be any other sign. */
@@ -3522,6 +3543,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val w = look.screen.width.toFloat()
         val h = look.screen.height.toFloat()
         return abs(n.box.centerX / w - (m.place.left + m.place.right) / 2) < STAYED && abs(n.box.centerY / h - (m.place.top + m.place.bottom) / 2) < STAYED
+    }
+
+    /** A menu with "2 January" above the "1 January" from the show, and no list around them: the newest one may be meant here as well. */
+    private fun hasNumberBeside(look: Look, node: Int): Boolean {
+        val name = ownName(look, node)?.takeIf { it.any(Char::isDigit) } ?: return false
+        return look.screen.nodes.indices.any { i ->
+            i != node && look.visible(i) && look.pressable(i) == i &&
+                ownName(look, i)?.let { it != name && Numbers.without(it) == Numbers.without(name) } == true
+        }
     }
 
     private fun hasTwin(look: Look, node: Int): Boolean {
@@ -4388,8 +4418,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val outOfRow = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK, StepKind.PICK_IN_LIST)
         private val offPage = setOf(StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK)
 
-        /** So sure the net has to be. Below that the user is asked. */
-        private const val SURE = 0.9f
+        /**
+         * So sure the net has to be. Below that the user is asked. In apps it didn't know, and before the rules have their say, it then takes
+         * another thing for the button in 3 of 1,000 cases or less when the button isn't on the page at all.
+         */
+        private const val SURE = 0.95f
+
+        /** For pointing at something this is enough. Somebody in a hurry says yes to whatever is shown, so it has to be right nearly every time. */
+        private const val LIKELY = 0.8f
 
         /** As a part of the screen. */
         private const val STAYED = 0.05f

@@ -984,7 +984,8 @@ open class WatchMind(
         val before = t.before ?: return
         val old = before.screen.packageName
         val new = s.screen.packageName
-        if (isToldByPage(t, now, out, isFresh = t.isSame || s.changed?.let { it >= t.at } == true)) return
+        // What changed just before the finger landed he can't have seen: he meant the page from before.
+        if (isToldByPage(t, now, out, isFresh = t.isSame || s.changed?.let { it > t.at - STILL_DOWN } == true)) return
         // Nobody knows the page it was on, so nothing else can be made of it. He hears that he has to press again.
         if (t.place != null) return
         if (old in context.launchers || old == SYSTEM_UI || old == context.ownPackage) {

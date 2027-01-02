@@ -2086,6 +2086,12 @@ class WatchMindTest {
         assertThat(isAsked()).isFalse()
         assertThat(m.finish().map { it.mark?.name ?: it.kind }).containsExactly(StepKind.OPEN_APP, "Go online").inOrder()
         assertThat(m.isEndLost).isFalse()
+        // On Android 17 the page moved by a few dots 28 and 52 ms before the finger. Nobody reacts that fast.
+        for (changed in listOf(-28L, -52L)) {
+            val quick = shown(changed)
+            assertWithMessage("$changed").that(isAsked()).isFalse()
+            assertWithMessage("$changed").that(quick.finish().last().mark?.name).isEqualTo("Go online")
+        }
         // Here the finger may have met another page than the one we saw.
         for (changed in listOf(-100L, null)) {
             shown(changed)

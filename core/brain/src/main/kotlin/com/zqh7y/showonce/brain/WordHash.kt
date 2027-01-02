@@ -20,13 +20,16 @@ class WordHash(salt: String) {
         ByteBuffer.wrap(digest.digest()).long
     }
 
-    fun words(raw: CharSequence?): List<Long> = Clean.words(Numbers.without(Clean.text(raw))).map { of(it) }
+    fun words(raw: CharSequence?): List<Long> = words(Plain(raw))
+
+    internal fun words(text: Plain): List<Long> = Clean.words(text.bare).map { of(it) }
 
     /** Counters, times and prices don't count. But "SIM 2" isn't "SIM 1": behind such a word the number says which one it is. */
-    fun line(raw: CharSequence?): Long? {
-        val clean = Clean.text(raw)
-        val which = Compare.which(clean)?.let { "#$it" }.orEmpty()
-        return (Numbers.without(clean) + which).takeIf { it.isNotEmpty() }?.let { of(it) }
+    fun line(raw: CharSequence?): Long? = line(Plain(raw))
+
+    internal fun line(text: Plain): Long? {
+        val which = Compare.which(text.clean)?.let { "#$it" }.orEmpty()
+        return (text.bare + which).takeIf { it.isNotEmpty() }?.let { of(it) }
     }
 
     /** A line that only came up for a moment, like "Message sent". It can be told from everything else that is kept beside it. */

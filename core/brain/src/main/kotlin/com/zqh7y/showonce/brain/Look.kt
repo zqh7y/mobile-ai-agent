@@ -790,9 +790,15 @@ class Look(private val raw: Screen) {
         if (all.all { sameLine(nodes[it].box, box) }) return true
         // Tiles: some of the same width stand side by side and fill the whole line.
         val alike = all.filter { nodes[it].role == nodes[child].role && abs(nodes[it].box.width - box.width) * 10 <= box.width }
-        val most = alike.maxOf { a -> alike.count { b -> sameLine(nodes[a].box, nodes[b].box) } }
+        // None at all: it has no size itself, and only what lies in it can be seen.
+        val most = alike.maxOfOrNull { a -> alike.count { b -> sameLine(nodes[a].box, nodes[b].box) } } ?: return false
         return most.toLong() * box.width * 10 >= nodes[list].box.width * 8L
     }
+
+    private val plains = HashMap<String, Plain>()
+
+    /** The same line is asked for by everything that stands near it. */
+    internal fun plain(raw: String?): Plain = plains.getOrPut(raw.orEmpty()) { Plain(raw) }
 
     private val readRows = HashMap<Int, List<Row>>()
 
@@ -1185,7 +1191,7 @@ class Look(private val raw: Screen) {
         }
         if (row == i) return emptyList()
         return around.sortedBy { gap(me, nodes[it].box) }.take(MAX_NEIGHBOURS)
-            .mapNotNull { t -> hash.words(nodes[t].text).takeIf { it.isNotEmpty() }?.let { Neighbour(direction(me, nodes[t].box), it.take(8)) } }
+            .mapNotNull { t -> hash.words(plain(nodes[t].text)).takeIf { it.isNotEmpty() }?.let { Neighbour(direction(me, nodes[t].box), it.take(8)) } }
     }
 
     fun path(i: Int): List<PathStep> = screen.upwards(i).take(MAX_PATH).map { up ->
@@ -1229,9 +1235,9 @@ class Look(private val raw: Screen) {
             nodes[i].viewId?.let { ids += hash.of(it) }
             if (nodes[i].editable || nodes[i].password || rowOf(i) != null) continue
             val says = nodes[i].text ?: nodes[i].description
-            hash.line(says)?.let { texts += it }
+            hash.line(plain(says))?.let { texts += it }
             // "Gamers, 3 mentions" is "Gamers, unread" tomorrow, and it is the same page.
-            says?.let(Waiting::without)?.let(hash::line)?.let { texts += it }
+            says?.let(Waiting::without)?.let { hash.line(plain(it)) }?.let { texts += it }
         }
         return ScreenPrint(ids, texts)
     }

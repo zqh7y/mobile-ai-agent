@@ -489,4 +489,46 @@ class FinderTest {
         val later = page(listOf("The son", "The person", "The player", "The manager"))
         assertThat((finder.find(later, player, hash) as Answer.Found).node).isEqualTo(rows(later)[2].node)
     }
+
+    /** A card, and far below it a check box with the same name. What is new stands at the top, every day another thing. */
+    private fun games(new: String, others: List<String>, hasBox: Boolean): Pair<Screen, Int> {
+        var game = -1
+        val s = screen("com.games", title = "Games") {
+            text(new, box = Box(60, 100, 900, 180))
+            others.forEachIndexed { k, t -> text(t, box = Box(60, 300 + k * 60, 900, 350 + k * 60)) }
+            game = button("Slant", box = Box(60, 700, 500, 1200))
+            if (hasBox) switch(false, "Slant", role = Role.CHECKBOX, box = Box(60, 1900, 300, 2000))
+        }
+        return s to game
+    }
+
+    private val lines = listOf("A diagonal in every square", "No loops", "Notan", "Akari", "Towers", "Bridges")
+
+    @Test
+    fun `the box with the name of a card is gone, and nothing around the button changed`() {
+        val (shown, game) = games("Lines and squares", lines, hasBox = true)
+        val (now, same) = games("A ball of hexagons", lines, hasBox = false)
+        assertThat((finder.find(now, step(shown, game), hash) as Answer.Found).node).isEqualTo(same)
+    }
+
+    @Test
+    fun `the box with the name of a card is gone, and the lines beside the button are others`() {
+        val (shown, game) = games("Lines and squares", lines, hasBox = true)
+        val (now, _) = games("Lines and squares", lines.dropLast(2) + listOf("A bridge between islands", "No crossings"), hasBox = false)
+        assertThat(finder.find(now, step(shown, game), hash)).isInstanceOf(Answer.Unsure::class.java)
+    }
+
+    /** Pages that throw everything into one heap also have empty boxes in it, with something to read inside. */
+    @Test
+    fun `a page with an empty box in its list can be read`() {
+        var go = -1
+        val s = screen("com.heap", title = "Heap") {
+            list(id = "heap", box = Box(0, 200, 1080, 2000)) {
+                row(box = Box(0, 300, 0, 300)) { text("Inside", box = Box(60, 320, 400, 380)) }
+                go = button("Go", box = Box(60, 500, 400, 600))
+                button("Other", box = Box(600, 900, 900, 1000))
+            }
+        }
+        assertThat(Look(s).rowOf(go - 1)).isNull()
+    }
 }
