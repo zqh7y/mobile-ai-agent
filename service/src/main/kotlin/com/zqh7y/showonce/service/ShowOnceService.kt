@@ -301,7 +301,14 @@ class ShowOnceService : AccessibilityService() {
         val words = StepWords(Link.host?.texts() ?: this)
         val o = Overlays(this, Paper(words.context, settings.ink))
         overlays = o
-        return Body(main, worker, clock, phone, kinds, reader::read, press, o, words, Buzz(this, settings.vibrate), settings, ::listen, listener, aloud)
+        return Body(
+            main, worker, clock, phone, kinds, reader::read, press, o, words,
+            Buzz(
+                this,
+                settings.vibrate,
+            ),
+            settings, ::listen, listener ?: Link.hears, aloud,
+        )
     }
 
     /** A finger on the screen makes the run pause. So the run begins only when fingers are noticed. */

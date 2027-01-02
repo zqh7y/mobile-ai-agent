@@ -299,14 +299,40 @@ internal class Hands(private val app: Made) {
     }
 
     /** @param taps false when the keyboard is there already, because the page was opened to write */
-    fun type(text: String, id: String? = null, taps: Boolean = true) {
+    fun type(text: String, id: String? = null, taps: Boolean = true, password: Boolean = false) {
         if (taps) touch("field", false) { l, i -> l.screen.nodes[i].let { it.editable && (id == null || it.viewId?.endsWith("/$id") == true) } }
         val s = app.screen(now)
         val field = s.nodes.indexOfFirst { it.editable && (id == null || it.viewId?.endsWith("/$id") == true) }
         raw += RawTouch(now + 200, TouchKind.OUTSIDE)
-        raw += RawText(now + 400, "com.chat", field, text)
+        raw += RawText(now + 400, "com.chat", field, text.takeUnless { password }, password)
         now += 400
         app.act(Action.Write(field, text), s, field, now)
+        see()
+    }
+
+    /** Two quick ones on the same place. */
+    fun twice(x: Int, y: Int) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.TWICE, x, y, x, y, 300)
+        see()
+    }
+
+    /** A finger somewhere, whatever lies there. */
+    fun place(x: Int, y: Int) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.TAP, x, y)
+        see()
+    }
+
+    fun pull(x: Int, y: Int, toX: Int, toY: Int, millis: Long = 300) {
+        now += 1_500
+        raw += RawTouch(now, TouchKind.MOVE, x, y, toX, toY, millis)
+        see()
+    }
+
+    /** The app says by itself that another text stands in this field. */
+    fun fills(id: String, text: String) {
+        raw += RawText(now, "com.chat", app.screen(now).nodes.indexOfFirst { it.editable && it.viewId?.endsWith("/$id") == true }, text)
         see()
     }
 

@@ -246,8 +246,29 @@ object NewLines {
             // Without the "x" a number at the beginning is taken for a counter.
             if (counts(Numbers.withoutChanging("x $part")) && !Numbers.hasTime(part)) return sign
             if (isDialog && size > 1) return sign
+            if (isOnlyAbout(part)) return null
             if (size >= SENTENCE && !(Numbers.hasTime(part) && size <= SENTENCE)) return sign.takeUnless { isVaried && !namesIt(part) }
             return null
+        }
+
+        /**
+         * "Fill the squares to match the numbers" on a page full of games, "Use on other devices" above "Light", "Dark" and "System": it
+         * tells what there is to see. The one big button of a page does what the sentence beside it says, and there it counts.
+         */
+        private fun isOnlyAbout(part: String): Boolean = (isOneChoice || !step.once && !isDialog && Harmless.isDoor(called)) && !namesIt(part) &&
+            !Charges.isIn(part) && !Money.isNamed(part) && !Binding.countsSomething(part) && !Alarms.isIn(part)
+
+        /** One of three or more buttons that look alike and stand in a row, a column or a grid, and nobody knows it as one that goes on. */
+        private val isOneChoice: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+            val kind = ButtonKind.of(called)
+            if (step.once || isDialog || step.kind == StepKind.ENTER || called.isEmpty() ||
+                kind != ButtonKind.CALM && kind != ButtonKind.UNKNOWN
+            ) {
+                return@lazy false
+            }
+            val others = look.alike(node)
+            others.size >= ALIKE &&
+                others.none { i -> ButtonKind.of(look.namesOf(i).map(Clean::text)).let { it == ButtonKind.COMMITS || it == ButtonKind.TAKES } }
         }
 
         /** "Looking for rooms nearby…": what the app is doing right now. In a moment something else stands there. "Your account is being closed…" isn't that. */
@@ -327,6 +348,9 @@ object NewLines {
     private const val MOST = 6
     private const val SMALL = 6
     private const val CARD = 8
+
+    /** So many others make a button one choice of several. */
+    private const val ALIKE = 2
 
     /** "Searching for people near you…" is a short line. */
     private const val RUNNING = 48

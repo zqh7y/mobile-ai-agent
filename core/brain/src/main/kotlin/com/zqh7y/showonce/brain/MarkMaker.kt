@@ -1,5 +1,6 @@
 package com.zqh7y.showonce.brain
 
+import com.zqh7y.showonce.brain.eye.Sights
 import com.zqh7y.showonce.model.AfterPress
 import com.zqh7y.showonce.model.Direction
 import com.zqh7y.showonce.model.Mark
@@ -55,6 +56,8 @@ object MarkMaker {
             path = look.path(node),
             row = row,
             place = look.place(node),
+            sight = Sights(look, hash).of(node),
+            stood = look.stood(hash),
             after = after?.let { afterPress(Look(it), look, node, hash) },
             rtl = screen.rtl,
             windowsAbove = look.windowsAbove(node).size,

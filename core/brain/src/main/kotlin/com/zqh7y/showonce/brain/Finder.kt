@@ -14,6 +14,7 @@ import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WindowKind
+import com.zqh7y.showonce.model.YourTurnReason
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -60,14 +61,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     /**
      * @param today only calendars need it
      * @param title what the page behind this row was called in the show, when it is somebody's
+     * @param passed the lines of this same page that were moved out of view on the way here. They still tell which page it is.
      */
-    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null, title: String? = null): Answer {
+    fun find(look: Look, step: Step, hash: WordHash, today: Today? = null, title: String? = null, passed: Set<Long> = emptySet()): Answer {
         Guard.screen(look.screen)?.let { return Answer.Forbidden(it) }
         val main = step.mark ?: return Answer.NotHereYet()
         val isTwin = step.run { with(Learner) { isTwin } }
         val isCounting = isCounting(step)
         val answers = (listOf(main) + step.learned.map { it.mark }).map { m -> if (isTwin) m.copy(row = m.row?.copy(isTwin = true)) else m }
-            .mapIndexed { i, m -> i to findMark(look, step, m, hash, today, title, isCounting) }
+            .mapIndexed { i, m -> i to findMark(look, step, m, Words(hash, passed), today, title, isCounting) }
         answers.firstOrNull { it.second is Answer.Forbidden }?.let { return it.second }
 
         val found = answers.mapNotNull { (i, a) -> (a as? Answer.Found)?.let { i to it } }
@@ -88,12 +90,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return answers.first().second
     }
 
-    private fun findMark(look: Look, step: Step, mark: Mark, hash: WordHash, today: Today?, title: String?, isCounting: Boolean): Answer {
+    private fun findMark(look: Look, step: Step, mark: Mark, words: Words, today: Today?, title: String?, isCounting: Boolean): Answer {
+        val hash = words.hash
         val s = look.screen
         val here = s.windows.filter { it.packageName != null }.map { it.packageName } + s.packageName
         if (mark.packageName !in here) return Answer.NotHereYet(NotHere.OTHER_APP)
 
-        val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
+        val scene = Scene(look, Ids.asOn(mark, look, hash), hash, passed = words.passed, isPassword = step.values.yourTurn == YourTurnReason.PASSWORD)
         if (alreadyDone(scene, step)) return if (isOnlyPerhaps(scene, step)) Answer.Unsure(emptyList()) else Answer.AlreadyDone
 
         val inside = mark.row?.whole == false
@@ -190,6 +193,18 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         }
     }
 
+    /**
+     * May this be the button at all, by the rules? The net only looks at how alike things are. On another page, under another headline or
+     * with another number the most alike thing is still another one.
+     */
+    fun mayBe(look: Look, step: Step, node: Int, hash: WordHash): Boolean = (listOfNotNull(step.mark) + step.learned.map { it.mark }).any { m ->
+        val scene = Scene(look, Ids.asOn(m, look, hash), hash)
+        scene.isKnownPage && !scene.isOtherPage && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
+            popupOnTop(scene) == null
+    }
+
+    private fun numbers(name: String?): List<String> = name?.let { n -> digits.findAll(n).map { it.value }.toList() }.orEmpty()
+
     /** What it thinks about every candidate, one line each. Only the benchmark asks for this. */
     fun explain(look: Look, step: Step, mark: Mark, hash: WordHash): List<String> {
         val scene = Scene(look, Ids.asOn(mark, look, hash), hash)
@@ -210,7 +225,16 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     // ---- The scene: one screen seen with one mark -----------------------------------------------------------------
 
     /** @param inside the row that was chosen by its number. What is looked for lies in it and nowhere else. */
-    internal inner class Scene(val look: Look, val mark: Mark, val hash: WordHash, val inside: Int? = null) {
+    private class Words(val hash: WordHash, val passed: Set<Long>)
+
+    internal inner class Scene(
+        val look: Look,
+        val mark: Mark,
+        val hash: WordHash,
+        val inside: Int? = null,
+        val passed: Set<Long> = emptySet(),
+        val isPassword: Boolean = false,
+    ) {
         val s = look.screen
 
         /** What was still being read when the time or the room was over: the last thing, and everything around it. Empty for a whole page. */
@@ -222,12 +246,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val hint = Label(mark.hint)
         val print: ScreenPrint by lazy(LazyThreadSafetyMode.NONE) { look.print(hash) }
 
+        private fun isOnPage(line: Long): Boolean = line in print.texts || line in passed
+
         /** How many of the recorded ids still exist. Near zero after an update that renamed them all. */
         val idTrust: Double by lazy(LazyThreadSafetyMode.NONE) {
             if (mark.screen.ids.size < 4) 1.0 else mark.screen.ids.count { it in print.ids }.toDouble() / mark.screen.ids.size
         }
         val sameTexts: Double by lazy(LazyThreadSafetyMode.NONE) {
-            if (mark.screen.texts.isEmpty()) 1.0 else mark.screen.texts.count { it in print.texts }.toDouble() / mark.screen.texts.size
+            if (mark.screen.texts.isEmpty()) 1.0 else mark.screen.texts.count(::isOnPage).toDouble() / mark.screen.texts.size
         }
 
         /** How much this screen looks like the one from the show, 0 to 1. */
@@ -251,7 +277,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         val isTranslated: Boolean by lazy(LazyThreadSafetyMode.NONE) {
             val around = mark.screen.texts - own - setOfNotNull(mark.heading)
-            around.size >= WORDS && around.count { it in print.texts } * FEW < around.size && !saysTheSame
+            around.size >= WORDS && around.count(::isOnPage) * FEW < around.size && !saysTheSame
         }
 
         /** The button still has its words in the same letters. Then nobody changed the language, and it is another page in the same frame. */
@@ -275,7 +301,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             // The same bar of tabs at the bottom, but another tab is open.
             val tab = look.openTab(hash)
             if (mark.tab != null && tab != null && tab != mark.tab) return@lazy true
-            was.size >= 2 && was.count { it in print.ids || it in print.texts } < was.size * config.otherScreen
+            was.size >= 2 && was.count { it in print.ids || isOnPage(it) } < was.size * config.otherScreen
         }
         val place: Place = if (mark.rtl != s.rtl) mirrored(mark.place) else mark.place
 
@@ -298,6 +324,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             if (!look.visible(i)) continue
             val pkg = look.screen.windows.getOrNull(n.window)?.packageName
             if (pkg != null && pkg != scene.mark.packageName) continue
+            // A password goes into a field for passwords, and the name into none of them. Such a field is never called anything in a task.
+            if (n.editable && (if (scene.isPassword) !n.password else n.password && kind == StepKind.TYPE)) continue
             when (kind) {
                 StepKind.TYPE, StepKind.ENTER -> if (n.editable) out += i
 
@@ -356,7 +384,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // 1. Opposite words, wherever they are written. In the right row or card, what happens to stand next to an icon says nothing.
         val mine = listOfNotNull(scene.text, scene.description, scene.label.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
         val theirs = listOfNotNull(face.textLabel, face.descriptionLabel, face.labelLabel.takeUnless { isInOne(mark) }).filterNot { it.isEmpty }
-        if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face)) return Kill.OTHER_WORDS
+        if (mark.role == Role.FIELD && !mark.textVaries && !sameField(scene, face) && !isTheSearch(scene, i)) return Kill.OTHER_WORDS
         val sameTitle = sameTitle(scene, face)
         val sameName = sameTitle || asksTheSame(scene, face, n) || mine.any { a -> theirs.any { b -> Compare.texts(a, b) == TextMatch.SAME } }
         if (!mark.textVaries && sameTitle) {
@@ -420,6 +448,25 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val mine = listOf(scene.hint, scene.label, scene.description).filterNot { it.isEmpty }
         val theirs = listOf(face.hintLabel, face.labelLabel, face.descriptionLabel).filterNot { it.isEmpty }
         return mine.isEmpty() || theirs.isEmpty() || mine.any { a -> theirs.any { b -> Compare.hints(a, b) } }
+    }
+
+    /**
+     * The one field of this page, with a magnifier in it. Every day it suggests something else to look for: "September 26", "Thursday".
+     * What is written there only looks something up.
+     */
+    private fun isTheSearch(scene: Scene, i: Int): Boolean {
+        val look = scene.look
+        val nodes = scene.s.nodes
+        if (scene.mark.hint == null || scene.mark.row != null || scene.sameScreen < 0.5 || Persons.isChat(look)) return false
+        if (nodes.indices.any { it != i && nodes[it].editable && look.visible(it) }) return false
+        val now = look.place(i)
+        val was = scene.place
+        if (abs(now.left - was.left) > SLACK || abs(now.right - was.right) > SLACK || abs(now.centerY - was.centerY) > SLACK) return false
+        return nodes.indices.any {
+            it != i && look.visible(it) && nodes[it].window == nodes[i].window && nodes[it].box.centerY in nodes[i].box.top..nodes[i].box.bottom &&
+                nodes[i].box.left <= nodes[it].box.centerX && nodes[it].box.centerX <= nodes[i].box.right &&
+                Label(nodes[it].description ?: nodes[it].text).reading.let { r -> r.rest.isEmpty() && r.meanings == setOf(Meaning.SEARCH) }
+        }
     }
 
     /** It asks for the same thing and has an id of its own. Then the text above it, like the last message of a chat, isn't its name. */
@@ -618,6 +665,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     // ---- Decide ---------------------------------------------------------------------------------------------------
 
+    private val digits = Regex("\\d+")
     private val alike = setOf(TextMatch.SAME, TextMatch.COUNTER, TextMatch.MEANING, TextMatch.ALMOST)
 
     private fun decide(scene: Scene, step: Step, scored: List<Candidate>): Answer {
@@ -637,6 +685,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
         if (scene.isOtherPage) return popupOnTop(scene)?.let { Answer.InTheWay(it) } ?: Answer.NotHereYet(NotHere.OTHER_SCREEN)
         sameFriend(scene, scored)?.let { return press(scene, step, it) }
+        inItsBar(scene, step, scored)?.let { return press(scene, step, it) }
         val enough = when {
             isOnlyOneInCard(scene, scored) -> config.unsure
 
@@ -663,7 +712,51 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
         if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
+        onItsSpot(scene, best.node)?.let { return Answer.Unsure(listOf(best) + it) }
         return press(scene, step, best)
+    }
+
+    /**
+     * Two little pictures without a name at the top, right of "Diary". Below them every day looks different, but the bar says the same, it
+     * has as many of them as in the show, and a bar doesn't scroll: the one that stands on the very spot is meant.
+     */
+    private fun inItsBar(scene: Scene, step: Step, scored: List<Candidate>): Candidate? {
+        val mark = scene.mark
+        if (step.kind != StepKind.PRESS && step.kind != StepKind.HOLD || step.once || mark.doubles == 0 || mark.line == null || mark.row != null) return null
+        if (mark.role == Role.FIELD || mark.role.hasState || mark.viewId != null || !scene.text.isEmpty || !scene.description.isEmpty) return null
+        val was = scene.place
+        if (was.top > BAR && was.bottom < 1 - BAR || scene.s.cut || scene.s.keyboard != null) return null
+        val (here, others) = scored.partition { away(scene, it.node) <= VERY_SPOT }
+        val it = here.firstOrNull()?.takeIf { c -> here.all { sameSpot(scene, it.node, c.node) } } ?: return null
+        if (!scene.look.face(it.node).let { f -> f.textLabel.isEmpty && f.descriptionLabel.isEmpty } ||
+            others.any { o -> away(scene, o.node) < SLACK }
+        ) {
+            return null
+        }
+        val bar = scene.look.place(it.node)
+        val beside = others.filter { o -> abs(scene.look.place(o.node).centerY - bar.centerY) <= VERY_SPOT }
+        return it.takeIf { apart(scene, beside) == mark.doubles }
+    }
+
+    /**
+     * A picture without a name is called after the word beside it, like the headline of the bar. When the bar gets one more, the new one may
+     * stand beside that word, and ours is still where it was.
+     */
+    private fun onItsSpot(scene: Scene, best: Int): Candidate? {
+        val mark = scene.mark
+        if (mark.label == null || mark.viewId != null || mark.role == Role.FIELD || mark.role.hasState || mark.row != null) return null
+        if (!scene.text.isEmpty || !scene.description.isEmpty || away(scene, best) < SLACK) return null
+        return scene.s.nodes.indices.firstOrNull { i ->
+            scene.look.visible(i) && scene.s.nodes[i].role == mark.role && scene.look.pressable(i) == i && away(scene, i) <= VERY_SPOT &&
+                !sameSpot(scene, i, best) &&
+                scene.look.face(i).let { it.textLabel.isEmpty && it.descriptionLabel.isEmpty }
+        }?.let { score(scene, it) }
+    }
+
+    /** How far this thing is from where the button stood, as a part of the page. */
+    private fun away(scene: Scene, i: Int): Float {
+        val was = scene.place
+        return scene.look.place(i).let { maxOf(abs(it.left - was.left), abs(it.top - was.top), abs(it.right - was.right), abs(it.bottom - was.bottom)) }
     }
 
     /** One friend stands below two headlines. What the page says after the press proves that it is one. */
@@ -884,9 +977,17 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (mark.doubles == 0 || likeness(scored[0]) >= mark.doublesFit + CLEARLY_BETTER) return false
         // The look-alike was a line in a list that is gone. A bar with tabs stays where it is, and so does each of its tabs.
         if (isSameTab(scene, scored[0])) return false
+        // Two fields below each other, and the words between them fit to both. On the very page of the show it is the one at its place.
+        if (mark.role == Role.FIELD && mark.row == null && scene.sameScreen >= SAME_PAGE && isAtItsPlace(scored[0]) &&
+            scored.drop(1).none(::isAtItsPlace)
+        ) {
+            return false
+        }
         // All of them are here again, and this one is clearly the best.
         return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
     }
+
+    private fun isAtItsPlace(c: Candidate): Boolean = c.why.count { (it.sign == "place" || it.sign == "path") && it.points >= it.of * SAME_PLACE } == 2
 
     private fun isSameTab(scene: Scene, c: Candidate): Boolean = scene.mark.role == Role.TAB && scene.s.nodes[c.node].role == Role.TAB &&
         c.why.any { it.sign == "place" && it.points >= it.of * SAME_PLACE }
@@ -1423,7 +1524,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
     /** "The first one in the list", and in it the button from the show. Whose row it was then doesn't matter. */
     private fun buttonInRow(scene: Scene, step: Step, row: Int): Answer {
-        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash, inside = row)
+        val anyRow = Scene(scene.look, scene.mark.copy(row = null, line = null), scene.hash, inside = row, passed = scene.passed, isPassword = scene.isPassword)
         val fits = candidates(anyRow, StepKind.PRESS).filter { (it == row || scene.s.isAbove(row, it)) && killedBy(anyRow, it, null) == null }
         return decide(anyRow, step, fits.map { score(anyRow, it) }.sortedByDescending { it.score })
     }
@@ -1478,6 +1579,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         const val SURELY_COUNTING = 3
         const val SLACK = 0.03f
 
+        /** A bar at the top or at the bottom is this much of the page. */
+        const val BAR = 0.15f
+
+        /** The same spot, up to the rounding. */
+        const val VERY_SPOT = 0.006f
+
         /** The line for writing stands right above the keyboard, or at the very bottom. */
         const val NEAR_KEYS = 0.12f
 
@@ -1494,6 +1601,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val WHERE = setOf("neighbours", "path", "place")
 
         /** A tab that stands this well where it stood is the same one. */
+        private const val SAME_PAGE = 0.95
         private const val SAME_PLACE = 0.95
     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="own_icon">Последние запуски</string>
+    <string name="own_title">Последние запуски</string>
+    <string name="own_what">В каждом то, что было на экране, включая имена и сообщения. Они остаются на телефоне, пока вы сами не сохраните файл и не передадите его.</string>
+    <string name="own_none">Пока пусто. После следующего показа или запуска он появится здесь.</string>
+    <string name="own_save">Сохранить как файл</string>
+    <string name="own_back">Назад</string>
+    <string name="own_forget">Удалить всё</string>
+</resources>

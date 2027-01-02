@@ -229,6 +229,8 @@ enum class Text(vararg slots: Slot) {
     ALREADY_OFF(NAME),
     ALREADY(NAME),
     ALREADY_STEP(NUMBER),
+    NO_CHANGE(NAME),
+    NO_CHANGE_STEP(NUMBER),
     SKIPPED(NAME),
     SKIPPED_MANY(NAMES),
     WRONG_CHAT(NAMES),

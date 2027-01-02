@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="own_icon">Last runs</string>
+    <string name="own_title">Last runs</string>
+    <string name="own_what">Each one holds what was on the screen, names and messages included. They stay on this phone until you save one as a file and give it to somebody.</string>
+    <string name="own_none">Nothing yet. After the next show or run it stands here.</string>
+    <string name="own_save">Save as a file</string>
+    <string name="own_back">Back</string>
+    <string name="own_forget">Delete all</string>
+</resources>

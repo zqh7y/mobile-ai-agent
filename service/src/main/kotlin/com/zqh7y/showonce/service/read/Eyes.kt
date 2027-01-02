@@ -14,9 +14,14 @@ internal class Eyes(private val read: () -> Snapshot, private val clock: () -> L
     private var gap: Box? = null
     private var gapSince = NEVER
 
+    /** What was read last, also when it wasn't good enough for [look]. */
+    var last: Snapshot? = null
+        private set
+
     /** Null means: look again in a moment. */
     fun look(): Snapshot? {
         val s = read()
+        last = s
         val empty = s.screen.webGap()
         if (empty != gap) {
             gap = empty

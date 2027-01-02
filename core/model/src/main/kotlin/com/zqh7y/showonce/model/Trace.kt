@@ -12,6 +12,9 @@ sealed interface Raw {
 @Serializable
 enum class TouchKind {
     TAP,
+
+    /** Two short ones at the same place, quickly: the heart for a film or a picture. */
+    TWICE,
     HOLD,
 
     /** The finger moved: a scroll or a swipe. */
@@ -22,6 +25,10 @@ enum class TouchKind {
 
     /** Somewhere outside the glass: the keyboard, a system bar, or anywhere when there is no glass. No place known. */
     OUTSIDE,
+    ;
+
+    /** It was meant for what lies under it. */
+    val isPress: Boolean get() = this == TAP || this == TWICE || this == HOLD
 }
 
 @Serializable

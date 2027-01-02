@@ -198,9 +198,35 @@ class Look(private val raw: Screen) {
         if (n.editable) return Face(null, n.description, n.hint.usable() ?: hintInside(i), label(i))
         val inside = inside(i)
         val text = n.text.usable() ?: inside.mapNotNull { nodes[it].text.usable() }.take(MAX_TEXTS).joinToString(" ").usable()
-        val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() }
+        val description = n.description.usable() ?: inside.firstNotNullOfOrNull { nodes[it].description.usable() } ?: if (text == null) wrapped(i) else null
         val named = text != null || description != null
         return Face(text, description, n.hint.usable(), if (named) null else label(i), title(i, inside))
+    }
+
+    /** A low line that goes sideways, like "All", "Music", "Games" above a list. */
+    fun isStrip(i: Int): Boolean = nodes[i].let { n ->
+        n.scrollable && n.role != Role.PAGER && n.box.height * 6 <= screen.height && n.box.width * 2 > screen.width && n.box.height * 4 < n.box.width
+    }
+
+    /** The other buttons with a name that look like this one and stand with it in a row, a column or a grid. */
+    fun alike(node: Int): List<Int> {
+        val me = nodes[node].box
+        return nodes.indices.filter { i ->
+            val b = nodes[i].box
+            i != node && nodes[i].window == nodes[node].window && visible(i) && nodes[i].clickable && !nodes[i].editable && nodes[i].role == nodes[node].role &&
+                namesOf(i).isNotEmpty() && abs(b.height - me.height) * 5 <= me.height &&
+                (abs(b.centerY - me.centerY) * 5 <= me.height || abs(b.left - me.left) * 5 <= me.height || abs(b.centerX - me.centerX) * 5 <= me.height)
+        }
+    }
+
+    /** Some apps write the name on the frame around the button: the frame says "Play", and the button that fills it says nothing. */
+    private fun wrapped(i: Int): String? {
+        val p = nodes[i].parent.takeIf { it in nodes.indices } ?: return null
+        val frame = nodes[p]
+        val name = frame.text.usable() ?: frame.description.usable() ?: return null
+        if (frame.clickable || frame.editable || frame.password || frame.scrollable || frame.role.holdsRows || frame.window != nodes[i].window) return null
+        if (!(nodes[i].clickable || nodes[i].longClickable) || nodes[i].box.area * 2 < frame.box.area) return null
+        return name.takeIf { screen.below(p).none { it != i && (nodes[it].clickable || nodes[it].editable) } }
     }
 
     /** Some apps lay the hint into the field as a text of its own. It is the topmost one that isn't what was typed. */
@@ -514,8 +540,9 @@ class Look(private val raw: Screen) {
         return Numbers.isAmount(x) || Numbers.withoutChanging(x) != Numbers.withoutChanging(y)
     }
 
+    /** "text_subtitle" is what stands below the title. */
     private fun isCalledName(t: Int): Boolean =
-        nodes[t].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> nameIds.any { it in id } } == true
+        nodes[t].viewId?.substringAfterLast('/')?.lowercase()?.let { id -> nameIds.any { it in id } && lesserIds.none { it in id } } == true
 
     private fun onLine(i: Int, t: Int): Boolean {
         val b = nodes[i].box
@@ -845,11 +872,7 @@ class Look(private val raw: Screen) {
         val every = (sequenceOf(row) + screen.below(row)).filter { isWritten(it) }.toList()
         // "Follow" on a button inside the row isn't the name of the row, and neither is "2 hours ago".
         val texts = every.filterNot { isButtonInside(it, row) }.ifEmpty { every }
-        val titled = texts.firstOrNull { t ->
-            val id = nodes[t].viewId?.substringAfterLast('/')?.lowercase() ?: return@firstOrNull false
-            nameIds.any { it in id }
-        }
-        if (titled != null) return titled
+        texts.firstOrNull(::isCalledName)?.let { return it }
         val first = texts.filterNot { isWhen(it, texts) }.ifEmpty { texts }
             .minWithOrNull(compareBy({ nodes[it].box.top / 24 }, { if (screen.rtl) -nodes[it].box.right else nodes[it].box.left }))
         // A tile with a drawing begins with a small number of the drawing. The name is what stands there in the biggest letters. In a whole
@@ -1171,10 +1194,22 @@ class Look(private val raw: Screen) {
         get() = nodes.none { it.text.usable() != null || it.description.usable() != null || it.editable || it.role == Role.PROGRESS || it.role == Role.METER }
 
     /** A field with something in it that a person may have written. */
-    fun writtenText(except: Set<String> = emptySet()): Boolean = nodes.indices.any { i ->
+    fun writtenText(except: Set<String> = emptySet(), isKnown: (String) -> Boolean = { false }): Boolean = nodes.indices.any { i ->
         val n = nodes[i]
-        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i)
+        n.editable && visible(i) && n.text.usable() != null && n.text != n.hint && Clean.text(n.text) !in except && !isChoice(i) &&
+            !isKnown(n.text.orEmpty())
     }
+
+    /** What stands in the fields of this page, as hashes. Nothing that could be a code, a card or a phone number. */
+    fun stood(hash: WordHash): Set<Long> = nodes.indices.mapNotNullTo(HashSet()) { i ->
+        val n = nodes[i]
+        n.text.usable()?.takeIf { n.editable && !n.password && visible(i) && it != n.hint && !isSecret(it) }?.let { stoodAs(it, hash) }
+    }
+
+    private fun isSecret(text: String): Boolean = text.count(Char::isDigit) >= CODE
+
+    /** Not the same number as for a word on the page: it is another thing to have stood in a field. */
+    fun stoodAs(text: String, hash: WordHash): Long = hash.of("field " + Clean.text(text))
 
     /** A box that opens a list, like "Auto": some apps build it as a field, but what stands in it was chosen and not written. */
     fun isChoice(i: Int): Boolean {
@@ -1380,11 +1415,15 @@ class Look(private val raw: Screen) {
         val texts = nodes.indices.filter {
             nodes[it].window == window && visible(it) && nodes[it].text.usable() != null && !nodes[it].editable &&
                 pressable(it) == null &&
-                rowOf(it) == null
+                rowOf(it) == null && !isChoiceName(it)
         }
             .sortedWith(compareBy({ nodes[it].box.top }, { nodes[it].box.left })).mapNotNull { nodes[it].text }
         return texts.ifEmpty { listOfNotNull(w.title.usable()) }.take(3)
     }
+
+    /** "Dark" beside a ring. The chosen one can't be pressed, so it looks like a text, and tomorrow another one is chosen. */
+    private fun isChoiceName(i: Int): Boolean = nodes[i].role == Role.RADIO ||
+        screen.upwards(i).any { nodes[it].role.hasState && nodes[it].window == nodes[i].window }
 
     /** The name of the open tab. Null when no tab says that it is open. */
     fun openTab(hash: WordHash): Long? {
@@ -1505,6 +1544,9 @@ class Look(private val raw: Screen) {
 
         /** What can be chosen is short. Longer texts were written by somebody. */
         private const val CHOICE_WORDS = 3
+
+        /** So many digits may be a code, and what may be a code isn't kept. */
+        private const val CODE = 4
         private const val SIGN_LENGTH = 24
         private const val SHORT_LINE = 40
 
@@ -1521,6 +1563,7 @@ class Look(private val raw: Screen) {
         /** So much of the screen the bars at its edges take at most, in percent. */
         private const val BAR = 7
         private val nameIds = listOf("name", "title", "contact", "from", "sender")
+        private val lesserIds = listOf("subtitle", "sub_title", "subname", "sub_name", "title2", "title_2", "secondary")
 
         /** Where one thing ends and the next one begins when a whole entry is read aloud. */
         private val partEnds = Regex("[,،;:.!?•·|]+\\s+|\\s+[•·|–—-]\\s+")

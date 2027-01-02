@@ -333,6 +333,10 @@ private fun Talk.notes(t: Task, all: List<RunNote>) {
     // That a page was open already is nothing to talk about.
     all.filterIsInstance<RunNote.Already>().map { it.step }.filter { it.kind == StepKind.SET_SWITCH || it.kind == StepKind.PRESS && !it.expected.newScreen }
         .distinctBy { it.id }.take(MOST_NOTES).forEach { already(t, it) }
+    all.filterIsInstance<RunNote.NoChange>().map { it.step }.distinctBy { it.id }.take(MOST_NOTES).forEach { s ->
+        val at = t.counted.indexOfFirst { it.step.id == s.id }
+        s.called?.let { say(Text.NO_CHANGE, Arg.Name(it)) } ?: if (at >= 0) say(Text.NO_CHANGE_STEP, Arg.Number(at + 1)) else Unit
+    }
     val skipped = all.filterIsInstance<RunNote.Skipped>().map { it.name }.distinct()
     if (skipped.size == 1) {
         say(Text.SKIPPED, Arg.Name(skipped.single()))

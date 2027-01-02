@@ -7,6 +7,7 @@ import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.WindowKind
+import kotlin.math.abs
 
 /** What to do next while looking for the button of one step. */
 sealed interface Move {
@@ -123,6 +124,10 @@ class Seeker(
     private val walk: Walk? = null,
     /** Whoever comes by on the way is written down here, also while nobody has to look through the list. */
     private val met: Walk? = walk,
+    /** What stood in the fields of this app during the show, as hashes. */
+    private val stood: Set<Long> = emptySet(),
+    /** The page on which the step before ended. In the show he may have moved it before he pressed, and then it lay there with other words. */
+    private val arrived: ScreenPrint? = null,
 ) {
     private val limit = (step.wait.shownMillis * 3).coerceIn(patience.shortest, patience.longest)
 
@@ -172,6 +177,9 @@ class Seeker(
     private var folderPressed = false
     private var sawOtherNumber = false
 
+    private var onStrip = false
+    private var stripDone = false
+
     private class Scrolling(var forward: Boolean, val rows: Boolean) {
         val pages = HashSet<Long>()
         var count = 0
@@ -197,7 +205,18 @@ class Seeker(
 
     private var toppedUp = false
 
-    fun next(look: Look, now: Long): Move {
+    /** The lines of the page that went out of view while it was moved here. */
+    private val passed = HashSet<Long>()
+
+    fun next(look: Look, now: Long): Move = move(look, now).also { m ->
+        when (m) {
+            is Move.Scroll -> passed += look.print(hash).texts
+            is Move.Wait, is Move.HideKeyboard, is Move.Press -> Unit
+            else -> passed.clear()
+        }
+    }
+
+    private fun move(look: Look, now: Long): Move {
         if (started < 0) {
             began = now
             started = now
@@ -216,7 +235,7 @@ class Seeker(
         if (wasLoading && !look.isLoading && now - began < patience.longest) started = now
         wasLoading = look.isLoading
 
-        val said = finder.find(look, step, hash, turner?.today, title)
+        val said = finder.find(look, step, hash, turner?.today, title, passed)
         val answer = if (said is Answer.OtherMonth && turner?.canTurn != true) Answer.Unsure(emptyList()) else said
         if (answer !is Answer.Found) foundBox = null
         if (answer != Answer.AlreadyDone) doneSince = -1
@@ -263,7 +282,7 @@ class Seeker(
     }
 
     /** Right before the press, on a fresh look: is it still this one? */
-    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today, title) as? Answer.Found)?.node == node
+    fun isStill(look: Look, node: Int): Boolean = (finder.find(look, step, hash, turner?.today, title, passed) as? Answer.Found)?.node == node
 
     private fun found(look: Look, a: Answer.Found, now: Long): Move {
         val person = step.person
@@ -547,7 +566,7 @@ class Seeker(
         if (move != Move.AskShow && move != Move.NobodyThere || !look.screen.webIsIncomplete()) return move
         // A web page came without some of its words, and they never come. While nothing was done in the app, it can simply be opened anew, once.
         val app = step.mark?.packageName
-        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && !look.writtenText(ownTexts)) return reopen(app, now)
+        if (justOpened && !reopened && app != null && reason != NotHere.OTHER_APP && !isWritten(look)) return reopen(app, now)
         // The one who is missing may be the one whose name didn't come.
         return Move.AskShow
     }
@@ -607,9 +626,11 @@ class Seeker(
             }
             // More on top can push away most of what was there in the show. Looking further down costs less than going back.
             val isAlike = known >= ALIKE && (scrolling != null || passed >= patience.beforeGoingBack / 2)
+            val isArrived = backs == 0 && !reopened && (scrolling != null || sameAs(arrived, look) >= KNOWN_SCREEN)
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
-            val mayScroll = !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike)
+            val mayScroll =
+                !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike || isArrived)
             val ripe = scrolling != null || (if (rows) quiet >= patience.quietToScroll else isCalm && passed >= patience.quietToGoBack)
             if (mayScroll && ripe) {
                 if (rows && rowsAtFirst < 0) rowsAtFirst = ours.size
@@ -638,7 +659,7 @@ class Seeker(
         // Going back led out of the app, so there is nothing to wait for out here.
         // But somebody may have been writing there. Then the user is asked, like everywhere else.
         if (reason == NotHere.OTHER_APP && backs > 0 && mayReopen && !reopened && app != null && quiet >= patience.quietToScroll &&
-            !look.writtenText(ownTexts)
+            !isWritten(look)
         ) {
             return reopen(app, now)
         }
@@ -833,7 +854,7 @@ class Seeker(
     /** Another tab is open than the one this step belongs to. That one, if there is no doubt about it. A tab only opens its page. */
     private fun ourTab(look: Look): Int? {
         val tab = step.mark?.tab ?: return null
-        if (look.openTab(hash).let { it == null || it == tab } || look.writtenText(ownTexts)) return null
+        if (look.openTab(hash).let { it == null || it == tab } || isWritten(look)) return null
         val nodes = look.screen.nodes
         val all = nodes.indices.filter { nodes[it].role == Role.TAB && look.visible(it) && hash.line(look.face(it).name) == tab }
         return all.singleOrNull()?.takeIf { i ->
@@ -873,7 +894,9 @@ class Seeker(
 
     /** The next page, or null when there is nothing (more) to scroll. */
     private fun scroll(look: Look, now: Long, rows: Boolean): Move? {
-        val list = scrollable(look)
+        val strip = strip(look)
+        val list = strip ?: scrollable(look)
+        if (scrolling == null) onStrip = strip != null
         val s = scrolling ?: Scrolling(forward = true, rows).also {
             // Nothing to scroll yet. The list may still come.
             if (list == null) return null
@@ -919,10 +942,16 @@ class Seeker(
     }
 
     /** Somebody may have written here, and going back would lose it. What was looked up is no loss. */
-    private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || look.writtenText(ownTexts) && look.screen.nodes.indices.any { i ->
+    private fun hasDraft(look: Look): Boolean = isBeingChanged(look) || isWritten(look) && look.screen.nodes.indices.any { i ->
         look.screen.nodes[i].let { it.editable && !it.text.isNullOrBlank() && it.text != it.hint } && look.visible(i) && !SentText.isSearch(look, i) &&
-            !look.isChoice(i) && !isPreset(look.screen.nodes[i].text)
+            !look.isChoice(i) && !isPreset(look.screen.nodes[i].text) && !isKnown(look, look.screen.nodes[i].text.orEmpty())
     }
+
+    /** Something stands in a field that neither this run has written nor the app itself puts there. */
+    private fun isWritten(look: Look): Boolean = look.writtenText(ownTexts) { isKnown(look, it) }
+
+    /** It stood in such a field during the show, too: "20" minutes, "New folder". */
+    private fun isKnown(look: Look, text: String): Boolean = stood.isNotEmpty() && look.stoodAs(text, hash) in stood
 
     /** "120" in a window that this run opened itself a moment ago: it stood there from the start, and nobody has typed it. */
     private fun isPreset(text: String?): Boolean = !justOpened && text.orEmpty().let { it.length <= PRESET && it.all(Char::isDigit) }
@@ -936,6 +965,13 @@ class Seeker(
         // Every field of it is still empty. That form was only opened.
         val fields = look.screen.nodes.indices.filter { look.visible(it) && look.screen.nodes[it].editable && !look.isChoice(it) }
         if (justOpened && fields.size >= 2 && fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint } }) return false
+        // Or nothing else stands in it than what this task has written the last time, and what stood there before.
+        fun isOurs(text: String) = Clean.text(text) in ownTexts || isKnown(look, text)
+        if (justOpened && fields.any { !look.screen.nodes[it].text.isNullOrBlank() } &&
+            fields.all { i -> look.screen.nodes[i].let { it.text.isNullOrBlank() || it.text == it.hint || isOurs(it.text.orEmpty()) } }
+        ) {
+            return false
+        }
         return has(Meaning.SAVE) && has(Meaning.DISCARD, Meaning.CANCEL)
     }
 
@@ -963,8 +999,19 @@ class Seeker(
 
     private fun end(): Move? {
         scrolling = null
-        scrolledThrough = true
+        // After the strip comes the page itself.
+        if (onStrip) stripDone = true else scrolledThrough = true
         return null
+    }
+
+    /** "All", "Music", "Games" in one line that goes sideways: with bigger letters or a new one among them the last ones lie behind the edge. */
+    private fun strip(look: Look): Int? {
+        val place = step.mark?.place ?: return null
+        if (stripDone || step.person != null || oneOfMany || walk != null) return null
+        val s = look.screen
+        val y = (place.top + place.bottom) / 2 * s.height
+        return s.nodes.indices.filter { look.visible(it) && look.isStrip(it) && abs(s.nodes[it].box.centerY - y) < s.height * ON_STRIP }
+            .minByOrNull { abs(s.nodes[it].box.centerY - y) }
     }
 
     /** The list of all chats beside the one that is open, when what we look for stood on that side of the page in the show. The chat is often larger. */
@@ -1012,6 +1059,9 @@ class Seeker(
 
         /** So much of a page is still there that it may be the same one. */
         private const val ALIKE = 0.2
+
+        /** So far above or below the place from the show a strip of buttons may lie, as a part of the height. */
+        private const val ON_STRIP = 0.06f
         private const val EDGE = 2
         private const val MOST_NUDGES = 2
 

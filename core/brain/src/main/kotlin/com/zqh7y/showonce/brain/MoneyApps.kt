@@ -378,11 +378,11 @@ internal object LastPress {
                 next = s
                 out.retainAll { proofs[it]?.isTold == true }
             }
-            if (s.kind in never && !isDear(s)) continue
+            if (s.kind in never && !isDear(s) && s.values.toX == null) continue
             val isTold = proof?.isTold == true
             if (!isTold && isHarmless(s, proof)) continue
             if (isTold || !onlyLeads(s, next, proof)) out += s.id
-            if (next == null || s.kind != StepKind.PRESS_PLACE) next = s
+            if (next == null || s.kind != StepKind.PRESS_PLACE && s.values.toX == null) next = s
         }
         // The same button for the next one, too: "Wave" to Mia and "Wave" to Nora.
         val all = steps.filter { it.id in out }.mapNotNull(::key).toSet()
@@ -390,7 +390,7 @@ internal object LastPress {
         return out
     }
 
-    fun isPress(s: Step): Boolean = s.kind !in never
+    fun isPress(s: Step): Boolean = s.kind !in never || s.values.toX != null
 
     /** A switch only changes a choice. "Fill it up by itself, 10 each time" is a choice that pays. */
     private fun isDear(s: Step): Boolean =
@@ -402,7 +402,7 @@ internal object LastPress {
     /** The page behind it still had the real button, or this one only made it ready. */
     private fun onlyLeads(s: Step, next: Step?, proof: Proof?): Boolean {
         next ?: return false
-        if (s.kind == StepKind.PRESS_PLACE || s.expected.newScreen || s.mark?.after?.selected == true) return true
+        if (s.kind == StepKind.PRESS_PLACE || s.values.toX != null || s.expected.newScreen || s.mark?.after?.selected == true) return true
         return proof == null || next.mark?.name !in proof.offered
     }
 

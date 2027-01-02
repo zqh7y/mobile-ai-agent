@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -40,6 +42,8 @@ internal class Glass(
     private val touched: (Touch) -> Unit,
     /** The system took the touch: a swipe from the edge, back or home. */
     private val taken: () -> Unit,
+    /** May a second press belong to the one at this place? Then the first one waits for it. */
+    private val mayBeTwo: (x: Float, y: Float) -> Boolean,
 ) : View(context) {
     private class Finger(val id: Int, val began: Long) {
         val points = ArrayList<Pair<Float, Float>>()
@@ -52,6 +56,12 @@ internal class Glass(
     private var began = 0L
     private var finger: Boolean? = null
     private var free: (() -> Unit)? = null
+
+    /** A short press that may still become two. */
+    private var first: Touch? = null
+    private val near = ViewConfiguration.get(context).scaledDoubleTapSlop
+    private val main = Handler(Looper.getMainLooper())
+    private val alone = Runnable { tellFirst() }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -70,11 +80,11 @@ internal class Glass(
         post { turned() }
     }
 
-    val isTouched get() = fingers.isNotEmpty()
+    val isTouched get() = fingers.isNotEmpty() || first != null
 
     /** Now, or when the finger that is on the glass went up. Otherwise its press would be lost for the app and for us. */
     fun whenFree(then: () -> Unit) {
-        if (fingers.isEmpty()) then() else free = then
+        if (!isTouched) then() else free = then
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -83,6 +93,7 @@ internal class Glass(
         val now = clock.ofEvent(e.eventTime)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                main.removeCallbacks(alone)
                 fingers.clear()
                 began = now
                 finger = whose(e)
@@ -97,20 +108,57 @@ internal class Glass(
 
             MotionEvent.ACTION_UP -> {
                 go(e, 0, now)
-                whole(now)?.let(touched)
+                whole(now)?.let(::tell)
                 fingers.clear()
             }
 
             MotionEvent.ACTION_CANCEL -> {
                 fingers.clear()
+                tellFirst()
                 taken()
             }
         }
-        if (fingers.isEmpty()) {
-            free?.invoke()
-            free = null
-        }
+        letGo()
         return true
+    }
+
+    private fun letGo() {
+        if (isTouched) return
+        free?.invoke()
+        free = null
+    }
+
+    private fun tell(t: Touch) {
+        val f = first
+        val isSecond = f != null && t.kind == TouchKind.TAP && t.downAt - f.downAt - f.millis <= ViewConfiguration.getDoubleTapTimeout() &&
+            hypot(t.x - f.x, t.y - f.y) <= near
+        if (f != null && isSecond) {
+            first = null
+            val both = f.tracks + Track(listOf(f.x to f.y), (t.downAt - f.downAt).coerceIn(Press.SECOND_TAP, MOST_BETWEEN), Press.TAP_MILLIS)
+            touched(Touch(TouchKind.TWICE, f.x, f.y, f.x, f.y, f.downAt, t.downAt + t.millis - f.downAt, both, t.finger))
+            return
+        }
+        tellFirst()
+        if (t.kind == TouchKind.TAP && t.finger != false && mayBeTwo(t.x, t.y)) {
+            first = t
+            // Not by the view: one that is just going away wouldn't do it any more, and the press would be lost.
+            main.postDelayed(alone, ViewConfiguration.getDoubleTapTimeout().toLong())
+        } else {
+            touched(t)
+        }
+    }
+
+    private fun tellFirst() {
+        main.removeCallbacks(alone)
+        val f = first ?: return
+        first = null
+        touched(f)
+        if (fingers.isEmpty()) letGo()
+    }
+
+    override fun onDetachedFromWindow() {
+        main.removeCallbacks(alone)
+        super.onDetachedFromWindow()
     }
 
     private fun add(e: MotionEvent, i: Int, now: Long) {
@@ -171,6 +219,7 @@ internal class Glass(
         const val SHORTEST = 40L
         const val SLOW = 450L
         const val LONGEST = 900L
+        const val MOST_BETWEEN = 320L
     }
 }
 

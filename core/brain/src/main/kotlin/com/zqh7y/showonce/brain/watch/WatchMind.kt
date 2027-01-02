@@ -58,10 +58,12 @@ sealed interface Sign {
     /**
      * A finger came down somewhere outside our own windows. Android doesn't say where.
      * @property inside not at the edge of the screen, so it can't become a swipe that goes back. That would be [Taken].
+     * @property caught the glass caught it, but the app was too busy to tell what is there now. The app gets it at [at]. What it says
+     * then, or the page that comes, has to tell what it was.
      */
     @Serializable
     @SerialName("down")
-    data class Down(override val at: Long, val inside: Boolean = false) : Sign
+    data class Down(override val at: Long, val inside: Boolean = false, val caught: RawTouch? = null) : Sign
 
     /** A whole touch on the glass, from down to up. */
     @Serializable
@@ -273,6 +275,8 @@ open class WatchMind(
         val onKeys: Boolean = false,
         /** The glass was there, or on its way, and the screen is read aloud: it may have been anywhere. */
         val anywhere: Boolean = false,
+        /** Where it was. Only known when the glass caught it while the app was too busy to be read. */
+        val place: RawTouch? = null,
     ) {
         /** This stood in a text field, and all of it went away with this touch. */
         var emptied: String? = null
@@ -287,7 +291,7 @@ open class WatchMind(
         var looked = false
 
         /** The app said that something was pressed, and we can't find it on the page as we know it. */
-        var isPress = false
+        var isPress = place != null
 
         /** What the app said about it, and the page it was on. */
         var told: Pair<Sign.Clicked, Look>? = null
@@ -347,7 +351,9 @@ open class WatchMind(
                 }
             }
 
-            is Sign.Down -> {
+            is Sign.Down -> if (s.caught != null && onlyOne) {
+                out += Order.Missed
+            } else {
                 nextFinger(out)
                 fingerAt = s.at
                 refused = false
@@ -419,6 +425,8 @@ open class WatchMind(
         counted(out)
         return out
     }
+
+    private fun onlyPressed(k: TouchKind): TouchKind = if (k == TouchKind.TWICE) k else TouchKind.TAP
 
     private fun tellWaiting() {
         while (true) {
@@ -498,10 +506,11 @@ open class WatchMind(
             look,
             fromEdge = false,
             number = (last?.number ?: 0) + 1,
-            inside = s.inside,
-            beside = covered && gap <= 0 && !anywhere,
-            onKeys = covered && coveredAt > keysAt && gap == 0 && !anywhere,
+            inside = s.inside || s.caught != null,
+            beside = s.caught == null && covered && gap <= 0 && !anywhere,
+            onKeys = s.caught == null && covered && coveredAt > keysAt && gap == 0 && !anywhere,
             anywhere = anywhere,
+            place = s.caught,
         )
         guessed = null
         make(RawTouch(s.at, TouchKind.OUTSIDE))
@@ -530,12 +539,27 @@ open class WatchMind(
         silent = null
         // On our own page. It never becomes a step.
         if (!hasNumbers) {
-            if (s.at > numberedAt && (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD)) {
+            if (s.at > numberedAt && s.touch.kind.isPress) {
                 onOwnPage += Doubtful(s, look, maker.steps.size, numberedAt)
             }
             return
         }
         met(s, out)
+    }
+
+    /**
+     * The app is too busy to tell its whole page again. [newest] is what it told after the finger came down. That is enough when the
+     * thing under the finger is still the one we know.
+     */
+    fun stillKnows(x: Int, y: Int, newest: Screen): Boolean {
+        val old = look?.takeIf { hasNumbers && it.screen.packageName == newest.packageName } ?: return false
+        val new = Look(newest)
+        val i = old.pressedAt(x, y) ?: return false
+        val k = new.pressedAt(x, y) ?: return false
+        val a = old.screen.nodes[i]
+        val b = new.screen.nodes[k]
+        val name = old.face(i).name
+        return a.clickable && b.clickable && a.box == b.box && a.role == b.role && a.viewId == b.viewId && !name.isNullOrBlank() && name == new.face(k).name
     }
 
     /** Since [s] the other app was in front. Whoever pressed after that didn't press on our page. */
@@ -557,17 +581,17 @@ open class WatchMind(
 
     private fun met(s: Sign.OnGlass, out: MutableList<Order>) {
         val l = look
-        if (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD) {
+        if (s.touch.kind.isPress) {
             nextFinger(out)
             isExplained(out)
         }
-        if (l == null && !onlyOne && (s.touch.kind == TouchKind.TAP || s.touch.kind == TouchKind.HOLD)) {
+        if (l == null && !onlyOne && s.touch.kind.isPress) {
             out += Order.Missed
         } else if (onlyOne) {
             val t = s.touch
             // The app is about to say which of the two it was. Otherwise the message is learned instead of the button below it.
             if (l != null && l.isUnsureAt(t.x, t.y)) return
-            if (l != null && (t.kind == TouchKind.TAP || t.kind == TouchKind.HOLD)) l.pressedAt(t.x, t.y)?.let { out += Order.Pressed(l, it) }
+            if (l != null && t.kind.isPress) l.pressedAt(t.x, t.y)?.let { out += Order.Pressed(l, it) }
         } else if (l != null && !knows(l, s.touch)) {
             missed(l)
             out += Order.Missed
@@ -581,13 +605,14 @@ open class WatchMind(
 
     /** While an app is still starting, it doesn't say what is where. A place on such a page means nothing the next time. */
     private fun knows(l: Look, t: RawTouch): Boolean {
-        if (t.kind != TouchKind.TAP && t.kind != TouchKind.HOLD) return true
+        if (!t.kind.isPress) return true
         if (l.screen.nodes.isEmpty()) return false
         return !l.screen.cut || l.pressedAt(t.x, t.y)?.let { l.screen.nodes[it].clickable } == true
     }
 
-    private fun clicked(s: Sign.Clicked, out: MutableList<Order>) {
+    private fun clicked(sign: Sign.Clicked, out: MutableList<Order>) {
         guessed = null
+        val s = open?.place?.let { checked(sign, it) } ?: sign
         if (s.packageName == context.ownPackage) return
         pressedAt = s.at
         if (s.packageName != SYSTEM_UI) isExplained(out)
@@ -611,6 +636,11 @@ open class WatchMind(
         when {
             onlyOne -> if (s.node != null && isHis(touch, s)) out += Order.Pressed(l, l.pressable(s.node) ?: s.node)
 
+            // The app only confirmed it. Where the finger was says more than the middle of the thing.
+            s.node != null && touch?.place != null -> make(
+                touch.place.copy(at = touch.at, kind = if (s.hold) TouchKind.HOLD else onlyPressed(touch.place.kind)),
+            )
+
             s.node != null && late == null -> make(RawClick(s.at, s.packageName, s.node, s.hold))
 
             // The phone is slow, and the page is still the one the finger was on.
@@ -624,6 +654,17 @@ open class WatchMind(
             }
         }
     }
+
+    /** The app was too busy to be read, so the page may be another one by now. The finger and the app have to mean the same thing. */
+    private fun checked(s: Sign.Clicked, place: RawTouch): Sign.Clicked {
+        // The page changed, but it is the very button. In a list it could be somebody else's row.
+        val same = s.other?.takeIf { s.node == null && s.said.isEmpty() && s.description == null && look?.rowOf(it) == null }
+        val node = (s.node ?: same)?.takeIf { isOn(place, look, it) }
+        return s.copy(node = node, other = s.other.takeIf { same == null })
+    }
+
+    private fun isOn(t: RawTouch, l: Look?, node: Int): Boolean =
+        l != null && node in l.screen.nodes.indices && l.pressedAt(t.x, t.y) == (l.pressable(node) ?: node)
 
     /**
      * The one press he was asked for. With a screen reader a double tap has to come right before it. Without that it would be a press of
@@ -869,6 +910,8 @@ open class WatchMind(
         val old = before.screen.packageName
         val new = s.screen.packageName
         if (isToldByPage(t, now, out, isFresh = t.isSame || s.changed?.let { it >= t.at } == true)) return
+        // Nobody knows the page it was on, so nothing else can be made of it. He hears that he has to press again.
+        if (t.place != null) return
         if (old in context.launchers || old == SYSTEM_UI || old == context.ownPackage) {
             // Something was opened from the home screen, the recent apps or a notification.
             open = null
@@ -941,13 +984,14 @@ open class WatchMind(
         val (told, on) = t.told ?: return false
         // A row that shows somebody else by now: her name stood in another row before.
         val row = told.node?.takeIf { on.rowOf(it)?.second == it }
-        val i = OwnAnswer.which(on, now, told, isFresh) ?: OwnAnswer.flipped(on, now, told) ?: row ?: return false
+        val i = OwnAnswer.which(on, now, told, isFresh) ?: OwnAnswer.flipped(on, now, told) ?: row ?: OwnAnswer.opened(on, now, told, t.place) ?: return false
+        if (t.place?.let { isOn(it, on, i) } == false) return false
         open = null
         if (onlyOne) {
             out += Order.Pressed(on, i)
         } else {
             takeOver(on, t)
-            make(RawClick(t.at + 1, told.packageName, i, told.hold))
+            make(t.place?.copy(at = t.at + 1) ?: RawClick(t.at + 1, told.packageName, i, told.hold))
         }
         return true
     }
@@ -1200,8 +1244,9 @@ open class WatchMind(
             Way.BOTH -> secret || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
         }
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
-        // A page that is still being built says nothing about what it will hide.
-        if (wanted == glass || glass && place && s.screen.nodes.size < FEW) return
+        // A page that is still being built says nothing about what it will hide. And between two pages of an app there is nothing for a
+        // moment but the bars of the system. Until the glass would be back, the next press is lost.
+        if (wanted == glass || glass && (place && s.screen.nodes.size < FEW || pkg == SYSTEM_UI && s.screen.nodes.isEmpty())) return
         glass = wanted
         covered = false
         out += Order.Glass(wanted)

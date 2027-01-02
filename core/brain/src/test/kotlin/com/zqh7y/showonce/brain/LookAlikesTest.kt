@@ -383,4 +383,19 @@ class LookAlikesTest {
         val other = nodes.map { if (it.clickable) it.copy(role = Role.IMAGE) else it }
         assertThat(Roles.joined(other)).isEqualTo(other)
     }
+
+    /** A flat one gets a margin for the finger, so the round dot in it is a little lower than the whole. */
+    @Test
+    fun `a card with a round dot in it is one of several, not a switch`() {
+        fun role(dot: Box) = Roles.joined(
+            listOf(
+                Node(role = Role.GROUP, box = Box(0, 0, 1_080, 2_400)),
+                Node(parent = 0, role = Role.CHECKBOX, box = Box(697, 1_902, 945, 2_028), clickable = true, checkable = true, checked = true),
+                Node(parent = 1, role = Role.TEXT, text = "Dark", box = Box(823, 1_938, 903, 1_991)),
+                Node(parent = 1, child = 1, role = Role.RADIO, box = dot),
+            ),
+        )[1].role
+        assertThat(role(Box(697, 1_907, 945, 2_022))).isEqualTo(Role.RADIO)
+        assertThat(role(Box(697, 1_940, 760, 2_000))).isEqualTo(Role.CHECKBOX)
+    }
 }

@@ -16,7 +16,19 @@ internal object RowShape {
         if (a < b * 2 && b < a * 2) return true
         val flatWas = a / max(was.bottom - was.top, LEAST)
         val flatNow = b / max(now.bottom - now.top, LEAST)
-        return flatWas < flatNow * ALIKE && flatNow < flatWas * ALIKE
+        if (flatWas < flatNow * ALIKE && flatNow < flatWas * ALIKE) return true
+        // The edge of the strip hides the rest of it: only its height says something. A row of a list is never that short.
+        val highWas = was.bottom - was.top
+        val highNow = now.bottom - now.top
+        return a < SHORT && isCut(look, node) && highWas < highNow * AS_HIGH && highNow < highWas * AS_HIGH
+    }
+
+    /** It goes on beyond one side of a strip that is swiped sideways. */
+    private fun isCut(look: Look, node: Int): Boolean {
+        val nodes = look.screen.nodes
+        val strip = look.screen.upwards(node).drop(1).firstOrNull { nodes[it].scrollable }?.takeIf(look::isStrip) ?: return false
+        val box = nodes[node].box
+        return (box.left <= nodes[strip].box.left) != (box.right >= nodes[strip].box.right)
     }
 
     /** Not much wider than high, like a face in a strip or in a sheet. Measured in parts of the screen. */
@@ -24,5 +36,7 @@ internal object RowShape {
 
     private const val TILE = 4
     private const val ALIKE = 2.5f
+    private const val SHORT = 0.5f
+    private const val AS_HIGH = 1.6f
     private const val LEAST = 0.001f
 }

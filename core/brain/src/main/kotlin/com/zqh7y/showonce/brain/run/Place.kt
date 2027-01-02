@@ -20,6 +20,14 @@ internal object Place {
         n.role == Role.IMAGE && l.screen.children(node).isEmpty() && n.box.area * 5 > l.area.area * 4 && l.rowOf(node) == null
     }
 
+    /** The finger was on a drawing: big, and nothing on it has a name. What it does there depends on the place alone. */
+    fun isDrawing(l: Look, node: Int): Boolean {
+        if (isPicture(l, node)) return true
+        val n = l.screen.nodes[node]
+        return n.box.area * 3 > l.area.area && n.text.isNullOrBlank() && !n.editable && !n.scrollable && n.role != Role.SLIDER &&
+            l.screen.children(node).none { l.screen.nodes[it].visible } && !l.screen.isInWeb(node)
+    }
+
     /** A small thing on a map or a drawing that says what it is. */
     private fun isOnDrawing(look: Look, i: Int): Boolean = look.screen.upwards(i).drop(1).any { up ->
         val n = look.screen.nodes[up]

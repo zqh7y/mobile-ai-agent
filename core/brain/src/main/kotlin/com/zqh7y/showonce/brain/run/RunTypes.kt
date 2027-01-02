@@ -38,6 +38,9 @@ sealed interface RunNote {
     /** Was already on, already online. */
     data class Already(val step: Step) : RunNote
 
+    /** It was pressed and nothing on the page changed, perhaps because it was chosen already. What comes after it was there, so it went on. */
+    data class NoChange(val step: Step) : RunNote
+
     /** This person wasn't in the list. */
     data class Skipped(val name: String) : RunNote
 
@@ -198,16 +201,18 @@ sealed interface Action {
     data class Open(val packageName: String, val atStart: Boolean) : Action
 
     /** @property at where in it, from 0 to 1. Only a slider wants to know: one end of it is quiet and the other one loud. */
-    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean, val at: Pair<Float, Float>? = null) : Action
+    data class Press(val node: Int, val hold: Boolean, val byFinger: Boolean, val at: Pair<Float, Float>? = null, val twice: Boolean = false) : Action
     data class Write(val node: Int, val text: String) : Action
     data class Enter(val node: Int) : Action
-    data class PressPlace(val x: Float, val y: Float) : Action {
+    data class PressPlace(val x: Float, val y: Float, val twice: Boolean = false) : Action {
         fun way(width: Int, height: Int): List<Pair<Float, Float>> = listOf(x * width to y * height)
     }
 
-    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float) : Action {
+    /** With [toX] and [toY] it pulls something from one place to another, as in a game. Without them it only throws the page on. */
+    data class SwipeOver(val swipe: Swipe, val x: Float, val y: Float, val toX: Float? = null, val toY: Float? = null, val millis: Long? = null) : Action {
         /** Where the finger goes: far enough to throw the page, from where it started during the show. */
         fun way(width: Int, height: Int): List<Pair<Float, Float>> {
+            if (toX != null && toY != null) return listOf(x * width to y * height, toX * width to toY * height)
             val atX = (x * width).coerceIn(width * 0.1f, width * 0.9f)
             val atY = (y * height).coerceIn(height * 0.2f, height * 0.8f)
             val from = when (swipe) {
@@ -227,9 +232,13 @@ sealed interface Action {
 
         /** The same swipe a little further on, in case that something lies on the way that must not be touched. */
         val beside: List<SwipeOver>
-            get() = when (swipe) {
-                Swipe.UP, Swipe.DOWN -> listOf(0.5f, 0.3f, 0.7f, 0.15f, 0.85f).map { copy(x = it) }
-                Swipe.LEFT, Swipe.RIGHT -> listOf(0.5f, 0.35f, 0.65f, 0.25f, 0.75f).map { copy(y = it) }
+            get() = if (toX != null) {
+                emptyList()
+            } else {
+                when (swipe) {
+                    Swipe.UP, Swipe.DOWN -> listOf(0.5f, 0.3f, 0.7f, 0.15f, 0.85f).map { copy(x = it) }
+                    Swipe.LEFT, Swipe.RIGHT -> listOf(0.5f, 0.35f, 0.65f, 0.25f, 0.75f).map { copy(y = it) }
+                }
             }
     }
     data class Scroll(val node: Int, val forward: Boolean) : Action

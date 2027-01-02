@@ -70,7 +70,7 @@
     <string name="help">Show me something once, and I’ll do it again whenever you like.</string>
     <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>
     <string name="help_word">Help</string>
-    <string name="not_ai">I’m not an AI. I repeat exactly what you show me.</string>
+    <string name="not_ai">I don’t think things up. I repeat what you show me, and a small AI inside me helps to find the right button. It works without internet.</string>
     <string name="privacy">I only look while you show me a task or while I do one, and for a moment when a planned one is due. Everything stays on this phone, and I have no internet access.</string>
     <string name="read_all">Read it all</string>
     <string name="clear_q">Clear the chat? Your tasks stay.</string>
@@ -181,6 +181,8 @@
     <string name="already_on">“%1$s” was already on, so I left it.</string>
     <string name="already_off">“%1$s” was already off, so I left it.</string>
     <string name="already">“%1$s” was already done, so I left it.</string>
+    <string name="no_change">I pressed “%1$s”, but I saw nothing change on the page.</string>
+    <string name="no_change_step">In step %1$s I pressed, but I saw nothing change on the page.</string>
     <string name="already_step">Step %1$s was already done, so I left it.</string>
     <string name="skipped">%1$s isn’t in the list today, so I skipped that one.</string>
     <string name="skipped_many">%1$s aren’t in the list today, so I skipped them.</string>

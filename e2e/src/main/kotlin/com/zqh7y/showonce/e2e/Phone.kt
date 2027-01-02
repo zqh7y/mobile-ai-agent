@@ -78,13 +78,21 @@ object Phone {
 
     fun hold(x: Int, y: Int) = tap(x, y, 800)
 
+    /** Two quick ones on the same place. */
+    fun twice(x: Int, y: Int) {
+        val at = listOf(x.toFloat() to y.toFloat())
+        move(at, 70)
+        SystemClock.sleep(90)
+        move(at, 70, settles = false)
+    }
+
     fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, millis: Long = 200) {
         val n = (millis / FRAME).toInt().coerceAtLeast(2)
         move((0..n).map { i -> fromX + (toX - fromX) * i.toFloat() / n to fromY + (toY - fromY) * i.toFloat() / n }, millis)
     }
 
-    private fun move(points: List<Pair<Float, Float>>, millis: Long): Long {
-        settled()
+    private fun move(points: List<Pair<Float, Float>>, millis: Long, settles: Boolean = true): Long {
+        if (settles) settled()
         var down = SystemClock.uptimeMillis()
         // Our app pressed something in the same moment. Android then throws the finger away before anybody gets it, which can't happen
         // to a real one: "Down time went backwards".

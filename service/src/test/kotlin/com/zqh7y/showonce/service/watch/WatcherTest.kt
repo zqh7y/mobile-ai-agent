@@ -72,6 +72,14 @@ class WatcherTest {
     /** So far the page still has to slide until it is where it belongs. */
     @Volatile
     private var slides = 0
+
+    /** The app takes longer to tell its page than we wait, and then only so many things of it are there. */
+    @Volatile
+    private var busy: Int? = null
+
+    /** It hides its presses. */
+    @Volatile
+    private var hides = false
     private val body = Body(
         main, worker, clock, Phone(service), AppKinds(service.packageManager), ::read, Press(service, main, clock, { true }, { emptySet() }, {}), overlays,
         StepWords(service), Buzz(service, false), ServiceSettings(), {}, { synchronized(heard) { heard += it } },
@@ -96,9 +104,10 @@ class WatcherTest {
     }
 
     private fun read(): Snapshot {
-        val s = page()
+        val s = page().let { s -> busy?.let { s.copy(nodes = s.nodes.take(it), cut = true) } ?: s }
         val at = clock.running()
-        return Snapshot(s, s.nodes.map(::live), at, at, hides = false, late = false, split = false)
+        if (busy != null) ShadowSystemClock.advanceBy(Duration.ofMillis(1_600))
+        return Snapshot(s, s.nodes.map(::live), at, clock.running(), hides = hides, late = busy != null, split = false)
     }
 
     @Suppress("DEPRECATION")
@@ -213,6 +222,71 @@ class WatcherTest {
         val step = mind.finish().last()
         assertThat(step.kind).isEqualTo(StepKind.PICK_IN_LIST)
         assertThat(step.mark?.row?.name).isEqualTo("Anna")
+    }
+
+    /** A whole touch on the glass over the row of somebody. */
+    private fun onGlass(who: String) {
+        val s = page()
+        val b = s.nodes[s.nodes[s.nodes.indexOfFirst { it.text == who }].parent].box
+        val g = overlays.views.filterIsInstance<Glass>().single()
+        val down = clock.running()
+        for ((kind, at) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 60)) {
+            val e = MotionEvent.obtain(down, at, kind, b.centerX.toFloat(), b.centerY.toFloat(), 0)
+            g.onTouchEvent(e)
+            e.recycle()
+        }
+    }
+
+    private fun covered() {
+        hides = true
+        watcher.start {}
+        pass(3_000)
+        assertThat(overlays.views.filterIsInstance<Glass>()).hasSize(1)
+    }
+
+    private fun missed() = synchronized(heard) { heard.count { it is Order.Missed } }
+
+    @Test
+    fun `a press in an app that is always busy counts when the same row is still under the finger`() {
+        covered()
+        busy = Int.MAX_VALUE
+        watcher.event(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+        onGlass("Mia")
+        pass(1_000)
+        assertThat(signs().filterIsInstance<Sign.OnGlass>()).hasSize(1)
+        assertThat(missed()).isEqualTo(0)
+        worker.now(watcher::end)
+        pass(100)
+        assertThat(mind.finish().last().mark?.row?.name).isEqualTo("Mia")
+    }
+
+    @Test
+    fun `a press on a page that can't be read is only missed when the app doesn't tell it either`() {
+        for (isTold in listOf(true, false)) {
+            synchronized(heard) { heard.clear() }
+            busy = null
+            open = null
+            hides = true
+            val m = WatchMind(ShowContext(service.packageName, emptySet(), LocalDate.of(2026, 12, 25)), WordHash("s"))
+            val w = Watcher(body, m) {}
+            w.start {}
+            pass(3_000)
+            busy = 2
+            w.event(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+            onGlass("Mia")
+            pass(10)
+            assertThat(signs().filterIsInstance<Sign.OnGlass>()).isEmpty()
+            assertThat(signs().filterIsInstance<Sign.Down>().single().caught).isNotNull()
+            if (isTold) w.event(event(AccessibilityEvent.TYPE_VIEW_CLICKED, "Mia", "Hello"))
+            busy = null
+            open = "Mia"
+            w.event(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+            pass(6_000)
+            assertWithMessage("told: $isTold").that(missed()).isEqualTo(if (isTold) 0 else 1)
+            worker.now(w::end)
+            pass(100)
+            assertThat(m.finish().any { it.mark?.row?.name == "Mia" }).isEqualTo(isTold)
+        }
     }
 
     private companion object {

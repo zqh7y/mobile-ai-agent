@@ -423,6 +423,7 @@ internal class DaysOf(private val job: DayJob) {
         is RunNote.NotSent -> n.name
         is RunNote.Waiting -> n.name
         is RunNote.Already -> ""
+        is RunNote.NoChange -> ""
     }
 
     fun week(): List<Lived> {

@@ -30,6 +30,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // The finished app, and it keeps the last runs for whoever looks for a mistake. Never for a store.
+        create("own") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            versionNameSuffix = "-own"
+            // What is kept about a run is read by a person.
+            proguardFile("src/own/names.pro")
+        }
     }
 }
 

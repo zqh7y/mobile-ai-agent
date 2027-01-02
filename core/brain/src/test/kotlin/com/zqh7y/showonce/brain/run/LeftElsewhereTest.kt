@@ -165,6 +165,15 @@ class LeftElsewhereTest {
         }
     }
 
+    @Test
+    fun `a welcome page whose headline looks like a name is left out as well, and nobody goes back to look for it`() {
+        val w = Walks(start = "home")
+        val phone = FakePhone(w)
+        assertThat(phone.run(task(open, begin.copy(person = "Nearly there"), forest))).isInstanceOf(RunResult.Done::class.java)
+        assertThat(phone.questions).isEmpty()
+        assertThat(w.log).containsExactly("open", "press Forest").inOrder()
+    }
+
     private val map = Step("s5", StepKind.PRESS, marks.of(shown.at("forest"), "Show the map"), expected = Expected(anyChange = true))
 
     @Test

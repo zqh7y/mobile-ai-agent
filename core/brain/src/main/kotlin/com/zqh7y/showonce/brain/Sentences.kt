@@ -19,6 +19,8 @@ enum class Say {
     PRESS_NEXT_TO,
     PRESS_IN_ROW,
     PRESS_IN_FIRST,
+    PRESS_TWICE,
+    PRESS_TWICE_AT,
     HOLD,
     HOLD_AT,
     TURN_ON,
@@ -132,6 +134,7 @@ object Sentences {
                 // A picture without a name is known by what stands next to it.
                 val beside = m?.let(::besideOf)
                 when {
+                    s.values.twice -> press(m, Say.PRESS_TWICE, Say.PRESS_TWICE_AT)
                     s.values.byPosition -> if (m?.row?.whole == true) StepLine(Say.PICK_FIRST) else StepLine(Say.PRESS_IN_FIRST, m?.name)
                     beside != null -> StepLine(Say.PRESS_NEXT_TO, beside)
                     m?.row?.name != null && !m.row!!.whole && m.name != null -> StepLine(Say.PRESS_IN_ROW, m.name, row = m.row!!.name)
@@ -180,7 +183,7 @@ object Sentences {
             StepKind.PRESS_PLACE -> {
                 val x = s.values.x ?: 0.5f
                 val y = s.values.y ?: 0.5f
-                StepLine(Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
+                StepLine(if (s.values.twice) Say.PRESS_TWICE_AT else Say.PRESS_AT, corner = corner(Place(x, y, x, y)))
             }
 
             StepKind.BACK -> StepLine(Say.BACK)
