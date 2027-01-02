@@ -1,12 +1,26 @@
+<p align="center">
+  <img src="docs/play/pictures/en/wide-1024x500.png" width="720" alt="Show it once.">
+</p>
+
 # Do It For Me
 
 An Android app that learns a small task by watching you do it once. After that it does the task for you.
 
+<p align="center">
+  <img src="docs/pictures/demo.gif" width="260" alt="The practice page: you press three dots, then the app presses the same dots in the same order">
+</p>
+
 Press "Show something new", do the task in your usual apps, press the red dot. Next time you type its name in the chat,
 tap it in the list, or give it a time of day, and the phone repeats what you did.
 
-<p>
-  <img src="app/src/test/pictures/chat-home-4.en-light.png" width="240" alt="The chat with four saved tasks">
+- **No internet permission.** It can't send your data to anyone.
+- **No language model, no server.** Fixed rules and a neural net of about 17 KB, all on the phone.
+- **It asks when it isn't sure**, and leaves the Pay button to you when it recognizes it.
+
+It isn't released yet. If you want to follow along, star or watch this repository.
+
+<p align="center">
+  <img src="app/src/test/pictures/chat-home-4.en-light.png" width="240" alt="The chat with saved tasks">
   <img src="app/src/test/pictures/chat-name.en-light.png" width="240" alt="A new task gets its name">
   <img src="app/src/test/pictures/chat-q-date.en-light.png" width="240" alt="The app asks about a date">
 </p>
