@@ -1208,6 +1208,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice) else pull(step, x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
+            // A circle turns where the page will be in a moment. Until then the finger would press nothing at all.
+            if (look.turnsRound && now - stateSince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
             val hit = Guard.finger(look, way(touch, look))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (step.values.toX != null) Carrying.isOdd(look, way(touch, look))?.let { return notByUs(i, it, null, look, now) }
@@ -2201,13 +2203,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val boxes = ticked(i)
         val ours = picked(i) + boxes
         val hashes = ours.flatMapTo(HashSet()) { p -> listOf(Clean.text(p), Numbers.withoutNews(Clean.text(p))).map { MarkMaker.choiceHash(it, hash) } }
+        // A habit is ticked on the day that is open in the line of days, and tomorrow that is the next one. What is booked has its one day.
         val today =
-            look.chosenAround(n, hash) { now ->
+            look.chosenAround(n, hash, withDays = step.once) { now ->
                 ours.any { Compare.names(now, it) || CalledToday.isSameButStreak(now, it) } || isTickedToday(look, now, boxes)
             } -
                 hashes
         if (today in known) return false
-        val off = look.notChosenAround(n, hash)
+        val off = look.notChosenAround(n, hash, withDays = step.once)
         return known.map { it - hashes }.none { k -> (today - k).isEmpty() && (k - today).none { it in off } }
     }
 

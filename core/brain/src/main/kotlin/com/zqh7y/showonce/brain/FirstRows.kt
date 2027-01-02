@@ -55,6 +55,17 @@ internal object FirstRows {
         rows.size > 1 && rows.all { dayIn(look, it) != null } && falls(look, list) == true
     }
 
+    /** "212. Sleep", "211. Markets", "210. Rain": numbered one by one, and the newest one stands on top. */
+    private fun isNumbered(look: Look, list: Int): Boolean {
+        val rows = look.rows(list).filter { it.real && !it.ad }
+        val names = rows.map { r -> nameOf(look, r)?.let(Clean::text)?.takeUnless(Numbers::hasDay) ?: return false }
+        val all = names.map { leading.find(it)?.groupValues?.get(1)?.toInt() ?: return false }
+        return all.size >= FEWEST_NUMBERED && all.zipWithNext().all { (a, b) -> a == b + 1 }
+    }
+
+    private val leading = Regex("^\\D*(\\d{1,$SMALL})(?!\\d)")
+    private const val FEWEST_NUMBERED = 3
+
     /**
      * Since the show something newer came on top of what was the first one then. Did he mean the newest one, or this one?
      * @param mine the row that is called like the one of the show
@@ -62,7 +73,7 @@ internal object FirstRows {
      */
     fun newerThan(look: Look, list: Int, mine: Row, step: Step, hash: WordHash): Row? {
         val shown = step.mark ?: return null
-        if (shown.row?.position != 0 || mine.position == 0 || !isByDay(look, list)) return null
+        if (shown.row?.position != 0 || mine.position == 0 || !isByDay(look, list) && !isNumbered(look, list)) return null
         val later = step.learned.map { it.mark }
         if (later.any { m -> (m.row?.position ?: 0) != 0 && Clean.text(shownName(m)) == Clean.text(nameOf(look, mine)) }) return null
         val top = look.rows(list).firstOrNull { it.real && !it.ad } ?: return null
@@ -80,9 +91,11 @@ internal object FirstRows {
         if (rows.size < 2 || rows[0].node != first.node || !isAtTop(look, list, rows)) return false
         val name = nameOf(look, first)
         val was = shownName(shown) ?: return false
-        if (!saysDay(was)) {
+        // "212. Sleep" isn't called like "210. Rain", and the numbers say all the same which one is newer.
+        val isOfMany = !isAlike(name, was) && isNumbered(look, list)
+        if (!saysDay(was) || isOfMany) {
             val before = known.answers.lastOrNull()?.name
-            return isByDay(look, list) && (before == null || (compare(signOf(look, first), before) ?: -1) >= 0)
+            return (isOfMany || isByDay(look, list)) && (before == null || (compare(signOf(look, first), before) ?: -1) >= 0)
         }
         if (!isAlike(name, was) || !isAlike(nameOf(look, rows[1]), was) || rows.count { isAlike(nameOf(look, it), was) } * 2 <= rows.size) return false
         val falls = falls(look, list) ?: return false

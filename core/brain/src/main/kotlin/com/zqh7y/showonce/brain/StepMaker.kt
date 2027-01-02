@@ -1060,7 +1060,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
         }
     }
 
-    private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)
+    private fun whose(before: Look): String? = Persons.whose(before, done, hash, knownTitles)?.takeUnless(::isMoment)
 
     /** Behind a blind press and without a name on the page nobody can tell tomorrow who gets it. So the user does that himself. */
     private fun forPerson(step: Step, before: Look, texts: List<SentText.Typed>): Step {
@@ -1080,7 +1080,7 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 ?: if (!isBlind &&
                     (step.once || step.kind !in writing)
                 ) {
-                    leftOpen(before)?.takeIf { step.once || it.none(Char::isDigit) && !Compare.makesOne(it) }
+                    leftOpen(before)?.takeIf { !isMoment(it) && (step.once || it.none(Char::isDigit) && !Compare.makesOne(it)) }
                 } else {
                     null
                 }
@@ -1089,6 +1089,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 (isBlind && step.isCareful || step.once && hasText && isForSomebody(step, before, texts) && !isOnlyTheApp(before) && !isAddressed(step, before))
         return step.copy(person = person, doer = if (nobodyKnows) Doer.USER else step.doer)
     }
+
+    /** "Photo taken on Dec 25, 2026 9:10 PM" is open, and nobody is called like a day with its hour. */
+    private fun isMoment(name: String): Boolean = Clean.text(name).let { Numbers.hasDay(it) && clock.containsMatchIn(it) }
 
     /** A mail has no title with a name, but a line that says to whom it goes. */
     private fun isAddressed(step: Step, before: Look): Boolean =
@@ -1514,6 +1517,8 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     }
 
     companion object {
+        private val clock = Regex("(?<!\\d)\\d{1,2}[:.]\\d{2}(?!\\d)")
+
         /** What can bring another app to the front. */
         private val rowKinds = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST)
         private val leading = setOf(StepKind.PRESS, StepKind.PICK_IN_LIST, StepKind.HOLD, StepKind.ENTER, StepKind.PRESS_PLACE, StepKind.BACK)

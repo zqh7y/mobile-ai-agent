@@ -29,7 +29,9 @@ internal fun parser(
 ) = Parser(names, now, hours24, workDays)
 
 /** What was understood, short enough for a table. */
-internal fun Parser.said(text: String): String = when (val c = parse(text)) {
+internal fun Parser.said(text: String): String = said(parse(text))
+
+private fun Parser.said(c: Command?): String = when (c) {
     null -> "?"
     Command.New -> "new"
     is Command.Run -> "run ${of(c.task)}"
@@ -44,6 +46,11 @@ internal fun Parser.said(text: String): String = when (val c = parse(text)) {
     is Command.SetTime -> "time ${of(c.task)} ${of(c.wish)}"
     is Command.Cant -> "can't ${of(c.task)} ${c.what.name.lowercase()}${c.minute?.let { " %d:%02d".format(it / 60, it % 60) }.orEmpty()}"
     is Command.Why -> "why ${of(c.task)}"
+    is Command.Did -> "did ${of(c.task)}"
+    Command.IsOn -> "on"
+    Command.GoOn -> "go on"
+    is Command.About -> "about ${of(c.task)}"
+    is Command.Both -> c.all.joinToString(" + ") { said(it) }
     Command.Undo -> "undo"
     is Command.RemoveTime -> "no time ${of(c.task)}"
     is Command.AskWhen -> "when ${of(c.task)}"

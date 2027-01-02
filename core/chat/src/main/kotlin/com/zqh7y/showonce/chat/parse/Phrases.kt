@@ -345,6 +345,12 @@ internal object Phrases {
         rename(known = true) {
             """
             rename * +
+            call/name * +
+            * is/are called +
+            * should/will/must be called +
+            * теперь/будет/пусть называется/называются/зовется +
+            * называется/называются/зовется теперь +
+            пусть * называется/называются/зовется +
             назови/назвать * +
             """
         }
@@ -368,6 +374,15 @@ internal object Phrases {
             """
             rename to/into +
             rename it/this/that to/into/as +
+            call/name it/this/that +
+            change name to/into +
+            it is/should/must called +
+            it should/will/must be called +
+            назови/назвать/обзови ее/его/это/эту +
+            пусть называется/зовется +
+            пусть она/он/оно/это называется/зовется +
+            теперь она/он/оно/это называется/зовется +
+            измени/поменяй/смени имя/название на +
             переименуй/переименовать в +
             переименуй/переименовать ее/его/это/эту в +
             """
@@ -891,12 +906,24 @@ internal object Phrases {
             turn/switch on
             turn/switch yourself/it/everything on
             turn/switch on yourself/again/everything
-            resume/enable
+            enable
             wake up
             включись/включиться/включайся/проснись
             включись/включайся снова/обратно
             включи/включить себя/все/обратно
             включи/включить
+            """
+        }
+        say(Command.GoOn) {
+            """
+            continue/resume/proceed
+            go on
+            continue/resume/finish it/this/that
+            keep going
+            carry on
+            продолжай/продолжи/продолжить/продолжим/дальше
+            продолжай/продолжи/продолжить/закончи/доделай ее/его/это/дальше
+            давай дальше
             """
         }
         say(Command.Open(Page.PRACTICE)) {
@@ -1074,6 +1101,7 @@ internal object Phrases {
             какие команды
             как добавить/удалить/создать/показать/переименовать/запустить/сделать/поставить/изменить/записать/выключить/включить +
             что это
+            что это такое
             что это за приложение
             """
         }
@@ -1154,7 +1182,6 @@ internal object Phrases {
             нейросеть
             кто/что ты/вы
             кто ты/вы такой/такая/такое/такие
-            что это такое
             как тебя/вас зовут
             """
         }
@@ -1241,6 +1268,29 @@ internal object Phrases {
         }
     }
 
+    /** Good enough for "Rename it?" and too little to delete something or to write to somebody. */
+    val mildYes: List<Pattern> = buildList {
+        say(Command.Yes) {
+            """
+            yes/yep/yeah/yup/ok/okay yes/yep/yeah/yup/ok/okay/sure/fine/great/good/right/correct/definitely
+            sounds good/great/fine/right
+            sure thing
+            yea/k/kk/okey/okie
+            go ahead
+            why not
+            absolutely/definitely/certainly/exactly/alright
+            yes of course
+            да да
+            ну да/ок/окей/хорошо/ладно/конечно/давай/давайте/ага
+            да ок/окей/хорошо/именно/точно
+            точно/именно/безусловно/разумеется/непременно
+            почему нет
+            норм/лан/окэй/оки
+            почему бы нет
+            """
+        }
+    }
+
     /** A no to whatever was asked. Nobody means one of these as a command of its own then, not even "stop". */
     val refusals: List<Pattern> = buildList {
         say(Command.Cancel) {
@@ -1296,6 +1346,7 @@ internal object Phrases {
             do not delete/remove *
             оставь/оставьте *
             не удаляй/удаляйте/убирай/убирайте/трогай *
+            не надо/нужно удалять/убирать *
             """
         }
     }

@@ -78,14 +78,15 @@ object Persons {
 
     /**
      * Whoever was chosen in a form is a little button beside the field, or in the lines above it when there are more. The field itself is
-     * empty then. Around the field of a chat stand suggestions that are others every day, so only fields at the top count.
+     * empty then. Around the field of a chat stand suggestions that are others every day, so only fields at the top count. Beside the address in a
+     * browser stands how many pages are open, and that is nobody.
      */
     fun chips(look: Look): Set<String> {
         val s = look.screen
         val out = LinkedHashSet<String>()
         for (f in s.nodes.indices) {
             val field = s.nodes[f].box
-            if (!s.nodes[f].editable || !look.visible(f) || field.centerY * 2 > s.height || field.height > s.height * LINE) continue
+            if (!s.nodes[f].editable || !look.visible(f) || look.isOfBrowser(f) || field.centerY * 2 > s.height || field.height > s.height * LINE) continue
             var top = field.top
             for (i in s.nodes.indices) {
                 val n = s.nodes[i]

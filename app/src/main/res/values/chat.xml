@@ -70,6 +70,10 @@
     <string name="help">Show me something once, and I’ll do it again whenever you like.</string>
     <string name="help_examples">You can write “run %1$s”, “%1$s every day at 8”, “delete %1$s”, “tokens” or “settings”.</string>
     <string name="help_word">Help</string>
+    <string name="is_on">Yes, I’m on and ready.</string>
+    <string name="gladly">Any time.</string>
+    <string name="sorry">Sorry, that’s annoying. What would help?</string>
+    <string name="one_by_one">One thing at a time. First this, then write the rest again.</string>
     <string name="not_ai">I don’t think things up. I repeat what you show me, and a small AI inside me helps to find the right button. It works without internet.</string>
     <string name="privacy">I only look while you show me a task or while I do one, and for a moment when a planned one is due. Everything stays on this phone, and I have no internet access.</string>
     <string name="read_all">Read it all</string>
@@ -91,6 +95,7 @@
     <string name="which_task">Which one do you mean?</string>
     <string name="did_you_mean">Do you mean “%1$s”?</string>
     <string name="no_such_task">I don’t know a task called “%1$s”.</string>
+    <string name="what_with">“%1$s”: what should I do with it?</string>
     <string name="once_each">I do it once each time. Run it?</string>
     <string name="gone">This task isn’t there any more.</string>
     <string name="outdated">That was a while ago. Things have changed since.</string>
@@ -268,6 +273,10 @@
     <string name="deleted_nameless">Deleted.</string>
     <string name="brought_back">“%1$s” is back.</string>
     <string name="nothing_back">I can only bring something back right after it was deleted.</string>
+    <string name="last_done">“%1$s” went through the last time: %2$s.</string>
+    <string name="last_not_done">“%1$s” didn’t come to its end the last time: %2$s.</string>
+    <string name="not_done_yet">“%1$s” hasn’t run yet.</string>
+    <string name="nothing_done">I haven’t done anything yet.</string>
 
     <!-- Time -->
     <string name="when_q">When?</string>
@@ -295,6 +304,7 @@
     <string name="remove_time_q">Remove the time of “%1$s”?</string>
     <string name="skip_day">I can’t skip a single day. Remove the time of “%1$s”?</string>
     <string name="every_other_day">I can do it every day, or on the same weekdays each week. Pick days?</string>
+    <string name="once_a_day">I can do it once a day, at one time.</string>
     <string name="missed_time">“%1$s” was planned for %2$s, but the phone was locked or off.</string>
     <string name="missed_day">“%1$s” was planned for %2$s, %3$s, but the phone was locked or off.</string>
     <string name="missed">“%1$s” didn’t run at its time.</string>

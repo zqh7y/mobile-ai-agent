@@ -16,16 +16,36 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
     private val near = Closeness { it in vocabulary }
     private val tasks = Names(names, near)
     private val times = TimeReader(now, hours24, workDays, near)
+    private val sloppy = Sloppy(tasks, times, ::short)
 
     private class Guess(val command: Command, val cost: Int, val weight: Int)
 
+    /** First as a short command, letter by letter. Only what isn't one is looked at the way people talk, see [Sloppy]. */
     fun parse(text: String): Command? {
         val line = text.trim()
         if (line.length > LONGEST) return null
         whole(line)?.let { return it }
-        val typed = Token.read(line).filterNot(::isPolite)
+        val typed = Token.read(line)
         if (typed.isEmpty()) return if (line.any { it == '?' }) Command.Help else null
         if (typed.size > MOST_WORDS) return null
+        return (sloppy.both(line) ?: sloppy.read(line, short(line, typed)))?.takeUnless(::isTooOften)
+    }
+
+    /** "Every 2 hours" is no command, and nothing comes of it. But it can be said why: the task, if one was named. */
+    fun tooOften(text: String): Which? {
+        val line = text.trim()
+        val typed = Token.read(line)
+        if (line.length > LONGEST || typed.size !in 2..MOST_WORDS) return null
+        return (sloppy.both(line) ?: sloppy.read(line, null))?.takeIf(::isTooOften)?.task
+    }
+
+    private fun isTooOften(c: Command) = c is Command.Cant && c.what == Limit.SEVERAL_A_DAY
+
+    /** @param all the words of the line that count. */
+    private fun short(line: String, all: List<Token>): Command? {
+        whole(line)?.let { return it }
+        val typed = all.filterNot(::isPolite)
+        if (typed.isEmpty() || typed.size > MOST_WORDS) return null
         typed.singleOrNull()?.takeIf { it.isNumber && it.word.length <= 2 }?.let { return Command.Number(it.word.toInt()) }
         val ways = listOf(typed) + withoutBeginnings(typed)
         ways.firstNotNullOfOrNull { everyOther(line, it) }?.let { return it }
@@ -54,30 +74,16 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
 
     private fun which(ids: List<String>, sure: Boolean): Which = if (ids.size == 1) Which.One(ids.single(), sure) else Which.Several(ids)
 
-    /** The task a command is about, or null when it isn't about any. */
-    private val Command.task: Which? get() = when (this) {
-        is Command.Run -> task
-        is Command.Steps -> task
-        is Command.More -> task
-        is Command.Add -> task
-        is Command.Rename -> task
-        is Command.Delete -> task
-        is Command.SetTime -> task
-        is Command.RemoveTime -> task
-        is Command.Cant -> task
-        is Command.AskWhen -> task
-        is Command.Broken -> task
-        is Command.Why -> task
-        else -> null
-    }
-
     /** Only "yes", "no" or "later", spelled right and with nothing else, whatever a task is called. */
     fun answer(text: String): Command? {
         val typed = Token.read(text.trim()).filterNot(::isPolite)
         if (typed.isEmpty() || typed.size > MOST_WORDS) return null
-        return Phrases.all.mapNotNull { it.match(text.trim(), typed, near, tasks) }
+        return (Phrases.all + Phrases.mildYes).mapNotNull { it.match(text.trim(), typed, near, tasks) }
             .firstOrNull { it.typos == 0 && (it.command == Command.Yes || it.command == Command.No || it.command == Command.Cancel) }?.command
     }
+
+    /** "Go ahead", "why not": a yes, but too little of one to delete something or to write to somebody. */
+    fun isMild(text: String): Boolean = answer(text) == Command.Yes && !isExact(text, Command.Yes)
 
     /** "Keep it", "wait", «не удаляй»: a no in other words. Only for whoever was asked something, because else they mean many things. */
     fun refuses(text: String): Boolean {
@@ -126,7 +132,7 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
     }
 
     private fun commands(line: String, typed: List<Token>): List<Guess> =
-        Phrases.all.mapNotNull { it.match(line, typed, near, tasks) }
+        (Phrases.all + Phrases.mildYes).mapNotNull { it.match(line, typed, near, tasks) }
             // «Верни» is no typo of «верно». Something may be deleted because of a yes, so it has to be right.
             .filter { it.typos <= MOST_TYPOS && (it.command != Command.Yes || it.typos == 0) }.map { Guess(it.command, it.cost, it.weight) }
 
@@ -210,7 +216,7 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
 
     internal companion object {
         private const val LONGEST = 200
-        private const val MOST_WORDS = 16
+        private const val MOST_WORDS = 24
 
         /** In the words of a command. */
         private const val MOST_TYPOS = 2 * Closeness.TYPO
@@ -219,7 +225,7 @@ class Parser(val names: List<TaskName>, now: ZonedDateTime, hours24: Boolean, wo
 
         /** Every word that means something here. */
         val vocabulary: Set<String> by lazy {
-            Phrases.all.flatMapTo(HashSet()) { it.words } + Phrases.others + Phrases.fillers + Phrases.noNames + TimeWords.all
+            (Phrases.all + Phrases.mildYes).flatMapTo(HashSet()) { it.words } + Phrases.others + Phrases.fillers + Phrases.noNames + TimeWords.all
         }
     }
 }

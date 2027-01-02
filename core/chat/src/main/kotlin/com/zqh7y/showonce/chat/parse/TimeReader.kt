@@ -82,10 +82,11 @@ internal class TimeReader(private val now: ZonedDateTime, private val hours24: B
             if (!hasDay && clock == null && !once && part == null) return null
             if (bare && !alone && !hasDay) return null
             if (daily && (days.isNotEmpty() || date != null) || days.isNotEmpty() && date != null || weekly && date != null) return null
-            if (without.isNotEmpty() && !daily) return null
+            if (without.isNotEmpty() && !daily && !weekly) return null
             val c = clock
             val minute = c?.let { minuteOf(it) ?: return null }
-            val on = if (without.isEmpty()) days.toSet() else (1..7).toSet() - without
+            val on = (if (daily && without.isNotEmpty()) (1..7).toSet() else days.toSet()) - without
+            if (on.isEmpty() && without.isNotEmpty()) return null
             val day = when {
                 date != null -> TimeWish(Repeat.ONCE, date = date.toString())
                 once -> TimeWish(Repeat.ONCE, date = days.singleOrNull()?.let(::next)?.toString())

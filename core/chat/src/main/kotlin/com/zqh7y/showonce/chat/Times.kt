@@ -1,6 +1,7 @@
 package com.zqh7y.showonce.chat
 
 import com.zqh7y.showonce.chat.parse.Parser
+import com.zqh7y.showonce.chat.parse.Which
 import com.zqh7y.showonce.model.RunEnd
 import com.zqh7y.showonce.model.StepKind
 import com.zqh7y.showonce.model.Task
@@ -167,7 +168,8 @@ internal fun Talk.noTime(taskId: String, inChat: Boolean) {
 /** Nobody said that the time should go, so a plan is never lost because of that. */
 internal fun Talk.askNoTime(taskId: String) {
     val t = task(taskId) ?: return gone()
-    if (plan(t.id)?.on == true) askNoTime(t, Text.REMOVE_TIME_Q) else noTime(t.id, inChat = true)
+    // It has no time, so he means something else with "turn it off".
+    if (plan(t.id)?.on == true) askNoTime(t, Text.REMOVE_TIME_Q) else about(t)
 }
 
 private fun Talk.askNoTime(t: Task, words: Text) {
@@ -185,15 +187,23 @@ internal fun Talk.cant(a: Act.Cant) {
             say(Text.EVERY_OTHER_DAY, choices = listOf(choice(Text.PICK_DAYS, Act.SetTime(t.id, TimeWish(Repeat.DAYS, minute = a.minute))), cancel))
 
         // What is planned only once is over without its time.
-        Limit.ONE_DAY -> if (plan(t.id)?.takeIf { it.on && it.repeat != Repeat.ONCE } == null) askNoTime(t.id) else askNoTime(t, Text.SKIP_DAY)
+        Limit.ONE_DAY -> when (plan(t.id)?.takeIf { it.on }?.repeat) {
+            null -> say(Text.NO_TIME, Arg.Name(t.name))
+            Repeat.ONCE -> askNoTime(t, Text.REMOVE_TIME_Q)
+            Repeat.DAILY, Repeat.DAYS -> askNoTime(t, Text.SKIP_DAY)
+        }
 
         Limit.SEVERAL_TIMES -> say(Text.ONCE_EACH, choices = listOf(Choice(Words(Text.RUN), Act.Run(t.id), acts = true), cancel))
+
+        Limit.SEVERAL_A_DAY -> onceADay(Which.One(t.id))
     }
 }
 
 /** "Change morning to 9" says nothing about the days, so they stay. */
 internal fun Talk.moved(taskId: String, w: TimeWish): TimeWish {
     val p = plan(taskId)?.takeIf { it.on } ?: return w
+    // "Only on weekdays" says nothing about the time.
+    if (w.minute == null && (w.repeat == Repeat.DAILY || w.repeat == Repeat.DAYS)) return w.copy(minute = p.minute)
     return if (w.minute == null || w != TimeWish(minute = w.minute, halfOpen = w.halfOpen)) w else w.copy(repeat = p.repeat, days = p.days, date = p.date)
 }
 
@@ -201,6 +211,12 @@ internal fun Talk.moved(taskId: String, w: TimeWish): TimeWish {
 internal fun Talk.isTime(w: Waiting.Time, typed: String, parser: Parser): Boolean {
     val said = parser.time(typed, w.wish.part) ?: return false
     val old = w.wish
+    // "When?" "At 10": then the days of its plan stay as they are.
+    val isOnlyTime = said.minute != null && said == TimeWish(minute = said.minute, halfOpen = said.halfOpen)
+    if (isOnlyTime && old == TimeWish() && plan(w.taskId)?.let { it.on && it.repeat != Repeat.ONCE } == true) {
+        setTime(w.taskId, moved(w.taskId, said))
+        return true
+    }
     val saysDay = said.repeat != null || said.days.isNotEmpty() || said.date != null
     // "Monday" is every Monday behind "Which days?", and the next one behind "Once".
     val repeat = said.repeat ?: old.repeat.takeIf { said.days.isNotEmpty() && old.repeat != Repeat.DAILY }

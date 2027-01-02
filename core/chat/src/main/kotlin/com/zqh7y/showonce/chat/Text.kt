@@ -118,6 +118,18 @@ enum class Text(vararg slots: Slot) {
     HELP,
     HELP_EXAMPLES(NAME),
     HELP_WORD,
+
+    /** "Is it on?" */
+    IS_ON,
+
+    /** "Thanks", "bye". */
+    GLADLY,
+
+    /** Somebody is angry. */
+    SORRY,
+
+    /** Two questions at once can't be answered. */
+    ONE_BY_ONE,
     NOT_AI,
     PRIVACY,
     READ_ALL,
@@ -146,6 +158,9 @@ enum class Text(vararg slots: Slot) {
     /** Letters were guessed, and this one sends something. */
     DID_YOU_MEAN(NAME),
     NO_SUCH_TASK(NAME),
+
+    /** Only the name was understood. */
+    WHAT_WITH(NAME),
 
     /** Only once in a run, not "3 times". */
     ONCE_EACH,
@@ -298,6 +313,12 @@ enum class Text(vararg slots: Slot) {
     UNLEARNED(NAME),
     UNLEARNED_NAMELESS,
 
+    // "Did you send it?"
+    LAST_DONE(NAME, MOMENT),
+    LAST_NOT_DONE(NAME, MOMENT),
+    NOT_DONE_YET(NAME),
+    NOTHING_DONE,
+
     // Why it doesn't even start.
     LOCKED,
     IN_CALL,
@@ -379,6 +400,9 @@ enum class Text(vararg slots: Slot) {
 
     /** "Every other day" */
     EVERY_OTHER_DAY,
+
+    /** "At 8 and at 20" */
+    ONCE_A_DAY,
     MISSED_TIME(NAME, TIME),
     MISSED_DAY(NAME, DAY, TIME),
 

@@ -1,0 +1,89 @@
+# en
+heyy there | greeting
+so what is it you do exactly | help
+how am i supposed to use this | help
+got something to teach you | new
+wanna show u a new one | new
+make a new task | new
+morning go | run Morning | run Morning?
+get my streaks done | run Streaks | run Streaks?
+plz run hotspot on | run Hotspot on
+kick off streaks | run Streaks | run Streaks?
+text mom | run Write to Mom | run Write to Mom?
+mroning | run Morning | run Morning?
+again please | again
+one more time | again
+streaks every weekday 8am | time Streaks 1,2,3,4,5 8:00
+i want morning at 7 on mon and wed | time Morning 1,3 7:00 | time Morning 1,3 7:00?
+alarm tomorrow 6am | time Alarm once 2026-12-26 6:00
+make streaks run daily at noon | time Streaks daily 12:00
+change that to 9:15 | time - 9:15
+nah 9 is better | time - 9:00 | ? | number 9
+streaks in half an hour | time Streaks once 2026-12-25 10:30
+no more schedule for streaks | no time Streaks
+dont do streaks on its own anymore | no time Streaks
+what have you got scheduled | planned all
+anything planned for tomorrow | planned 2026-12-26
+when is streaks on | when Streaks | planned all | more Streaks
+did streaks go through | did Streaks
+did mom get the message | did - | did Write to Mom | did Write to Mom? | ?
+why wasnt streaks done today | why Streaks
+what happened with morning | why Morning
+you pressed the wrong thing | broken -
+that didnt work | broken - | why -
+fix streaks its broken | broken Streaks
+get rid of the alarm | delete Alarm | no time Alarm | no time Alarm?
+please remove the gym task | delete Gym check-in | delete Gym check-in?
+dont delete anything | no | cancel | ?
+oops didnt mean to delete that | undo
+rename alarm to wakey | rename Alarm > wakey
+what steps are in morning | steps Morning
+list everything i have | tasks
+whats my token balance | tokens
+is it free | plans | tokens
+can you see my photos | privacy
+do you send my data somewhere | privacy
+go dark | look dark
+turn yourself off | pause all
+are you running | on | ai | planned all
+ty so much | greeting
+see you later | greeting | cancel
+never mind then | cancel
+# ru
+приветики | greeting
+чего ты умеешь | help
+как этим пользоваться вообще | help
+хочу научить новому | new
+запиши новую задачу | new
+давай серии | run Серии
+прогони серии пожалуйста | run Серии | run Серии?
+включи мне вайфай | run Вайфай
+напиши маме плиз | run Написать маме | run Написать маме?
+сериии | run Серии | run Серии?
+ещё разочек | again
+утро по будням в 7 утра | time Утро 1,2,3,4,5 7:00
+хочу отчёт каждую пятницу в 17:00 | time Отчёт 5 17:00
+будильник завтра на 6 | time Будильник once 2026-12-26 6:00
+поставь серии на полдень каждый день | time Серии daily 12:00
+перенеси отчёт на 18:30 | time Отчёт 18:30
+серии через полчаса | time Серии once 2026-12-25 10:30
+больше не надо серии каждый день | no time Серии
+что у нас на завтра | planned 2026-12-26
+серии уже сделал? | did Серии
+почему серии не сработали | why Серии
+ты не то отправил | broken -
+ерунда какая-то получилась | broken -
+избавься от отчёта | delete Отчёт | delete Отчёт?
+удали пожалуйста смену | delete Смена
+ничего не удаляй | no | cancel | ?
+ой я случайно удалила | undo
+переименуй смену в работу | rename Смена > работу | rename Смена > работа
+из чего состоит утро | steps Утро
+сколько у меня осталось токенов | tokens
+платно или нет | plans | tokens
+ты читаешь мои переписки | privacy
+тёмную тему сделай | look dark
+выключись пока | pause all
+спасибки | greeting
+pfgecnb cthbb | run Серии
+privet kak dela | greeting

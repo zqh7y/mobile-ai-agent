@@ -398,7 +398,16 @@ sealed interface Act {
 
 /** What somebody may ask for and nobody can do here. */
 @Serializable
-enum class Limit { EVERY_OTHER_DAY, ONE_DAY, SEVERAL_TIMES }
+enum class Limit {
+    EVERY_OTHER_DAY,
+    ONE_DAY,
+
+    /** "3 times", one after the other. */
+    SEVERAL_TIMES,
+
+    /** "At 8 and at 20", "every hour". A task has one time. */
+    SEVERAL_A_DAY,
+}
 
 /** What is known so far about the time a task should run at. Whatever is still open is asked, one thing at a time. */
 @Serializable

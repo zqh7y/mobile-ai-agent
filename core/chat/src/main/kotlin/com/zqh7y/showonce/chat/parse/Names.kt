@@ -74,6 +74,19 @@ internal class Names(tasks: List<TaskName>, private val near: Closeness) {
         return Hit(if (ids.size == 1) Which.One(ids.single(), sure = best <= Closeness.FORM) else Which.Several(ids), best)
     }
 
+    /** "Go online in Wolt", "check in at the gym": every word of the name, but in another order. Never sure. */
+    fun mixed(typed: List<Token>): Hit? {
+        val words = told(wordsOf(typed))
+        val found = known.filter { k ->
+            val name = k.told.filter { it !in ways && it !in small }.ifEmpty { return@filter false }
+            val rest = words.toMutableList()
+            val isThere = k.told.size > 1 && k.told.all { n -> rest.indexOfFirst { isSame(it, n) }.takeIf { it >= 0 }?.let(rest::removeAt) != null }
+            isThere && name.isNotEmpty() && rest.all { it in turns || it in between }
+        }.map { it.id }
+        if (found.isEmpty()) return null
+        return Hit(if (found.size == 1) Which.One(found.single(), sure = false) else Which.Several(found), PART)
+    }
+
     /** "The first one", «вторую», "number 3". */
     private fun place(words: List<String>): Int? {
         val told = words.filter { it !in articles && it !in counting }.singleOrNull() ?: return null
@@ -115,6 +128,7 @@ internal class Names(tasks: List<TaskName>, private val near: Closeness) {
         /** Words that don't tell one name from another. */
         private val turns = setOf("turn", "switch")
         private val ways = setOf("on", "off")
+        private val between = setOf("in", "at", "on", "to", "with", "of", "в", "во", "на", "с", "у", "к")
         private val articles = setOf("a", "an", "the", "my", "мой", "мою", "моя", "мое", "мои")
         private val small = articles + setOf(
             "and", "for", "from", "with", "off", "out", "into", "you", "not",

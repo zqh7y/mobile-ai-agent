@@ -741,7 +741,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return Answer.InTheWay(popup)
     }
 
-    private fun weigh(scene: Scene, step: Step, scored: List<Candidate>): Answer {
+    private fun weigh(scene: Scene, step: Step, all: List<Candidate>): Answer {
+        val scored = withoutSiblings(scene, all)
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
         val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) && !isClearlyOther(scene, best, it) }
@@ -1136,6 +1137,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             else -> StepKind.PRESS
         }
         val doubles = doubles(scene, candidates(scene, kind).filter { killedBy(scene, it, null) == null }.map { score(scene, it) }, node)
+            .filterNot { isOtherSibling(scene, node, it.node) }
         return mark.copy(doubles = apart(scene, doubles), doublesFit = doubles.maxOfOrNull(::likeness)?.toFloat() ?: 0f)
     }
 
@@ -1180,7 +1182,34 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             return false
         }
         // All of them are here again, and this one is clearly the best.
-        return apart(scene, doubles(scene, scored, scored[0].node)) != mark.doubles
+        return !hasAsMany(scene, scored)
+    }
+
+    private fun hasAsMany(scene: Scene, scored: List<Candidate>): Boolean = doubles(scene, scored, scored[0].node).let { all ->
+        apart(scene, all) == scene.mark.doubles || apart(scene, all.filterNot { isOtherSibling(scene, scored[0].node, it.node) }) == scene.mark.doubles
+    }
+
+    /**
+     * "general" and "general-2", "Team" and "Team 2": built alike and side by side. The one alone could be "Team" with two new messages. With the
+     * very name from the show beside it, it is another one, wherever the two stand today.
+     */
+    private fun withoutSiblings(scene: Scene, all: List<Candidate>): List<Candidate> {
+        if (scene.mark.textVaries || scene.s.cut) return all
+        val own = all.filter { hasVeryName(scene, it.node) }.singleOrNull() ?: return all
+        return all.filterNot { isOtherSibling(scene, own.node, it.node) }
+    }
+
+    private fun isOtherSibling(scene: Scene, own: Int, other: Int): Boolean {
+        val a = scene.s.nodes[own]
+        val b = scene.s.nodes[other]
+        return own != other && a.parent == b.parent && a.role == b.role && a.viewId == b.viewId && a.clickable == b.clickable && a.window == b.window &&
+            abs(a.box.width - b.box.width) * 10 <= a.box.width && abs(a.box.height - b.box.height) * 10 <= a.box.height &&
+            hasVeryName(scene, own) && !hasVeryName(scene, other) && scene.look.face(other).hasName
+    }
+
+    private fun hasVeryName(scene: Scene, i: Int): Boolean {
+        val was = Label(scene.mark.title ?: scene.mark.text ?: scene.mark.description).clean
+        return was.any(Char::isLetter) && scene.look.face(i).let { Label(it.title ?: it.text ?: it.description).clean } == was
     }
 
     private fun isAtItsPlace(c: Candidate): Boolean = c.why.count { (it.sign == "place" || it.sign == "path") && it.points >= it.of * SAME_PLACE } == 2
@@ -1193,7 +1222,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
      * place says which one.
      */
     private fun isExactlyThere(scene: Scene, scored: List<Candidate>): Boolean =
-        scene.sameScreen >= SAME && scored[0].score >= SAME && apart(scene, doubles(scene, scored, scored[0].node)) == scene.mark.doubles &&
+        scene.sameScreen >= SAME && scored[0].score >= SAME && hasAsMany(scene, scored) &&
             // "Details" next to "10 December" is another one than "Details" next to "17 December".
             scene.mark.beside.let { it == null || it == MarkMaker.beside(scene.look, scored[0].node, scene.hash) }
 
