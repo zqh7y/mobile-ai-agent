@@ -133,7 +133,7 @@ def main():
             # What was kept can be looked at, and it can be saved as a file.
             play(
                 "the last runs", ["shell", f"am start -W -n {APP}/.own.RunsActivity"], sees("own_title"), sees("own_what"), ["presses one with", "done"],
-                ["sees", "Go online"], ["sees", "does Press"], ["sees", "ends Done"], presses("own_save"), ["wait", "3000"], picture("9-save"),
+                ["sees", "ends Done"], ["sees", "Go online"], ["sees", "does Press"], presses("own_save"), ["wait", "3000"], picture("9-save"),
             )
         crash = sh("logcat -b crash -d")
         if APP + "," in crash:
