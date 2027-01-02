@@ -18,7 +18,7 @@ internal enum class Meaning(vararg val words: String) {
     DISCARD("discard", "отбросить", "не сохранять", "don't save", "dont save", "ignore changes"),
     ADD("add", "добавить", "הוסף", "הוספה", "додати", "añadir", "ajouter", "hinzufügen", "ekle", "aggiungi", "dodaj"),
     ADDED("added", "добавлено", "נוסף"),
-    CREATE("create", "new", "создать", "новый", "новая", "новое", "צור", "חדש", "створити", "crear", "créer", "erstellen", "neu"),
+    CREATE("create", "new", "создать", "новый", "новая", "новое", "צור", "חדש", "створити", "crear", "créer", "erstellen", "neu", "创建", "新建", "建立"),
     EDIT("edit", "change", "modify", "изменить", "редактировать", "правка", "ערוך", "עריכה", "שנה", "змінити", "редагувати", "editar", "modifier", "bearbeiten"),
     NEXT("next", "next step", "continue", "proceed", "следующий шаг", "השלב הבא", "nächster schritt", "siguiente paso", "étape suivante", "далее", "дальше", "продолжить", "следующий", "следующее", "следующая", "הבא", "המשך", "далі", "продовжити", "siguiente", "continuar", "suivant", "continuer", "weiter", "fortfahren", "devam", "sonraki", "avanti", "dalej"),
     BACK("back", "go back", "previous", "navigate up", "назад", "перейти вверх", "נווט למעלה", "перейти вгору", "desplazarse hacia arriba", "nach oben", "вернуться", "предыдущий", "предыдущая", "חזור", "חזרה", "הקודם", "попередній", "atrás", "volver", "retour", "zurück", "geri", "indietro", "wstecz"),

@@ -166,6 +166,30 @@ class SeekerTest {
         }
     }
 
+    /** Nothing stands outside of its list, so nothing tells this page from others. */
+    @Test
+    fun `a page that is one long list is looked through before anything leads back`() {
+        fun about(at: Int) = screen("com.cards", title = "About") {
+            list(box = Box(0, 100, 1_080, 2_300)) {
+                for (k in at * 4 until at * 4 + 4) row(clickable = false, box = Box(0, 200 + k % 4 * 400, 1_080, 560 + k % 4 * 400)) { text("Chapter $k of the story") }
+                if (at == 2) row(clickable = false, box = Box(0, 1_850, 1_080, 2_100)) { button("More information", id = null, box = Box(800, 1_900, 1_000, 2_020)) }
+            }
+            // It goes up with the rest, so in the show nobody saw it below.
+            if (at == 0) text("About", id = null, box = Box(40, 20, 500, 90))
+        }
+        val shown = about(2)
+        val more = shown.nodes.indices.first { Look(shown).face(it).name == "More information" && shown.nodes[it].clickable }
+        val step = Step("s1", StepKind.PRESS, MarkMaker.mark(shown, more, hash))
+        assertThat(step.mark?.screen?.isEmpty).isTrue()
+        val p = Play(Seeker(step, hash)) { about(it.at) }.apply {
+            first = 0
+            last = 3
+        }
+        assertThat(p.play()).isInstanceOf(Move.Press::class.java)
+        assertThat(p.backs).isEqualTo(0)
+        assertThat(p.down).isEqualTo(2)
+    }
+
     @Test
     fun `a list that stays empty is asked about in time, and never searched`() {
         for (oneOfMany in listOf(false, true)) {

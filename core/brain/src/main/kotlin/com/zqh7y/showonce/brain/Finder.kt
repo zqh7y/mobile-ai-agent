@@ -696,7 +696,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun weigh(scene: Scene, step: Step, scored: List<Candidate>): Answer {
         val best = scored.firstOrNull()
         if (best == null || best.score < config.unsure) return nothing(scene)
-        val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) }
+        val second = scored.drop(1).firstOrNull { !sameSpot(scene, it.node, best.node) && !isClearlyOther(scene, best, it) }
         if (isUnderKeyboard(scene, best.node)) return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
         hidden(scene, best.node)?.let { return if (saysTheSame(scene, it)) nothing(scene) else Answer.Unsure(listOf(best)) }
         val clear = second == null || best.score - second.score >= config.lead || isExactlyThere(scene, scored)
@@ -1039,6 +1039,22 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun doubles(scene: Scene, all: List<Candidate>, mine: Int): List<Candidate> = all.filter { c ->
         val there = c.why.sumOf { if (it.sign in WHERE) it.of else min(it.points, it.of) } / c.why.sumOf { it.of }.coerceAtLeast(1.0)
         there >= config.foundByName && !sameSpot(scene, c.node, mine) && !changedItsKindOfName(scene, c.node)
+    }
+
+    /**
+     * "3 mo" beside "6 mo", and the word "Add folder" beside the round button with the same name. The one with the very name from the show is
+     * better in every way, or the other one has an id of its own that it had in the show as well, while ours had none.
+     */
+    private fun isClearlyOther(scene: Scene, best: Candidate, c: Candidate): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || scene.sameScreen < SAME_PAGE || scene.s.cut || scene.text.isEmpty && scene.description.isEmpty) return false
+        val id = scene.s.nodes[c.node].viewId
+        if (mark.viewId == null && id != null && scene.s.nodes[best.node].viewId == null && scene.hash.of(id) in mark.screen.ids) return true
+        fun hasOurName(i: Int) = scene.look.face(i).let {
+            it.textLabel.clean == scene.text.clean && it.descriptionLabel.clean == scene.description.clean
+        }
+        if (!hasOurName(best.node) || hasOurName(c.node)) return false
+        return c.why.all { w -> (best.why.firstOrNull { it.sign == w.sign }?.points ?: 0.0) >= w.points }
     }
 
     /** How well its name, id and kind fit, wherever it stands. */

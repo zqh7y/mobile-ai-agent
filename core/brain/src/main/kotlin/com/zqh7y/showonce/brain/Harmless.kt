@@ -475,7 +475,7 @@ internal object Harmless {
 
     /** "Settings", "Menu", "Help", said alone. */
     fun isDoor(names: List<String>): Boolean =
-        names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && (doors.lengthAt(it, 0) == it.size || isFold(it)) } }
+        names.isNotEmpty() && names.all { n -> Clean.words(n).let { it.isNotEmpty() && (doors.lengthAt(it, 0) == it.size || isFold(it) || isByHand(it)) } }
 
     /**
      * "Hide manual setup", "Show more": opens or closes a part of the page. "Hide ads" and "Expand storage" are sold, "Hide Anna", "Hide my
@@ -483,6 +483,12 @@ internal object Harmless {
      */
     private fun isFold(words: List<String>): Boolean = folds.lengthAt(words, 0) == words.size ||
         hides.lengthAt(words, 0).let { n -> n in 1 until words.size && words.drop(n).let { all -> all.all(parts::contains) && all.last() !in sorts } }
+
+    /** "Enter address manually": nothing is entered yet, a field for it comes. "Pay manually" and "Send manually" do something. */
+    private fun isByHand(words: List<String>): Boolean = words.size in 2..5 && words.first() in writes && words.last() in byHand
+
+    private val writes = setOf("enter", "add", "type", "input", "ввести", "добавить", "указать", "הזנה", "הזן", "הוסף", "הוספה", "додати")
+    private val byHand = setOf("manually", "вручную", "ידנית", "ידני", "вручну")
 
     /** What a part of a page is called, and which one of them. */
     private val sorts = setOf(

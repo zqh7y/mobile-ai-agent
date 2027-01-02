@@ -189,6 +189,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** The page the machine saw last. */
     private var last: Look? = null
 
+    /** Since when the page lies on the glass the way it does now. */
+    private val frame = Frame()
+
     /** When the button was pressed that a question is about. */
     private var pressedAt = 0L
 
@@ -810,6 +813,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
     private fun looked(s: RunState, look: Look, now: Long): List<RunEffect> {
         last = look
+        frame.look(look, now)
         if (steps.any { it.step.kind == StepKind.HOLD } && !Persons.isChat(look)) listed += SentText.lastOfToday(look)
         if (!Persons.isChat(look) && !look.hasDialog) {
             // Where no list says that it is one, the lines from the first friend on are what was written to him.
@@ -1198,6 +1202,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (step.values.isWide.let { it != null && it != width > height }) {
                 return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
             }
+            // While it turns, a finger lands beside the place it was meant for.
+            if (frame.isTurning(now) && now - stateSince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
             val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice) else pull(step, x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))

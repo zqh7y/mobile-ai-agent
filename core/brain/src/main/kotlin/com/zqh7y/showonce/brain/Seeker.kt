@@ -632,7 +632,8 @@ class Seeker(
             // The right page, but not in view: scroll through it once.
             // Some circles never stop, for example at the end of a long list.
             val mayScroll =
-                !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) && (rows || known >= KNOWN_SCREEN || isAlike || isArrived)
+                !scrolledThrough && (!look.isLoading || quiet >= patience.beforeGoingBack) &&
+                    (rows || known >= KNOWN_SCREEN || isAlike || isArrived || isOneList)
             val ripe = scrolling != null || (if (rows) quiet >= patience.quietToScroll else isCalm && passed >= patience.quietToGoBack)
             if (mayScroll && ripe) {
                 if (rows && rowsAtFirst < 0) rowsAtFirst = ours.size
@@ -698,6 +699,12 @@ class Seeker(
      */
     private fun isFarther(look: Look): Boolean =
         left != null && arrived != null && sameAs(left, look) < ALIKE && arrived.texts.any { it !in left.texts && it in look.print(hash).texts }
+
+    /**
+     * In the show the page was one long list from top to bottom. What stands in a list is no part of what a page is known by, so nothing
+     * tells it from others. He may have been far down on it, so whatever is here is looked through before anything leads away.
+     */
+    private val isOneList: Boolean get() = backs == 0 && step.mark?.screen?.isEmpty == true
 
     /** What stands in a list is no part of what a page is known by, so the lists behind two tabs can look like one page. */
     private fun isOtherList(reason: NotHere): Boolean = reason == NotHere.ROW_NOT_SEEN && step.person == null && !oneOfMany

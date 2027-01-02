@@ -685,7 +685,7 @@ class RepairHuntTest {
             val phone = FakePhone(app).apply {
                 outcome = { a ->
                     val isHeld = a is Action.Press && a.hold
-                    if (isHeld) held += (a as Action.Press).byFinger
+                    if (isHeld) held += a.byFinger
                     Outcome.REFUSED.takeIf { isHeld && !reaches && held.last() }
                 }
             }

@@ -56,8 +56,12 @@ internal class Sights(private val look: Look, private val hash: WordHash) {
         )
     }
 
-    /** So many others have the same name. */
-    fun twins(i: Int): Int = name(look.face(i)).let { name -> if (name.isEmpty()) 0 else things.count { it != i && name(look.face(it)) == name } }
+    /** So many others have the same name. The frame around a button and the word on it are the button itself. */
+    fun twins(i: Int): Int {
+        val name = name(look.face(i))
+        if (name.isEmpty()) return 0
+        return things.count { it != i && !s.isAbove(it, i) && !s.isAbove(i, it) && name(look.face(it)) == name }
+    }
 
     private fun said(j: Int): String = s.nodes[j].let { it.text ?: it.description }.orEmpty()
 
