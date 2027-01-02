@@ -16,6 +16,7 @@ import com.zqh7y.showonce.model.RawKey
 import com.zqh7y.showonce.model.RawScreen
 import com.zqh7y.showonce.model.RawText
 import com.zqh7y.showonce.model.RawTouch
+import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.Screen
 import com.zqh7y.showonce.model.ScreenPrint
 import com.zqh7y.showonce.model.Step
@@ -136,6 +137,9 @@ sealed interface Order {
     /** So many steps are there now. */
     data class Count(val steps: Int) : Order
 
+    /** The notifications or the quick settings lie over everything, and Android shows nobody what is on them. */
+    data object Panel : Order
+
     data class Stop(val why: WatchStop) : Order
 
     /** The one press the user was asked for. */
@@ -254,6 +258,12 @@ open class WatchMind(
     /** An app said that something was pressed, and before anybody could say what, the next finger came. */
     private var unknown: Touch? = null
 
+    /** Apps whose buttons say "done" to a press by name and do nothing. Only a finger moves them. */
+    private val deaf = HashSet<String>()
+
+    /** The notifications or the quick settings were open at the last look. */
+    private var underPanel = false
+
     /** How often we had to ask in this show. */
     private var asked = 0
 
@@ -353,9 +363,10 @@ open class WatchMind(
         val out = ArrayList<Order>()
         when (s) {
             is Sign.Seen -> {
-                seen(s, out)
+                val page = Panels.without(s.screen, SYSTEM_UI)
+                seen(if (page === s.screen) s else s.copy(screen = page), out)
                 if (out.none { it is Order.Again }) {
-                    numbered = s.screen
+                    numbered = page
                     numberedAt = s.at
                 }
             }
@@ -436,6 +447,32 @@ open class WatchMind(
         return out
     }
 
+    /** A press was caught, and the app never got it. So it is no step, and he has to press again. */
+    fun neverArrived(): List<Order> {
+        if (stopped) return emptyList()
+        missedAt = maker.steps.size
+        return listOf(Order.Missed)
+    }
+
+    fun isDeaf(packageName: String): Boolean = packageName in deaf
+
+    /**
+     * One press with a finger did what none of those by name had done. So they all were one press, and only the first [steps] stay.
+     */
+    fun hearsOnlyFingers(packageName: String, steps: Int): List<Order> {
+        deaf += packageName
+        val out = ArrayList<Order>()
+        if (!stopped && !onlyOne && maker.steps.size > steps) {
+            forgetQuestions()
+            while (maker.steps.size > steps) maker.undo()
+            counted(out)
+        }
+        return out
+    }
+
+    /** A run has to know it from the start. Else it presses by name first, sees nothing happen, and has to ask. */
+    private fun forFinger(s: Step): Step = if (s.mark?.packageName in deaf && s.kind in pressed) s.copy(byFinger = true) else s
+
     private fun onlyPressed(k: TouchKind): TouchKind = if (k == TouchKind.TWICE) k else TouchKind.TAP
 
     private fun tellWaiting() {
@@ -466,7 +503,7 @@ open class WatchMind(
     open fun finish(): List<Step> {
         settle()
         forgetQuestions()
-        return maker.finish()
+        return maker.finish().map(::forFinger)
     }
 
     /** Nobody looks again after "Done". The last look has to do, although the app could still have said more. */
@@ -563,14 +600,15 @@ open class WatchMind(
      */
     fun stillKnows(x: Int, y: Int, newest: Screen): Boolean {
         val old = look?.takeIf { hasNumbers && it.screen.packageName == newest.packageName } ?: return false
-        val new = Look(newest)
-        val i = old.pressedAt(x, y) ?: return false
-        val k = new.pressedAt(x, y) ?: return false
-        val a = old.screen.nodes[i]
-        val b = new.screen.nodes[k]
-        val name = old.face(i).name
-        return a.clickable && b.clickable && b.box.isAt(a.box) && a.role == b.role && a.viewId == b.viewId && !name.isNullOrBlank() && name == new.face(k).name
+        val name = old.pressedAt(x, y)?.let { old.face(it).name }
+        return !name.isNullOrBlank() && StillThere.at(x, y, old, Look(newest)) != null
     }
+
+    /**
+     * A message that slid in, or the whole panel, lies here over the page. The glass is above both and catches the finger, but it wasn't
+     * meant for the button behind them.
+     */
+    fun isOnPanel(x: Int, y: Int): Boolean = look?.let { Panels.isAt(it, x, y, SYSTEM_UI) } == true
 
     /** Since [s] the other app was in front. Whoever pressed after that didn't press on our page. */
     private fun wasInFront(s: Sign.Opened, out: MutableList<Order>) {
@@ -791,11 +829,11 @@ open class WatchMind(
             open = null
         }
         swiped?.let { (touch, on) ->
-            // The row still slides away in the first look.
-            val did = open == null && Swipes.didSomething(touch, on, now)
-            if (did) Swipes.asPress(touch, on)?.let(::make) ?: out.add(Order.Missed)
-            val press = if (did || open != null) null else Swipes.slipped(touch, on, now, pages.filter { it.first < touch.at }.map { it.second }, hash)
+            val press = if (open != null) null else Swipes.slipped(touch, on, now, pages.filter { it.first < touch.at }.map { it.second }, hash)
             press?.let(::make)
+            // The row still slides away in the first look.
+            val did = press == null && open == null && Swipes.didSomething(touch, on, now)
+            if (did) Swipes.asPress(touch, on)?.let(::make) ?: out.add(Order.Missed)
             if (did || press != null || open != null || s.at - touch.at > SLIDES_AWAY) swiped = null
         }
         wasNoWayBack(s, now, out)
@@ -981,8 +1019,8 @@ open class WatchMind(
                 }
                 return
             }
-            // A finger on a text field. The app only tells about the second one.
-            if (here.isPartOf(was)) {
+            // A finger on a text field. The app only tells about the second one. Without a field on the page it was a button that brought one.
+            if (here.isPartOf(was) && hasField(before)) {
                 open = null
                 return
             }
@@ -1260,6 +1298,9 @@ open class WatchMind(
         return Suspects.gone(before, now, scrolled = false).singleOrNull { !before.screen.nodes[it].editable }
     }
 
+    private fun hasField(l: Look): Boolean =
+        l.screen.nodes.indices.any { l.visible(it) && (l.screen.nodes[it].editable || l.screen.nodes[it].role == Role.FIELD) }
+
     private fun cameKeyboard(before: Look, now: Look): Boolean = before.screen.keyboard == null && now.screen.keyboard != null
 
     /** Something on the page reacted: another page, a switch that moved, a text that changed. Not just a page that scrolled. */
@@ -1355,7 +1396,11 @@ open class WatchMind(
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
         // A page that is still being built says nothing about what it will hide. And between two pages of an app there is nothing for a
         // moment but the bars of the system. Until the glass would be back, the next press is lost.
-        if (wanted == glass || glass && (place && s.screen.nodes.size < FEW || pkg == SYSTEM_UI && s.screen.nodes.isEmpty())) return
+        // Over the notifications the glass would only be in the way: it lies above them, and knows nothing of what is there.
+        val isPanel = Panels.isOne(s.screen, SYSTEM_UI)
+        if (isPanel && !underPanel && !onlyOne) out += Order.Panel
+        underPanel = isPanel
+        if (wanted == glass || glass && !isPanel && (place && s.screen.nodes.size < FEW || pkg == SYSTEM_UI && s.screen.nodes.isEmpty())) return
         glass = wanted
         covered = false
         out += Order.Glass(wanted)
@@ -1364,6 +1409,9 @@ open class WatchMind(
     private companion object {
         const val SYSTEM_UI = "com.android.systemui"
         const val NEVER = Long.MIN_VALUE / 2
+
+        /** Steps that a finger can do. */
+        val pressed = setOf(StepKind.PRESS, StepKind.HOLD, StepKind.SET_SWITCH, StepKind.PICK_IN_LIST, StepKind.PICK_DATE)
 
         /** So often in a row a page may be cut off before we take what there is. */
         const val MOST_CUTS = 4

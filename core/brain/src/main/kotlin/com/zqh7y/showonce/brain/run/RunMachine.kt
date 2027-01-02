@@ -1360,7 +1360,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // Nobody finds her in the list of another team.
         is Move.AskShow -> if (step.doer == Doer.USER && !cameOnlyOnce(i, look)) {
             hisTurn(i, step, null, look, now)
-        } else if (cameOnlyOnce(i, look) || isAnswered(i, step, look) || isOnePageFurther(i, look) || isItsMenuOpen(i, step, look)) {
+        } else if (cameOnlyOnce(i, look) || isAnswered(i, step, look) || isOnePageFurther(i, look) || isItsMenuOpen(i, step, look) ||
+            isTurnedAlready(i, step, look)
+        ) {
             notes += RunNote.Already(step)
             next(now)
         } else {
@@ -3018,7 +3020,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      * Does it surely open a page and do nothing else? A tab, a row, "Settings", or "Help" above a page called "Help". "Add a cup" and
      * "Check in" lead to another page as well, but they count, and that page may only be slow.
      */
-    private fun isHarmless(i: Int, step: Step): Boolean = step.onlyOpens(hash) || step.kind == StepKind.PICK_IN_LIST && opensHim(i) || opensByName(i)
+    private fun isHarmless(i: Int, step: Step): Boolean = step.onlyOpens(hash) || step.kind == StepKind.PICK_IN_LIST && opensHim(i) || opensByName(i) ||
+        step.kind == StepKind.PRESS && Welcome.isWayIn(step.mark?.name) && !reach.out[i]
 
     /** The chat behind this row is the one of somebody, because the steps after it are done for him. */
     private fun opensHim(i: Int): Boolean = (i + 1 until steps.size).takeWhile { steps[it].step.kind !in outOfRow }.any { steps[it].step.person != null }
@@ -3092,6 +3095,21 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val came = then.mark?.screen?.texts.orEmpty() - from.screen.texts
         val isOnIt = then.mark?.let { m -> listOf(m.text, m.description, m.name) }.orEmpty().none { hash.line(it) in from.screen.texts }
         return came.size >= FEW_SIGNS && isOnIt && wasThereAlready(i, step, look, 0) && nextIsHere(i, look)
+    }
+
+    /**
+     * "Turn on" became "Turn off" in the show, and today "Turn off" stands there from the start. So it is on. Only on the very page from the
+     * show, where the press did nothing else, and where nothing of it reaches anybody.
+     */
+    private fun isTurnedAlready(i: Int, step: Step, look: Look): Boolean {
+        val m = step.mark?.takeIf { it.row == null && !it.saysNothing } ?: return false
+        if (step.kind != StepKind.PRESS || step.doer != Doer.APP || step.once || step.person != null || reach.out[i] || steps[i].member != null) return false
+        if (leadsToSomebody(i) || mayTakeText(step) || Compare.adds(m.name.orEmpty()) || look.isLoading || Persons.isChat(look)) return false
+        val e = step.expected
+        val now = look.print(hash)
+        if (e.shows.isEmpty() || hash.line(m.name)?.let { it in e.hides.orEmpty() } != true || !isSoAlready(e, now)) return false
+        val others = m.screen.texts - e.hides.orEmpty()
+        return others.size >= FEW_SIGNS && others.all { it in now.texts } && ((i + 1 until steps.size).all(::isLeftOut) || nextIsHere(i, look))
     }
 
     /** One of three or more at the very bottom, and in the show a good part of the page went away with it. Not "Feed", which only says thanks. */
@@ -3197,6 +3215,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return next(now)
     }
 
+    private fun leadsIn(name: String?): Boolean = Welcome.isWayOn(name) || Welcome.isOnceMore(name)
+
     /** The button that leads on from the page of the first time on which step [i] is done. Null when it is no such page. */
     private fun doorOf(i: Int): Int? {
         var typed = false
@@ -3214,7 +3234,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 typed = true
             } else if (s.kind == StepKind.PRESS || s.kind == StepKind.ENTER) {
                 val isLogin = secret && s.expected.newScreen
-                if (isLogin || !typed && !secret && s.kind == StepKind.PRESS && Welcome.isWayOn(s.mark?.name) && leadsOn(s)) return k
+                if (isLogin || !typed && !secret && s.kind == StepKind.PRESS && leadsIn(s.mark?.name) && leadsOn(s)) return k
                 if (!isOneOfSome(role) || s.expected.newScreen) return null
             } else if (s.kind != StepKind.SET_SWITCH || s.expected.newScreen) {
                 return null
@@ -3552,14 +3572,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** It opens a page, and doing it twice is like doing it once. */
     private fun mayRepeat(k: Int): Boolean = steps[k].let { s ->
         s.step.kind == StepKind.PRESS && s.step.doer == Doer.APP && !s.step.once && s.member == null && !reach.out[k] && s.step.expected.newScreen &&
-            s.step.onlyOpens(hash) && !leadsToSomebody(k)
+            (s.step.onlyOpens(hash) || Welcome.isOwnPage(s.step.mark?.name)) && !leadsToSomebody(k)
     }
 
     /** What this step opens is open. "Kitchen" and "Bathroom" open pages that look the same, so the name has to stand on it. */
     private fun isBehind(k: Int, look: Look, print: ScreenPrint): Boolean {
         val s = steps[k].step
         if (!mayRepeat(k)) return false
-        if (s.mark?.role == Role.TAB || Compare.onlyLeads(Clean.text(s.mark?.name ?: return false))) return true
+        if (s.mark?.role == Role.TAB || Compare.onlyLeads(Clean.text(s.mark?.name ?: return false)) || Welcome.isOwnPage(s.mark?.name)) return true
         val name = hash.line(Clean.text(s.mark?.name)) ?: return false
         return name in print.texts || name == hash.line(look.screen.title)
     }

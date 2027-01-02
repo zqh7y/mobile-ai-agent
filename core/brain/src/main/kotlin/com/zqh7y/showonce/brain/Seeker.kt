@@ -488,8 +488,11 @@ class Seeker(
     private fun intoView(look: Look, n: Int): Move? {
         val s = look.screen
         val box = s.nodes[n].box
-        fun isBelow(list: Int): Boolean = box.bottom >= s.nodes[list].box.bottom - EDGE
-        fun isAbove(list: Int): Boolean = box.top <= s.nodes[list].box.top + EDGE
+        // A bar of the page that floats over the end of the list hides it just as well.
+        val bar = (look.coveredBy(n) as? Look.Cover.Thing)?.let { s.nodes[it.node].box.centerY }
+        fun isUnderBar(list: Int, isLow: Boolean): Boolean = bar != null && (bar > s.nodes[list].box.centerY) == isLow
+        fun isBelow(list: Int): Boolean = box.bottom >= s.nodes[list].box.bottom - EDGE || isUnderBar(list, isLow = true)
+        fun isAbove(list: Int): Boolean = box.top <= s.nodes[list].box.top + EDGE || isUnderBar(list, isLow = false)
         // A shelf of books in a list of shelves is cut off as well, and it only goes sideways. So the outer one of those comes first.
         val list = s.upwards(n).filter { it != n && s.nodes[it].scrollable && s.nodes[it].role != Role.PAGER }.lastOrNull { isBelow(it) != isAbove(it) }
         if (list == null || nudged >= MOST_NUDGES) return null

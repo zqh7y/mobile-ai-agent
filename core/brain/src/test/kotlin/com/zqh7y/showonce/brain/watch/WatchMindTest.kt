@@ -1782,6 +1782,12 @@ class WatchMindTest {
         assertWithMessage("pushed away").that(over(mails, y, 100, y, inbox("Anna", "Ben", "Carl"))).isEqualTo(1)
         assertWithMessage("nothing happened").that(over(mails, y, 100, y, mails)).isEqualTo(0)
         assertWithMessage("scrolled").that(over(mails, y, 800, y - 600, inbox("Ben", "Carl", "Dana", "Eli"))).isEqualTo(0)
+        fun clock(name: String, time: String) = screen(APP, title = "Clock") {
+            text(name, box = Box(400, 1_000, 680, 1_070))
+            button(time, box = Box(100, 1_090, 980, 1_400))
+        }
+        assertWithMessage("turned over").that(over(clock("Focus", "24:20"), 1_200, 216, 1_200, clock("Break", "04:59"))).isEqualTo(1)
+        assertWithMessage("only counts").that(over(clock("Focus", "24:20"), 1_200, 216, 1_200, clock("Focus", "24:19"))).isEqualTo(0)
         assertWithMessage("slider").that(over(sound("20 percent"), 850, 200, 850, sound("60 percent"))).isEqualTo(0)
         assertWithMessage("slider not moved").that(over(sound("20 percent"), 850, 200, 850, sound("20 percent"))).isEqualTo(0)
     }
@@ -1820,6 +1826,87 @@ class WatchMindTest {
         assertWithMessage("led back").that(after(300, 1_100, lines)).isEmpty()
         assertWithMessage("the same window").that(after(300, 1_100, stops(title = ""))).isEmpty()
         assertWithMessage("nothing happened").that(after(300, 1_100, choice())).isEmpty()
+    }
+
+    /** Three pages in one window with the same bar at the bottom. */
+    private fun tabbed(vararg lines: String, button: String? = null) = screen(APP, title = "Beat") {
+        lines.forEachIndexed { k, t -> text(t, box = Box(40, 150 + k * 90, 1_040, 220 + k * 90)) }
+        button?.let { list(role = Role.GROUP, box = Box(0, 600, 1_080, 2_150)) { button(it, box = Box(40, 1_100, 1_040, 1_280)) } }
+        listOf("Play", "Sounds", "Options").forEachIndexed { k, t -> button(t, box = Box(k * 360, 2_200, k * 360 + 360, 2_350)) }
+    }
+
+    @Test
+    fun `a finger that slipped on a button of an app with one window pressed it when the page is called like it`() {
+        fun after(then: Screen): List<String?> {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            m.see(tabbed("Options", "How it looks", "How loud it is", button = "Language"), hides = true)
+            now += 700
+            m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.MOVE, 860, 1_200, 216, 1_200, 200)))
+            m.see(then, 700, hides = true)
+            return m.steps.drop(1).map { it.mark?.name }
+        }
+        assertThat(after(tabbed("Language", "English", "Polski"))).containsExactly("Language")
+        val inList = screen(APP, title = "Beat") {
+            text("Language", box = Box(40, 150, 1_040, 220))
+            list(box = Box(0, 300, 1_080, 2_150)) { for (n in listOf("English", "Polski", "Deutsch")) row { text(n) } }
+        }
+        assertWithMessage("a list").that(after(inList)).containsExactly("Language")
+        assertWithMessage("another page").that(after(tabbed("Sounds", "Wood", "Metal"))).isEmpty()
+        assertWithMessage("something of the old page is left").that(after(tabbed("Language", "How it looks"))).isEmpty()
+    }
+
+    @Test
+    fun `a page that was scrolled after the press is no new page`() {
+        val games = listOf("Towers", "Slant", "Notan", "Akari", "Balance", "Weaves", "Loops", "Ships", "Stars", "Tents")
+        fun page(top: Int, hint: String?) = screen(APP, title = "Games") {
+            list(role = Role.GROUP, box = Box(0, 128, 1_080, 2_300)) {
+                games.forEachIndexed { k, t ->
+                    val y = 150 + k * 500 - top
+                    if (y in 128..1_880) button(t, box = Box(40, y, 1_040, y + 400))
+                }
+            }
+            hint?.let { text(it, box = Box(0, 2_310, 1_080, 2_390)) }
+        }
+        fun after(then: List<Screen>): Boolean {
+            orders.clear()
+            val m = mind(hiding = setOf(APP))
+            m.see(home)
+            val first = page(0, null)
+            m.see(first, hides = true)
+            m.tap(first, first.nodes.indexOfFirst { it.text == "Slant" }, page(0, "One line in every square"))
+            now += 700
+            m.tell(Sign.OnGlass(now, RawTouch(now, TouchKind.MOVE, 500, 2_000, 500, 400, 200)))
+            then.forEach { m.see(it, 700, hides = true) }
+            return m.steps.last().expected.newScreen
+        }
+        assertThat(after(listOf(page(900, "One line in every square"), page(1_800, "One line in every square"), page(3_000, null)))).isFalse()
+        val other = screen(APP, title = "Games") {
+            text("The rules")
+            text("One line in every square")
+            button("Begin")
+        }
+        assertWithMessage("another page").that(after(listOf(other))).isTrue()
+    }
+
+    @Test
+    fun `a button without a name that brought a field is no finger on a field`() {
+        fun songs(isOpen: Boolean) = screen(APP, title = "Songs") {
+            text("Songs")
+            listOf("Blue", "Green", "Red").forEach { text(it) }
+            if (isOpen) {
+                field("Find a song", box = Box(0, 2_000, 1_080, 2_120))
+                keyboard()
+            }
+        }
+        val m = mind(hiding = setOf(APP))
+        m.see(home)
+        m.see(songs(false), hides = true)
+        m.silent(songs(true), hides = true)
+        now += 2_000
+        m.see(songs(true), hides = true)
+        assertThat(missed() + orders.count { it is Order.Which }).isEqualTo(1)
     }
 
     /** Half as loud is somewhere else than quite loud. */
@@ -2391,6 +2478,69 @@ class WatchMindTest {
         assertThat(glass).isTrue()
         m.see(screen("com.android.systemui") { text("Notifications") }, 300)
         assertThat(glass).isFalse()
+    }
+
+    private fun Screen.under(system: Box) = copy(windows = windows + WindowInfo(WindowKind.SYSTEM, "com.android.systemui", box = system, layer = 90))
+
+    /** Android may name the app below as the one in front, or nobody at all. The clear window lies above the panel. */
+    @Test
+    fun `under the quick settings no button of the app is pressed, and he hears it once`() {
+        for (isNamed in listOf(true, false)) {
+            orders.clear()
+            val m = busy()
+            val steps = m.steps.size
+            val panel = list.under(Box(0, 0, list.width, list.height)).let { if (isNamed) it else it.copy(packageName = "com.android.systemui", nodes = emptyList()) }
+            m.see(panel, 300, hides = true)
+            assertThat(m.isOnPanel(200, 900)).isTrue()
+            assertThat(glass).isFalse()
+            now += 700
+            m.tell(Sign.Down(now))
+            m.see(panel, 600, hides = true)
+            m.see(list, 600, hides = true)
+            assertThat(glass).isTrue()
+            m.see(panel, 600, hides = true)
+            assertThat(orders.count { it == Order.Panel }).isEqualTo(2)
+            assertThat(orders).doesNotContain(Order.Missed)
+            assertThat(m.steps).hasSize(steps)
+        }
+    }
+
+    @Test
+    fun `a message that slid in over a button gets the finger, and the bar with the clock doesn't count`() {
+        val m = busy()
+        val b = list.nodes[newNote].box
+        assertThat(m.isOnPanel(b.centerX, b.centerY)).isFalse()
+        m.see(list.under(Box(0, 0, list.width, list.height / 20)), hides = true)
+        assertThat(m.isOnPanel(b.centerX, 5)).isFalse()
+        m.see(list.under(Box(20, 60, list.width - 20, list.height / 3)), hides = true)
+        assertThat(m.isOnPanel(list.width / 2, 200)).isTrue()
+        assertThat(glass).isTrue()
+    }
+
+    @Test
+    fun `when only a finger helps, the presses before it were one, and a run knows it from the start`() {
+        val m = busy()
+        m.tap(list, newNote, hides = true)
+        val steps = m.steps.size
+        repeat(2) { m.tap(list, newNote, hides = true) }
+        assertThat(m.steps).hasSize(steps + 2)
+        m.hearsOnlyFingers(APP, steps)
+        m.see(editor, hides = true)
+        m.tap(editor, save, list)
+        val all = m.finish()
+        assertThat(all.mapNotNull { it.mark?.name }).containsExactly("New note", "Save").inOrder()
+        assertThat(all.filter { it.mark != null }.all { it.byFinger }).isTrue()
+    }
+
+    @Test
+    fun `a last press the app never got makes the end unsure`() {
+        for (again in listOf(false, true)) {
+            val m = busy()
+            m.neverArrived()
+            if (again) m.tap(list, newNote, editor)
+            m.finish()
+            assertThat(m.isEndLost).isEqualTo(!again)
+        }
     }
 
     @Test

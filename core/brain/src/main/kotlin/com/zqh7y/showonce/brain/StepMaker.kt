@@ -97,6 +97,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
 
     /** What the page looked like right before it. */
     private var touchedOn: ScreenPrint? = null
+
+    /** The page after the last press, as far as the finger only scrolled it since then. */
+    private var scrolledOn: Look? = null
     private var lastPressAt = Long.MIN_VALUE / 2
     private var lastPressNode: Int? = null
     private var usedTouchAt = Long.MIN_VALUE
@@ -372,6 +375,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
     private fun isBetween(pkg: String): Boolean = pkg.isBlank() || isSystem(pkg) || pkg in Guard.systemDialogs
 
     private fun touched(e: RawTouch) {
+        // What the press did was seen before the finger moved on.
+        scrolledOn = look?.takeIf { e.kind == TouchKind.MOVE && open?.let { o -> lookAt > o.at && !o.step.once } == true }
+            ?.takeIf { scrolledOn != null || open?.step?.expected?.newScreen == false }
         lastTouch = e
         touchedOn = look?.print(hash)
         val l = look ?: return
@@ -1353,6 +1359,9 @@ class StepMaker(private val context: ShowContext, private val hash: WordHash) {
                 money.thanked(before.screen.packageName)
             }
         }
+        // A long page that is scrolled soon says nothing any more of what it said before. It is the same page all the same.
+        scrolledOn = scrolledOn?.let { on -> now.takeIf { Scrolled.isOnly(on, it) } }
+        if (scrolledOn != null) return
         val after = MarkMaker.mark(before, o.node, hash, mark.signer, now.screen).after
         val isOther = now.screen.packageName != before.screen.packageName || changed(before, now) || isOtherChatBeside(mark, before, now)
         val isTab = isOther && isTab(before, o.node, now)

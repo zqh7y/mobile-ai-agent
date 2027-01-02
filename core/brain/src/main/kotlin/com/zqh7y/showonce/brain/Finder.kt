@@ -1095,8 +1095,12 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         fun fits(words: List<String?>): Boolean = words.any { Compare.names(told, it) || relation(scene, Label(told), Label(it)) in alike }
         if (fits(own)) return false
         val isOwn = told == mark.title || told == mark.text || told == mark.description
+        if (isOwn) return true
+        // All switches of the list say "play or pause", as in the show. He knows this one by the name of its row.
+        val isSwitch = step.kind == StepKind.SET_SWITCH && scene.s.nodes[i].role.hasState && mark.role.hasState
+        if (isSwitch && told == mark.row?.name && saysTheSame(scene, i) && inRowNamed(scene, i, told)) return false
         // What stands next to it only counts for a button that says nothing itself.
-        if (isOwn || face.hasName) return true
+        if (face.hasName) return true
         // "200 m" next to a picture is another number every day.
         val isNews = Numbers.isAmount(Label(told).clean) && Numbers.isAmount(face.labelLabel.clean)
         return !isNews && !fits(listOf(face.label)) && !(told == mark.row?.name && inRowNamed(scene, i, told))
@@ -1407,8 +1411,14 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val n = scene.s.nodes[best.node]
         when (val cover = look.coveredBy(best.node)) {
             Look.Cover.Keyboard -> return Answer.NotHereYet(NotHere.UNDER_KEYBOARD)
+
             is Look.Cover.Window -> return Answer.InTheWay(popup(look, cover.index, null, scene.hash))
-            is Look.Cover.Thing -> if (!wasThere(scene, step, cover.node)) return Answer.InTheWay(popup(look, null, cover.node, scene.hash))
+
+            is Look.Cover.Thing -> if (!wasThere(scene, step, cover.node)) {
+                val thing = popup(look, null, cover.node, scene.hash)
+                return if (isOfThePage(scene, best.node, cover.node, thing)) Answer.Unsure(listOf(best)) else Answer.InTheWay(thing)
+            }
+
             is Look.Cover.Notice, null -> Unit
         }
         // A dialog that wasn't there during the show blocks the page, also where it doesn't cover the button.
@@ -1423,6 +1433,13 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
             elsewhere(scene, step, best.node)?.let { return Answer.Unsure(listOf(best, Candidate(it, best.score, emptyList())).distinctBy { c -> c.node }) }
         }
         return Answer.Found(best.node, best.score, best.why)
+    }
+
+    /** The bar with "Home" and "Tags" floats over the end of the list, as in the show. That is nothing to close: the list only has to move. */
+    private fun isOfThePage(scene: Scene, i: Int, cover: Int, thing: PopupInfo): Boolean {
+        val s = scene.s
+        val isMoving = s.upwards(i).any { it != i && s.nodes[it].scrollable && !s.isAbove(it, cover) }
+        return isMoving && thing.print.texts.isNotEmpty() && thing.print.texts.all { it in scene.mark.screen.texts }
     }
 
     /** The empty frame for a picture lay over these words in the show as well, and the press reached them all the same. */

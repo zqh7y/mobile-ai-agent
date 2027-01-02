@@ -41,6 +41,7 @@
     <string name="what_pressed">Это нажатие не видно. Что вы нажали?</string>
     <string name="choice_other">Другое</string>
     <string name="slow_app">Это приложение прячет от меня кнопки, поэтому может отвечать чуть медленнее, пока я смотрю.</string>
+    <string name="panel_unseen">В этой шторке я не вижу нажатий. То же самое есть в Настройках.</string>
     <string name="password_seen">Это пароль. Я его не сохраняю. Каждый раз вы вводите его сами.</string>
     <string name="only_place">В этом приложении у кнопок нет имён. Я нажму в то же место и могу промахнуться.</string>
 
