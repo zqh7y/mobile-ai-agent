@@ -170,7 +170,15 @@ internal class Distrust(private val ownPackage: String, private val appName: (St
             way(v)
         }
 
-        StepKind.PRESS_PLACE -> StepValues(appPackage = app(v.appPackage), x = part(v.x), y = part(v.y), isWide = v.isWide, twice = v.twice)
+        StepKind.PRESS_PLACE -> StepValues(
+            appPackage = app(v.appPackage),
+            x = part(v.x),
+            y = part(v.y),
+            isWide = v.isWide,
+            twice = v.twice,
+            // A long press stays a long one.
+            stood = v.stood?.coerceIn(0, LONGEST_WAY),
+        )
 
         StepKind.HOLD -> if (v.toX == null && v.toY == null) StepValues() else way(v).copy(way = emptyList())
 

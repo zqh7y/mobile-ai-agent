@@ -1,7 +1,10 @@
 package com.zqh7y.showonce.brain.run
 
+import com.zqh7y.showonce.brain.Label
 import com.zqh7y.showonce.brain.Look
+import com.zqh7y.showonce.brain.Meaning
 import com.zqh7y.showonce.brain.isInWeb
+import com.zqh7y.showonce.model.Box
 import com.zqh7y.showonce.model.Role
 import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
@@ -29,6 +32,12 @@ internal object Place {
             l.screen.children(node).none { l.screen.nodes[it].visible } && !l.screen.isInWeb(node)
     }
 
+    /** A drawing for sure. A page of which only the frame was told looks the same, and that one may tell its buttons tomorrow. */
+    fun isSurface(l: Look, node: Int): Boolean = l.screen.nodes[node].parent >= 0 && isDrawing(l, node)
+
+    /** Where the game is drawn. Null when there is none on the page, as in an advert that is a page of its own. */
+    fun surface(l: Look): Box? = l.screen.nodes.indices.filter { l.visible(it) && isSurface(l, it) }.map { l.screen.nodes[it].box }.maxByOrNull { it.area }
+
     /** A small thing on a map or a drawing that says what it is. */
     private fun isOnDrawing(look: Look, i: Int): Boolean = look.screen.upwards(i).drop(1).any { up ->
         val n = look.screen.nodes[up]
@@ -43,6 +52,41 @@ internal object Place {
         n.text.isNullOrBlank() && n.description.isNullOrBlank() && !n.editable && n.box.area * 3 > look.area.area * 2 &&
             look.screen.below(i).any { look.screen.nodes[it].clickable }
     }
+
+    /**
+     * Words and something to press lie over a game that told neither in the show. Wherever they are, the game below them waits and hears no
+     * finger. Only a strip along an edge leaves the game alone, like most adverts.
+     * @param isBare the page had no words of its own. If it had, others may stand there today, and only a way to close it tells what it is.
+     */
+    fun isBelowWords(look: Look, news: List<Int>, isBare: Boolean): Boolean {
+        val s = look.screen
+        // What stands beside the game takes nothing from it.
+        val game = surface(look)
+        // A page with words and no game on it gets its little cards every day.
+        if (game == null && !isBare) return false
+        val new = news.filter { i ->
+            val n = s.nodes[i]
+            (says(look, i) || n.clickable && n.box.area * 3 < look.area.area) && (game == null || n.box.intersect(game) != null)
+        }
+        return new.any { s.nodes[it].clickable && (isBare || isWayOff(look, it)) } && new.any { says(look, it) } && !isStrip(look, new)
+    }
+
+    /** Everything of [news] that says something or can be pressed stands along one edge. */
+    fun isStrip(look: Look, news: List<Int>): Boolean {
+        val boxes = news.filter { says(look, it) || look.screen.nodes[it].clickable }.map { look.screen.nodes[it].box }
+        val strip = look.area.height * STRIP / 100
+        return boxes.all { it.bottom <= strip } || boxes.all { it.top >= look.area.height - strip }
+    }
+
+    /** "Close", "Later", "No, thanks": it only takes away what it stands on. */
+    fun isWayOff(look: Look, i: Int): Boolean = Label(look.face(i).name).reading.meanings.any { it in off }
+
+    private val off = setOf(Meaning.CLOSE, Meaning.SKIP, Meaning.NO, Meaning.CANCEL, Meaning.DECLINE)
+
+    private fun says(look: Look, i: Int): Boolean = look.screen.nodes[i].let { !it.text.isNullOrBlank() || !it.description.isNullOrBlank() }
+
+    /** As much of the height as an advert along the edge takes. */
+    private const val STRIP = 15
 
     /** Does something lie there today that wasn't there during the show: a small button, or a window on top of the page? */
     fun isCovered(look: Look, x: Int, y: Int, twice: Boolean = false): Boolean {

@@ -52,6 +52,7 @@ import com.zqh7y.showonce.brain.Seeker
 import com.zqh7y.showonce.brain.SentText
 import com.zqh7y.showonce.brain.Served
 import com.zqh7y.showonce.brain.Sliders
+import com.zqh7y.showonce.brain.Slip
 import com.zqh7y.showonce.brain.States
 import com.zqh7y.showonce.brain.StepMaker
 import com.zqh7y.showonce.brain.Surround
@@ -61,7 +62,9 @@ import com.zqh7y.showonce.brain.Welcome
 import com.zqh7y.showonce.brain.WordHash
 import com.zqh7y.showonce.brain.eye.Eye
 import com.zqh7y.showonce.brain.eye.Signs
+import com.zqh7y.showonce.brain.isByPlace
 import com.zqh7y.showonce.brain.isInWeb
+import com.zqh7y.showonce.brain.isOneEnough
 import com.zqh7y.showonce.brain.onlyLeaves
 import com.zqh7y.showonce.brain.onlyOpens
 import com.zqh7y.showonce.brain.saysNothing
@@ -125,6 +128,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     /** In a group that opens two chats each time, which of the two a step belongs to. */
     private var parts = IntArray(0)
     private var people: Set<Long> = emptySet()
+
+    /** Groups where one row lies behind the other. */
+    private var ways: Set<String> = emptySet()
     private var sometimes: List<Step> = emptyList()
     private var speed = Speed.NORMAL
     private var from = 0
@@ -512,6 +518,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         steps = withoutStates(reach.steps)
         states = if (LateStates.isIn(steps)) LateStates() else null
         parts = IntArray(steps.size, ::partOf)
+        ways = waysDown(steps)
         people = People.hashes(hash)
         sometimes = all.filter { it.step.sometimes }.map { it.step }
     }
@@ -576,7 +583,12 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         var k = i
         while (k < steps.size && isLeftOut(k)) k++
         if (k >= steps.size || k >= until) return settle(now) ?: allDone(now)
+        freedAt = if (k == old) now else -1
+        coveredSince = -1
+        readySince = -1
         if (k != old) {
+            // He did it himself, or it was there already. Then the pause begins now.
+            if (didIn != old && old >= 0) didAt = now
             toldNow?.takeIf { k > it.first }?.let { letPass += it.second }
             toldNow = null
             seen = Seeker.SeenNames()
@@ -628,7 +640,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     /** What was different, and who didn't get anything after all. */
-    private fun allNotes(): List<RunNote> = notes + post.notes()
+    private fun allNotes(): List<RunNote> {
+        // A game doesn't tell what came of the last press. Then nobody says that all went well.
+        val dark = unseen?.takeIf { (_, was) -> was.signature == last?.signature && notes.none { it is RunNote.NoChange } }
+        return notes + listOfNotNull(dark?.let { RunNote.NoChange(it.first) }) + post.notes()
+    }
+
+    /** The last press on a mere place, and the page it was on. */
+    private var unseen: Pair<Step, Look>? = null
 
     /** Nobody would hear what becomes of the last message, so the page is watched for a few seconds more. */
     private fun settle(now: Long): List<RunEffect>? {
@@ -729,7 +748,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun isLeftOut(k: Int): Boolean {
         val s = steps[k]
         // Never twice: what already went out is left out, whatever else happened.
-        if (s.step.once && s.key in sent || s.key in sentBefore) return true
+        if (s.step.once && s.key in sent || s.key in sentBefore || isSlip(k)) return true
         val l = leaving
         if (l != null) {
             if (isSamePerson(k, l)) return !isWayOut(k)
@@ -738,6 +757,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // Of a friend who has it already only the way out of the chat is left.
         over?.let { if (k in it) return (k..it.last).any { x -> !steps[x].step.onlyLeaves } }
         return s.key in served
+    }
+
+    /** A task from before slipped fingers were understood still has both presses in it. */
+    private fun isSlip(k: Int): Boolean {
+        fun of(a: Int, b: Int): Slip? = steps.getOrNull(b)?.takeIf { it.step.wait.shownMillis <= Slip.MILLIS && it.member == steps.getOrNull(a)?.member }
+            ?.let { steps.getOrNull(a)?.step?.let { first -> Slip.of(first, it.step) } }
+        return of(k, k + 1) == Slip.FIRST || of(k - 1, k) == Slip.SECOND
     }
 
     private var over: IntRange? = null
@@ -890,6 +916,10 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             return skipPerson(i, RunNote.Blocked(personOf(i) ?: step.person.orEmpty()), now)
         }
         val isHis = step.doer == Doer.USER
+        // The reward is still on its way into the pocket. Whoever goes on or leaves at once may lose it.
+        if (!isHis && !step.isByPlace && steps.getOrNull(i - 1)?.step?.isByPlace == true && isDark(look) && isTooEarly(i, look, now)) {
+            return loading(now)
+        }
         when (step.kind) {
             StepKind.OPEN_APP, StepKind.HOME, StepKind.BACK -> if (isHis) return hisTurn(i, step, null, look, now)
             else -> Unit
@@ -919,7 +949,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                     look.isLoading && now - stateSince < patience.beforeGoingBack && step.kind == StepKind.SWIPE
                 ) {
                     if (now - stateSince <= patience.shortest) return listOf(RunEffect.LookIn(patience.slow))
-                    return if (isHis) hisTurn(i, step, null, look, now) else ask(i, Question.Show(step), now)
+                    return if (isHis) hisTurn(i, step, null, look, now) else ask(i, if (step.isByPlace) Question.Popup else Question.Show(step), now)
                 }
                 return if (isHis) hisTurn(i, step, null, look, now) else otherChat(i, step, look, now) ?: finger(i, step, look, now)
             }
@@ -936,10 +966,11 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             patience,
             ownTexts,
             replaceText,
-            oneOfMany = steps[i].member != null,
+            oneOfMany = steps[i].member != null && steps[i].step.group !in ways,
             justOpened = steps.getOrNull(i - 1)?.step?.kind == StepKind.OPEN_APP,
             isLeaving = leftFor == i,
             mayReopen = losesNothing(i),
+            wasThere = steps.getOrNull(i - 1)?.step.let { s -> s != null && (s.mark?.packageName ?: s.values.appPackage) == step.mark?.packageName },
             isLed = ledAt == i,
             turner = if (step.kind == StepKind.PICK_DATE) PageTurner(patience, today, cameFrom, mayTurn = askedAt != i) else null,
             title = titleOf(i),
@@ -1205,13 +1236,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val height = look.screen.height
         if (isUnderNotice(look, i, step, now)) return listOf(RunEffect.LookIn(patience.fast))
         if (step.kind == StepKind.PRESS_PLACE || step.values.toX != null) {
+            if (isTooEarly(i, look, now)) return loading(now)
+            if (readySince < 0) readySince = now
             // A game turns the page when it starts, and until then the place is somewhere else.
             if (step.values.isWide.let { it != null && it != width > height }) {
-                return if (now - stateSince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+                return if (now - readySince < patience.noticeFor) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
             }
             // While it turns, a finger lands beside the place it was meant for.
-            if (frame.isTurning(now) && now - stateSince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
-            val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice) else pull(step, x, y)
+            if (frame.isTurning(now) && now - readySince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
+            val touch = if (step.kind == StepKind.PRESS_PLACE) Action.PressPlace(x, y, step.values.twice, step.values.stood) else pull(step, x, y)
             // An app that has told nothing yet gets a moment. A game never tells anything.
             if (Place.isUntold(look) && now - stateSince < TELLS_MILLIS) return listOf(RunEffect.LookIn(patience.fast))
             // A circle turns where the page will be in a moment. Until then the finger would press nothing at all.
@@ -1219,14 +1252,20 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val hit = Guard.finger(look, way(touch, look))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (step.values.toX != null) Carrying.isOdd(look, way(touch, look))?.let { return notByUs(i, it, null, look, now) }
-            if ((step.values.twice || !isOtherDrawing(i, look)) && !Place.isCovered(look, (x * width).toInt(), (y * height).toInt(), step.values.twice)) {
+            if (!isInTheWay(i, step, look)) {
+                coveredSince = -1
                 val under = look.at((x * width).toInt(), (y * height).toInt())?.let(look::pressable)
                 return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
             }
             // A page that is just closing gets a moment to go.
             // And a web page that hasn't told anything yet is still on its way.
             val limit = if (Place.isEmptyWeb(look)) patience.shortest else patience.unsureFor
-            return if (now - stateSince < limit) listOf(RunEffect.LookIn(patience.fast)) else ask(i, Question.Show(step), now)
+            if (coveredSince < 0) coveredSince = now
+            if (now - coveredSince < limit) return listOf(RunEffect.LookIn(patience.fast))
+            knownPopup(look)?.let { return follow(i, step, it, look, now) }
+            // The cross of an advert comes some seconds after it. Whoever showed it once isn't asked again for that.
+            if (sometimes.isNotEmpty() && now - coveredSince < patience.noticeFor) return listOf(RunEffect.LookIn(patience.fast))
+            return ask(i, if (isNew(i, look, (x * width).toInt(), (y * height).toInt())) Question.Popup else Question.Show(step), now)
         }
         val shown = Action.SwipeOver(step.values.swipe ?: Swipe.UP, x, y)
         if (step.values.swipe == Swipe.LEFT || step.values.swipe == Swipe.RIGHT) {
@@ -1241,15 +1280,107 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return if (around != null) act(i, around, look, null, step) else notByUs(i, hit, null, look, now)
     }
 
+    /** When something was done on the page last, and by which step. */
+    private var didAt = -1L
+    private var didIn = -1
+
+    /** Since when the finger only waits for the page to lie the right way. */
+    private var readySince = -1L
+
+    /** Since when something lies over the place. */
+    private var coveredSince = -1L
+
+    /** When a question about this step was answered, or something was closed for it. */
+    private var freedAt = -1L
+
+    /**
+     * A drawing never says when it is ready. A finger that comes before that is lost, and then every press after it lands on a page that isn't
+     * the one it was meant for. So never sooner than in the show, and a game that only starts gets a lot more: it loads something new on many days.
+     */
+    private fun isTooEarly(i: Int, look: Look, now: Long): Boolean {
+        if (freedAt >= 0 && now - freedAt < FREED_MILLIS) return true
+        val shown = steps[i].step.wait.shownMillis
+        val before = steps.getOrNull(i - 1)?.step
+        val more = when {
+            before?.kind == StepKind.OPEN_APP && !tellsAll(i, look) -> (shown * 2).coerceIn(STARTS_MILLIS, patience.longest - STARTS_LATE)
+            shown == 0L -> UNKNOWN_MILLIS
+            else -> (shown / 3).coerceIn(LATER_MILLIS, MOST_LATER)
+        }
+        return now - (if (didAt >= 0) didAt else stateSince) < shown + more
+    }
+
+    /** What the page said in the show is here again, so it is there and only the place on it has no name. */
+    private fun tellsAll(i: Int, look: Look): Boolean {
+        val was = pageOf(i) ?: return false
+        val now = look.print(hash)
+        val all = was.texts.size + was.ids.size
+        return was.texts.size >= FEW_SIGNS && (was.texts.count { it in now.texts } + was.ids.count { it in now.ids }) * 5 >= all * 4
+    }
+
+    private fun isDark(look: Look): Boolean = hasDrawing(look) || Place.isUntold(look)
+
+    private fun loading(now: Long): List<RunEffect> {
+        val say = !saidSlow && now - stateSince >= patience.sayLoading
+        saidSlow = saidSlow || say
+        return listOfNotNull(if (say) RunEffect.StillLoading else null, RunEffect.LookIn(patience.slow))
+    }
+
+    /** What the page told in the show when the finger of step [i] came. Null when nobody noted it. */
+    private fun pageOf(i: Int): ScreenPrint? = steps.getOrNull(i - 1)?.step?.let { s ->
+        // A button that opened nothing and brought nothing leaves the page as it was.
+        if (s.kind == StepKind.OPEN_APP || s.isByPlace || s.expected.newScreen) s.expected.screen else s.mark?.screen?.takeIf { s.expected.shows.isEmpty() }
+    }
+
+    /** In the show the page told nothing but the game itself. */
+    private fun isBare(i: Int): Boolean = pageOf(i).let { it != null && it.texts.size < FEW_SIGNS }
+
+    /** Something lies over the place, or over the whole game, that wasn't there in the show. */
+    private fun isInTheWay(i: Int, step: Step, look: Look): Boolean {
+        val x = ((step.values.x ?: 0.5f) * look.screen.width).toInt()
+        val y = ((step.values.y ?: 0.5f) * look.screen.height).toInt()
+        if (Place.isCovered(look, x, y, step.values.twice)) return true
+        // Two taps are for a film, and its words are others every time. Only what can be closed is no film.
+        if (step.values.twice && !(isBare(i) && hasDrawing(look)) && look.at(x, y)?.let { Place.isFilm(look, it) } == true) {
+            return pageOf(i) != null && Place.isBelowWords(look, news(i, look), isBare = false)
+        }
+        return isOtherDrawing(i, look) || pageOf(i) != null && Place.isBelowWords(look, news(i, look), isBare(i)) ||
+            sometimes.isNotEmpty() && knownPopup(look) != null
+    }
+
+    /** Nothing of what lies over the place was there in the show, as far as that is known. */
+    private fun isNew(i: Int, look: Look, x: Int, y: Int): Boolean =
+        pageOf(i) != null && hasDrawing(look) && (isBare(i) || look.at(x, y) in news(i, look) || Place.isBelowWords(look, news(i, look), isBare = false))
+
+    /** He closed what lay over the game, and didn't do the step itself. A page without any game on it may simply tell its names today. */
+    private fun isOnlyInTheWay(step: Step, look: Look, n: Int): Boolean {
+        val s = look.screen
+        val isAtPlace = s.nodes[n].box.contains(((step.values.x ?: return false) * s.width).toInt(), ((step.values.y ?: return false) * s.height).toInt())
+        return !isAtPlace || hasDrawing(look)
+    }
+
+    private fun hasDrawing(look: Look): Boolean = Place.surface(look) != null
+
+    /** What stands on the page and didn't in the show. */
+    private fun news(i: Int, look: Look): List<Int> {
+        val was = pageOf(i) ?: ScreenPrint()
+        return look.screen.nodes.indices.filter { n ->
+            val it = look.screen.nodes[n]
+            look.visible(n) && it.viewId?.let(hash::of) !in was.ids && hash.line(it.text ?: it.description).let { h -> h == null || h !in was.texts }
+        }
+    }
+
+    private fun knownPopup(look: Look): Move.ClosePopup? =
+        sometimes.firstNotNullOfOrNull { s -> (finder.find(look, s, hash) as? Answer.Found)?.let { Move.ClosePopup(s, it.node) } }
+
     /** In the show the game had just come up, and nothing of that page is here. What is here has words, like a shop or an advert between two games. */
     private fun isOtherDrawing(i: Int, look: Look): Boolean {
         val from = (i - 1 downTo 0).firstOrNull { steps[it].step.kind != StepKind.PRESS_PLACE || steps[it].step.expected.newScreen } ?: return false
-        val was = steps[from].step.takeIf { it.expected.newScreen || it.kind == StepKind.OPEN_APP }?.expected?.screen ?: return false
+        val was = pageOf(i) ?: steps[from].step.takeIf { it.expected.newScreen || it.kind == StepKind.OPEN_APP }?.expected?.screen ?: return false
         val now = look.print(hash)
         val known = was.texts + was.ids
         // A name inside the app goes only with its page. Words may all be others on the same page, like the scores of a game.
         val few = if (was.ids.isEmpty()) FEW_SIGNS else FEW_SIGNS - 1
-        return known.isNotEmpty() && now.texts.size >= few && known.none { it in now.texts || it in now.ids }
+        return known.isNotEmpty() && now.texts.size >= few && known.none { it in now.texts || it in now.ids } && !Place.isStrip(look, news(i, look))
     }
 
     private fun pull(step: Step, x: Float, y: Float): Action =
@@ -1310,7 +1441,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             next(now)
         }
 
-        is Move.Scroll -> aside(Action.Scroll(m.node, m.forward), look)
+        is Move.Scroll -> intoHisChat(i, step, look, now) ?: aside(Action.Scroll(m.node, m.forward), look)
 
         is Move.Turn -> aside(Action.Press(m.arrow, hold = false, m.byFinger), look)
 
@@ -1320,6 +1451,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         is Move.Reopen -> withoutWelcome(i, step, look, now) ?: onItsPage(i, step, look, now)
             ?: aside(Action.Open(m.packageName, atStart = true), look)
+
+        is Move.Return -> aside(Action.Open(m.packageName, atStart = false), look)
 
         is Move.ClosePopup -> when {
             isClosing(now) -> listOf(RunEffect.LookIn(patience.fast))
@@ -1367,7 +1500,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             notes += RunNote.Already(step)
             next(now)
         } else {
-            otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: elsewhereOnTheWay(i, look, now)
+            intoHisChat(i, step, look, now) ?: otherPlace(i, step, look, now) ?: recognise(i, step, look, now) ?: elsewhereOnTheWay(i, look, now)
+                ?: pastTheDetour(i, step, look, now)
                 ?: guess(i, step, look)?.let { ask(i, Question.Which(step, listOf(it), look), now).also { guessedAt = i } }
                 ?: ask(i, Question.Show(step), now)
         }
@@ -1443,14 +1577,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
             else -> {
                 val at = Sliders.place(step, look.screen.nodes[n], look.screen)
+                val isTwice = step.values.twice && !step.isOneEnough
                 Action.Press(
                     n,
                     hold = step.kind == StepKind.HOLD,
                     byFinger =
-                    byFinger || step.values.twice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step) || isHeld(step) ||
+                    byFinger || isTwice || isDoorLikeAField(step, look, n) || at != null || !canPress(look, n, step) || isHeld(step) ||
                         Inner.isOne(look, n),
                     at = at,
-                    twice = step.values.twice,
+                    twice = isTwice,
                 )
             }
         }
@@ -2394,8 +2529,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
                 val way = way(a, now)
                 if (step?.values?.appPackage != now.screen.packageName || Guard.finger(now, way) != null) return null
                 if (a is Action.SwipeOver && a.toX != null && Carrying.isOdd(now, way) != null) return null
-                val twice = a is Action.PressPlace && a.twice
-                if ((a !is Action.SwipeOver || a.toX != null) && way.first().let { (x, y) -> Place.isCovered(now, x.toInt(), y.toInt(), twice) }) return null
+                // A window can come up in the last moment.
+                if (step.isByPlace && (s !is RunState.Pressing || isInTheWay(s.i, step, now))) return null
                 null
             }
 
@@ -2451,8 +2586,13 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     }
 
     private fun acted(s: RunState, how: Outcome, now: Long): List<RunEffect> {
+        if (how == Outcome.DONE || how == Outcome.UNSURE) {
+            didAt = now
+            didIn = index()
+        }
         if (s is RunState.Finding && acting) {
             acting = false
+            freedAt = now
             states?.begin(now)
             if (how == Outcome.CHANGED || how == Outcome.CANCELLED) closing = null
             if (how == Outcome.CHANGED || how == Outcome.REFUSED || how == Outcome.HIS) seeker?.missed(isRefused = how != Outcome.CHANGED)
@@ -2590,7 +2730,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (reach.out[i] && isSurelyOut(i, step, old, look)) wasSeen = steps[i].key
         return when (aftermath.check(step, old, node, look, since)) {
             // It says "Sending…". Whoever leaves now never hears that it didn't go out.
-            After.FINE -> if (post.isOnItsWay(now) || (i + 1 >= steps.size || isLeavingHim(i + 1)) && post.mustStay(look, now)) {
+            After.FINE -> if (post.isOnItsWay(now) || (i + 1 >= steps.size || isLeavingHim(i + 1)) && post.mustStay(look, now) ||
+                isStillClosing(i, step, old, look, since)
+            ) {
                 listOf(RunEffect.LookIn(patience.fast))
             } else {
                 if (reach.out[i] && typedFor(i)?.let { SentText.isForLater(listOfNotNull(old, cameFrom), look, it, step.mark?.came.orEmpty(), hash) } == true) {
@@ -2613,6 +2755,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             }
         }
     }
+
+    /**
+     * "Save" has emptied the field, and the page is still there. Whoever leaves the app now finds it there when he comes back, and doesn't
+     * know where he is.
+     */
+    private fun isStillClosing(i: Int, step: Step, old: Look, look: Look, since: Long): Boolean =
+        step.expected.newScreen && since < SLOW_TO_CLOSE && steps.getOrNull(i + 1)?.step?.kind.let { it == StepKind.OPEN_APP || it == StepKind.HOME } &&
+            look.screen.packageName == old.screen.packageName && !aftermath.isNewPage(old, look) && !aftermath.isThere(step, old, look)
 
     /** He was asked for a picture without a name, and what he pressed put nothing into the chat. Perhaps it was only the way to it. */
     private fun cameNothing(i: Int, step: Step, old: Look, look: Look, since: Long, now: Long): List<RunEffect>? {
@@ -2718,6 +2868,14 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
     private fun openerOf(i: Int): Int? = reach.opener[i].takeIf { it >= 0 }
         ?: (i - 1 downTo 0).takeWhile { steps[it].step.kind !in offPage && !steps[it].step.onlyLeaves }
             .firstOrNull { steps[it].step.kind == StepKind.PICK_IN_LIST && steps[it].step.expected.newScreen }
+            ?.takeUnless { p -> (p + 1 until i).any { ledOutOf(p, it) } }
+
+    /** "Save" on the page behind a row closed that page, and the one before it came back. What is done after that is no longer done behind the row. */
+    private fun ledOutOf(p: Int, k: Int): Boolean {
+        val page = steps[k].step.expected.takeIf { it.newScreen }?.screen ?: return false
+        if (Reach.isSame(page, steps[p].step.expected.screen)) return false
+        return (p downTo 0).takeWhile { steps[it].step.kind !in offPage }.any { Reach.isSame(steps[it].step.mark?.screen, page) }
+    }
 
     /** "Write Anna" led to her page, in an app that doesn't say what a row is. */
     private fun buttonTo(i: Int): Int? {
@@ -2863,6 +3021,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val known = advice?.takeIf { it.first == i }?.let { (_, c) -> learn(i, c.at, c.node, now) }.orEmpty()
         advice = null
         if (step.doer == Doer.APP) done++
+        unseen = before?.takeIf { step.isByPlace && step.doer == Doer.APP }?.let { step to it }
         if (last?.let { l -> before?.let { aftermath.isNewPage(it, l) } } == true) fingers.newPage()
         val t = task?.let { FirstRows.worked(it, steps[i], before?.let { b -> rowOf(b, node)?.let { r -> FirstRows.signOf(b, r) } }) }
         // Our press did nothing, and then the finger did it at once.
@@ -3276,9 +3435,22 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return task?.groups?.firstOrNull { it.id == f.step.group }?.members?.getOrNull(m)?.name
     }
 
+    /**
+     * Groups that are one way down and not the same thing for several rows: a folder in a folder looks like the one before, and its title is
+     * the name of the row that opened it. Without the first folder nothing of the rest is there, so no part of it can be left out.
+     */
+    private fun waysDown(all: List<FlatStep>): Set<String> {
+        val rows = all.filter { it.member != null && it.step.kind == StepKind.PICK_IN_LIST }
+        return rows.zipWithNext().filter { (a, b) ->
+            val name = hash.line(a.step.mark?.row?.name)
+            a.step.group == b.step.group && a.member != b.member && name != null && name in b.step.mark?.screen?.texts.orEmpty() &&
+                name !in a.step.mark?.screen?.texts.orEmpty()
+        }.mapNotNull { (a, _) -> a.step.group }.toSet()
+    }
+
     /** Leaves out everything that is left for this person. */
     private fun skipPerson(i: Int, note: RunNote, now: Long): List<RunEffect> {
-        if (steps[i].member == null) return ask(i, Question.Show(step(i)), now)
+        if (steps[i].member == null || steps[i].step.group in ways) return ask(i, Question.Show(step(i)), now)
         notes += note
         // Already inside the chat? Then the way back to the list has to be walked.
         val inside = (i - 1 downTo 0).takeWhile { isSamePerson(it, i) }.any { steps[it].step.kind == StepKind.PICK_IN_LIST } ||
@@ -3435,6 +3607,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             if (isUnproven) return Sign.WORKED.takeIf { isSurelyOut(s.i, step, old, look) }
             return Sign.WORKED.takeIf { aftermath.check(step, old, node, look, now - pressedAt) == After.FINE }
         }
+        if (step.isByPlace && (q == Question.Popup || q is Question.Show && !finger)) {
+            return Sign.FREE.takeIf { look.screen.packageName == step.values.appPackage && unasked < MOST_UNASKED && !isInTheWay(s.i, step, look) }
+        }
         if (q is Question.FieldInUse || q is Question.SentToday || q is Question.OtherPlace || step.mark == null) return null
         val answer = finder.find(look, step, hash, title = titleOf(s.i))
         if (q == Question.Popup) {
@@ -3588,6 +3763,54 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return goTo(earlier, now)
     }
 
+    /**
+     * He came into the chat through a notification, or the app was left open there, so nobody saw the way to it. Today the app shows the list,
+     * and one row in it has just this name. Whose chat it is gets looked at again there, before a word is written.
+     */
+    private fun intoHisChat(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        val name = step.person ?: return null
+        if (step.kind != StepKind.TYPE || step.doer != Doer.APP || steps[i].key in walked) return null
+        if (steps.getOrNull(i - 1)?.step?.kind != StepKind.OPEN_APP) return null
+        if (look.screen.packageName != step.mark?.packageName || look.isLoading || look.hasDialog || Persons.isChat(look)) return null
+        val row = People.chatOf(look, name) ?: return null
+        walked += steps[i].key
+        return goTo(i, now).filterIsInstance<RunEffect.Progress>() + aside(Action.Press(row, hold = false, byFinger = false), look)
+    }
+
+    /**
+     * In the show he opened something, looked, and came back to the same page. Today it isn't here. Nothing was done behind it, so what comes
+     * after it can be done all the same, and at the end he hears what was left out.
+     */
+    private fun pastTheDetour(i: Int, step: Step, look: Look, now: Long): List<RunEffect>? {
+        val page = step.mark?.screen ?: return null
+        val row = step.mark?.row?.takeIf { step.kind == StepKind.PICK_IN_LIST && it.whole && !step.values.byPosition } ?: return null
+        val name = row.name ?: return null
+        val end = endOfDetour(i, page) ?: return null
+        if (look.isLoading || look.hasDialog || Persons.isChat(look)) return null
+        // With other things in the list it may look like another page. If it is one, the next step finds its own way back.
+        val isOurList = row.listId != null && look.screen.nodes.indices.any { look.visible(it) && look.screen.nodes[it].viewId == row.listId }
+        if (!isOurList && !Reach.isSame(page, look.print(hash)) && !nextIsHere(end, look)) return null
+        notes += RunNote.Skipped(name)
+        return goTo(end + 1, now)
+    }
+
+    /** The step that leads back to the page on which step [i] was pressed, when everything up to it only opened pages and left them again. */
+    private fun endOfDetour(i: Int, page: ScreenPrint): Int? {
+        var deep = 0
+        for (k in i until minOf(steps.size - 1, i + LONGEST_DETOUR)) {
+            val s = steps[k].step
+            if (s.doer != Doer.APP || s.once || reach.out[k] || s.person != null) return null
+            if (s.onlyLeaves) {
+                if (--deep == 0) return k.takeIf { Reach.isSame(steps[k + 1].step.mark?.screen, page) && steps[k + 1].step.kind !in offPage }
+            } else if (s.kind == StepKind.PICK_IN_LIST && s.expected.newScreen || mayRepeat(k)) {
+                deep++
+            } else {
+                return null
+            }
+        }
+        return null
+    }
+
     private fun isOnPageOf(k: Int, look: Look, print: ScreenPrint): Boolean {
         val m = steps[k].step.mark ?: return false
         // News may have come on it since then. What was there has to be there.
@@ -3723,8 +3946,17 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         // He was asked which one it is, and took it into his own hand. Then the rest of the way is his as well.
         if (step.isCarried && s.question is Question.Which) return ask(i, Question.Show(step), e.now)
         val rule = Guard.press(e.look, e.node)
-        when (s.question) {
+        val isPlace = step.isByPlace
+        val isAside = isPlace && isOnlyInTheWay(step, e.look, e.node)
+        val asked = when {
+            isPlace && s.question == Question.Popup && !isAside -> Question.Show(step)
+            isPlace && s.question is Question.Show && isAside && Place.isWayOff(e.look, e.node) -> Question.Popup
+            else -> s.question
+        }
+        when (asked) {
             Question.Popup -> {
+                // What lies over a game and comes from another app may sell something. He closes that himself each time.
+                if (step.isByPlace && e.look.screen.packageName != step.values.appPackage) return RunEffect.GoesOn + goTo(i, e.now)
                 closing = Closing(e.look, e.node, e.now)
                 // "Send again" is his own decision, every time.
                 if (rule != null || Danger.isOnce(e.look, e.node)) return RunEffect.GoesOn + goTo(i, e.now)
@@ -3802,8 +4034,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val face = look.face(n)
         if (mark.role == Role.TAB || Compare.names(mark.name, face.name)) return false
         if (look.screen.nodes[n].role == Role.TAB) return true
+        // He was asked for a row with a name, and "What is new" lay over the list. "Got it" is no other name for that row.
+        val isRow = step.kind == StepKind.PICK_IN_LIST && mark.row.let { it?.name != null && it.whole } && !step.values.byPosition
+        if (isRow && look.rowOf(n) == null && !look.screen.nodes[n].editable && closesNews(face.name)) return true
         return mark.name != null && step.kind == StepKind.PRESS && Compare.onlyLeads(Clean.text(face.name)) && !Compare.onlyLeads(Clean.text(mark.name)) &&
             hash.line(face.name).let { it != null && it in mark.screen.texts }
+    }
+
+    private fun closesNews(name: String?): Boolean = Label(name).reading.let { r ->
+        r.rest.isEmpty() && r.meanings.isNotEmpty() && r.meanings.all { it == Meaning.ACCEPT || it == Meaning.OK || it == Meaning.CLOSE || it == Meaning.SKIP }
     }
 
     /** Another row of the very list that this step is about: today he wants that one. */
@@ -4372,6 +4611,18 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         private const val TALKS_MILLIS = 4_000L
         private const val MOST_ASKED = 3
 
+        /** So much longer than in the show a game gets that only starts. What it has to load there is another thing each day. */
+        private const val STARTS_MILLIS = 10_000L
+        private const val STARTS_LATE = 20_000L
+
+        /** And so much longer everything in it. Older tasks don't know how long it took. */
+        private const val LATER_MILLIS = 300L
+        private const val MOST_LATER = 5_000L
+        private const val UNKNOWN_MILLIS = 1_500L
+
+        /** So long a page gets after something was closed on it. */
+        private const val FREED_MILLIS = 1_000L
+
         /** How long an app that tells nothing gets before a mere place is pressed. */
         private const val TELLS_MILLIS = 2_500L
         const val HIDES_MILLIS = 1_000L
@@ -4395,6 +4646,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So long a page may take after a button that can't be pressed again. */
         const val SLOW_PAGE = 12_000L
+        const val SLOW_TO_CLOSE = 4_000L
 
         /** So many pages in a row may say hello. */
         const val WELCOMES = 6
@@ -4404,6 +4656,9 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
 
         /** So many pages are left out at once when the app was left on a later one. */
         const val FARTHEST = 4
+
+        /** So many steps of looking around at most, with the way back. */
+        private const val LONGEST_DETOUR = 8
 
         /** Below this part of the page stands the bar with the tabs. */
         private const val BOTTOM = 0.8

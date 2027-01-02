@@ -53,8 +53,10 @@ pages, so don't read that as a promise. On pages it had never seen it pressed th
 new kinds of pages in 43 of 2,160. Both are repaired. A third set stays unseen until the end. All tables are in
 [docs/bench](docs/bench).
 
-The tests run on emulators with Android 8 to 17. In the last round with random tasks in 98 open-source apps, 615 of 723
-repeats were right (85%) and none pressed a wrong button. In most of the others it stopped and asked. In real everyday use it still fails more often than that. After "Stop" nothing was pressed any more in 250 tries.
+The tests run on emulators with Android 8 to 17. In the last round with random tasks in 98 open-source apps, 577 of 672
+repeats were right (86%) and none pressed a wrong button. In most of the others it stopped and asked. With 34 everyday tasks in
+well-known open-source apps on Android 17 it was 159 of 165. In real everyday use it still fails more often than that. After
+"Stop" nothing was pressed any more in 290 tries.
 
 Known problems, being worked on:
 
