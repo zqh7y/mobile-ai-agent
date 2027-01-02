@@ -350,11 +350,14 @@ internal object SentText {
 
     private val apart = Regex("\\s*[,;·•|]\\s+|\\n|\\.\\s+")
 
+    /** "Good morning ✓✓" in one text. */
+    private val ticks = Regex("\\s+[✓✔]{1,2}$")
     private val besides = Regex("\\s*(?:[,;·•|]\\s+|\\n)")
 
     /** The words alone, when the app writes the hour and what became of it into the same line: "Good morning, 8:14, Delivered". */
     fun words(raw: String?): String {
-        val clean = Clean.text(raw)
+        val whole = Clean.text(raw)
+        val clean = whole.replace(ticks, "").ifEmpty { whole }
         var end = clean.length
         while (true) {
             val cut = besides.findAll(clean.substring(0, end)).lastOrNull() ?: return clean.substring(0, end)

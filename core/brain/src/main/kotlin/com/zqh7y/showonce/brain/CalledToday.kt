@@ -7,7 +7,9 @@ package com.zqh7y.showonce.brain
 internal object CalledToday {
     private const val DAYS = "days?|day streak|дней|дня|день|дн|ימים|ימי רצף|יום"
     private const val STREAK = "streak|day streak|серия|стрик|огонек|огонёк|рекорд|רצף"
-    private const val SIGNS = "[\\p{So}\\p{Sk}]+"
+
+    /** With these, apps count days. "Flat 🏠 1" and "Walk 🚶 30" have a picture as well, and there the number says which one it is. */
+    private const val SIGNS = "(?:[🔥⚡❄🧊💯💥]\\x{FE0F}?)+"
     private val streaks = listOf(
         // 🔥 45, 45🔥
         Regex("$SIGNS\\s*\\d{1,5}(?![\\p{L}\\d])"),
@@ -44,7 +46,11 @@ internal object CalledToday {
 
     /** Another number, and the title of the chat says that no number belongs to the name: "Anna 46" in the list, and above the chat only "Anna". */
     fun isSameButNumber(now: String?, was: String?, title: String?): Boolean =
-        isSameButStreak(now, was) || title != null && withoutNumber(was).let { it != null && it == Clean.text(title) && it == withoutNumber(now) }
+        isSameButStreak(now, was) || title != null && withoutNumber(was).let {
+            it != null && it == withoutNumber(now) && Clean.text(title).let { t -> t == it || t == it.replace(pictures, "").trim() }
+        }
+
+    private val pictures = Regex("[\\p{So}\\p{Sk}\\x{FE0F}]")
 
     // ---- Rows that are only read aloud --------------------------------------------------------------------------------
 

@@ -1211,7 +1211,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
             val hit = Guard.finger(look, way(touch, look))
             if (hit != null) return notByUs(i, hit, hit.node, look, now)
             if (step.values.toX != null) Carrying.isOdd(look, way(touch, look))?.let { return notByUs(i, it, null, look, now) }
-            if (!Place.isCovered(look, (x * width).toInt(), (y * height).toInt(), step.values.twice)) {
+            if ((step.values.twice || !isOtherDrawing(i, look)) && !Place.isCovered(look, (x * width).toInt(), (y * height).toInt(), step.values.twice)) {
                 val under = look.at((x * width).toInt(), (y * height).toInt())?.let(look::pressable)
                 return under?.let { doubtful(i, step, look, it, now) } ?: act(i, touch, look, null, step)
             }
@@ -1231,6 +1231,15 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         val around = shown.beside.firstOrNull { page(it) == page(shown) && Guard.finger(look, it.way(width, height)) == null }
         // Without a ring: the user shall swipe, and not press what is in the way.
         return if (around != null) act(i, around, look, null, step) else notByUs(i, hit, null, look, now)
+    }
+
+    /** In the show the game had just come up, and nothing of that page is here. What is here has words, like a shop or an advert between two games. */
+    private fun isOtherDrawing(i: Int, look: Look): Boolean {
+        val from = (i - 1 downTo 0).firstOrNull { steps[it].step.kind != StepKind.PRESS_PLACE || steps[it].step.expected.newScreen } ?: return false
+        val was = steps[from].step.expected.takeIf { it.newScreen }?.screen ?: return false
+        val now = look.print(hash)
+        val known = was.texts + was.ids
+        return known.isNotEmpty() && now.texts.size >= FEW_SIGNS && known.none { it in now.texts || it in now.ids }
     }
 
     private fun pull(step: Step, x: Float, y: Float): Action =
@@ -1895,6 +1904,7 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
      * one of them was pressed. Null when it isn't, otherwise the name of the right one.
      */
     private fun isAnothers(i: Int, look: Look): String? {
+        namedBelow(i, look)?.let { return it }
         if (steps[i].step.person != null) return null
         val p = openerOf(i) ?: return null
         val name = steps[p].step.mark?.row?.name ?: return null
@@ -1915,6 +1925,24 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         return name.takeIf {
             nodes.indices.any { k -> nodes[k].role.holdsRows && from.look.rows(k).any { r -> r.name?.let { Compare.names(title, it) } == true } }
         }
+    }
+
+    /**
+     * Every room has a page called "Details", and its name stands somewhere on it. "Kitchen" stood there in the show. Today it doesn't, but
+     * "Bathroom" does, which was another row of the list: the list has moved in the moment of the press.
+     */
+    private fun namedBelow(i: Int, look: Look): String? {
+        val p = openerOf(i) ?: return null
+        val name = steps[p].step.mark?.row?.name ?: return null
+        val from = picked?.takeIf { it.i == p && !steps[p].step.values.byPosition && steps[p].key !in pointedAt } ?: return null
+        val ours = hash.line(name) ?: return null
+        val shown = steps[i].step.mark?.screen?.texts ?: return null
+        if (ours !in shown) return null
+        val said = look.fixedTexts().filter { (n, _) -> look.pressable(n) == null }.map { it.second }
+        if (said.any { Compare.names(it, name) || hash.line(it) == ours }) return null
+        val nodes = from.look.screen.nodes
+        val others = nodes.indices.filter { nodes[it].role.holdsRows }.flatMap { from.look.rows(it) }.mapNotNull { it.name }
+        return name.takeIf { said.any { t -> hash.line(t) !in shown && others.any { o -> Compare.names(t, o) } } }
     }
 
     /**

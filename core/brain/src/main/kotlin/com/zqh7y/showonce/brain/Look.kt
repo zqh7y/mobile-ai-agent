@@ -886,6 +886,9 @@ class Look(private val raw: Screen) {
         return screen.upwards(i).drop(1).takeWhile { nodes[it].parent >= 0 && nodes[it].box.area * 5 < whole * 3 && !nodes[it].role.holdsRows }.any(::isAd)
     }
 
+    /** This very thing is called so, like the picture between two games. */
+    fun isAdvert(i: Int): Boolean = Clean.text(nodes[i].text ?: nodes[i].description) in adWords
+
     private fun isAd(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).any { c ->
         val t = Clean.text(nodes[c].text ?: nodes[c].description)
         t in adWords || t.length < 40 && adStarts.any { t.startsWith(it) }
@@ -911,7 +914,10 @@ class Look(private val raw: Screen) {
         if (first != null &&
             isOneLetter(first)
         ) {
-            texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) }.minByOrNull { nodes[it].box.top }?.let { return it }
+            // Below the name of a friend who calls himself "M" stands what he wrote, and that may be another name.
+            val isWhole = nodes[row].box.width * 10 >= area.width * 6
+            texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) || isWhole && nodes[it].box.top >= nodes[first].box.bottom }
+                .minByOrNull { nodes[it].box.top }?.let { return it }
         }
         if (first != null && nodes[row].box.width * 10 < area.width * 6) nameBelowAge(row, first, texts)?.let { return it }
         if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }
