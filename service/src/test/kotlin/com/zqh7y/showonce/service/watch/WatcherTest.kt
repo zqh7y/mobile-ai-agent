@@ -77,6 +77,17 @@ class WatcherTest {
     @Volatile
     private var busy: Int? = null
 
+    /** Its buttons can be pressed by name, and say that it was done. */
+    @Volatile
+    private var saysDone = false
+
+    /** So long it takes to read the page, and how often that was done. */
+    @Volatile
+    private var slow = 0L
+
+    @Volatile
+    private var reads = 0
+
     /** It hides its presses. */
     @Volatile
     private var hides = false
@@ -107,6 +118,8 @@ class WatcherTest {
         val s = page().let { s -> busy?.let { s.copy(nodes = s.nodes.take(it), cut = true) } ?: s }
         val at = clock.running()
         if (busy != null) ShadowSystemClock.advanceBy(Duration.ofMillis(1_600))
+        reads++
+        ShadowSystemClock.advanceBy(Duration.ofMillis(slow))
         return Snapshot(s, s.nodes.map(::live), at, clock.running(), hides = hides, late = busy != null, split = false)
     }
 
@@ -115,6 +128,12 @@ class WatcherTest {
         setBoundsInScreen(Rect(n.box.left, n.box.top, n.box.right, n.box.bottom))
         viewIdResourceName = n.viewId
         text = n.text
+        contentDescription = n.description
+        if (!saysDone) return@apply
+        isVisibleToUser = n.visible
+        isEnabled = n.enabled
+        shadowOf(this).setRefreshReturnValue(true)
+        shadowOf(this).setOnPerformActionListener { _, _ -> true }
     }
 
     @Suppress("DEPRECATION")
@@ -242,6 +261,57 @@ class WatcherTest {
         watcher.start {}
         pass(3_000)
         assertThat(overlays.views.filterIsInstance<Glass>()).hasSize(1)
+    }
+
+    /** Some things on a page say "done" when they are pressed by name, and only a finger moves them. */
+    @Test
+    fun `two presses on a button that hears only fingers are one`() {
+        saysDone = true
+        for (helps in listOf(true, false)) {
+            synchronized(heard) { heard.clear() }
+            open = null
+            val m = WatchMind(ShowContext(service.packageName, emptySet(), LocalDate.of(2026, 12, 25)), WordHash("s"))
+            val w = Watcher(body, m) {}
+            hides = true
+            w.start {}
+            pass(3_000)
+            val gestures = shadowOf(service).gesturesDispatched
+            val before = gestures.size
+            onGlass("Mia")
+            pass(900)
+            assertThat(gestures).hasSize(before)
+            onGlass("Mia")
+            while (gestures.size == before) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(1)
+            }
+            if (helps) {
+                open = "Mia"
+                w.event(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+            }
+            pass(2_000)
+            assertWithMessage("helps: $helps").that(signs().filterIsInstance<Sign.OnGlass>()).hasSize(if (helps) 1 else 2)
+            worker.now(w::end)
+            pass(100)
+            assertWithMessage("helps: $helps").that(m.finish().count { it.mark?.row?.name == "Mia" }).isEqualTo(if (helps) 1 else 2)
+        }
+    }
+
+    /** A film, a feed, an advert that moves: the page changes all the time. */
+    @Test
+    fun `a page that never stands still isn't read all the time`() {
+        watcher.start {}
+        pass(3_000)
+        slow = 400
+        val before = reads
+        val from = clock.running()
+        while (clock.running() < from + 20_000) {
+            watcher.event(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+            pass(50)
+        }
+        assertThat((reads - before) * slow).isIn(1_600L..6_000L)
+        worker.now(watcher::end)
+        pass(100)
     }
 
     private fun missed() = synchronized(heard) { heard.count { it is Order.Missed } }

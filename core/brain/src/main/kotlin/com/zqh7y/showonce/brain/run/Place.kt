@@ -3,6 +3,7 @@ package com.zqh7y.showonce.brain.run
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.isInWeb
 import com.zqh7y.showonce.model.Role
+import com.zqh7y.showonce.model.WindowInfo
 import com.zqh7y.showonce.model.WindowKind
 
 /** A place was learned where nothing had a name: in a game, on a map, on a drawing. */
@@ -34,6 +35,9 @@ internal object Place {
         n.parent >= 0 && n.box.area * 3 > look.area.area && !n.description.isNullOrBlank()
     }
 
+    /** A window that takes more than one part in so many of the page is no little sign beside a game. */
+    private const val LARGE = 4
+
     /** It fills the page, with its buttons inside. Only what stands in it has a name, and that is another one with the next film. */
     fun isFilm(look: Look, i: Int): Boolean = look.screen.nodes[i].let { n ->
         n.text.isNullOrBlank() && n.description.isNullOrBlank() && !n.editable && n.box.area * 3 > look.area.area * 2 &&
@@ -44,14 +48,17 @@ internal object Place {
     fun isCovered(look: Look, x: Int, y: Int, twice: Boolean = false): Boolean {
         val s = look.screen
         val hit = look.at(x, y) ?: return false
+        if (look.isAdvert(hit)) return true
         if (isPicture(look, hit)) return false
         // A web page has names. If it told none during the show, it was slow or failed to, and nobody knows what lay there.
         if (s.isInWeb(hit)) return true
         val n = look.pressable(hit) ?: hit
         val apps = s.windows.filter { it.kind == WindowKind.APP }
         val window = s.windows.getOrNull(s.nodes[n].window)
-        val onTop = window != null && apps.any { it.layer < window.layer } && window.box.area * 10 < look.area.area * 9
-        if (onTop) return true
+        fun says(w: WindowInfo) = s.nodes.indices.any { s.windows.getOrNull(s.nodes[it].window) === w && look.visible(it) && !s.nodes[it].text.isNullOrBlank() }
+        // A game tells nothing. What lies over all of it and has words is no part of it, and below a sheet it doesn't take a finger.
+        val isOver = window != null && apps.any { it.layer < window.layer } && (window.box.area * 10 < look.area.area * 9 || says(window))
+        if (isOver || window != null && apps.any { it.layer > window.layer && it.box.area * LARGE > look.area.area && says(it) }) return true
         // Two taps are for the film itself, wherever its buttons lie today.
         if (twice && isFilm(look, n) && s.nodes[hit].let { it.text.isNullOrBlank() && it.description.isNullOrBlank() }) return false
         val node = s.nodes[n]

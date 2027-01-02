@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
@@ -30,6 +31,8 @@ import com.zqh7y.showonce.look.Says
 import com.zqh7y.showonce.look.Title
 import com.zqh7y.showonce.look.WholePage
 import com.zqh7y.showonce.pen.Ink
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
@@ -100,7 +103,8 @@ class RunsActivity : ComponentActivity() {
     /** He sees what is in it before it goes anywhere. */
     @Composable
     private fun One(f: File, back: () -> Unit) {
-        val text = remember(f) { Readable.of(kept.read(f)) }
+        // A long run takes a second to read.
+        val text by produceState(emptyList<String>(), f) { value = withContext(Dispatchers.IO) { kept.read(f) } }
         WholePage(bottom = {
             Circled(stringResource(R.string.own_back), press = back)
             Circled(stringResource(R.string.own_save), acts = true) { save(f) }

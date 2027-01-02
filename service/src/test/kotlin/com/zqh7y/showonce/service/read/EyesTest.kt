@@ -15,6 +15,21 @@ class EyesTest {
     private var nodes = List(20) { Node(box = Box(0, 0, 10, 10)) }
     private val eyes = Eyes({ Snapshot(Screen("shop", width = 100, height = 100, nodes = nodes, hidden = hidden), emptyList(), now, now, hides = false, late = late, split = false) }) { now }
 
+    @Test
+    fun `it is told once how reading goes`() {
+        val told = ArrayList<String>()
+        val s = Screen("shop", width = 100, height = 100, nodes = nodes)
+        val eyes = Eyes({ Snapshot(s, emptyList(), now, now + 40, hides = true, late = late, split = false) }) { now }
+        eyes.note = { told += it }
+        repeat(5) { eyes.look() }
+        late = true
+        repeat(3) { eyes.look() }
+        assertThat(told).containsExactly(
+            "reads shop, doesn't tell its presses: 20 things in 40 ms",
+            "reads shop, answers too slowly, doesn't tell its presses, waiting for it: 20 things in 40 ms (the one before 4 times more)",
+        ).inOrder()
+    }
+
     private fun at(seconds: Int): Snapshot? {
         now = seconds * 1_000L
         return eyes.look()

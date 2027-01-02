@@ -289,6 +289,8 @@ class ShowOnceService : AccessibilityService() {
     /** Something went wrong inside. Better stop than press something by mistake. */
     private fun broken(e: RuntimeException) {
         trouble = e
+        // The words of an error can hold a word from the screen. Where it happened is enough.
+        Link.hears?.invoke(Told("broke: ${e.javaClass.name} " + e.stackTrace.take(MOST_FRAMES).joinToString(" < ")))
         runner?.stop(StopReason.SERVICE_GONE)
         show?.finish(ShowEnd.BROKEN)
     }
@@ -359,5 +361,8 @@ class ShowOnceService : AccessibilityService() {
     private companion object {
         /** Six pictures of the screen. */
         const val MOVES = 100L
+
+        /** So many places are told of something that broke. */
+        const val MOST_FRAMES = 12
     }
 }

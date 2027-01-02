@@ -471,6 +471,23 @@ class Look(private val raw: Screen) {
         return Card(name, near(i).indexOfFirst { Compare.names(it, name) }.coerceAtLeast(0))
     }
 
+    /**
+     * Where it is written which one this is, when it doesn't say so itself: the name inside of a row, and "Anna" beside her "Call". Somebody
+     * who wants to press it has to ask these as well, because a list puts other people into the same rows.
+     */
+    fun namedBy(i: Int): List<Int> {
+        val own = nodes[i]
+        if (own.editable) return emptyList()
+        val isSilent = own.text.usable() == null && own.description.usable() == null
+        fun says(k: Int, name: String) = Clean.text(nodes[k].text) == name || Clean.text(nodes[k].description) == name
+        fun nearest(name: String?): Int? = Clean.text(name).ifEmpty { null }?.let { wanted ->
+            nodes.indices.filter { k -> k != i && nodes[k].window == own.window && visible(k) && !nodes[k].editable && !nodes[k].password && says(k, wanted) }
+                .minByOrNull { k -> abs(nodes[k].box.centerY - own.box.centerY) + abs(nodes[k].box.centerX - own.box.centerX) }
+        }
+        val inside = if (isSilent) nearest(face(i).title) ?: screen.below(i).firstOrNull { visible(it) && nodes[it].text.usable() != null } else null
+        return listOfNotNull(inside, nearest(owner(i)?.name)).distinct()
+    }
+
     /** Is this a button of the same card or row? One more line may stand between by now. */
     fun isOwnedBy(i: Int, owner: Card): Boolean {
         fun isName(text: String) = Compare.names(text, owner.name)
@@ -723,6 +740,8 @@ class Look(private val raw: Screen) {
     private fun isRow(child: Int, list: Int): Boolean {
         val box = nodes[child].box
         if (box.width * 10 >= nodes[list].box.width * 6) return true
+        // Lists keep things without any size, and some apps tell boxes that end before they begin. Nobody sees a row there.
+        if (box.isEmpty) return false
         val all = screen.children(list).filter { nodes[it].visible && !nodes[it].box.isEmpty }
         fun sameLine(a: Box, b: Box) = abs(a.centerY - b.centerY) * 2 < max(a.height, b.height)
         // Chips, stories and pages that go sideways: everything stands on one line.
@@ -884,6 +903,9 @@ class Look(private val raw: Screen) {
         return screen.upwards(i).drop(1).takeWhile { nodes[it].parent >= 0 && nodes[it].box.area * 5 < whole * 3 && !nodes[it].role.holdsRows }.any(::isAd)
     }
 
+    /** This very thing is called so, like the picture between two games. */
+    fun isAdvert(i: Int): Boolean = Clean.text(nodes[i].text ?: nodes[i].description) in adWords
+
     private fun isAd(row: Int): Boolean = (sequenceOf(row) + screen.below(row)).any { c ->
         val t = Clean.text(nodes[c].text ?: nodes[c].description)
         t in adWords || t.length < 40 && adStarts.any { t.startsWith(it) }
@@ -909,7 +931,10 @@ class Look(private val raw: Screen) {
         if (first != null &&
             isOneLetter(first)
         ) {
-            texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) }.minByOrNull { nodes[it].box.top }?.let { return it }
+            // Below the name of a friend who calls himself "M" stands what he wrote, and that may be another name.
+            val isWhole = nodes[row].box.width * 10 >= area.width * 6
+            texts.filterNot { isOneLetter(it) || saysNoName(it) || isWhen(it, texts) || isWhole && nodes[it].box.top >= nodes[first].box.bottom }
+                .minByOrNull { nodes[it].box.top }?.let { return it }
         }
         if (first != null && nodes[row].box.width * 10 < area.width * 6) nameBelowAge(row, first, texts)?.let { return it }
         if (texts.any { Numbers.isOnlyDay(Clean.text(nodes[it].text)) } && texts.all(::saysNoName)) titleBeside(row)?.let { return it }

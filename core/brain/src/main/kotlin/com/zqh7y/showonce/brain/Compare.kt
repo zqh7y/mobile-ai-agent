@@ -85,9 +85,10 @@ object Compare {
         *Meaning.ADD.words, *Meaning.START.words, *Meaning.ON.words, *Meaning.OFF.words, *Meaning.MUTE.words,
         "set", "snooze", "heat", "cool", "warm", "dim", "repeat", "wake", "take", "skip", "book", "remind", "wait", "sleep", "record", "drink", "log",
         "fill", "pour", "increase", "decrease", "raise", "lower", "boil", "brew", "cook", "bake", "walk", "focus", "rest", "eat",
+        "reserve", "arrive", "записаться", "запиши*", "забронируй*",
         "поставить", "поставь", "установи*", "задать", "отложи*", "нагре*", "подогре*", "охлади*", "пробежать", "повтори*", "разбуди*", "принять",
         "прими", "выпи*", "записать", "напомни*", "забронировать", "взять", "налить", "увеличить", "уменьшить", "пропустить", "добавь", "начни",
-        "הגדר", "קבע", "נודניק", "חמם", "קרר", "חזור על", "העיר", "קח", "שתה", "הזכר", "דלג", "רוץ", "מלא",
+        "הגדר", "קבע", "הזמן", "נודניק", "חמם", "קרר", "חזור על", "העיר", "קח", "שתה", "הזכר", "דלג", "רוץ", "מלא",
         "встанови*", "відкла*", "нагрі*", "повтори*", "розбуди*", "випи*", "нагада*",
         "poner", "repetir", "calentar", "tomar", "régler", "répéter", "chauffer", "stellen", "wiederholen", "heizen", "ayarla", "imposta", "ustaw",
     )
@@ -258,6 +259,24 @@ object Compare {
         return wa.zip(wb).all { (x, y) -> WordForms.sameWord(x, y) || isUnknown(x) && isUnknown(y) && WordForms.typo(x, y) }
     }
 
+    /**
+     * "Call Daniel" and "Call Daniela", "Позвонить Валентину" and "Позвонить Валентине": what is done is the same, and the word that differs is
+     * one that buttons don't use. A letter inside of it makes another word, and an ending makes another person when the word is written like a name.
+     */
+    internal fun isOtherName(a: String?, b: String?): Boolean {
+        val wa = raw(a)
+        val wb = raw(b)
+        if (wa.size != wb.size) return false
+        return wa.indices.any { k ->
+            val x = Clean.text(wa[k])
+            val y = Clean.text(wb[k])
+            x != y && isUnknown(x) && isUnknown(y) &&
+                if (WordForms.sameWord(x, y)) k > 0 && WordForms.isSlavic(x) && wa[k][0].isUpperCase() else WordForms.typo(x, y)
+        }
+    }
+
+    private fun raw(text: String?): List<String> = text.orEmpty().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.isNotEmpty() }
+
     /** Two known words that differ in one letter are two words: "ответить" and "отметить". */
     private fun isUnknown(word: String): Boolean = Meaning.read(listOf(word)).meanings.isEmpty()
 
@@ -380,7 +399,7 @@ internal object WordForms {
     private fun sameStart(a: String, b: String, letters: Int): Boolean =
         a.length >= letters && b.length >= letters && a.regionMatches(0, b, 0, letters)
 
-    private fun isSlavic(w: String): Boolean = w.any { it in 'а'..'я' || it == 'і' || it == 'ї' || it == 'є' || it == 'ґ' }
+    internal fun isSlavic(w: String): Boolean = w.any { it in 'а'..'я' || it == 'і' || it == 'ї' || it == 'є' || it == 'ґ' }
 
     private fun isLatin(w: String): Boolean = w.all { it in 'a'..'z' }
 

@@ -8,6 +8,7 @@ import android.os.Looper
 import android.view.accessibility.AccessibilityNodeInfo
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.zqh7y.showonce.brain.Look
 import com.zqh7y.showonce.brain.run.Outcome
 import com.zqh7y.showonce.model.Box
@@ -108,6 +109,36 @@ class PressTest {
         assertThat(done).isEmpty()
     }
 
+    /** A new message came, and the list put Bob into the row that was Anna's. The row itself has no name of its own, and "Call" says the same. */
+    @Test
+    fun `nothing is pressed when the row belongs to somebody else now`() {
+        var row = 0
+        var name = 0
+        var last = 0
+        var call = 0
+        fun page() = Page {
+            list(id = "chats") {
+                for (who in listOf("Dora", "Carl", "Anna")) {
+                    row = row(id = "row") {
+                        name = text(who, id = "name")
+                        last = text("See you, $who", id = "last")
+                        call = icon("Call", id = "call")
+                    }
+                }
+            }
+        }
+        for (which in listOf({ row }, { call })) {
+            val p = page()
+            // What she wrote last is no part of who she is.
+            p.live[last].text = "Are you there?"
+            assertThat(p.press(which())).isEqualTo(Outcome.DONE)
+            p.live[name].text = "Bob"
+            assertThat(p.press(which())).isEqualTo(Outcome.CHANGED)
+            assertThat(press.why).isEqualTo("its name")
+        }
+        assertThat(done).hasSize(2)
+    }
+
     @Test
     fun `nothing is pressed when the button moved, went away or can't be pressed any more`() {
         shift.live[go].setBoundsInScreen(Rect(0, 900, 300, 1_000))
@@ -123,6 +154,24 @@ class PressTest {
         assertThat(hidden.press(go)).isEqualTo(Outcome.CHANGED)
         assertThat(done).isEmpty()
         assertThat(press.count).isEqualTo(0)
+    }
+
+    /** It grows and shrinks by a few pixels without end, so that somebody presses it. */
+    @Test
+    fun `a button that breathes is still the same one`() {
+        val page = Page { go = button("Play", id = "play", box = Box(200, 600, 520, 720)) }
+        page.live[go].setBoundsInScreen(Rect(196, 598, 524, 722))
+        assertThat(page.press(go)).isEqualTo(Outcome.DONE)
+        // That far it has left its place.
+        page.live[go].setBoundsInScreen(Rect(200, 620, 520, 740))
+        assertThat(page.press(go)).isEqualTo(Outcome.CHANGED)
+        // Where a place inside it counts, nothing may have moved.
+        val sound = Page { go = node(Node(role = Role.SLIDER, box = Box(40, 800, 1_040, 900))) }
+        sound.live[go].setBoundsInScreen(Rect(42, 800, 1_042, 900))
+        val quiet = Target.Thing(sound.snapshot, sound.look, go, byFinger = true, spot = 0.25f to 0.5f)
+        assertThat(press.press(quiet, Reason.RUN)).isEqualTo(Outcome.CHANGED)
+        assertThat(fingers).isEmpty()
+        assertThat(press.count).isEqualTo(1)
     }
 
     @Test
@@ -377,6 +426,45 @@ class PressTest {
         assertThat(press.press(Target.Field(chat.snapshot, chat.look, field, "Hi Anna"), Reason.RUN)).isEqualTo(Outcome.DONE)
         assertThat(chat.live[field].text.toString()).isEqualTo("Hi Anna")
         assertThat(done).containsExactly("${AccessibilityNodeInfo.ACTION_SET_TEXT} Message")
+    }
+
+    /** A field for a number puts signs between its digits. Another number, or another amount, is no such thing. */
+    @Test
+    fun `a number that the field writes in its own way has arrived`() {
+        val right = listOf("5550100199" to "(555) 010-0199", "+15550100" to "+1 555-0100", "31122026" to "31/12/2026", "0830" to "08:30", "12" to "\u206612\u2069")
+        val wrong = listOf("1250" to "12.50", "1250" to "1,250", "5" to "-5", "5550100199" to "555010019", "12" to "112", "Hi Anna" to "(Hi Anna)", "7" to "")
+        for ((cases, how) in listOf(right to Outcome.DONE, wrong to Outcome.REFUSED)) {
+            for ((wanted, there) in cases) {
+                var field = 0
+                val form = Page { field = field(hint = "Number", id = "entry") }
+                shadowOf(form.live[field]).setOnPerformActionListener { action, _ ->
+                    if (action == AccessibilityNodeInfo.ACTION_SET_TEXT) form.live[field].text = there
+                    true
+                }
+                assertWithMessage("$wanted as $there").that(press.press(Target.Field(form.snapshot, form.look, field, wanted), Reason.RUN)).isEqualTo(how)
+            }
+        }
+    }
+
+    /** Android's own field answers "done" to this key and does nothing while it isn't the one that is written in. */
+    @Test
+    fun `a field is chosen before its key is pressed`() {
+        for (isThere in listOf(false, true)) {
+            var field = 0
+            val page = Page { field = field(hint = "Search", id = "query") }
+            page.live[field].isFocused = isThere
+            var searched = 0
+            val steps = ArrayList<Int>()
+            shadowOf(page.live[field]).setOnPerformActionListener { action, _ ->
+                steps += action
+                if (action == AccessibilityNodeInfo.ACTION_FOCUS) page.live[field].isFocused = true
+                if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id && page.live[field].isFocused) searched++
+                true
+            }
+            assertThat(press.press(Target.EnterKey(page.snapshot, page.look, field), Reason.RUN)).isEqualTo(Outcome.DONE)
+            assertThat(searched).isEqualTo(1)
+            assertThat(steps).hasSize(if (isThere) 1 else 2)
+        }
     }
 
     /** Android gives up after five seconds and says "no". The app may still do it. */

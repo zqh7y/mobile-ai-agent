@@ -569,7 +569,7 @@ open class WatchMind(
         val a = old.screen.nodes[i]
         val b = new.screen.nodes[k]
         val name = old.face(i).name
-        return a.clickable && b.clickable && a.box == b.box && a.role == b.role && a.viewId == b.viewId && !name.isNullOrBlank() && name == new.face(k).name
+        return a.clickable && b.clickable && b.box.isAt(a.box) && a.role == b.role && a.viewId == b.viewId && !name.isNullOrBlank() && name == new.face(k).name
     }
 
     /** Since [s] the other app was in front. Whoever pressed after that didn't press on our page. */

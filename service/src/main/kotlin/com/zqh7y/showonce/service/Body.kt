@@ -2,6 +2,7 @@ package com.zqh7y.showonce.service
 
 import android.os.Handler
 import android.view.accessibility.AccessibilityEvent
+import com.zqh7y.showonce.model.Step
 import com.zqh7y.showonce.service.over.Overlays
 import com.zqh7y.showonce.service.press.Press
 import com.zqh7y.showonce.service.read.AppKinds
@@ -11,6 +12,15 @@ import com.zqh7y.showonce.service.words.StepWords
 
 /** Only for tests: this look at the page counted. */
 data class Took(val at: Long)
+
+/**
+ * What the phone did that isn't clear from the pages alone, in plain English for whoever looks for a mistake. Never a word from the
+ * screen. Nobody hears it in the finished app.
+ */
+class Told(val what: String)
+
+/** A show is over. [how] says why, and [steps] is what came of it. */
+class ShowOver(val how: String, val steps: List<Step>)
 
 /** Everything a show or a run needs to see, press and draw. Made fresh for each one, with the settings of that moment. */
 internal class Body(
@@ -32,7 +42,11 @@ internal class Body(
     val listener: ((Any) -> Unit)? = null,
     val aloud: Aloud = Aloud(words.context),
 ) {
-    val eyes = Eyes(read, clock::running)
+    val eyes = Eyes(read, clock::running).also { it.note = ::note }
+
+    fun note(what: String) {
+        listener?.invoke(Told(what))
+    }
 }
 
 object Events {

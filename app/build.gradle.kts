@@ -39,6 +39,11 @@ android {
             proguardFile("src/own/names.pro")
         }
     }
+    // What writes the runs down needs no page of its own, so the tests can try it out, too.
+    sourceSets {
+        getByName("own") { kotlin.srcDir("src/own/record") }
+        getByName("test") { kotlin.srcDir("src/own/record") }
+    }
 }
 
 // The texts of docs/legal, inside the app word by word.

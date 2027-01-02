@@ -213,7 +213,8 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         // The number below the heart stands below another button today, and nothing but its place would tell.
         val isOnlyCounted = scene.onlyCounts && scene.description.isEmpty && (m.viewId == null || look.screen.nodes[node].viewId != m.viewId)
         scene.isKnownPage && !scene.isOtherPage && !isOnlyCounted && killedBy(scene, node, null) == null && numbers(m.name) == numbers(look.face(node).name) &&
-            popupOnTop(scene) == null && !isPerhapsTwin(scene, node) && !isSwitchedAlready(scene, step)
+            popupOnTop(scene) == null && !isPerhapsTwin(scene, node) && !isSwitchedAlready(scene, step) && !isOnlyYes(scene) &&
+            !isAlmostAnotherName(scene, step, node) && !asksForMore(scene, node)
     }
 
     private fun numbers(name: String?): List<String> = name?.let { n -> digits.findAll(n).map { it.value }.toList() }.orEmpty()
@@ -782,7 +783,7 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         if (isPerhapsTwin(scene, best.node) || hasMovedUp(scene, best.node) || isSwitchedAlready(scene, step)) return Answer.Unsure(listOf(best))
         if (isToldOtherwise(scene, step, best.node)) return Answer.Unsure(listOf(best))
         if (step.values.date == null && !isProven(scene, best.node)) return Answer.Unsure(scored.take(3))
-        if (isOnlyYes(scene)) return Answer.Unsure(listOf(best))
+        if (isOnlyYes(scene) || asksForMore(scene, best.node)) return Answer.Unsure(listOf(best))
         onItsSpot(scene, best.node)?.let { return Answer.Unsure(listOf(best) + it) }
         return press(scene, step, best)
     }
@@ -857,6 +858,24 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         return was.isNotEmpty() && was.count { it in now } * FEW < was.size
     }
 
+    /**
+     * None of the other words is here, and there is a field to fill in which the page from the show didn't have: who he is, or a code. "Continue"
+     * goes on with something else there, also when the app uses the same ids on all of its pages.
+     */
+    private fun asksForMore(scene: Scene, i: Int): Boolean {
+        val mark = scene.mark
+        if (mark.textVaries || isInOne(mark) || mark.role == Role.FIELD || mark.role.hasState || mark.screen.ids.isEmpty() || scene.isTranslated) return false
+        val was = mark.screen.texts - itsWords(scene)
+        val nodes = scene.s.nodes
+        return was.size >= WORDS && was.count { it in scene.print.texts } * FEW < was.size && nodes.indices.any { k ->
+            nodes[k].editable && nodes[k].window == nodes[i].window && scene.look.visible(k) && !scene.look.isOfBrowser(k) &&
+                nodes[k].viewId?.let { scene.hash.of(it) in mark.screen.ids } == false && Meaning.SEARCH !in scene.look.face(k).hintLabel.reading.meanings
+        }
+    }
+
+    private fun itsWords(scene: Scene): Set<Long> =
+        scene.mark.let { m -> listOfNotNull(m.text, m.description, m.title).mapNotNullTo(HashSet(), scene.hash::line) }
+
     private val yes = setOf(Meaning.OK, Meaning.YES, Meaning.ACCEPT, Meaning.ALLOW, Meaning.APPROVE, Meaning.DONE, Meaning.NEXT, Meaning.DELETE, Meaning.REMOVE)
 
     /** The app still uses the ids from the show, but ours is nowhere to be seen, and the keyboard lies on a part of the page. */
@@ -884,12 +903,15 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
     private fun isAlmostAnotherName(scene: Scene, step: Step, i: Int): Boolean {
         val mark = scene.mark
         if (mark.textVaries || mark.role == Role.FIELD || step.values.dateLabel != null) return false
-        if (mark.viewId != null && mark.idIsUnique && scene.s.nodes[i].viewId == mark.viewId) return false
         val face = scene.look.face(i)
         val theirs = listOf(face.textLabel, face.descriptionLabel).filterNot { it.isEmpty }
         val all = listOf(scene.text, scene.description).filterNot { it.isEmpty }.flatMap { a -> theirs.map { b -> Triple(a, b, relation(scene, a, b)) } }
         val (a, b, how) = all.minByOrNull { it.third.ordinal } ?: return false
-        return how == TextMatch.ALMOST && a.reading.meanings.isEmpty() && b.reading.meanings.isEmpty()
+        if (how != TextMatch.ALMOST) return false
+        val said = listOfNotNull(mark.text, mark.description)
+        if (said.any { Compare.isOtherName(it, face.text) || Compare.isOtherName(it, face.description) }) return true
+        val hasItsId = mark.viewId != null && mark.idIsUnique && scene.s.nodes[i].viewId == mark.viewId
+        return !hasItsId && a.reading.meanings.isEmpty() && b.reading.meanings.isEmpty()
     }
 
     /**
@@ -902,7 +924,21 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
         val now = scene.print.texts
         fun turned(from: List<String>, to: List<String>): Boolean = to.any { hashOf(scene, it).let { h -> h != null && h in e.shows && h in now } } &&
             from.map { hashOf(scene, it) }.let { all -> all.any { it in scene.mark.screen.texts } && all.none { it in now } }
-        return turned(off, on) || turned(on, off)
+        return turned(off, on) || turned(on, off) || scene.look.fixedTexts().any { (_, t) -> hashOf(scene, t).let { it in e.shows } && isTurnedLine(scene, t) }
+    }
+
+    /** "The alarm is on" stands there today, and "The alarm is off" stood there before the press. */
+    private fun isTurnedLine(scene: Scene, line: String): Boolean {
+        val words = Clean.text(line).split(' ')
+        if (words.size !in 2..LONG_LINE) return false
+        return words.indices.any { k ->
+            val others = when (words[k]) {
+                in on -> off
+                in off -> on
+                else -> return@any false
+            }
+            others.any { o -> hashOf(scene, words.toMutableList().also { it[k] = o }.joinToString(" ")).let { it != null && it in scene.mark.screen.texts } }
+        }
     }
 
     /** As a line of its own. On a button most of these words could mean anything. */
@@ -1766,6 +1802,9 @@ class Finder(private val config: BrainConfig = BrainConfig()) {
 
         /** If so many lines were around a button and hardly any of them is left, the phone speaks another language now. */
         const val WORDS = 2
+
+        /** More words than this are a text and no line that says how something stands. */
+        const val LONG_LINE = 8
 
         /** A page with fewer lines than this says little about itself. */
         const val TEXTS = 3

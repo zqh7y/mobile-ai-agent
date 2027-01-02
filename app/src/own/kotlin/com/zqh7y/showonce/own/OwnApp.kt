@@ -9,6 +9,6 @@ class OwnApp : App() {
 
     override fun onCreate() {
         super.onCreate()
-        Link.hears = Recorder(kept)::hears
+        Link.hears = Recorder(kept::keep, { Facts.of(this, it) })::hears
     }
 }

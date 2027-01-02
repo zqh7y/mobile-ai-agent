@@ -17,6 +17,8 @@ internal object Kinds {
         "participantes", "integrantes", "membres", "membre", "üye", "katılımcı", "członk*", "uczestnik*", "membri", "partecipanti", "membros", "leden",
         "deelnemers", "medlemmar", "deltagare",
         "أعضاء", "عضو", "عضوا", "مشارك", "مشاركين", "مشاركا",
+        "subscribers", "subscriber", "подписчик*", "מנויים", "підписник*", "abonnenten", "suscriptores", "abonnés", "subskrybent*", "iscritti",
+        "inscritos", "abonnees", "مشترك", "مشتركين",
     )
     private val firms = WordList(
         "business account", "business", "official account", "official business account", "verified business", "бизнес аккаунт", "официальный аккаунт",
