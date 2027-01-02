@@ -152,7 +152,7 @@ class RunTest {
         }
         p.presses(Text.SWITCH_ON).presses(Text.OK).quiet().presses(Text.RUN).runs()
         assertThat(p.lab.alarm).isTrue()
-        assertThat(p.heard).containsExactly("FINISHED(1)", "ALREADY_ON(Early alarm)", "OK_Q [YES] [NO]").inOrder()
+        assertThat(p.heard).containsExactly("FINISHED(2)", "ALREADY_ON(Early alarm)", "OK_Q [YES] [NO]").inOrder()
     }
 
     @Test
@@ -188,7 +188,7 @@ class RunTest {
     fun `two runs of the same length are said twice`() {
         val p = tried()
         repeat(2) { p.also { it.lab.online = false }.pressesRun("Morning") }
-        assertThat(p.heard).containsExactly("FINISHED(1)", "FINISHED(1)")
+        assertThat(p.heard).containsExactly("FINISHED(2)", "FINISHED(2)")
     }
 
     @Test
@@ -198,7 +198,7 @@ class RunTest {
         assertThat(p.task("Morning").state).isEqualTo(TaskState.UNTESTED)
         // Nobody runs something a second time that went wrong, without a word about it.
         p.also { it.lab.online = false }.quiet().pressesRun("Morning")
-        assertThat(p.heard).containsExactly("FINISHED(1)")
+        assertThat(p.heard).containsExactly("FINISHED(2)")
         assertThat(p.task("Morning").state).isEqualTo(TaskState.WORKS)
         // The old question can still be answered, and does no harm.
         assertThat(p.find(Text.YES)).isNull()
@@ -491,7 +491,7 @@ class RunTest {
         val r = (p.todo.removeFirst() as Effect.Run).request
         p.chat = p.chat.copy(memory = p.chat.memory.copy(errand = null))
         p.quiet().ended(r, p.lab.run(r))
-        assertThat(p.heard).containsExactly("FINISHED(1)")
+        assertThat(p.heard).containsExactly("FINISHED(2)")
         assertThat(p.tokens.used).isEqualTo(2)
         // The task may have been deleted in the meantime.
         p.tasks = emptyList()

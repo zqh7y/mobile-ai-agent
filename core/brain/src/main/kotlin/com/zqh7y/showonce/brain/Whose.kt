@@ -80,23 +80,43 @@ internal object Kinds {
      */
     fun hasOthers(look: Look, node: Int): Boolean {
         val (list, row) = look.rowOf(node) ?: return false
-        val s = look.screen
         val title = look.rowName(row) ?: return false
-        val own = Clean.words(Clean.text(s.nodes[title].text))
-        val below = s.below(row).filter { it != title && look.visible(it) && s.nodes[it].box.top >= s.nodes[title].box.bottom }.mapNotNull { s.nodes[it].text }
-        return below.any { line ->
-            if (founded.matches(Clean.text(line))) return@any true
-            val writer = says.find(line) ?: return@any false
-            val name = Clean.words(Clean.text(writer.groupValues[2]))
-            if (name.isEmpty() || name == own.take(name.size)) return@any false
-            writer.groupValues[1].isNotEmpty() || look.rows(list).any { r -> r.node != row && Clean.words(Clean.text(r.name)).take(name.size) == name }
-        }
+        val own = Clean.words(Clean.text(look.screen.nodes[title].text))
+        val lines = linesBelow(look, row, title)
+        if (lines.any { founded.matches(Clean.text(it)) }) return true
+        val (sure, perhaps) = lines.mapNotNull(says::find).filterNot { isBy(it, own) }.partition { it.groupValues[1].isNotEmpty() }
+        if (sure.isNotEmpty()) return true
+        if (perhaps.isEmpty()) return false
+        val rows = look.rows(list).filter { it.node != row }
+        val names = rows.map { Clean.words(Clean.text(it.name)) }
+        return perhaps.any { w -> names.any { isBy(w, it) } } && !tellsWriters(look, rows.map { it.node })
     }
+
+    /**
+     * Some apps write in front of every message whose it is, also where only two talk: "Boris: see you" in the row of Boris himself. There it says
+     * nothing about groups.
+     */
+    private fun tellsWriters(look: Look, rows: List<Int>): Boolean {
+        val writers = rows.mapNotNull { row ->
+            val title = look.rowName(row) ?: return@mapNotNull null
+            val found = linesBelow(look, row, title).mapNotNull(says::find)
+            found.any { isBy(it, Clean.words(Clean.text(look.screen.nodes[title].text))) } to found.isNotEmpty()
+        }
+        return writers.any { it.first } || writers.size >= MANY_ROWS && writers.all { it.second }
+    }
+
+    private fun linesBelow(look: Look, row: Int, title: Int): List<String> = look.screen.nodes.let { nodes ->
+        look.screen.below(row).filter { it != title && look.visible(it) && nodes[it].box.top >= nodes[title].box.bottom }.mapNotNull { nodes[it].text }.toList()
+    }
+
+    /** "Anna: see you" is by Anna Levi. */
+    private fun isBy(line: MatchResult, name: List<String>): Boolean =
+        Clean.words(Clean.text(line.groupValues[2])).let { it.isNotEmpty() && it == name.take(it.size) }
 
     /** What is kept when he says that others may write there. */
     fun signOfOthers(name: String?): String = "others write: " + Clean.text(name)
 
-    private val says = Regex("^(~\\s?)?([^:]{1,30}):\\s\\S")
+    private val says = Regex("^(~\\s?)?([^\\n:]{1,30}):\\s\\S")
     private val founded = WordList(
         "you were added", "added you", "created this group", "created the group", "created group", "вас добавил*", "добавил вас", "добавила вас",
         "создал группу", "создала группу", "создал* эту группу", "הוסיף אותך", "הוסיפה אותך", "צורפת לקבוצה", "יצר את הקבוצה", "יצרה את הקבוצה",
@@ -200,6 +220,10 @@ internal object Kinds {
     }
 
     private val address = Regex("\\s*[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+\\s*")
+
+    /** With fewer chats than this, all of them may be groups. */
+    private const val MANY_ROWS = 3
+
     private const val TOP = 0.2f
     private const val FEW = 5
 }

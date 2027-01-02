@@ -283,8 +283,8 @@ class LateStatesTest {
 
     // ---- A group called like a friend -----------------------------------------------------------------------------------
 
-    private fun chats(day: Int, last: String, members: Boolean = false) = Made(Day(day)) {
-        val all = listOf("Boris" to "Ok then", "Anna" to last, "Dana" to "See you")
+    private fun chats(day: Int, last: String, members: Boolean = false, others: List<Pair<String, String>> = listOf("Boris" to "Ok then", "Dana" to "See you")) = Made(Day(day)) {
+        val all = others.take(1) + ("Anna" to last) + others.drop(1)
         page("home", "Chats") {
             t("Chats", 120, "toolbar_title")
             list(id = "list", box = Box(0, 300, 1080, 2300)) {
@@ -320,6 +320,21 @@ class LateStatesTest {
         tap("Anna")
         type("Good night", id = "entry")
         tap("Send")
+    }
+
+    @Test
+    fun `where the list writes in front of every message whose it is, that is no group`() {
+        val itself = listOf("Boris" to "Boris: ok then", "Dana" to "See you")
+        val all = listOf("Boris" to "Dana: ok then", "Dana" to "Boris: see you", "Mum" to "Boris: where are you")
+        for (others in listOf(itself, all)) {
+            val m = chats(8, "Boris: see you", others = others)
+            run(letter("See you"), m)
+            assertWithMessage("$others").that(m.got).hasSize(1)
+        }
+        // A list with groups and friends in it.
+        val m = chats(8, "Boris: see you", others = all + ("Kim" to "See you"))
+        run(letter("See you"), m)
+        assertWithMessage("a group among friends").that(m.got).isEmpty()
     }
 
     @Test

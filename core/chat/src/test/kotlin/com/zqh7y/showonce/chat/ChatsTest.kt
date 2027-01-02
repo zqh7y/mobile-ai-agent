@@ -96,7 +96,7 @@ class ChatsTest {
         // The words stand above their answer.
         assertThat(p.lines(p.id("Morning"))).isEqualTo(before)
         p.runs()
-        assertThat(p.lines(p.id("Evening")).takeLast(4)).containsExactly("> run evening", "FINISHED(1)", "ALREADY(Go offline)", "OK_Q [YES] [NO]").inOrder()
+        assertThat(p.lines(p.id("Evening")).takeLast(4)).containsExactly("> run evening", "FINISHED(2)", "ALREADY(Go offline)", "OK_Q [YES] [NO]").inOrder()
     }
 
     @Test
@@ -304,7 +304,7 @@ class ChatsTest {
         val again = Chats.sorted(old, p.tasks)
         assertThat(again.map { it.copy(chat = GENERAL) }).isEqualTo(old)
         fun lines(chat: String) = again.filter { it.chat == chat }.map { it.line }
-        assertThat(lines(p.id("Evening"))).containsAtLeast("FINISHED(1)", "OK_Q [YES] [NO]").inOrder()
+        assertThat(lines(p.id("Evening"))).containsAtLeast("FINISHED(2)", "OK_Q [YES] [NO]").inOrder()
         assertThat(lines(p.id("Morning"))).contains("GOT_IT(2)")
         assertThat(lines(GENERAL)).containsAtLeast("> tokens", "> tasks")
         assertThat(lines(GENERAL).filter { it.startsWith("GOT_IT") }).isEmpty()

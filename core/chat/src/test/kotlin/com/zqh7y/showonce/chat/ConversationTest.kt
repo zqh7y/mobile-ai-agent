@@ -57,7 +57,7 @@ class ConversationTest {
         p.lab.alarm = false
         p.quiet().presses(Text.RUN).runs()
         assertThat(p.lab.alarm).isTrue()
-        assertThat(p.heard).containsExactly("FINISHED(1)", "OK_Q [YES] [NO]").inOrder()
+        assertThat(p.heard).containsExactly("FINISHED(2)", "OK_Q [YES] [NO]").inOrder()
         assertThat(p.tokens.used).isEqualTo(0)
 
         p.quiet().presses(Text.YES)
