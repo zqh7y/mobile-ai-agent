@@ -181,6 +181,8 @@ class SeekerTest {
         assertThat(isInUse("Milk and", "50")).isTrue()
         assertThat(isInUse("30", "See you")).isTrue()
         assertThat(isInUse("0541234", "50")).isTrue()
+        // Written behind what was there, so nothing of it is lost.
+        assertThat(isInUse("Trips", "Trips of May")).isFalse()
     }
 
     /** Nothing stands outside of its list, so nothing tells this page from others. */

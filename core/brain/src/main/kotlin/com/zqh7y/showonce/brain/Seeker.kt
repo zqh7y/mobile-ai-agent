@@ -1069,7 +1069,9 @@ class Seeker(
             val there = n.text?.takeIf { it.isNotBlank() && it != n.hint } ?: return false
             // A wheel with seconds or a goal always has a number in it, and a number comes in its place.
             if (step.person == null && isShortNumber(there) && isShortNumber(step.values.text?.trim().orEmpty()) && !Persons.isChat(look)) return false
-            return Clean.text(there) !in ownTexts && Clean.text(there) != Clean.text(step.values.text)
+            // All of it is still there afterwards.
+            if (step.person == null && Clean.text(step.values.text).startsWith(Clean.text(there))) return false
+            return Clean.text(there) !in ownTexts
         }
 
         private const val KNOWN_SCREEN = 0.5

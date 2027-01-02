@@ -322,7 +322,9 @@ open class WatchMind(
 
     private sealed interface Waiting {
         class Fact(val raw: Raw) : Waiting
-        class Ask(val at: Long, val which: Order.Which) : Waiting
+
+        /** @property orEnter when it was none of them, it was the Enter key. */
+        class Ask(val at: Long, val which: Order.Which, val orEnter: Boolean = false) : Waiting
     }
 
     private class Page(val packageName: String, val print: ScreenPrint, val look: Look) {
@@ -419,14 +421,15 @@ open class WatchMind(
         val ask = waiting.removeFirstOrNull() as? Waiting.Ask ?: return emptyList()
         val out = ArrayList<Order>()
         val look = ask.which.look
-        refused = node == null
-        if (node != null) {
-            maker.add(RawClick(ask.at, look.screen.packageName, node))
-        } else {
-            missed(look)
+        val known = maker.steps.map { it.id }.toSet()
+        if (node != null) maker.add(RawClick(ask.at, look.screen.packageName, node))
+        // What came after it shows whether Enter did it.
+        tellWaiting()
+        refused = node == null && !(ask.orEnter && maker.steps.any { it.kind == StepKind.ENTER && it.id !in known })
+        if (refused) {
+            miss = Miss(page(look), null, known.size)
             out += Order.Missed
         }
-        tellWaiting()
         (waiting.firstOrNull() as? Waiting.Ask)?.let { out += it.which }
         counted(out)
         return out
@@ -618,7 +621,7 @@ open class WatchMind(
 
     private fun clicked(sign: Sign.Clicked, out: MutableList<Order>) {
         guessed = null
-        val s = open?.place?.let { checked(sign, it) } ?: sign
+        val s = (open?.place?.let { checked(sign, it) } ?: sign).let(::still)
         if (s.packageName == context.ownPackage) return
         pressedAt = s.at
         if (s.packageName != SYSTEM_UI) isExplained(out)
@@ -659,6 +662,13 @@ open class WatchMind(
                 out += Order.Missed
             }
         }
+    }
+
+    /** It is the very thing, and it says what it said before, only in another order. */
+    private fun still(s: Sign.Clicked): Sign.Clicked {
+        val i = s.other?.takeIf { s.node == null && s.said.isNotEmpty() } ?: return s
+        val a = look?.screen ?: return s
+        return if (i in a.nodes.indices && a.nodes[i].description == s.description && Spoken.says(a, i, s.said)) s.copy(node = i, other = null) else s
     }
 
     /** The app was too busy to be read, so the page may be another one by now. The finger and the app have to mean the same thing. */
@@ -764,7 +774,11 @@ open class WatchMind(
         if (open?.onlyScrolled == true) {
             // Another tab is open now: in a pager the finger did that, and nobody saw it.
             val from = open?.before
-            if (!onlyOne && from != null && from.screen.packageName == now.screen.packageName && Swipes.turned(from, now, hash)) out += Order.Missed
+            if (!onlyOne && from != null && from.screen.packageName == now.screen.packageName && Swipes.turned(from, now, hash)) {
+                out += Order.Missed
+                // The next time the finger itself has to say it.
+                unplaced += now.screen.packageName
+            }
             open = null
         }
         swiped?.let { (touch, on) ->
@@ -823,7 +837,8 @@ open class WatchMind(
         pages += s.at to now.print(hash).texts
         if (pages.size > MOST_PAGES) pages.removeFirst()
         lookedAt = s.at
-        opened = null
+        // While a page slides in there is nothing for a moment but the bars of the system.
+        if (s.screen.packageName != SYSTEM_UI || opened?.packageName == SYSTEM_UI) opened = null
         makeWithText(s, now, last, out)
         vanished?.let { conclude(it, now, out) }
         if (tooQuick && Order.Missed in out) miss = Miss(null, page(now), maker.steps.size)
@@ -963,6 +978,7 @@ open class WatchMind(
                 return
             }
         }
+        if (isClosedWithText(t, before, now, out)) return
         // The back button of the phone tells its own press, and nothing else proves here that he went back.
         if (!t.inside && !t.anywhere && wentBack(t, s, here, was)) return
         // Not every app tells that it emptied the field. The page shows it.
@@ -988,14 +1004,47 @@ open class WatchMind(
     /** The old kind of drop-down list never tells that it was pressed. But the list that came lies at it, and what it says stands in there. */
     private fun isDroppedDown(t: Touch, before: Look, now: Look, out: MutableList<Order>): Boolean {
         if (t.fromEdge || t.told != null) return false
-        val i = DropDown.opened(before, now) ?: return false
+        val (on, i) = DropDown.opened(before, now)?.let { before to it } ?: shinesThrough(before, now) ?: return false
         open = null
         if (onlyOne) {
-            out += Order.Pressed(before, i)
+            out += Order.Pressed(on, i)
         } else {
-            takeOver(before, t)
-            make(RawClick(t.at + 1, before.screen.packageName, i, hold = false))
+            takeOver(on, t)
+            make(RawClick(t.at + 1, on.screen.packageName, i, hold = false))
         }
+        return true
+    }
+
+    /**
+     * A side menu hides the page behind it from everybody who reads the screen, but where the menu is empty a finger still gets through.
+     * The list that came lies on a drop-down list of the page before, so that one was pressed.
+     */
+    private fun shinesThrough(before: Look, now: Look): Pair<Look, Int>? {
+        val here = page(before)
+        val old = trail.lastOrNull { it.look !== before && it.packageName == here.packageName && it.like(here) < SAME_PAGE }?.look ?: return null
+        val i = DropDown.opened(old, now) ?: return null
+        val box = old.screen.nodes[i].box
+        val isSameWindow = old.screen.title == before.screen.title && old.screen.width == before.screen.width
+        return (old to i).takeIf { isSameWindow && before.pressedAt(box.centerX, box.centerY)?.let { k -> before.screen.nodes[k].clickable } != true }
+    }
+
+    /**
+     * He typed into a dialog, and now it is closed. That was Enter, or "OK", or "Cancel", and the dialog was gone before the app could tell.
+     * The way back would only have hidden the keyboard. With the glass over the dialog the finger was on the keys.
+     */
+    private fun isClosedWithText(t: Touch, before: Look, now: Look, out: MutableList<Order>): Boolean {
+        val s = before.screen
+        if (onlyOne || t.fromEdge || t.beside || t.anywhere || t.told != null || t.place != null || s.cut || now.screen.cut) return false
+        if (s.keyboard == null || now.screen.keyboard != null || s.packageName != now.screen.packageName || !before.hasDialog && !isLow(before)) return false
+        if (written.isBlank() || s.nodes.none { it.editable && it.text == written } || now.screen.nodes.any { it.editable && it.text == written }) return false
+        val which = Suspects.gone(before, now, scrolled = false)
+        val names = which.map { before.face(it).name.orEmpty() }
+        if (which.size !in 1..MOST_SUSPECTS || names.any { it.isBlank() } || names.distinct().size < names.size) return false
+        open = null
+        takeOver(before, t)
+        val q = Order.Which(before, which)
+        if (waiting.isEmpty()) out += q
+        waiting.addLast(Waiting.Ask(t.at + 1, q, orEnter = true))
         return true
     }
 
@@ -1268,6 +1317,16 @@ open class WatchMind(
     @Volatile
     private var mayBeCarried = false
 
+    /**
+     * A dialog can be as wide as the screen. Then only the room above it shows that it is one. An app in the upper half of a divided screen
+     * begins at the top, and below it there is another app.
+     */
+    private fun isLow(l: Look): Boolean {
+        val s = l.screen
+        val w = s.windows.filter { it.kind == WindowKind.APP }.singleOrNull()?.box ?: return false
+        return w.top * 100 > s.height * LOW && w.height * 100 <= s.height * (100 - LOW)
+    }
+
     private fun putGlass(s: Sign.Seen, now: Look, out: MutableList<Order>) {
         val pkg = s.screen.packageName
         val place = pkg !in context.launchers && pkg != SYSTEM_UI && pkg != "android"
@@ -1279,7 +1338,7 @@ open class WatchMind(
 
             // A question closes at once when it is answered, and then nobody tells which answer it was. And whoever
             // draws everything himself never tells anything.
-            Way.BOTH -> secret || pkg in unplaced || now.hasDialog || now.isBlank && pkg !in tells || place && isDrawn(s, now)
+            Way.BOTH -> secret || pkg in unplaced || now.hasDialog || isLow(now) || now.isBlank && pkg !in tells || place && isDrawn(s, now)
         }
         if (wanted && way == Way.BOTH && secret && pkg !in hiding && said.add(pkg)) out += Order.Hides(pkg)
         // A page that is still being built says nothing about what it will hide. And between two pages of an app there is nothing for a
@@ -1325,6 +1384,9 @@ open class WatchMind(
 
         /** A page that came up a moment ago may still get its rows. */
         const val STILL_LOADING = 8_000L
+
+        /** So much of the screen stays free above a dialog, in percent. The bar at the top takes less. */
+        const val LOW = 10
 
         /** So many names fit into one question. */
         const val MOST_SUSPECTS = 4

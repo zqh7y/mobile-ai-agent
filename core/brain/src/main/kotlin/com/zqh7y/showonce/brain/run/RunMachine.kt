@@ -1904,6 +1904,8 @@ class RunMachine(config: BrainConfig = BrainConfig(), private val patience: Pati
         if (hash.line(title) in shown && Clean.words(Clean.text(name)).containsAll(Clean.words(Clean.text(title)))) return null
         // "Active risk detected" opened a page called "Security" in the show, too, and another tile is called so.
         if (!Persons.isChat(look) && hash.line(title).let { it == steps[p].step.expected.title || it == steps[i].step.mark?.heading }) return null
+        // It was still loading when it was watched, so nobody knew its title. But it stood on that page, and the name of the row didn't.
+        if (!Persons.isChat(look) && hash.line(title) in shown && hash.line(name) !in shown) return null
         // "Main menu" in the drawer of "Memo Game" leads to a page called "Memo Game", and the drawer is headed so as well. That is the app and nobody.
         val app = look.screen.title
         if (!Persons.isChat(look) && hash.line(title) in shown && app == from.look.screen.title && Compare.names(title, app)) return null
